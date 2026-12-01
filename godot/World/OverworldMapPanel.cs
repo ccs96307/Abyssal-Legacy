@@ -225,6 +225,8 @@ public partial class OverworldMapPanel : Control
             Terrain = chart.Terrain,
             State = state,
             LargeWorld = state.IsLargeWorld,
+            InspectClimate = developerMode && state.Geography?.IsCoupled == true,
+            Chinese = chinese,
             ClipContents = true,
             TextureFilter = TextureFilterEnum.Nearest,
             Fog = developerMode ? null : chart.GetFog(),
@@ -258,19 +260,24 @@ public partial class OverworldMapPanel : Control
         BuildIndexPanel(side);
 
         var footer = new HBoxContainer { Name = "MapLegend", CustomMinimumSize = new Vector2(0, 28), Theme = MapTheme() };
-        foreach (var (nameEn, nameZh, iconKey) in new[]
+        var terrainKeys = new List<(string En, string Zh, string Icon, Color Tint)>
         {
-            ("Coast", "海岸", "ocean"),
-            ("Meadow", "草原", "meadow"),
-            ("Forest", "森林", "forest"),
-            ("Highland", "高地", "highland"),
-            ("Marsh", "沼澤", "marsh"),
-        })
+            ("Coast", "海岸", "ocean", Colors.White),
+            ("Meadow", "草原", "meadow", Colors.White),
+            ("Forest", "森林", "forest", Colors.White),
+            ("Highland", "高地", "highland", Colors.White),
+            ("Marsh", "沼澤", "marsh", Colors.White),
+        };
+        if (state.Geography?.IsCoupled == true)
         {
-            var swatch = MakeIcon(iconKey, 17, 17, Colors.White);
-            footer.AddChild(swatch);
+            terrainKeys.Add(("Dryland", "乾燥地", "meadow", new Color("#ffbf81")));
+            terrainKeys.Add(("Snow", "雪原", "highland", new Color("#d8f5ff")));
+        }
+        foreach (var (nameEn, nameZh, iconKey, tint) in terrainKeys)
+        {
+            footer.AddChild(MakeIcon(iconKey, 17, 17, tint));
             var label = MakeLabel(_chinese ? nameZh : nameEn, 9, new Color("#abb2aa"));
-            label.CustomMinimumSize = new Vector2(60, 0);
+            label.CustomMinimumSize = new Vector2(state.Geography?.IsCoupled == true ? 48 : 60, 0);
             footer.AddChild(label);
         }
         footer.AddChild(MakeIcon("ocean", 17, 17, new Color("#a4d79c")));
@@ -282,7 +289,9 @@ public partial class OverworldMapPanel : Control
         roadLabel.CustomMinimumSize = new Vector2(47, 0);
         footer.AddChild(roadLabel);
         footer.AddChild(MakeIcon("compass", 19, 19, Focus));
-        var navHint = MakeLabel(data.GridSize.X > 32
+        var navHint = MakeLabel(developerMode && state.Geography?.IsCoupled == true
+            ? (_chinese ? "滾輪縮放 · 拖曳平移 · 懸停看氣候" : "WHEEL ZOOM · DRAG PAN · HOVER FOR CLIMATE")
+            : data.GridSize.X > 32
             ? (_chinese ? "滾輪縮放 · 拖曳移動 · M / Esc 返回" : "WHEEL ZOOM · DRAG PAN · M / ESC CLOSE")
             : (_chinese ? "M / Esc 關閉" : "M / ESC CLOSE"), 9, Brass, true);
         navHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -447,7 +456,8 @@ public partial class OverworldMapPanel : Control
 
     internal static string BiomeIcon(string biome) => biome.ToLowerInvariant() switch
     {
-        "ocean" => "ocean", "forest" => "forest", "marsh" => "marsh", "highland" => "highland", _ => "meadow",
+        "ocean" => "ocean", "forest" => "forest", "marsh" => "marsh", "highland" or "snowfield" => "highland",
+        "drylands" => "meadow", _ => "meadow",
     };
 
     internal static string MarkerIcon(string kind) => kind.ToLowerInvariant() switch
@@ -546,11 +556,15 @@ public partial class OverworldMapPanel : Control
         ("forest", true) => "森林",
         ("marsh", true) => "沼澤",
         ("highland", true) => "高地",
+        ("drylands", true) => "旱地",
+        ("snowfield", true) => "雪原",
         ("ocean", false) => "Coast",
         ("meadow", false) => "Meadow",
         ("forest", false) => "Forest",
         ("marsh", false) => "Marsh",
         ("highland", false) => "Highland",
+        ("drylands", false) => "Drylands",
+        ("snowfield", false) => "Snowfield",
         _ => biome,
     };
 
@@ -577,6 +591,8 @@ internal partial class OverworldMapCanvas : Control
     public Texture2D? Fog { get; set; }
     public OverworldState? State { get; set; }
     public bool LargeWorld { get; set; }
+    public bool InspectClimate { get; set; }
+    public bool Chinese { get; set; }
     private float _zoom = 1f;
     private Vector2 _pan;
     private Vector2 _dragStart;
@@ -606,6 +622,19 @@ internal partial class OverworldMapCanvas : Control
         float scale = AtlasScale();
         var center = dimensions * .5f + _pan;
         return new Rect2(Size * .5f - center * scale, dimensions * scale);
+    }
+
+    public override string _GetTooltip(Vector2 atPosition)
+    {
+        if (!InspectClimate || State?.Geography is not { } geography) return "";
+        var chart = GetAtlasRect();
+        if (!chart.HasPoint(atPosition)) return "";
+        var cell = (Vector2I)(((atPosition - chart.Position) / chart.Size) * (Vector2)State.GridSize).Floor();
+        if (geography.InspectClimate(cell) is not { } climate) return "";
+        string Metric(float metric) => Mathf.RoundToInt(metric * 100).ToString();
+        return Chinese
+            ? $"區域 {cell.X + 1}，{cell.Y + 1}（指數 0–100）\n高度 {Metric(climate.X)}　溫度 {Metric(climate.Y)}\n降雨 {Metric(climate.Z)}　排水 {Metric(climate.W)}"
+            : $"Sector {cell.X + 1}, {cell.Y + 1} (indices 0–100)\nElevation {Metric(climate.X)}   Warmth {Metric(climate.Y)}\nRainfall {Metric(climate.Z)}   Drainage {Metric(climate.W)}";
     }
 
     private void ClampPan()

@@ -7,6 +7,8 @@ uniform sampler2D water : filter_nearest, repeat_enable;
 uniform sampler2D loam : filter_nearest, repeat_enable;
 uniform sampler2D basalt : filter_nearest, repeat_enable;
 uniform sampler2D river_mask : filter_linear, repeat_disable;
+uniform sampler2D climate_mask : filter_linear, repeat_disable;
+uniform bool climate_enabled = false;
 uniform bool volcanic = false;
 uniform vec2 region_origin;
 uniform vec2 region_extent;
@@ -84,6 +86,17 @@ void fragment() {
     } else {
         float sand = smoothstep(.37, .63, terrain.a + fine * .33);
         ground = mix(ground, mix(path, vec3(.79,.72,.52), .45), sand);
+    }
+    if (climate_enabled && !volcanic) {
+        vec2 climate = texture(climate_mask, UV).rg;
+        float wear = smoothstep(.22, .73, shade + fine * .16);
+        float grain = dot(grass_value, vec3(.29, .57, .14));
+        vec3 dry_turf = mix(ground * vec3(1.13, .87, .66), vec3(.59, .44, .26) * (.72 + grain * .55), wear * .61);
+        float dry = smoothstep(.12, .94, climate.r + fine * .14);
+        ground = mix(ground, dry_turf, dry * (1.0 - trail * .64));
+        vec3 snow = mix(vec3(.55, .67, .74), vec3(.81, .87, .85), smoothstep(.22, .69, grain + light * .20));
+        float cover = smoothstep(.17, .91, climate.g + (swale - .5) * .26 + fine * .10);
+        ground = mix(ground, snow, cover * (1.0 - trail * .74));
     }
     float reach = terrain.b + fine * .19;
     float surface = smoothstep(.47, .55, reach);

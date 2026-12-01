@@ -9,13 +9,13 @@ namespace AbyssalLegacy;
 
 [Flags]
 public enum OverworldRoadExits { None = 0, North = 1, East = 2, South = 4, West = 8 }
-public enum OverworldBiome { Ocean, Meadow, Forest, Marsh, Highland }
+public enum OverworldBiome { Ocean, Meadow, Forest, Marsh, Highland, Drylands, Snowfield }
 public enum OverworldEventKind { DayAdvanced, SupplyShortage, BanditRaid, BeastMigration, BeastAttack, TownRuined, BanditsCleared, BeastWounded, BeastSlain, PackMoved }
 
 /// <summary>Seeded, persistent simulation of the small region surrounding the expedition camp.</summary>
 public sealed partial class OverworldState
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public const int Width = 9;
     public const int Height = 7;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -64,6 +64,8 @@ public sealed partial class OverworldState
     internal static OverworldState CreateLegacy(int seed) => Create(seed, 1);
     public static OverworldState CreateV2ForTesting(int seed) => Create(seed, 2);
 
+    internal static OverworldState CreateContinentalForTesting(int seed) => Create(seed, 3);
+
     private static OverworldState Create(int seed, int version)
     {
         var large = version >= 3;
@@ -75,7 +77,7 @@ public sealed partial class OverworldState
         if (version == 1) state.GenerateLegacyMap();
         else
         {
-            state.Geography = new SurfaceGeography(seed, large);
+            state.Geography = new SurfaceGeography(seed, large, coupled: version >= 4);
             state._cells = large ? state.Geography.GenerateCells() : SurfaceGeography.Generate(seed);
         }
         state.InitializeEntities();
@@ -200,7 +202,7 @@ public sealed partial class OverworldState
         try
         {
             var data = JsonSerializer.Deserialize<OverworldData>(json, JsonOptions);
-            if (data is null || data.Version is not (1 or 2 or CurrentVersion) || data.Day < 1
+            if (data is null || data.Version < 1 || data.Version > CurrentVersion || data.Day < 1
                 || data.Factions is null || data.Towns is null || data.Packs is null
                 || data.BanditCamp is null || data.Megabeast is null || data.Events is null) return false;
 
@@ -212,7 +214,7 @@ public sealed partial class OverworldState
                 GeographyVersion = data.Version, GridSize = expectedGrid,
                 CampaignOffset = large ? new Vector2I(124, 125) : Vector2I.Zero };
             loaded._visited = new bool[expectedGrid.X * expectedGrid.Y];
-            if (data.Version > 1) loaded.Geography = new SurfaceGeography(data.Seed, large);
+            if (data.Version > 1) loaded.Geography = new SurfaceGeography(data.Seed, large, coupled: data.Version >= 4);
             OverworldCell[] cells;
             if (large)
             {
@@ -225,15 +227,15 @@ public sealed partial class OverworldState
                 cells = data.Cells.Select(cell => new OverworldCell(new Vector2I(cell.X, cell.Y), cell.Biome, cell.Passable)).ToArray();
                 if (cells.Select((cell, index) => cell.Position == new Vector2I(index % expectedGrid.X, index / expectedGrid.X)).Any(valid => !valid)) return false;
             }
-            if (data.Version != 3 && (cells.Any(cell => !Enum.IsDefined(cell.Biome)) || !cells[expectedCamp.Y * expectedGrid.X + expectedCamp.X].Passable
+            if (!large && (cells.Any(cell => !Enum.IsDefined(cell.Biome)) || !cells[expectedCamp.Y * expectedGrid.X + expectedCamp.X].Passable
                 || cells.Count(cell => cell.Biome == OverworldBiome.Ocean) == 0 || !AllLandConnected(cells, expectedGrid, loaded.Camp, loaded.Geography is null ? null : SurfaceGeography.IslandLanding))) return false;
             if (loaded.Geography is not null && !large && !cells.SequenceEqual(SurfaceGeography.Generate(loaded.Seed))) return false;
             loaded._cells = cells;
-            if ((data.Version == 3 && (data.Revealed is null || data.Revealed.Any(i => i < 0 || i >= loaded._visited.Length))) || (data.Version != 3 && (data.Visited is null || data.Visited.Count != loaded._visited.Length))) return false;
+            if ((large && (data.Revealed is null || data.Revealed.Any(i => i < 0 || i >= loaded._visited.Length))) || (!large && (data.Visited is null || data.Visited.Count != loaded._visited.Length))) return false;
             var revealed = data.Revealed?.ToHashSet() ?? new HashSet<int>();
             for (int i = 0; i < loaded._visited.Length; i++)
             {
-                bool visited = data.Version == 3 ? revealed.Contains(i) : data.Visited![i];
+                bool visited = large ? revealed.Contains(i) : data.Visited![i];
                 if (visited && !large && !cells[i].Passable) return false;
                 loaded._visited[i] = visited;
                 if (visited) loaded._visitedCount++;
@@ -266,7 +268,7 @@ public sealed partial class OverworldState
                 || beast.Alive != (beast.Health > 0)) return false;
             loaded.BanditCamp = new OverworldThreat(bandit.Id, new Vector2I(bandit.X, bandit.Y), bandit.Strength,
                 bandit.TargetTownId, bandit.Defeated);
-            loaded.DragonLair = CreateDragonLair(loaded.Seed, loaded._cells, loaded.Camp, loaded.Towns, loaded.BanditCamp.Position, loaded.Geography is not null);
+            loaded.DragonLair = CreateDragonLair(loaded.Seed, loaded._cells, loaded.Camp, loaded.Towns, loaded.BanditCamp.Position, loaded.Geography);
             loaded.Megabeast = new OverworldMegabeast(beast.Id, beast.NameEn, beast.NameZh,
                 new Vector2I(beast.X, beast.Y), beast.Health, beast.MaxHealth, beast.Alive, beast.TargetTownId);
 
@@ -403,7 +405,7 @@ public sealed partial class OverworldState
         }
         BanditCamp = new OverworldThreat("threat-bandit-camp",
             Site(6, 6, 4, 5, OverworldBiome.Marsh), 42, "town-reedhaven");
-        DragonLair = CreateDragonLair(Seed, _cells, Camp, Towns, BanditCamp.Position, Geography is not null);
+        DragonLair = CreateDragonLair(Seed, _cells, Camp, Towns, BanditCamp.Position, Geography);
         Megabeast = new OverworldMegabeast("beast-ashhorn", "The Mire Colossus", "沼澤巨像",
             Site(7, 7, 3, 5, OverworldBiome.Marsh), 90, 90, true, "town-ashcross");
         MonsterPacks = new[]
@@ -566,17 +568,16 @@ public sealed partial class OverworldState
         BanditSites.FirstOrDefault(site => site.Position == position);
 
     private static OverworldDragonLair CreateDragonLair(int seed, IReadOnlyList<OverworldCell> cells,
-        Vector2I camp, IReadOnlyList<OverworldTown> towns, Vector2I banditCamp, bool modern)
+        Vector2I camp, IReadOnlyList<OverworldTown> towns, Vector2I banditCamp, SurfaceGeography? geography)
     {
         bool large = cells.Count > Width * Height;
         Vector2I offset = large ? new Vector2I(124, 125) : Vector2I.Zero;
         var occupied = towns.Select(town => town.Position).Append(camp).Append(banditCamp).ToHashSet();
-        if (modern)
+        if (geography is not null)
         {
             occupied.Add(SurfaceGeography.MainlandLanding + offset);
             occupied.Add(SurfaceGeography.IslandLanding + offset);
         }
-        var geography = modern ? new SurfaceGeography(seed, large) : null;
         var candidates = cells.Where(cell => cell.Passable && !occupied.Contains(cell.Position)
             && (!large || (cell.Position.X >= offset.X && cell.Position.X < offset.X + Width
                 && cell.Position.Y >= offset.Y && cell.Position.Y < offset.Y + Height))

@@ -22,6 +22,9 @@ public static class SurfaceAtlasArt
     private static readonly Color Forest = new("#4c7d4a");
     private static readonly Color Marsh = new("#637c55");
     private static readonly Color Highland = new("#918b78");
+    private static readonly Color Drylands = new("#b49a62");
+    private static readonly Color Snowfield = new("#b8c3bd");
+    private static readonly float[] OverviewOffsets = [-.34f, 0f, .34f];
     private static readonly ConditionalWeakTable<OverworldState, ChartGeometry> GeometryCache = new();
     private static ChartGeometry GeometryFor(OverworldState state) => GeometryCache.GetValue(state, world => new ChartGeometry(world));
 
@@ -42,7 +45,21 @@ public static class SurfaceAtlasArt
         {
             float worldX = (x + .5f) * WorldPixelsPerSectorX / pixelsPerSector;
             float worldY = (y + .5f) * WorldPixelsPerSectorY / pixelsPerSector;
-            image.SetPixel(x, y, Sample(geometry, worldX, worldY, pixelsPerSector));
+            Color color = Sample(geometry, worldX, worldY, pixelsPerSector);
+            // A one-pixel-per-sector overview can otherwise skip a narrow lake
+            // between its center samples. Use a small footprint query to retain
+            // continental water at overview scale.
+            if (state.IsLargeWorld && geometry.Geography is { IsCoupled: true } geography)
+            {
+                float lake = 0;
+                foreach (float oy in OverviewOffsets)
+                foreach (float ox in OverviewOffsets)
+                    lake = Math.Max(lake, geography.LakeCoverage(new Vector2(
+                        worldX + ox * WorldPixelsPerSectorX, worldY + oy * WorldPixelsPerSectorY)));
+                if (lake > .08f)
+                    color = color.Lerp(new Color("#78a384").Lerp(new Color("#296d69"), Smooth(.18f, .72f, lake)), Smooth(.08f, .62f, lake));
+            }
+            image.SetPixel(x, y, color);
         }
         if (state.IsLargeWorld && state.Rivers is { } rivers)
         {
@@ -305,6 +322,8 @@ public static class SurfaceAtlasArt
         OverworldBiome.Forest => Forest,
         OverworldBiome.Marsh => Marsh,
         OverworldBiome.Highland => Highland,
+        OverworldBiome.Drylands => Drylands,
+        OverworldBiome.Snowfield => Snowfield,
         _ => Meadow,
     };
 
@@ -369,8 +388,10 @@ public static class SurfaceAtlasArt
             Vector2 local = point - (Vector2)cell * regionSize;
             float ocean = Geography?.OceanCoverage(point) ?? OverworldRegionVisual.OceanCoverage(point, Seed,
                 OverworldRegionVisual.OceanDistance(point, _seaCenters));
-            float lake = cell.X >= 0 && cell.Y >= 0 && cell.X < Width && cell.Y < Height
-                && _lakes[cell.X, cell.Y] is { } basins ? OverworldRegionVisual.LakeCoverage(local, basins) : 0f;
+            float lake = Geography is { IsCoupled: true } coupledGeography
+                ? coupledGeography.LakeCoverage(point)
+                : cell.X >= 0 && cell.Y >= 0 && cell.X < Width && cell.Y < Height
+                    && _lakes[cell.X, cell.Y] is { } basins ? OverworldRegionVisual.LakeCoverage(local, basins) : 0f;
             float road = float.PositiveInfinity;
             if (cell.X >= 0 && cell.Y >= 0 && cell.X < Width && cell.Y < Height && _trails[cell.X, cell.Y] is { } trails)
                 foreach (var segment in trails) road = Math.Min(road, OverworldRegionVisual.DistanceToTrail(local, segment));

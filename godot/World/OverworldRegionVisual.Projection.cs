@@ -22,6 +22,7 @@ public partial class OverworldRegionVisual
 
     private void ProjectRivers()
     {
+        ProjectCoupledLakes();
         if (_rivers is null) return;
         Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
         for (int y = 0; y < RegionSizeCells.Y; y++)
@@ -80,6 +81,26 @@ public partial class OverworldRegionVisual
             if (first >= last) continue;
             Vector2 center = crossing.FirstBank + axis * ((first + last) * .5f) - origin;
             _riverDecks.Add(new RiverDeck(center, axis, last - first + 27f));
+        }
+    }
+
+    private void ProjectCoupledLakes()
+    {
+        if (_geography?.IsCoupled != true) return;
+        Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
+        for (int y = 0; y < RegionSizeCells.Y; y++)
+        for (int x = 0; x < RegionSizeCells.X; x++)
+        {
+            if (_bridge[x, y]) continue;
+            Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
+            float lake = _geography.LakeCoverage(origin + local);
+            if (lake >= .5f)
+            {
+                _ground[x, y] = Ground.Water;
+                _walkable[x, y] = false;
+            }
+            else if (lake > .08f && _ground[x, y] == Ground.Meadow)
+                _ground[x, y] = Ground.Damp;
         }
     }
 

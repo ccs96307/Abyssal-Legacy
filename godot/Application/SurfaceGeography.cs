@@ -8,7 +8,7 @@ namespace AbyssalLegacy;
 /// Seeded continuous terrain field shared by the chart, runtime surface and river planner.
 /// Coordinates are world pixels: 960x640 per sector, with the origin at the northwest corner.
 /// </summary>
-public sealed class SurfaceGeography
+public sealed partial class SurfaceGeography
 {
     public const float SectorWidth = 960f;
     public const float SectorHeight = 640f;
@@ -27,9 +27,18 @@ public sealed class SurfaceGeography
     public static Vector2I MainlandLanding => new(1, 5);
     public static Vector2I IslandLanding => new(0, 6);
 
-    public SurfaceGeography(int seed, bool large = false) { Seed = seed; IsLarge = large; }
-    public float OceanCoverage(Vector2 worldPoint) => IsLarge ? LargeOceanCoverage(worldPoint) : OceanCoverage(worldPoint, Seed);
-    public float Elevation(Vector2 worldPoint) => IsLarge ? LargeElevation(worldPoint) : Elevation(worldPoint, Seed);
+    public SurfaceGeography(int seed, bool large = false, bool coupled = false)
+    {
+        Seed = seed;
+        IsLarge = large || coupled;
+        if (coupled) (_climate, CoupledWater) = BuildCoupledTerrain();
+    }
+
+    public float OceanCoverage(Vector2 worldPoint) => IsCoupled ? CoupledOceanCoverage(worldPoint)
+        : IsLarge ? LargeOceanCoverage(worldPoint) : OceanCoverage(worldPoint, Seed);
+
+    public float Elevation(Vector2 worldPoint) => IsCoupled ? CoupledElevation(worldPoint)
+        : IsLarge ? LargeElevation(worldPoint) : Elevation(worldPoint, Seed);
 
     /// <summary>Creates chart cells for this geography mode, preserving the legacy 9×7 window.</summary>
     public IReadOnlyList<OverworldCell> GenerateCells()
@@ -52,7 +61,11 @@ public sealed class SurfaceGeography
                 land = regional.Passable;
                 biome = regional.Biome;
             }
-            else biome = land ? BiomeAt(center, Seed, this) : OverworldBiome.Ocean;
+            else
+            {
+                biome = !land ? OverworldBiome.Ocean
+                    : IsCoupled ? CoupledBiome(y * Width + x) : BiomeAt(center, Seed, this);
+            }
             cells[y * Width + x] = new OverworldCell(p, biome, land);
         }
         return cells;
@@ -136,7 +149,7 @@ public sealed class SurfaceGeography
     public bool SupportsSite(Vector2I sector, Vector2 offset)
     {
         Vector2 center = ((Vector2)sector + offset) * new Vector2(SectorWidth, SectorHeight);
-        return OceanCoverage(center) < .12f;
+        return OceanCoverage(center) < .12f && LakeCoverage(center) < .12f;
     }
 
     public float TrailCrossing(Vector2I owner, bool eastWest, float preferred)
@@ -150,7 +163,10 @@ public sealed class SurfaceGeography
                 : new Vector2(fraction * SectorWidth, SectorHeight));
             for (int along = -1; along <= 1; along++)
             for (int across = -1; across <= 1; across++)
-                if (OceanCoverage(seam + direction * along * 46f + tangent * across * 28f) >= .44f) return false;
+            {
+                var point = seam + direction * along * 46f + tangent * across * 28f;
+                if (OceanCoverage(point) >= .44f || LakeCoverage(point) >= .42f) return false;
+            }
             return true;
         }
         if (Dry(preferred)) return preferred;

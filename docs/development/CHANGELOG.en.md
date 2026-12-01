@@ -398,6 +398,14 @@ The developer atlas opens at full-world scale. The player atlas keeps unexplored
 
 Checked eight seeds for continuous southbound land access, paired ferries, river generation, and save round-trips. The native and headless smoke tests verified atlas input and fog, distant-sector streaming, ferry travel, and reloading the distant coast. The exported launcher started a world and wrote only to the independent save slot. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-continental-scale-surface-world)
 
+## 2026-12-02 — Climate-shaped continents and drainage
+
+New campaigns generate their continental shapes from the seed. Elevation, latitude, moisture carried by wind, and drainage determine where forests, wetlands, drylands, and snowfields form. Wind deposits more rain when climbing mountain slopes and leaves drier terrain downwind.
+
+Rainfall and drainage feed an acyclic watershed network. Channels join downstream, and a bounded erosion pass cuts high-runoff riverbeds. Inland depressions that collect enough runoff form lakes with a water budget and a buffer from the sea. World atlas, minimap, and streamed ground share terrain and water samples. The developer atlas displays elevation, warmth, rainfall, and drainage indices on hover. The starting district keeps its terrain and connects to the seed's coast and mainland.
+
+Existing campaigns keep their saved geography version. PlayClimateWorld.sh starts or resumes a separate slot. A ten-seed sweep checked land shape variation, windward and lee rainfall, freshwater separation, dry access beyond the camp, and deterministic saves. Native and headless tests covered fog, developer climate inspection, remote ferry travel, lake collision, and reloading across geography versions. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-climate-shaped-continents-and-drainage)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

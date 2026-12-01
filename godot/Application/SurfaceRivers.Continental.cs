@@ -9,6 +9,39 @@ public sealed partial class SurfaceRivers
     private static readonly Vector2I[] DrainNeighbors =
         [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
 
+    private void AddCoupledRiverReaches(SurfaceGeography geography, CoupledHydrology water)
+    {
+        float Width(float runoff) => Mathf.Clamp(37f + Mathf.Sqrt(runoff) * 2.1f, 42f, 126f);
+        Vector2 Point(int i) => new((i % geography.Width + .5f) * SectorWidth,
+            (i / geography.Width + .5f) * SectorHeight);
+
+        foreach (var reach in water.Reaches)
+        {
+            float startWidth = Width(reach.Discharges[0]);
+            var trace = new List<Vector2> { Point(reach.Cells[0]) };
+            var widths = new List<float> { startWidth };
+            for (int i = 1; i < reach.Cells.Length; i++)
+            {
+                int from = reach.Cells[i - 1], to = reach.Cells[i];
+                var a = Point(from);
+                var b = Point(to);
+                var axis = a.DirectionTo(b).Orthogonal();
+                float phase = ((unchecked(from * 131 + to * 719 + geography.Seed)) & 1023) * .013f;
+                float fromWidth = Width(reach.Discharges[i - 1]), toWidth = Width(reach.Discharges[i]);
+                for (int j = 1; j <= 6; j++)
+                {
+                    float t = j / 6f;
+                    var straight = a.Lerp(b, t);
+                    float bend = Mathf.Sin(t * Mathf.Pi) * (Mathf.Sin(t * 5.4f + phase) * 114f);
+                    var curved = straight + axis * bend;
+                    trace.Add(j == 6 || geography.OceanCoverage(curved) > .49f ? straight : curved);
+                    widths.Add(Mathf.Lerp(fromWidth, toWidth, t));
+                }
+            }
+            _routes.Add(new RiverRoute(trace, startWidth, widths[^1], widths));
+        }
+    }
+
     private void PlanContinentalDrainage(SurfaceGeography geography)
     {
         int width = geography.Width, height = geography.Height;

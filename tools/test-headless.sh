@@ -71,6 +71,7 @@ XDG_DATA_HOME="$TEST_XDG/overworld" "$GODOT" --headless --fixed-fps 60 --path "$
 mkdir -p "$TEST_XDG/surface-geography"
 XDG_DATA_HOME="$TEST_XDG/surface-geography" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/surface_geography_smoke.gd
 XDG_DATA_HOME="$TEST_XDG/large-world" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/large_surface_world_smoke.gd -- --large-world
+XDG_DATA_HOME="$TEST_XDG/climate-world" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/large_surface_world_smoke.gd -- --climate-world
 mkdir -p "$TEST_XDG/overworld-houses"
 XDG_DATA_HOME="$TEST_XDG/overworld-houses" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/overworld_house_entry_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/wood_prop_collision_smoke.gd

@@ -80,6 +80,7 @@ public partial class OverworldRegionVisual
                 "highland" => (hash & 3u) == 0u ? "ridge_ferns.png" : "ridge_stones.png",
                 "marsh" => "ridge_ferns.png",
                 "coast" => (hash & 3u) == 0u ? "ridge_stones.png" : "ridge_ferns.png",
+                "snowfield" or "drylands" => "ridge_stones.png",
                 _ => (hash & 3u) == 0u ? "ridge_stones.png" : "ridge_ferns.png",
             };
             string file = VergeAssets + decoration;

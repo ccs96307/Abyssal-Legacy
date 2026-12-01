@@ -1208,6 +1208,8 @@ public partial class Main : Node2D
 
     public void StartRegionalSurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateV2ForTesting(WorldSeed));
 
+    public void StartContinentalSurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateContinentalForTesting(WorldSeed));
+
     private void StartWorld(string requestedName, OverworldState? world)
     {
         string name = string.IsNullOrWhiteSpace(requestedName) ? "Wanderer" : requestedName.Trim();

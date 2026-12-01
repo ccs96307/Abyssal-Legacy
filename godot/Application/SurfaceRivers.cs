@@ -38,7 +38,8 @@ public sealed partial class SurfaceRivers
             var origin = (Vector2)geography.CampaignOffset * new Vector2(SectorWidth, SectorHeight);
             foreach (var route in starter._routes)
                 _routes.Add(route with { Points = route.Points.Select(point => point + origin).ToList() });
-            PlanContinentalDrainage(geography);
+            if (geography.CoupledWater is { } water) AddCoupledRiverReaches(geography, water);
+            else PlanContinentalDrainage(geography);
         }
         else
         {
@@ -66,21 +67,31 @@ public sealed partial class SurfaceRivers
         if (!_segmentBuckets.TryGetValue((bucketX, bucketY), out var candidates))
             return new SurfaceRiverSample(float.PositiveInfinity, 0, 0);
         float nearest = float.PositiveInfinity;
-        float width = 0;
+        float width = 0, union = 0;
         foreach (var candidate in candidates)
         {
             var route = candidate.Route;
             int i = candidate.Segment;
             float distance = DistanceToSegment(worldPoint, route.Points[i], route.Points[i + 1]);
+            float progress = (i + .5f) / (route.Points.Count - 1);
+            float segmentWidth = Mathf.Lerp(route.SourceWidth, route.MouthWidth, progress);
+            if (route.Widths is { } widths)
+            {
+                var a = route.Points[i];
+                var tangent = route.Points[i + 1] - a;
+                float t = Mathf.Clamp((worldPoint - a).Dot(tangent) / Math.Max(1f, tangent.LengthSquared()), 0f, 1f);
+                segmentWidth = Mathf.Lerp(widths[i], widths[i + 1], t);
+                float radius = segmentWidth * .5f;
+                union = Math.Max(union, 1f - Mathf.SmoothStep(radius - 2f, radius + 10f, distance));
+            }
             if (distance >= nearest) continue;
             nearest = distance;
-            float progress = (i + .5f) / (route.Points.Count - 1);
-            width = Mathf.Lerp(route.SourceWidth, route.MouthWidth, progress);
+            width = segmentWidth;
         }
         if (!float.IsFinite(nearest)) return new SurfaceRiverSample(float.PositiveInfinity, 0, 0);
         float half = width * .5f;
         float coverage = 1f - Mathf.SmoothStep(half - 2f, half + 10f, nearest);
-        return new SurfaceRiverSample(nearest, width, Mathf.Clamp(coverage, 0, 1));
+        return new SurfaceRiverSample(nearest, width, Mathf.Clamp(Math.Max(coverage, union), 0, 1));
     }
 
     private void BuildSegmentBuckets()
@@ -108,6 +119,7 @@ public sealed partial class SurfaceRivers
         var sectorSize = new Vector2(SectorWidth, SectorHeight);
         foreach (var route in _routes)
         {
+            if (route.Points.Count < 4 || (route.Widths is not null && (route.Points.Count < 21 || route.MouthWidth < 54f))) continue;
             int middle = route.Points.Count / 2;
             foreach (int i in Enumerable.Range(1, route.Points.Count - 3).OrderBy(i => Math.Abs(i - middle)))
             {
@@ -122,6 +134,7 @@ public sealed partial class SurfaceRivers
                     Vector2 first = center - bank * reach, second = center + bank * reach;
                     if (!interior.HasPoint(first) || !interior.HasPoint(second)
                         || geography.OceanCoverage(first) > .17f || geography.OceanCoverage(second) > .17f
+                        || geography.LakeCoverage(first) > .17f || geography.LakeCoverage(second) > .17f
                         || Sample(first).IsRiver || Sample(second).IsRiver) continue;
                     _crossings.Add(new SurfaceRiverCrossing(sector, first, second));
                     placed = true;
@@ -251,7 +264,7 @@ public sealed partial class SurfaceRivers
         return p.DistanceTo(a + delta * t);
     }
 
-    private sealed record RiverRoute(List<Vector2> Points, float SourceWidth, float MouthWidth);
+    private sealed record RiverRoute(List<Vector2> Points, float SourceWidth, float MouthWidth, List<float>? Widths = null);
 }
 
 public readonly record struct SurfaceRiverSample(float Distance, float Width, float Coverage)

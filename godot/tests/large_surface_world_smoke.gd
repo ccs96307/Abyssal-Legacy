@@ -3,6 +3,7 @@ extends SceneTree
 const CAMP := Vector2i(128, 128)
 const SECTOR := Vector2(960, 640)
 var capture_dir := OS.get_environment("ABYSSAL_LARGE_WORLD_CAPTURE")
+var coupled := "--climate-world" in OS.get_cmdline_user_args()
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -49,7 +50,8 @@ func _run() -> void:
 	bridge.SaveOnExit = false
 	root.add_child(main)
 	await tick(5)
-	main.StartNewWorld("Continental Survey")
+	if coupled: main.StartNewWorld("Climate Survey")
+	else: main.StartContinentalSurfaceForTesting("Continental Survey")
 	await tick(8)
 	var world := main.get_node("World")
 	var player := world.get_node("Player") as Node2D
@@ -57,7 +59,7 @@ func _run() -> void:
 	var bounds: Rect2 = camera.get_meta("campaign_world_bounds")
 	var state: Dictionary = JSON.parse_string(main.CaptureSnapshot()["overworld_state"])
 	if not check(bounds.size == SECTOR * 257 and world.get_meta("surface_cell") == CAMP
-		and state.version == 3 and state.revealed.size() == 1 and state.cells.is_empty(),
+		and state.version == (4 if coupled else 3) and state.revealed.size() == 1 and state.cells.is_empty(),
 		"Fresh large campaign did not start on the sparse 257² world"): return
 
 	await key(KEY_M)
@@ -79,6 +81,8 @@ func _run() -> void:
 	await capture("continental-atlas")
 	var canvas := map.find_child("OverworldMapCanvas", true, false) as Control
 	var overview: Rect2 = canvas.GetAtlasRect()
+	if coupled and not check(not canvas.get_tooltip(overview.get_center()).is_empty(),
+		"Coupled atlas did not expose the same climate fields for inspection"): return
 	var center := canvas.get_global_transform_with_canvas() * (canvas.size * .5)
 	for _step in 8:
 		mouse_button(MOUSE_BUTTON_WHEEL_UP, center, true)
@@ -127,15 +131,58 @@ func _run() -> void:
 		and bridge.SaveSnapshot(snapshot) and bridge.RestoreFromDisk(),
 		"Large terrain was persisted eagerly or exploration failed to save"): return
 	await tick(10)
-	if "--large-world" in OS.get_cmdline_user_args():
-		if not check(FileAccess.file_exists("user://saves/abyssal-legacy/large-world/world.json")
+	if coupled or "--large-world" in OS.get_cmdline_user_args():
+		var slot := "climate-world" if coupled else "large-world"
+		if not check(FileAccess.file_exists("user://saves/abyssal-legacy/%s/world.json" % slot)
 			and not FileAccess.file_exists("user://saves/abyssal-legacy/autosave/world.json"),
 			"Large-world launcher wrote the normal campaign slot"): return
 	if not check(main.get_node("World").get_meta("surface_cell") == outer_port
 		and main.CaptureSnapshot()["overworld_state"] == snapshot["overworld_state"]
 		and (main.get_node("World/Player") as Node2D).global_position.distance_to(snapshot["player_position"]) < 40.0,
 		"Reloading the distant shore lost its position or exploration"): return
+	if coupled and not await check_lake(main, origin): return
 	main.queue_free()
 	await tick()
 	print("PASS: 257×257 seed, player fog and developer survey, mouse zoom/pan, nine-chunk cap, expedition ferry, sparse disk reload")
 	quit(0)
+
+
+func check_lake(main: Node, origin: Vector2) -> bool:
+	var lake: Vector2i = main.SurfaceLakeSectorForTesting()
+	if not check(lake.x >= 0 and lake.y >= 0, "Rain-fed drainage generated no freshwater lake"): return false
+	var center := Vector2(lake) + Vector2.ONE * .5
+	var wet := center
+	var bank := center
+	for step in range(1, 180):
+		for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var position: Vector2 = center + direction * (.05 * step)
+			if main.SurfaceLakeCoverageForTesting(position) > .03: continue
+			bank = position + direction * .08
+			wet = position - direction * .36
+			if main.SurfaceLakeCoverageForTesting(wet) > .64: break
+			bank = center
+		if bank != center: break
+	if not check(bank != center, "Smoke could not locate a suitable dry bank of the generated lake"): return false
+	var world := main.get_node("World")
+	var player := world.get_node("Player") as Node2D
+	var bank_cell := Vector2i(bank.floor())
+	var wet_cell := Vector2i(wet.floor())
+	player.global_position = origin + bank * SECTOR
+	await tick(12)
+	if not check(world.get_meta("surface_cell") == bank_cell, "Freshwater bank could not stream in"): return false
+	var wet_chunk := world.get_node_or_null("OverworldRegion_%d_%d" % [wet_cell.x, wet_cell.y]) as Node2D
+	var wet_point := origin + wet * SECTOR
+	if not check(wet_chunk != null and wet_chunk.LakeCoverageAt(wet_point) > .64
+		and wet_chunk.OceanCoverageAt(wet_point) < .01 and not wet_chunk.IsWalkable(wet_point),
+		"Freshwater visuals and collision disagree"): return false
+	if wet_cell != bank_cell:
+		var bank_chunk := world.get_node("OverworldRegion_%d_%d" % [bank_cell.x, bank_cell.y]) as Node2D
+		var seam := wet.lerp(bank, .5)
+		if wet_cell.x != bank_cell.x: seam.x = float(maxi(wet_cell.x, bank_cell.x))
+		if wet_cell.y != bank_cell.y: seam.y = float(maxi(wet_cell.y, bank_cell.y))
+		var point := origin + seam * SECTOR
+		if not check(is_equal_approx(wet_chunk.LakeCoverageAt(point), bank_chunk.LakeCoverageAt(point)),
+			"The lake did not share the same shore across chunk boundaries"): return false
+	await capture("generated-lake-bank")
+	print("PASS: coupled lake field, freshwater bank streaming and blocked water")
+	return true

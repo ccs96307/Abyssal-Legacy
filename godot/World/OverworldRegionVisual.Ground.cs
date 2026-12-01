@@ -14,6 +14,7 @@ public partial class OverworldRegionVisual
         // finer than the collision grid and samples the same phase on every seam.
         var rgba = new byte[width * height * 4];
         var riverMask = new byte[width * height];
+        byte[]? climateMask = _geography?.IsCoupled == true ? new byte[width * height * 2] : null;
         Vector2 regionOrigin = (Vector2)_coordinate * RegionPixelSize;
         byte[] trail = TrailMask(width, height);
         for (int y = 0; y < height; y++)
@@ -23,6 +24,13 @@ public partial class OverworldRegionVisual
             Color surface = SampleTerrain(local);
             float sea = SeaCoverage(regionOrigin + local);
             float lake = LakeCoverage(local);
+            if (climateMask is not null)
+            {
+                var climate = _geography!.ClimateSurfaceBlend(regionOrigin + local);
+                int channel = (y * width + x) * 2;
+                climateMask[channel] = (byte)(climate.X * 255f);
+                climateMask[channel + 1] = (byte)(climate.Y * 255f);
+            }
             if (_kind == "bandit")
             {
                 Vector2 radius = new Vector2(139 + _banditTier * 54, 108 + _banditTier * 35);
@@ -59,6 +67,12 @@ public partial class OverworldRegionVisual
         material.SetShaderParameter("earth", Load(RegionArt + "surface_path.png"));
         material.SetShaderParameter("water", Load(RegionArt + "surface_water.png"));
         material.SetShaderParameter("river_mask", ImageTexture.CreateFromImage(rivers));
+        if (climateMask is not null)
+        {
+            using var climate = Image.CreateFromData(width, height, false, Image.Format.Rg8, climateMask);
+            material.SetShaderParameter("climate_mask", ImageTexture.CreateFromImage(climate));
+            material.SetShaderParameter("climate_enabled", true);
+        }
         material.SetShaderParameter("loam", Load(RegionArt + "surface_loam.png"));
         material.SetShaderParameter("basalt", Load("res://Assets/Art/DungeonTiles/BasaltPaving.png"));
         material.SetShaderParameter("volcanic", _kind == "dragon_lair");

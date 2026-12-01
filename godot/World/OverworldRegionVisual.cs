@@ -245,6 +245,13 @@ public partial class OverworldRegionVisual : Node2D
             case "ruin":
                 PlaceRuinGate();
                 break;
+            case "drylands":
+                ScatterRegionFeature(rng, "meadow_stone", 4, 2, 2, 27, 18, new Vector2I(2,2));
+                break;
+            case "snowfield":
+                PlaceRegionFeature("highland_crag", new Vector2I(10,7), new Vector2I(4,3),
+                    tint: new Color("#b9d4df"));
+                break;
             case "highland":
                 PlaceRegionFeature("highland_crag", new Vector2I(3,4), new Vector2I(4,3));
                 PlaceRegionFeature("highland_beacon", new Vector2I(22,4), new Vector2I(3,3));
@@ -540,7 +547,7 @@ public partial class OverworldRegionVisual : Node2D
     private bool InBounds(Vector2I p) => p.X>=0&&p.Y>=0&&p.X<RegionSizeCells.X&&p.Y<RegionSizeCells.Y;
     private static string NormalizeKind(string kind) => kind?.Trim().ToLowerInvariant() switch
     {
-        "ocean" or "coast" or "forest" or "marsh" or "plains" or "town" or "settlement" or "ruin" or "bandit" or "megabeast" or "highland" or "dragon_lair" or "camp" => kind.Trim().ToLowerInvariant(),
+        "ocean" or "coast" or "forest" or "marsh" or "plains" or "town" or "settlement" or "ruin" or "bandit" or "megabeast" or "highland" or "dragon_lair" or "camp" or "drylands" or "snowfield" => kind.Trim().ToLowerInvariant(),
         "meadow" => "plains",
         _ => "plains"
     };

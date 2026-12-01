@@ -48,6 +48,7 @@ cp "$DOTNET_ROOT/ThirdPartyNotices.txt" "$NOTICE_DIR/Dotnet-ThirdPartyNotices.tx
 install -m 755 "$ROOT/tools/play-campaign.sh" "$(dirname "$OUT")/PlayCampaign.sh"
 install -m 755 "$ROOT/tools/visit-camp.sh" "$(dirname "$OUT")/VisitCamp.sh"
 install -m 755 "$ROOT/tools/play-large-world.sh" "$(dirname "$OUT")/PlayLargeWorld.sh"
+install -m 755 "$ROOT/tools/play-climate-world.sh" "$(dirname "$OUT")/PlayClimateWorld.sh"
 install -m 755 "$ROOT/tools/try-sword-reference.sh" "$(dirname "$OUT")/TrySwordReference.sh"
 cp "$ROOT/godot/Assets/Art/SwordReference/CREDITS.txt" "$NOTICE_DIR/Calciumtrice-Warrior.txt"
 cp "$ROOT/godot/Assets/Art/SwordReference/LPC_CREDITS.txt" "$NOTICE_DIR/LPC-Slash.txt"

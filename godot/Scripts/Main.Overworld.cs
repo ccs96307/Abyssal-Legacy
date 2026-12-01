@@ -122,7 +122,11 @@ public partial class Main
         var cell = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
         if (!SurfaceState.IsInBounds(cell)) return null;
         if (SurfaceState.Geography is not null)
-            return SurfaceState.Geography.OceanCoverage(coordinate * OverworldRegionVisual.RegionPixelSize) < .67f ? cell : null;
+        {
+            var point = coordinate * OverworldRegionVisual.RegionPixelSize;
+            return SurfaceState.Geography.OceanCoverage(point) < .67f &&
+                SurfaceState.Geography.LakeCoverage(point) < .67f ? cell : null;
+        }
         return SurfaceState.CellAt(cell) is { Passable: true } ? cell : null;
     }
 
@@ -627,6 +631,11 @@ public partial class Main
     }
 
     public void AdvanceSurfaceDayForTesting() => AdvanceSurfaceClock(SurfaceDayLength);
+    public Vector2I SurfaceLakeSectorForTesting() => SurfaceState.Geography?.CoupledLakeSector() ?? new(-1, -1);
+
+    public float SurfaceLakeCoverageForTesting(Vector2 atlasPosition) =>
+        SurfaceState.Geography?.LakeCoverage(atlasPosition * OverworldRegionVisual.RegionPixelSize) ?? 0;
+
     public Vector2I SurfaceSiteSectorForTesting(string id) =>
         SurfaceState.GeographicSites.FirstOrDefault(site => site.Id == id)?.Position ?? new Vector2I(-1, -1);
 

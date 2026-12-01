@@ -32,7 +32,9 @@ public partial class WorldPersistenceBridge : Node
     public override void _Ready()
     {
         if (SwordReferenceCamp.Requested) return;
-        if (OS.GetCmdlineUserArgs().Contains("--large-world")) SaveSlot = "large-world";
+        var launchArgs = OS.GetCmdlineUserArgs();
+        if (launchArgs.Contains("--climate-world")) SaveSlot = "climate-world";
+        else if (launchArgs.Contains("--large-world")) SaveSlot = "large-world";
         _main = GetNodeOrNull<Main>(MainPath) ?? GetParent() as Main;
         if (_testPathOverride is null || _migrationSourceOverride is not null) MigrateBrandedUserData();
         InitializeStore();

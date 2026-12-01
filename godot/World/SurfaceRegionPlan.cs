@@ -17,6 +17,8 @@ internal static class SurfaceRegionPlan
         if (world.BanditSiteAt(region) is not null) return "bandit";
         if (world.IsDragonLairAt(region)) return "dragon_lair";
         if (biome == OverworldBiome.Marsh) return "marsh";
+        if (biome == OverworldBiome.Drylands) return "drylands";
+        if (biome == OverworldBiome.Snowfield) return "snowfield";
         if (SeaEdges(world, region) != OverworldRegionExits.None) return "coast";
         return biome switch { OverworldBiome.Forest => "forest", OverworldBiome.Highland => "highland", _ => "plains" };
     }

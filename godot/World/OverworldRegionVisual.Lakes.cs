@@ -81,7 +81,11 @@ public partial class OverworldRegionVisual
 
     private void AddMarshPools(int seed)
     {
-        _lakeBasins = PlanLakeBasins(_coordinate, seed, _seaCenters, _trail, _geography, _rivers);
+        // Coupled worlds own one continent wide lake field. Do not layer the old
+        // marsh pocket generator on top of it; legacy worlds retain the old basins.
+        _lakeBasins = _geography?.IsCoupled == true
+            ? Array.Empty<LakeBasin>()
+            : PlanLakeBasins(_coordinate, seed, _seaCenters, _trail, _geography, _rivers);
         for (int y = 1; y < RegionSizeCells.Y - 1; y++)
         for (int x = 1; x < RegionSizeCells.X - 1; x++)
         {
@@ -101,7 +105,12 @@ public partial class OverworldRegionVisual
         return coverage;
     }
 
-    private float LakeCoverage(Vector2 local) => LakeCoverage(local, _lakeBasins);
+    private float LakeCoverage(Vector2 local)
+    {
+        if (_geography?.IsCoupled == true)
+            return _geography.LakeCoverage((Vector2)_coordinate * RegionPixelSize + local);
+        return LakeCoverage(local, _lakeBasins);
+    }
 
     private void DressFreshwaterBanks(int seed)
     {
@@ -129,7 +138,7 @@ public partial class OverworldRegionVisual
 
     private void AddLakeFish(int seed)
     {
-        if (_kind != "marsh") return;
+        if (_kind != "marsh" && _geography?.IsCoupled != true) return;
         float clearance = 0;
         Vector2 center = default;
         for (int y = 1; y < RegionSizeCells.Y - 1; y++)
