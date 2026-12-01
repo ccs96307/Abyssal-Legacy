@@ -54,10 +54,10 @@ public partial class OverworldRegionVisual
     {
         // A single field wraps the union of sea cells. World-space bends stay identical across seams.
         float phase = (seed & 1023) * .017f;
-        float shore = 109f
-            + 21f * Mathf.Sin(point.X * .0107f + point.Y * .0121f + phase)
-            + 9f * Mathf.Sin(point.Y * .026f - point.X * .023f + phase * .71f)
-            + 6f * Mathf.Sin(point.X * .043f + point.Y * .029f);
+        float shore = 103f
+            + 24f * Mathf.Sin(point.X * .0064f + point.Y * .0073f + phase)
+            + 10f * Mathf.Sin(point.Y * .012f - point.X * .0105f + phase * .71f)
+            + 2f * Mathf.Sin(point.X * .020f + point.Y * .014f);
         return Mathf.Clamp(.5f + (shore - distance) / 84f, 0, 1);
     }
 

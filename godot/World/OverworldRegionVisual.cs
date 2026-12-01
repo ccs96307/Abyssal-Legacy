@@ -60,7 +60,7 @@ public partial class OverworldRegionVisual : Node2D
         OverworldRegionExits openExits = OverworldRegionExits.All,
         OverworldRegionExits seaEdges = OverworldRegionExits.None, Vector2I? campCell = null,
         string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
-        SurfaceGeography? geography = null, SurfaceRivers? rivers = null)
+        SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
@@ -68,6 +68,7 @@ public partial class OverworldRegionVisual : Node2D
         _seaEdges = seaEdges;
         _geography = geography;
         _rivers = rivers;
+        _villageId = villageId;
         _banditTier = banditSiteScale switch { "small" => 1, "large" => 3, _ => 2 };
         Position = new Vector2(regionCoordinate.X * RegionPixelSize.X, regionCoordinate.Y * RegionPixelSize.Y);
         ZIndex = 0;
@@ -182,7 +183,7 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "town":
             case "settlement":
-                PlanVillageLayout();
+                PlanVillageLayout(seed);
                 break;
             case "ruin":
                 PaintRect(3, 3, 7, 5, "stone"); PaintRect(21, 11, 7, 6, "stone");
@@ -236,6 +237,7 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "town":
             case "settlement":
+                PlanVillageStreets();
                 PlaceVillageProps(seed);
                 break;
             case "ruin":
@@ -289,14 +291,6 @@ public partial class OverworldRegionVisual : Node2D
             DrawCell(canvas, _surfaceAtlas, _surfaces[ground == Ground.Stone ? "limestone_paving" : "oak_boards_east_west"], x, y);
         }
         Rect2I horizontal = _surfaces["oak_boards_east_west"];
-        for (int y = 0; y < RegionSizeCells.Y; y++)
-        for (int x = 0; x < RegionSizeCells.X; x++)
-        {
-            if (!_bridge[x,y]) continue;
-            Vector2 center = new Vector2(x + .5f, y + .5f) * TileSize;
-            if (!_riverDecks.Any(deck => deck.Covers(center, 29)))
-                DrawCell(canvas, _surfaceAtlas, horizontal, x, y);
-        }
         DrawRiverDecks(canvas, horizontal);
         foreach (var overlay in _groundOverlays)
             canvas.DrawTexture(overlay.Texture, (Vector2)overlay.Rect.Position, Colors.White);
@@ -364,7 +358,6 @@ public partial class OverworldRegionVisual : Node2D
             for (int i = 0; i < doorWidth; i++)
             {
                 _walkable[doorX + i, doorY] = true;
-                SetGround(doorX + i, doorY + 1, "stone");
             }
             AddGeneratedVillageHouse(x, y, width, height, doorX, doorY, doorWidth, hall, gate, frontWall, innerWalls);
         }
@@ -456,12 +449,6 @@ public partial class OverworldRegionVisual : Node2D
             "damp" or "damp_earth" => Ground.Damp, "water" => Ground.Water, _ => Ground.Meadow
         };
         _walkable[x,y] = _ground[x,y] != Ground.Water;
-    }
-
-    private void SetBridge(int x, int y)
-    {
-        if (x<0||y<0||x>=RegionSizeCells.X||y>=RegionSizeCells.Y) return;
-        _ground[x,y] = Ground.Water; _bridge[x,y] = true; _walkable[x,y] = true;
     }
 
     private bool HasLandExit(OverworldRegionExits edge) =>

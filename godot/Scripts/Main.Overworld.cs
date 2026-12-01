@@ -406,10 +406,11 @@ public partial class Main
             ? OverworldRegionExits.None
             : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
         var banditSite = SurfaceState.BanditSiteAt(region);
+        var town = SurfaceState.Towns.FirstOrDefault(town => town.Position == region);
         var chunk = new OverworldRegionVisual(region, kind, camp ? WorldSeed : SurfaceState.Seed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
             campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale,
             seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
-            geography: SurfaceState.Geography, rivers: SurfaceState.Rivers)
+            geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),
@@ -422,7 +423,7 @@ public partial class Main
         BuildSurfaceCollision(chunk, region);
         BuildGeographicSites(runtime, region);
 
-        if (!camp && cell.Passable && SurfaceState.Towns.FirstOrDefault(town => town.Position == region) is { } town)
+        if (!camp && cell.Passable && town is not null)
         {
             var marker = SpawnMarker(town.Id, "surface_town", Bilingual(town.NameEn, town.NameZh),
                 Bilingual("Read the settlement notice.", "查看聚落公告。"), SafeSurfacePoint(RegionOrigin(region) + new Vector2(480, 405), chunk), "");

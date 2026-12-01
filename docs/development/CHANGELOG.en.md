@@ -434,6 +434,14 @@ The lower-left surface map follows the character. A textured fog edge reveals gr
 
 Verified Firford and the default generated town in native Godot with movement, E interaction, roof cutaways, and night lighting. Headless runs also checked legacy village entry, atlas fog, and continuous surface encounters. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-village-greens-and-local-exploration-map)
 
+## 2026-12-02 — Settlement patterns and connected terrain
+
+Generated settlements now use three profiles. Wayfarer stations have grass and earth lanes, Riverside villages have weathered brick streets and space for a second square, and Stonecross towns have flagstone streets and a more prominent civic court. Dry lot checks size and place the buildings, then A* links the doorsteps to the street network. Paving tapers to the original trail outside the settlement.
+
+Exterior roofs and interior floors share the same projected building outline. Moss, slate, and terracotta roofs remain available, with a cedar gable for narrow Riverside cottages. Grass grows through the road verge, river crossings use a timber deck with stone landings, and coastlines blend dry sand, damp sand, and shallow water.
+
+Verified all seven settlements across the three types in a seeded world, compared the actual exterior and interior bounds, and tested E entry and cross-river body collision. [Native captures](../art/village-generation/README.md) and [verification record](AGENT_EXECUTION_LOG.md#2026-12-02-settlement-patterns-and-connected-terrain)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

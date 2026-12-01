@@ -30,18 +30,18 @@ public partial class OverworldRegionVisual
 
     private const float VillageFacadeHeightScale = 1.95f;
 
-    private bool AddDryVillageHouse(Vector2I preferred, Vector2I size, bool hall = false)
+    private bool AddDryVillageHouse(Vector2I preferred, Vector2I size, bool hall = false, bool tightSite = false)
     {
         var candidates = new List<Vector2I>();
         for (int y = 2; y < RegionSizeCells.Y - size.Y - 1; y++)
         for (int x = 1; x < RegionSizeCells.X - size.X - 1; x++)
         {
-            if (!hall && (preferred.X < 15 ? x + size.X > 13 : x < 17)) continue;
+            if (!hall && !tightSite && (preferred.X < 15 ? x + size.X > 13 : x < 17)) continue;
             var at = new Vector2I(x, y);
             var footprint = new Rect2I(at, size);
-            if (new Rect2I(13, 7, 5, 6).Intersects(footprint)) continue;
+            if (IsReservedVillageCourt(footprint)) continue;
             if (_generatedVillageHouses.Any(house =>
-                new Rect2I(house.X, house.Y, house.Width, house.Height).Grow(3).Intersects(footprint))) continue;
+                new Rect2I(house.X, house.Y, house.Width, house.Height).Grow(tightSite ? 1 : 3).Intersects(footprint))) continue;
             candidates.Add(at);
         }
         foreach (var at in candidates.OrderBy(at => at.DistanceSquaredTo(preferred)))
@@ -133,6 +133,61 @@ public partial class OverworldRegionVisual
         !house.PlayerInside && x >= house.X && x < house.X + house.Width
         && y >= house.Y && y < house.Y + house.Height);
 
+    private Sprite2D AddVillageRoof(int x, int y, int width, int height, bool hall, int index)
+    {
+        string asset = (hall, _villageStyle, width) switch
+        {
+            (true, _, _) => "village_roof_hall_repaired",
+            (false, VillageStyle.Wayfarer, _) => "village_roof",
+            (false, VillageStyle.Riverside, <= 6) => "village_roof_cedar_gable",
+            _ => "village_roof_cottage_repaired",
+        };
+        var texture = Load(RegionArt + asset + ".png");
+        Rect2 bounds = VillageRoofBounds(x, y, width, height);
+        float foot = (y + height) * TileSize;
+        Vector2 anchor = new(bounds.GetCenter().X, foot + .15f);
+        Vector2 size = texture.GetSize();
+        Vector2 scale = bounds.Size / size;
+        var roof = new Sprite2D
+        {
+            Name = $"HouseRoof_{index}",
+            Texture = texture,
+            Position = anchor,
+            Offset = (bounds.GetCenter() - anchor) / scale,
+            Scale = scale,
+            TextureFilter = TextureFilterEnum.Nearest,
+        };
+        DepthLayer.AddChild(roof);
+        _depthSprites.Add(roof);
+        return roof;
+    }
+
+    // The rear roof line and inside back wall share their projected lot edge.
+    // Only the front wall remains below the eave. Add one small side overhang.
+    private static Rect2 VillageRoofBounds(int x, int y, int width, int height)
+    {
+        const float sideOverhang = 8f;
+        float wallHeight = TileSize * 2 * VillageFacadeHeightScale;
+        float rear = (y + 1) * TileSize - wallHeight;
+        float front = (y + height) * TileSize - wallHeight * .76f;
+        return new Rect2(x * TileSize - sideOverhang, rear,
+            width * TileSize + sideOverhang * 2, front - rear);
+    }
+
+    public Rect2 HouseRoofProjectedBounds(int index)
+    {
+        var house = _generatedVillageHouses[index];
+        if (house.RoofSprite is not { } roof) return default;
+        Rect2 drawing = roof.GetRect();
+        return new Rect2(ToLocal(roof.ToGlobal(drawing.Position)), drawing.Size * roof.GlobalScale);
+    }
+
+    public Rect2 HouseFootprint(int index)
+    {
+        var house = _generatedVillageHouses[index];
+        return new Rect2(house.X * TileSize, house.Y * TileSize, house.Width * TileSize, house.Height * TileSize);
+    }
+
     private void AddVillageWindows(int x, int width, int doorX, int doorY, int doorWidth, List<Sprite2D> frontWall)
     {
         if (Load(RegionArt + "settlement_hall.png") is not { } atlas) return;
@@ -185,35 +240,7 @@ public partial class OverworldRegionVisual
         });
         AddChild(sensor);
 
-        string repairedRoofPath = RegionArt + (hall
-            ? "village_roof_hall_repaired.png"
-            : "village_roof_cottage_repaired.png");
-        bool hasRepairedRoof = ResourceLoader.Exists(repairedRoofPath);
-        var roofTexture = hasRepairedRoof
-            ? GD.Load<Texture2D>(repairedRoofPath)
-            : GD.Load<Texture2D>(RegionArt + "village_roof.png");
-        bool repairedRoofUsed = roofTexture is not null && hasRepairedRoof;
-        if (roofTexture is null && hasRepairedRoof)
-            roofTexture = GD.Load<Texture2D>(RegionArt + "village_roof.png");
-        Sprite2D? roof = null;
-        if (roofTexture is not null)
-        {
-            float roofWidth = width * TileSize + 20f;
-            float roofHeight = height * TileSize * .78f;
-            float eave = TileSize * (hall ? 2.95f : 2.68f);
-            roof = new Sprite2D
-            {
-                Name = $"HouseRoof_{index}",
-                Texture = roofTexture,
-                Position = new Vector2((x + width * .5f) * TileSize, (doorY + 1f) * TileSize + .15f),
-                Offset = new Vector2(0, -roofTexture.GetHeight() * (.5f + eave / roofHeight)),
-                Modulate = hall && !repairedRoofUsed ? new Color("#b7d0d8") : Colors.White,
-                Scale = new Vector2(roofWidth / roofTexture.GetWidth(), roofHeight / roofTexture.GetHeight()),
-                TextureFilter = TextureFilterEnum.Nearest,
-            };
-            DepthLayer.AddChild(roof);
-            _depthSprites.Add(roof);
-        }
+        var roof = AddVillageRoof(x, y, width, height, hall, index);
 
         AddVillageWindows(x, width, doorX, doorY, doorWidth, frontWall);
 

@@ -1,18 +1,19 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AbyssalLegacy;
 
 public partial class OverworldRegionVisual
 {
     private readonly List<TrailSegment> _trail = [];
-    internal readonly record struct TrailSegment(Vector2 A, Vector2 B, bool BridgeApproach = false);
+    internal readonly record struct TrailSegment(Vector2 A, Vector2 B, bool BridgeApproach = false, bool VillageLane = false);
     private Vector2 _trailHub;
     private bool _neckMultiwayJunction;
 
     private const float TrailHalfWidth = 25f;
-    private const float TrailEdgeFeather = 8f;
+    private const float TrailEdgeFeather = 24f;
     private const float JunctionHalfWidth = 21f;
     private const float JunctionNeckRadius = 30f;
     private const float JunctionBlendRadius = 54f;
@@ -124,8 +125,8 @@ public partial class OverworldRegionVisual
     private byte[] TrailMask(int width, int height)
     {
         var mask = new byte[width * height];
-        const float reach = 40;
-        foreach (var strip in _trail)
+        const float reach = 42;
+        foreach (var strip in _trail.Concat(_villageLanes).Concat(_bridgeRamps))
         {
             int left = Math.Max(0, Mathf.FloorToInt((Math.Min(strip.A.X, strip.B.X) - reach) / MaskStep));
             int right = Math.Min(width - 1, Mathf.CeilToInt((Math.Max(strip.A.X, strip.B.X) + reach) / MaskStep));
@@ -135,16 +136,15 @@ public partial class OverworldRegionVisual
             for (int x = left; x <= right; x++)
             {
                 Vector2 at = new Vector2(x + .5f, y + .5f) * MaskStep;
-                float halfWidth = strip.BridgeApproach ? 16f : TrailHalfWidth;
+                float halfWidth = strip.BridgeApproach ? 16f : strip.VillageLane ? 15f : TrailHalfWidth;
                 if (_neckMultiwayJunction && !strip.BridgeApproach)
                 {
                     float hubDistance = at.DistanceTo(_trailHub);
                     float neck = 1f - Mathf.SmoothStep(JunctionNeckRadius, JunctionBlendRadius, hubDistance);
                     halfWidth = Mathf.Lerp(TrailHalfWidth, JunctionHalfWidth, neck);
                 }
-                // The mask's 0.5 contour is the nominal half-width (25 world px).
-                // A narrow feather keeps curves and streamed seams smooth without
-                // letting material noise swell the path into a broad lane.
+                // The path keeps a fixed central ribbon and exposes a wider
+                // transition band for worn turf and pixel-scale edge details.
                 float strength = Mathf.Clamp(.5f + (halfWidth - DistanceToTrail(at, strip)) / TrailEdgeFeather, 0, 1);
                 if (strip.BridgeApproach)
                 {
@@ -170,6 +170,7 @@ public partial class OverworldRegionVisual
         Vector2 center = new Vector2(x + .5f, y + .5f) * TileSize;
         foreach (var strip in _trail)
             if (DistanceToTrail(center, strip) < 46) return true;
-        return false;
+        return _villageLanes.Exists(segment => DistanceToTrail(center, segment) < 24f)
+            || _bridgeRamps.Exists(segment => DistanceToTrail(center, segment) < 31f);
     }
 }

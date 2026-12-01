@@ -1,17 +1,17 @@
 using Godot;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace AbyssalLegacy;
 
 public partial class OverworldRegionVisual
 {
     private readonly List<RiverDeck> _riverDecks = new();
+    private readonly List<TrailSegment> _bridgeRamps = [];
 
     private readonly record struct RiverDeck(Vector2 Center, Vector2 Axis, float Length)
     {
-        public const float Width = 58;
+        public const float Width = 60;
         public bool Covers(Vector2 point, float padding = 0)
         {
             Vector2 delta = point - Center;
@@ -25,63 +25,77 @@ public partial class OverworldRegionVisual
         ProjectCoupledLakes();
         if (_rivers is null) return;
         Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
+        PlanRiverDecks(origin);
         for (int y = 0; y < RegionSizeCells.Y; y++)
         for (int x = 0; x < RegionSizeCells.X; x++)
         {
-            Vector2 center = origin + (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
-            var sample = _rivers.Sample(center);
-            if (!sample.IsRiver || sample.Coverage < .5f || _bridge[x, y]) continue;
-            _ground[x, y] = Ground.Water;
-            _walkable[x, y] = false;
-        }
-
-        // A crossing is a continuous raised deck wide enough for the trail and river
-        // banks. Mark collision cells and draw the existing board tile at every point.
-        foreach (var strip in _trail)
-        {
-            int left = Math.Max(0, Mathf.FloorToInt(Math.Min(strip.A.X, strip.B.X) / TileSize) - 1);
-            int right = Math.Min(RegionSizeCells.X - 1, Mathf.CeilToInt(Math.Max(strip.A.X, strip.B.X) / TileSize) + 1);
-            int top = Math.Max(0, Mathf.FloorToInt(Math.Min(strip.A.Y, strip.B.Y) / TileSize) - 1);
-            int bottom = Math.Min(RegionSizeCells.Y - 1, Mathf.CeilToInt(Math.Max(strip.A.Y, strip.B.Y) / TileSize) + 1);
-            for (int y = top; y <= bottom; y++)
-            for (int x = left; x <= right; x++)
+            Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
+            var sample = _rivers.Sample(origin + local);
+            if (!sample.IsRiver || sample.Coverage < .5f) continue;
+            if (SeaCoverage(origin + local) < .45f && _riverDecks.Exists(deck => deck.Covers(local, 9f))
+                && _walkable[x, y])
             {
-                // Test a fine grid over each collision tile. Center-only rasterization
-                // leaves diagonal pinholes and makes the deck look like separate steps.
-                bool overlapsCrossing = false;
-                for (int sy = 0; sy < 4 && !overlapsCrossing; sy++)
-                for (int sx = 0; sx < 4 && !overlapsCrossing; sx++)
-                {
-                    Vector2 local = new Vector2(x + (sx + .5f) / 4f, y + (sy + .5f) / 4f) * TileSize;
-                    if (!_trail.Any(segment => DistanceToTrail(local, segment) <= TrailHalfWidth + 7)) continue;
-                    Vector2 world = origin + local;
-                    var river = _rivers.Sample(world);
-                    overlapsCrossing = river.IsRiver && river.Distance <= river.Width * .5f + 12
-                        && SeaCoverage(world) < .45f;
-                }
-                if (!overlapsCrossing) continue;
                 _bridge[x, y] = true;
                 _ground[x, y] = Ground.Wood;
-                _walkable[x, y] = true;
+            }
+            else
+            {
+                _ground[x, y] = Ground.Water;
+                _walkable[x, y] = false;
             }
         }
+    }
 
+    private void PlanRiverDecks(Vector2 origin)
+    {
+        if (_rivers is null) return;
         foreach (var crossing in _rivers.Crossings)
         {
             if (crossing.Sector != _coordinate) continue;
+            Vector2 bank = crossing.FirstBank - origin;
             Vector2 axis = crossing.FirstBank.DirectionTo(crossing.SecondBank);
-            float extent = crossing.FirstBank.DistanceTo(crossing.SecondBank);
-            float first = extent, last = 0;
-            for (float step = 0; step <= extent; step += 4)
-            {
-                if (_rivers.Sample(crossing.FirstBank + axis * step).Coverage < .1f) continue;
-                first = Math.Min(first, step);
-                last = step;
-            }
-            if (first >= last) continue;
-            Vector2 center = crossing.FirstBank + axis * ((first + last) * .5f) - origin;
-            _riverDecks.Add(new RiverDeck(center, axis, last - first + 27f));
+            float span = crossing.FirstBank.DistanceTo(crossing.SecondBank);
+            for (float step = 0; step < span; step += 8f)
+                if (TryPlanRiverDeck(bank + axis * step, axis, origin)) break;
         }
+
+        // Other roads can intersect tributaries too. Trace the road's own
+        // centerline, and span only entries with a dry landing on both sides.
+        foreach (var segment in _trail)
+        {
+            if (segment.BridgeApproach) continue;
+            Vector2 axis = segment.A.DirectionTo(segment.B);
+            float span = segment.A.DistanceTo(segment.B);
+            for (float step = 0; step <= span; step += 8f)
+                if (TryPlanRiverDeck(segment.A + axis * step, axis, origin)) break;
+        }
+    }
+
+    private bool TryPlanRiverDeck(Vector2 point, Vector2 axis, Vector2 origin)
+    {
+        if (_rivers!.Sample(origin + point).Coverage < .72f || SeaCoverage(origin + point) > .32f
+            || _riverDecks.Exists(deck => deck.Covers(point, 26f))) return false;
+
+        const float search = 96f;
+        float west = 4f, east = 4f;
+        while (west < search && _rivers.Sample(origin + point - axis * west).Coverage > .10f) west += 4f;
+        while (east < search && _rivers.Sample(origin + point + axis * east).Coverage > .10f) east += 4f;
+        Vector2 start = point - axis * (west + 8f), end = point + axis * (east + 8f);
+        var bounds = new Rect2(Vector2.Zero, RegionPixelSize);
+        if (west >= search || east >= search || west + east > 148f
+            || !bounds.HasPoint(start) || !bounds.HasPoint(end)
+            || SeaCoverage(origin + start) > .25f || SeaCoverage(origin + end) > .25f
+            || LakeCoverage(start) > .25f || LakeCoverage(end) > .25f) return false;
+
+        // Give all decks a stable west-to-east / north-to-south direction.
+        if (axis.X < -.01f || (Mathf.Abs(axis.X) <= .01f && axis.Y < 0f)) axis = -axis;
+        var center = start.Lerp(end, .5f);
+        if (_riverDecks.Exists(deck => deck.Center.DistanceSquaredTo(center) < 69f * 69f)) return false;
+        _riverDecks.Add(new RiverDeck(center, axis, start.DistanceTo(end)));
+        Vector2 direction = start.DirectionTo(end);
+        _bridgeRamps.Add(new TrailSegment(start + direction * 8f, start - direction * 35f, VillageLane: true));
+        _bridgeRamps.Add(new TrailSegment(end - direction * 8f, end + direction * 35f, VillageLane: true));
+        return true;
     }
 
     private void ProjectCoupledLakes()
@@ -106,28 +120,42 @@ public partial class OverworldRegionVisual
 
     private void DrawRiverDecks(CanvasItem canvas, Rect2I planks)
     {
+        if (_riverDecks.Count == 0) return;
+        var wood = Load(RegionArt + "river_footbridge.png");
         foreach (var deck in _riverDecks)
         {
-            float half = deck.Length * .5f;
-            float width = RiverDeck.Width;
             canvas.DrawSetTransform(deck.Center, deck.Axis.Angle());
-            canvas.DrawRect(new Rect2(-half - 2, -width * .5f + 4, deck.Length + 4, width + 4),
-                new Color("#32271f"));
-            for (float at = -half; at < half; at += 32)
+            float left = -deck.Length * .5f;
+            float height = RiverDeck.Width + 10f;
+            var frame = new Rect2(left, -height * .5f, deck.Length, height);
+            if (wood is null)
             {
-                float length = Math.Min(half - at, 32);
-                canvas.DrawTextureRectRegion(_surfaceAtlas, new Rect2(at, -width * .5f, length, width),
-                    new Rect2(planks.Position, new Vector2(planks.Size.X * length / 32f, planks.Size.Y)));
+                canvas.DrawTextureRectRegion(_surfaceAtlas, frame, new Rect2(planks.Position, planks.Size));
+                continue;
             }
-            foreach (float edge in new[] { -width * .5f, width * .5f - 5 })
-            {
-                canvas.DrawRect(new Rect2(-half, edge, deck.Length, 5), new Color("#644126"));
-                canvas.DrawRect(new Rect2(-half, edge, deck.Length, 2), new Color("#c69754"));
-                for (float post = -half; post < half - 4; post += 25)
-                    canvas.DrawRect(new Rect2(post, edge - 2, 5, 8), new Color("#96683b"));
-            }
+
+            // Keep the ornamental landing caps at a fixed size and vary only
+            // the span of the deck. One sprite conceals the water underfoot.
+            float width = wood.GetWidth(), sourceHeight = wood.GetHeight();
+            float sourceCap = Mathf.Round(width * .15f);
+            float cap = Math.Min(sourceCap * height / sourceHeight, deck.Length * .24f);
+            float middle = Math.Max(1f, deck.Length - cap * 2);
+            canvas.DrawTextureRectRegion(wood, new Rect2(left, frame.Position.Y, cap, height),
+                new Rect2(0, 0, sourceCap, sourceHeight));
+            canvas.DrawTextureRectRegion(wood, new Rect2(left + cap, frame.Position.Y, middle, height),
+                new Rect2(sourceCap, 0, width - sourceCap * 2, sourceHeight));
+            canvas.DrawTextureRectRegion(wood, new Rect2(left + cap + middle, frame.Position.Y, cap, height),
+                new Rect2(width - sourceCap, 0, sourceCap, sourceHeight));
         }
-        if (_riverDecks.Count > 0) canvas.DrawSetTransform(Vector2.Zero);
+        canvas.DrawSetTransform(Vector2.Zero);
+    }
+
+    public int RiverDeckCount => _riverDecks.Count;
+    public Vector2 RiverDeckPosition(int index) => ToGlobal(_riverDecks[index].Center);
+    public Vector2 RiverDeckLanding(int index, bool opposite)
+    {
+        var deck = _riverDecks[index];
+        return ToGlobal(deck.Center + deck.Axis * (deck.Length * .5f + 8f) * (opposite ? 1f : -1f));
     }
 
     private void ProjectMountainRidges(int seed)

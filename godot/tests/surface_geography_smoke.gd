@@ -111,14 +111,23 @@ func _run() -> void:
 					if visual.IsBridgeCell(at):
 						bridges += 1
 						if not check(visual.IsWalkable(position), "A rendered bridge over the river blocked movement"): return
-						if not crossing_shown:
-							await move_to(main, position)
-							await capture("river-bridge")
-							crossing_shown = true
+						if not crossing_shown and int(visual.get("RiverDeckCount")) > 0:
+							var adventurer := world.get_node("Player") as CharacterBody2D
+							for deck in int(visual.get("RiverDeckCount")):
+								var start: Vector2 = visual.RiverDeckLanding(deck, false)
+								var end: Vector2 = visual.RiverDeckLanding(deck, true)
+								var probe := adventurer.global_transform
+								probe.origin = start
+								if adventurer.test_move(probe, end - start): continue
+								await move_to(main, visual.RiverDeckPosition(deck))
+								await capture("river-bridge")
+								crossing_shown = true
+								break
 					else:
 						wet_count += 1
 						if not check(visual.IsWaterCell(at) and not visual.IsWalkable(position), "The river did not match water collision"): return
-	if not check(wet_count > 10 and bridges > 0, "No playable river crossing or not enough continuous river tiles"): return
+	if not check(wet_count > 10 and bridges > 0 and crossing_shown,
+		"No full-width playable river crossing or too few blocked river tiles"): return
 
 	await move_to(main, origin + (Vector2(MAINLAND) + Vector2.ONE * .5) * SECTOR)
 	var departure := marker_at(main, "ferry_mainland")

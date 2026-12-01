@@ -233,7 +233,7 @@ public sealed partial class SurfaceGeography
         float bay = EllipseSignedDistance(worldPoint, new Vector2(7460, 3570), new Vector2(990, 1060));
         float island = EllipseSignedDistance(worldPoint, new Vector2(480, 4160), new Vector2(470, 390));
         float landDistance = Math.Max(mainland, island);
-        float coastNoise = CoastNoise(worldPoint, seed) * 112f;
+        float coastNoise = CoastNoise(worldPoint, seed) * 82f;
         // An inlet only subtracts land where it overlaps the continental silhouette.
         float carved = Math.Min(landDistance, Math.Min(-gulf, -bay));
         return carved + coastNoise;
@@ -283,10 +283,10 @@ public sealed partial class SurfaceGeography
     }
 
     private static float CoastNoise(Vector2 p, int seed) =>
-        .38f * Mathf.Sin(p.X / 355f + p.Y / 491f + Phase(seed))
-        + .31f * Mathf.Sin(p.Y / 219f - p.X / 307f + Phase(seed + 17))
-        + .21f * Mathf.Sin(p.X / 137f + p.Y / 183f + Phase(seed + 53))
-        + .10f * Mathf.Sin(p.Y / 81f - p.X / 97f + Phase(seed + 101));
+        .46f * Mathf.Sin(p.X / 610f + p.Y / 745f + Phase(seed))
+        + .32f * Mathf.Sin(p.Y / 390f - p.X / 475f + Phase(seed + 17))
+        + .17f * Mathf.Sin(p.X / 280f + p.Y / 335f + Phase(seed + 53))
+        + .05f * Mathf.Sin(p.Y / 205f - p.X / 240f + Phase(seed + 101));
 
     private static float SmoothNoise(Vector2 p, float scale, int seed, int salt)
     {

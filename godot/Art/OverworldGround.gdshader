@@ -3,10 +3,13 @@ shader_type canvas_item;
 uniform sampler2D grass : filter_nearest, repeat_enable;
 uniform sampler2D grass_variant : filter_nearest, repeat_enable;
 uniform sampler2D earth : filter_nearest, repeat_enable;
+uniform sampler2D paving : filter_nearest, repeat_enable;
+uniform sampler2D paving_mask : filter_linear, repeat_disable;
+uniform bool paving_enabled = false;
 uniform sampler2D water : filter_nearest, repeat_enable;
 uniform sampler2D loam : filter_nearest, repeat_enable;
 uniform sampler2D basalt : filter_nearest, repeat_enable;
-uniform sampler2D river_mask : filter_linear, repeat_disable;
+uniform sampler2D waterways_mask : filter_linear, repeat_disable;
 uniform sampler2D climate_mask : filter_linear, repeat_disable;
 uniform bool climate_enabled = false;
 uniform bool volcanic = false;
@@ -32,11 +35,14 @@ vec3 ocean_color(vec2 p, float reach, float wind, float fine) {
     vec2 flow = floor(vec2(swell * 3.8 + drift * 2.4, swell * 1.85) + .5);
     vec3 water_value = texture(water, (p + flow + floor(vec2(TIME * 2.4, -TIME * .64))) / 144.0).rgb;
     float crest = smoothstep(.72, .99, swell * .5 + .5) * smoothstep(.47, .86, wind);
-    water_value += vec3(.23,.34,.31) * crest;
-    water_value = mix(water_value, vec3(.31,.53,.48), (1.0 - smoothstep(.49, .78, reach)) * .48);
-    float ripple = abs(reach - (0.57 + .053 * sin(TIME * 2.6 + p.x * .087 + p.y * .053)));
-    float foam = (1.0 - smoothstep(.027, .079, ripple)) * smoothstep(.34, .83, wind + fine * .26);
-    water_value = mix(water_value, vec3(.64,.79,.73), foam * .68);
+    water_value += vec3(.10,.18,.16) * crest;
+    float shoal = 1.0 - smoothstep(.48, .88, reach);
+    vec3 shallows = vec3(.42,.60,.48) + vec3(.10,.12,.07) * fine;
+    water_value = mix(water_value, shallows, shoal * .64);
+    float tide = 0.57 + .016 * sin(TIME * .64 + p.x * .010 + p.y * .007);
+    float ripple = abs(reach - tide);
+    float foam = (1.0 - smoothstep(.018, .046, ripple)) * smoothstep(.36, .84, wind + fine * .08);
+    water_value = mix(water_value, vec3(.64,.79,.73), foam * .46);
 
     return water_value;
 }
@@ -67,15 +73,20 @@ void fragment() {
     vec3 grass_value = mix(tuft, clover, turf);
     vec3 meadow = grass_value * mix(vec3(1.055, 1.016, .92), vec3(.86, .96, .93), shade);
     meadow *= 1.0 + light * .085 + (height - .5) * .10 + slope * .25;
-    vec3 path = texture(earth, p / 144.0).rgb;
+    vec3 path = texture(earth, p / vec2(textureSize(earth, 0))).rgb;
     vec3 mud = mix(texture(loam, p / 144.0).rgb, meadow * vec3(.76,.79,.70), .58);
-    float trail = smoothstep(.41, .59, terrain.r + fine * .065);
-    float ocean = smoothstep(.48, .65, terrain.g);
-    float moisture = min(1.0, terrain.g / .38) * (1.0 - ocean);
+    float road_grain = noise_at(p * .14 + vec2(17.0, 29.0)) - .5;
+    float blade = smoothstep(.06, .26, grass_value.g - grass_value.r);
+    float verge_wear = smoothstep(.02, .49, terrain.r + road_grain * .14);
+    float trail = smoothstep(.18, .84, terrain.r + road_grain * .24 - blade * .10);
+    vec3 dusty_path = mix(path * vec3(.96, .98, .91), path * vec3(.84, .83, .73), shade * .23);
+    vec3 shoulder = mix(meadow, meadow * vec3(.94, .87, .72), verge_wear * .64);
+    vec2 waterways = texture(waterways_mask, UV).rg;
+    float ocean = smoothstep(.08, .27, waterways.g);
+    float salt_bank = smoothstep(.02, .18, waterways.g);
+    float moisture = min(1.0, terrain.g / .38) * (1.0 - salt_bank);
     float wet = smoothstep(.29, .77, moisture * (1.0 - terrain.b) + fine * .22);
-    float verge = smoothstep(.10, .34, terrain.r + fine * .04) * (1.0 - trail);
-    vec3 shoulder = mix(meadow, path * vec3(.79, .86, .78), verge * .26);
-    vec3 ground = mix(mix(shoulder, mud, wet), path, trail);
+    vec3 ground = mix(mix(shoulder, mud, wet), dusty_path, trail);
     if (volcanic) {
         float burnt = smoothstep(.18, .60, terrain.a + fine * .31);
         float rock_edge = smoothstep(.41, .70, terrain.a + fine * .33);
@@ -84,8 +95,12 @@ void fragment() {
         ground = mix(ground, ashes, burnt * .91);
         ground = mix(ground, stone, rock_edge);
     } else {
-        float sand = smoothstep(.37, .63, terrain.a + fine * .33);
-        ground = mix(ground, mix(path, vec3(.79,.72,.52), .45), sand);
+        float sand = smoothstep(.14, .85, terrain.a + fine * .14 + road_grain * .09);
+        float grit = floor((noise_at(p * .31) * .72 + shade * .28) * 5.0) / 5.0;
+        vec3 beach = mix(vec3(.66,.55,.36), vec3(.84,.73,.52), grit);
+        vec3 damp_sand = beach * vec3(.84,.91,.92);
+        beach = mix(beach, damp_sand, smoothstep(.25, .50, terrain.b) * salt_bank);
+        ground = mix(ground, beach, sand * (1.0 - trail * .63));
     }
     if (climate_enabled && !volcanic) {
         vec2 climate = texture(climate_mask, UV).rg;
@@ -98,10 +113,17 @@ void fragment() {
         float cover = smoothstep(.17, .91, climate.g + (swale - .5) * .26 + fine * .10);
         ground = mix(ground, snow, cover * (1.0 - trail * .74));
     }
-    float reach = terrain.b + fine * .19;
+    if (paving_enabled) {
+        vec3 paver = texture(paving, p / vec2(textureSize(paving, 0))).rgb;
+        float stone = texture(paving_mask, UV).r;
+        float laid = smoothstep(.31, .66, stone + road_grain * .12 - blade * .035);
+        vec3 curb = mix(ground, dusty_path * vec3(.88, .85, .72), smoothstep(.03, .37, stone) * .29);
+        ground = mix(curb, paver * (1.0 + light * .11 - shade * .075), laid);
+    }
+    float reach = terrain.b + fine * mix(.14, .035, salt_bank);
     float surface = smoothstep(.47, .55, reach);
     float bank = smoothstep(.30, .46, reach) * (1.0 - surface);
-    ground = mix(ground, mix(path, mud, wet * .52 + .28), bank * .74);
+    ground = mix(ground, mix(path, mud, wet * .52 + .28), bank * .74 * (1.0 - salt_bank));
     if (surface > 0.0) {
         float wind = noise_at(p * vec2(.023, .058) - vec2(TIME * .056, 0));
         vec3 water_value;
@@ -110,7 +132,7 @@ void fragment() {
         else water_value = mix(lake_color(p, reach, wind), ocean_color(p, reach, wind, fine), ocean);
         ground = mix(ground, water_value, surface);
     }
-    float river = texture(river_mask, UV).r * (1.0 - surface);
+    float river = waterways.r * (1.0 - surface);
     if (river > 0.001) {
         vec2 current = vec2(sin(p.y * .018 + TIME * .8) * 2.0, -TIME * 7.0);
         vec3 stream = texture(water, (p + current) / 155.0).rgb * vec3(.70, .96, .84);

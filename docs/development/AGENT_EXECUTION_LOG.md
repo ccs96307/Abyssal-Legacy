@@ -654,3 +654,37 @@ ImageGen used the previous village roof as a perspective reference in an image-g
 The roof packer reproduced both textures byte-for-byte. Headless village entry, camp visit and atlas fog, and continuous encounter tests passed. Native runs exercised blocked doors, X11 E input, changing roof and furniture visibility, and lanterns at night in Brightwatch and Firford.
 
 The final Linux export started through PlayCampaign.sh with actual title-screen input and created a campaign autosave in a clean X11 profile.
+
+## 2026-12-02 settlement patterns and connected terrain
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/village_plans` | GPT-6 Luna | Developed the initial three town patterns and a common paving sampler. Root integrated stable town identities, dry-lot fallbacks, A* lanes, and bounded rasterization of the road masks. |
+| `/root/roof_footprint` | GPT-6 Luna | Identified the independent roof and floor anchors. Root implemented matching projected bounds and selected the existing and new roof assets by lot width and settlement style. |
+| `/root/shoreline` | GPT-6 Luna | Reduced the high-frequency displacement in the shared coastal field and lowered the speed and spatial frequency of foam. Root integrated separate dry sand, wet sand, shallows, and deep water. |
+| `/root` | Primary | Reviewed roof and terrain-layout references, produced and packed the new art, integrated bridge geometry and collision, and captured the generated settlements. |
+
+The terrain-first layout was informed by [Procedural Generation of Villages on Arbitrary Terrains](https://perso.liris.cnrs.fr/egalin/Articles/2012-villages.pdf) by Emilien et al. The roof silhouettes were compared with the creator's [LPC Roofs catalogue](https://opengameart.org/content/lpc-roofs), and the arrangement of public space and streets with the [Fields of Mistria official press kit](https://www.fieldsofmistria.com/presskit).
+
+The built-in ImageGen tool produced three masters under [art-v3/overworld/source](../../art-v3/overworld/source). The deterministic [region packer](../../art-v3/overworld/pack_region_art.py) creates five runtime textures from the masters.
+
+<details>
+<summary>ImageGen prompts</summary>
+
+**Street materials**
+
+> Create one original production game pixel texture swatch sheet, aspect 3:1. Exactly three rectangular swatches placed in a single horizontal row, perfectly equal thirds, covering entire picture, edge to edge, no frames or separators. Each panel must independently be a repeatable orthographic top-down ground material at identical pixel scale, without any directional perspective or global illumination gradient. Left third: subdued light ochre beaten earth, same palette as weathered village soil in a bright 16-bit pixel RPG, with a few small earth clods, old wheel impressions and fine grits, softer and less orange than the reference material. Middle third: weathered honey terracotta and russet brick pavers in a running bond, mortar toned brown, brick widths approximately 8 to 12 native sprite pixels, subtle moss between very few bricks. Right third: cool pale beige and olive-gray flagstone dressed paving, staggered roughly rectangular cobbles and irregular joints, restrained subtle individual stone tones. Visual style: deliberate clusters of hard-edged square pixel art, natural variation in every panel, harmonized RPG ground palette with reference. No objects, no grass patches larger than 2 pixels, no perspective, no borders, no text, no shapes representing entire paths. Each material is uninterrupted throughout its own panel.
+
+**Timber bridge**
+
+> Create a production-ready original pixel art RPG sprite of a modular raised wooden footbridge deck for a shallow river, on actual transparent background. Horizontal bridge running exactly left-to-right, seen overhead orthographic in a 16-bit top-down adventure game; travelers walk west/east, the near and far edges are both visible. Single isolated flat-span wooden footbridge with subtly tapered stone-and-timber landing caps at both ends, evenly spaced rich walnut posts and sturdy side railings, medium warm weathered amber boards perpendicular to walking direction, soft values and a very readable silhouette. The rail spans must be straight and horizontal, no diagonally tilted perspective, gentle thickness and readable shadows under the lower (near) edge for depth. Aspect around 3:1 to 3.5:1, all objects inside the frame and centered. No scenery, no water, no grass, no reflection, no distant shadow, no letters. Hard deliberate square pixel clusters as if native sprite 114 by 38 pixels, earthy color palette that matches retro RPG pixel camp props. This sprite will be sliced into west end, repeatable middle, east end, so keep board and rails consistent across central span, with a visually cohesive meeting between the modules.
+
+**Cedar gable**
+
+> Draw a single isolated original pixel art roof-only sprite for a narrow and deep village cottage, in the same outdoor top-down 16-bit RPG rendering scale as a classical tile adventure. Use a longitudinal gabled roof (ridge runs north to south, directly away from viewer), broad screen-left sunlit roof plane in weathered cedar shingles, darker right roof plane, narrow raised ridge directly down center, substantial dark walnut coping and side eaves, a clear tiny timber triangular gable on south/front with its base a flat straight horizontal line. Perspective is locked north-up orthographic, 3/4 RPG top down but projected axis-aligned, no isometric diagonals on the ground plane. Entire silhouette fits approximately 4:3 width-to-height, front base wide and horizontal, with discrete pixels and limited warm umber-brown-acorn colors, readable shrunk to about 104 by 78 pixels. The full roof must visually cover the cottage footprint and be ready to place atop another game's front wall. Actual transparency, no floor, ground, grass, house walls, building, signs, text, background, outside shadow or glow. Put generous transparent margins around the original roof. Preserve two sharply defined clean roof slopes. No chimney.
+
+</details>
+
+`/root/village_survey_qa` (GPT-6 Luna) reviewed all seven selected native captures. The follow-up compared both hall images at the same camera position and confirmed closely matching pixel extents. The ridge silhouette still reads shallower than the rectangular cutaway. QA also confirmed the prominent dark grass-to-sand line disappeared after the salinity and land moisture masks were separated. Stonecross and Riverside streets retain more defined edges than Wayfarer paths.
+
+Native and headless tests passed for the seven seed-19371 settlements, matched roof bounds, entrance interaction and cutaway, a complete bridge landing-to-landing body probe, nearby non-bridge water collision, two river paths, and the ferry save round-trip. The large-world smoke checked atlas fog and streaming. The campaign reroll and stockade smoke tests passed. The asset packer reproduced the runtime textures. The final Linux export started via PlayCampaign.sh and published its campaign autosave in a fresh X11 profile.

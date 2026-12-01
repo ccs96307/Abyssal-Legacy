@@ -87,7 +87,7 @@ def surface_materials() -> dict[str, Image.Image]:
         return materials
 
 
-def stitch_grass_axis(texture: Image.Image, overlap: int) -> Image.Image:
+def stitch_texture_axis(texture: Image.Image, overlap: int) -> Image.Image:
     """Wrap a native crop along a low-contrast seam without averaging pixels."""
     width, height = texture.size
     step = width - overlap
@@ -120,10 +120,27 @@ def camp_grass_patterns() -> dict[str, Image.Image]:
         patterns = {}
         for index, bounds in enumerate(((4, 228, 221, 324), (308, 228, 536, 324)), 1):
             crop = ridge.crop(bounds)
-            horizontal = stitch_grass_axis(crop, 24).transpose(Image.Transpose.TRANSPOSE)
-            patterns[f"camp_grass_{index}"] = stitch_grass_axis(horizontal, 20).transpose(
+            horizontal = stitch_texture_axis(crop, 24).transpose(Image.Transpose.TRANSPOSE)
+            patterns[f"camp_grass_{index}"] = stitch_texture_axis(horizontal, 20).transpose(
                 Image.Transpose.TRANSPOSE).convert("RGBA")
         return patterns
+
+
+def street_materials() -> dict[str, Image.Image]:
+    with Image.open(HERE / "source/street-materials-generated.png") as source:
+        textures = {}
+        for i, (name, pitch) in enumerate((
+            ("beaten_earth", 132), ("weathered_brick", 90), ("dressed_flagstone", 90),
+        )):
+            cell_width = source.width // 3
+            bounds = (cell_width * i + 6, 4, cell_width * (i + 1) - 6, source.height - 4)
+            overlap = 20
+            size = pitch + overlap
+            swatch = source.crop(bounds).convert("RGB").resize((size, size), Image.Resampling.BOX)
+            horizontal = stitch_texture_axis(swatch, overlap).transpose(Image.Transpose.TRANSPOSE)
+            swatch = stitch_texture_axis(horizontal, overlap).transpose(Image.Transpose.TRANSPOSE)
+            textures[f"road_{name}"] = swatch.convert("RGBA")
+        return textures
 
 
 def build() -> dict[str, Image.Image]:
@@ -138,6 +155,9 @@ def build() -> dict[str, Image.Image]:
     sprites["dragon_map_icon"] = icon
     sprites["camp_ridge_join"] = camp_join()
     sprites.update(surface_materials())
+    sprites.update(street_materials())
+    with Image.open(HERE / "source/river-footbridge-generated.png") as source:
+        sprites["river_footbridge"] = fit(source.convert("RGBA"), (126, 40))
     sprites.update(camp_grass_patterns())
     with Image.open(HERE / "source/verge-props-generated.png") as source:
         for name, crop, size in (
@@ -169,6 +189,8 @@ def build() -> dict[str, Image.Image]:
             source.crop((0, 0, midpoint, source.height)), (176, 94))
         sprites["village_roof_cottage_repaired"] = fit(
             source.crop((midpoint, 0, source.width, source.height)), (140, 75))
+    with Image.open(HERE / "source/village-cedar-gable-generated.png") as source:
+        sprites["village_roof_cedar_gable"] = fit(source.convert("RGBA"), (120, 150))
     with Image.open(HERE / "source/lake-fish-sheet.png") as source:
         for kind, left, right, size in (
             ("small", 0, 270, (16, 9)),

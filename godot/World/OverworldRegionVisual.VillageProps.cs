@@ -31,14 +31,14 @@ public partial class OverworldRegionVisual
                     new Vector2I(x, y), "VillageGardenCrop", blocks: false);
 
         var fountain = new Vector2I(17, 5);
-        if (IsVillageGreenClear(fountain, new Vector2I(2, 2)))
+        if (_villageStyle == VillageStyle.Stonecross && IsVillageGreenClear(fountain, new Vector2I(2, 2)))
             PlaceTexture("Outdoor/Decor/fountain.png", fountain, new Vector2I(2, 2));
 
         var bench = new Vector2I(11, 6);
         if (IsVillageGreenClear(bench, Vector2I.One))
             PlaceVillageSprite(Art + "Furniture/bench.png", bench, "VillageBench", blocks: true);
         var flowers = new Vector2I(11, 7);
-        if (IsVillageGreenClear(flowers, Vector2I.One))
+        if (_villageStyle != VillageStyle.Wayfarer && IsVillageGreenClear(flowers, Vector2I.One))
             PlaceVillageSprite(Art + "Outdoor/Decor/flowerbed.png", flowers, "VillageFlowers", blocks: false);
     }
 
