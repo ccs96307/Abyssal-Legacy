@@ -87,6 +87,45 @@ def surface_materials() -> dict[str, Image.Image]:
         return materials
 
 
+def stitch_grass_axis(texture: Image.Image, overlap: int) -> Image.Image:
+    """Wrap a native crop along a low-contrast seam without averaging pixels."""
+    width, height = texture.size
+    step = width - overlap
+    texture = texture.convert("RGB")
+    source = texture.load()
+    columns = range(3, overlap - 3)
+    costs = {x: 0.0 for x in columns}
+    parents = []
+    for y in range(height):
+        previous = costs
+        costs = {}
+        row = {}
+        for x in columns:
+            parent = min((i for i in (x - 1, x, x + 1) if i in previous), key=previous.__getitem__)
+            row[x] = parent
+            colors = zip(source[x, y], source[x + step, y])
+            costs[x] = previous[parent] + sum((a - b) ** 2 for a, b in colors) + abs(x - overlap / 2)
+        parents.append(row)
+
+    output = texture.crop((0, 0, step, height))
+    cut = min(costs, key=costs.__getitem__)
+    for y in range(height - 1, -1, -1):
+        output.paste(texture.crop((step, y, step + cut, y + 1)), (0, y))
+        cut = parents[y][cut]
+    return output
+
+
+def camp_grass_patterns() -> dict[str, Image.Image]:
+    with Image.open(OUTPUT.parents[1] / "SunlitCamp/Native27/Ground/Ridge.png") as ridge:
+        patterns = {}
+        for index, bounds in enumerate(((4, 228, 221, 324), (308, 228, 536, 324)), 1):
+            crop = ridge.crop(bounds)
+            horizontal = stitch_grass_axis(crop, 24).transpose(Image.Transpose.TRANSPOSE)
+            patterns[f"camp_grass_{index}"] = stitch_grass_axis(horizontal, 20).transpose(
+                Image.Transpose.TRANSPOSE).convert("RGBA")
+        return patterns
+
+
 def build() -> dict[str, Image.Image]:
     sources = {name: Image.open(HERE / "source" / name).convert("RGBA") for name in {row[0] for row in ROWS}}
     sprites = {}
@@ -99,6 +138,7 @@ def build() -> dict[str, Image.Image]:
     sprites["dragon_map_icon"] = icon
     sprites["camp_ridge_join"] = camp_join()
     sprites.update(surface_materials())
+    sprites.update(camp_grass_patterns())
     with Image.open(HERE / "source/verge-props-generated.png") as source:
         for name, crop, size in (
             ("ridge_long", (0, 0, 870, 500), (104, 46)),

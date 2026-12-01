@@ -47,6 +47,21 @@ func capture(name: String) -> void:
 	DirAccess.make_dir_recursive_absolute(capture_dir)
 	root.get_texture().get_image().save_png(capture_dir.path_join("overworld-" + name + ".png"))
 
+func check_camp_road_width(main: Node) -> bool:
+	if DisplayServer.get_name() == "headless": return true
+	for cell in [CAMP, CAMP + Vector2i.RIGHT]:
+		var ground := main.get_node("World/" + region_name(cell) + "/ContinuousGround") as Sprite2D
+		var mask := ground.texture.get_image()
+		var east_side: bool = cell == CAMP
+		for offset in [2, 6, 10, 14]:
+			var x: int = mask.get_width() - 1 - offset if east_side else offset
+			var road_pixels := 0
+			for y in mask.get_height():
+				if mask.get_pixel(x, y).r >= .5: road_pixels += 1
+			if not check(road_pixels in range(12, 15),
+				"Road width left the 48–56 px tolerance beside the camp seam"): return false
+	return true
+
 func interact(main: Node, marker_name: String) -> bool:
 	var world := main.get_node("World")
 	var marker := world.get_node_or_null(marker_name) as Node2D
@@ -301,6 +316,7 @@ func _run() -> void:
 		"Reloading near the edge of camp returned the player to its old playable rectangle"): return
 
 	if not await travel(main, Vector2i(5, 3)): return
+	if not check_camp_road_width(main): return
 	await capture("seam-crossing")
 	var flower_region := chunk(main)
 	var flower_player := main.get_node("World/Player") as Node2D

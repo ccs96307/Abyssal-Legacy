@@ -1,6 +1,7 @@
 shader_type canvas_item;
 
 uniform sampler2D grass : filter_nearest, repeat_enable;
+uniform sampler2D grass_variant : filter_nearest, repeat_enable;
 uniform sampler2D earth : filter_nearest, repeat_enable;
 uniform sampler2D water : filter_nearest, repeat_enable;
 uniform sampler2D loam : filter_nearest, repeat_enable;
@@ -54,11 +55,14 @@ void fragment() {
     float light = noise_at(p * .013) - .5;
     float height = noise_at(p * vec2(.0047, .0105));
     float slope = height - noise_at((p + vec2(-9, -15)) * vec2(.0047, .0105));
-    vec3 meadow = texture(grass, p / 144.0).rgb * (1.0 + light * .16 + (height - .5) * .17 + slope * .29);
+    float turf = smoothstep(.44, .56, noise_at(p * .009 + vec2(8.4, 21.7)) + fine * .13);
+    vec3 tuft = texture(grass, p / vec2(textureSize(grass, 0))).rgb;
+    vec3 clover = texture(grass_variant, (p + vec2(29, 51)) / vec2(textureSize(grass_variant, 0))).rgb;
+    vec3 meadow = mix(tuft, clover, turf) * (1.0 + light * .085 + (height - .5) * .10 + slope * .20);
     vec3 path = texture(earth, p / 144.0).rgb;
-    vec3 mud = mix(texture(loam, p / 144.0).rgb, meadow, .27);
-    float trail = smoothstep(.39, .58, terrain.r + fine * .31);
-    float wet = smoothstep(.38, .65, terrain.g * (1.0 - terrain.b) + fine * .29);
+    vec3 mud = mix(texture(loam, p / 144.0).rgb, meadow * vec3(.76,.79,.70), .58);
+    float trail = smoothstep(.41, .59, terrain.r + fine * .065);
+    float wet = smoothstep(.29, .77, terrain.g * (1.0 - terrain.b) + fine * .22);
     vec3 ground = mix(mix(meadow, mud, wet), path, trail);
     if (volcanic) {
         float burnt = smoothstep(.18, .60, terrain.a + fine * .31);

@@ -360,6 +360,10 @@ Generated cottages have slate roofs, real timber gates, and walkable interiors. 
 
 Freshwater now ripples gently in a green palette. The sea retains its traveling crests and shore foam. Small, medium, and large fish swim beneath the surface of the larger marsh lakes. [Art sources and prompts](../../art-v3/overworld/source/village-lake-prompts.md)
 
+## 2026-12-01 — Camp turf and consistent trail widths
+
+Generated surface grass now uses two seamless crops from Larkspur Camp's native meadow art, with the same pixel scale, grass clusters and small flowers. Damp areas and bandit clearings keep turf detail under the worn patches. Trails use a nominal 50 world-pixel width and a slightly narrower throat at multiway junctions. A native smoke checks the widths on both sides of the camp seam.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

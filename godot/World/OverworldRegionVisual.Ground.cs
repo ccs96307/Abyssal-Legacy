@@ -25,7 +25,7 @@ public partial class OverworldRegionVisual
             {
                 Vector2 radius = new Vector2(139 + _banditTier * 54, 108 + _banditTier * 35);
                 float outskirts = ((local - RegionPixelSize * .5f) / radius).Length();
-                surface.G = Mathf.Max(surface.G, Mathf.Clamp(1.0f - (outskirts - .60f) / .65f, 0, .88f));
+                surface.G = Mathf.Max(surface.G, .61f * (1f - Mathf.SmoothStep(.28f, 1.23f, outskirts)));
             }
             surface.B = Mathf.Max(surface.B, sea);
             // Green carries land moisture when dry and the saltwater mask
@@ -43,7 +43,8 @@ public partial class OverworldRegionVisual
 
         using var masks = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/OverworldGround.gdshader") };
-        material.SetShaderParameter("grass", Load(RegionArt + "surface_grass.png"));
+        material.SetShaderParameter("grass", Load(RegionArt + "camp_grass_1.png"));
+        material.SetShaderParameter("grass_variant", Load(RegionArt + "camp_grass_2.png"));
         material.SetShaderParameter("earth", Load(RegionArt + "surface_path.png"));
         material.SetShaderParameter("water", Load(RegionArt + "surface_water.png"));
         material.SetShaderParameter("loam", Load(RegionArt + "surface_loam.png"));

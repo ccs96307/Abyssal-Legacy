@@ -8,6 +8,14 @@ public partial class OverworldRegionVisual
 {
     private readonly List<TrailSegment> _trail = [];
     private readonly record struct TrailSegment(Vector2 A, Vector2 B);
+    private Vector2 _trailHub;
+    private bool _neckMultiwayJunction;
+
+    private const float TrailHalfWidth = 25f;
+    private const float TrailEdgeFeather = 8f;
+    private const float JunctionHalfWidth = 21f;
+    private const float JunctionNeckRadius = 30f;
+    private const float JunctionBlendRadius = 54f;
 
     private void PlanTrail(int seed, Vector2I? campCell)
     {
@@ -38,6 +46,8 @@ public partial class OverworldRegionVisual
         if (_kind == "camp") hub = new Vector2(456, 375);
         if (_kind is "settlement" or "town" or "ruin") hub = new Vector2(484, 345);
         if (_kind == "dragon_lair") hub = new Vector2(333, 297);
+        _trailHub = hub;
+        _neckMultiwayJunction = entrances.Count >= 3;
 
         if (entrances.Count == 2)
         {
@@ -83,7 +93,6 @@ public partial class OverworldRegionVisual
     private byte[] TrailMask(int width, int height)
     {
         var mask = new byte[width * height];
-        Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
         const float reach = 40;
         foreach (var strip in _trail)
         {
@@ -95,9 +104,17 @@ public partial class OverworldRegionVisual
             for (int x = left; x <= right; x++)
             {
                 Vector2 at = new Vector2(x + .5f, y + .5f) * MaskStep;
-                Vector2 world = at + origin;
-                float halfWidth = 25 + 5 * Mathf.Sin(world.X * .013f + world.Y * .017f);
-                float strength = Mathf.Clamp(.5f + (halfWidth - DistanceToTrail(at, strip)) / 18f, 0, 1);
+                float halfWidth = TrailHalfWidth;
+                if (_neckMultiwayJunction)
+                {
+                    float hubDistance = at.DistanceTo(_trailHub);
+                    float neck = 1f - Mathf.SmoothStep(JunctionNeckRadius, JunctionBlendRadius, hubDistance);
+                    halfWidth = Mathf.Lerp(TrailHalfWidth, JunctionHalfWidth, neck);
+                }
+                // The mask's 0.5 contour is the nominal half-width (25 world px).
+                // A narrow feather keeps curves and streamed seams smooth without
+                // letting material noise swell the path into a broad lane.
+                float strength = Mathf.Clamp(.5f + (halfWidth - DistanceToTrail(at, strip)) / TrailEdgeFeather, 0, 1);
                 int index = y * width + x;
                 mask[index] = Math.Max(mask[index], (byte)(strength * 255));
             }
