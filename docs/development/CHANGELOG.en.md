@@ -1,0 +1,355 @@
+# Development Log — English
+
+Chronological record of notable completed work, based on the repository's [agent execution log](AGENT_EXECUTION_LOG.md), [status](STATUS.md), and [task board](TASKS.md). Entries follow the source log order. Where the source does not state a date, no date is inferred; the section is marked **Date not recorded**. Test statements report the evidence recorded at the time and are not a new test run. See linked source files and test names for implementation detail. The browser prototype is historical; the product is the native Godot project.
+
+## Date not recorded — Historical HTML/Canvas prototype
+
+Before the native rebuild, the repository contained a playable HTML/Canvas prototype for the original Floor 1–5 concept. The code includes free movement, generated floors, stamina and melee, floor objectives and seed stability, graves, and creating a successor character while the world persists. The recorded browser smoke script asserts character creation, Floor 0→1 entry, and persistence of name/floor after reload; this is test coverage, not evidence that a fresh campaign was manually played through. This prototype is retained as historical material and is not the formal product. See [index.html](../../index.html), [src/game.js](../../src/game.js), and [tests/smoke.cjs](../../tests/smoke.cjs).
+
+## Date not recorded — Project reset and native foundation
+
+The project directive established the native Godot 4 .NET/C# desktop game as the product and retained the old HTML/Canvas build only as historical material. The initial specialist work established the Godot project, seeded connected dungeon chambers, movement, combat foundations, versioned persistence, and the first game-loop systems. The early task board still marked several areas as testing or review, and the first art review rated source readiness 3/5 and release readiness 1/5; these were prototypes and integration milestones, not final acceptance. See [MVP_SPEC.md](../../MVP_SPEC.md), [GAME_DESIGN.md](../../GAME_DESIGN.md), [godot/](../../godot/), and the detailed initial records in [AGENT_EXECUTION_LOG.md](AGENT_EXECUTION_LOG.md).
+
+## 2026-11-28 — Expedition release pass
+
+Six floors were dressed with original EXPEDITION artwork; guardian poses, hero equipment, camp production, camera, audio, and input feedback were integrated. Save-path continuity and fallen-character restoration were repaired. Bilingual title/HUD/inventory presentation was refined and independently reviewed; the review's sword contrast, actor overlap, and HUD spacing findings were revised. A fixed-step input route reached Floor 2 after collecting all three Floor 1 caches without combat on that seed. Live two-phase guardian tests and extracted Linux launch checks were added. This evidence does not represent an unassisted full campaign playthrough. See [release notes and tests](AGENT_EXECUTION_LOG.md#2026-11-28-expedition-and-release-pass).
+
+## Date not recorded — Larkspur Camp
+
+A tile-based camp visit mode gained a painted ridge, keeper, fence, layered props, butterflies, wind response, camp UI, and meadow soundscape. Directional hero gait/breathing and an anchored blade arc were added. The camp release check compared the world-save hash across an independent visit and Continue on Floor 1; audio shutdown was reviewed during live playback and Movie Maker. See [SunlitCamp.cs](../../godot/World/SunlitCamp.cs) and [camp records](AGENT_EXECUTION_LOG.md#larkspur-camp).
+
+## Date not recorded — Hero motion repair
+
+The hero's walk pixels were preserved while authored body poses were repacked; idle frames were checked per direction and feet remained planted during breathing. A 24-pose roll atlas and a 28-frame directional sword-motion atlas with wrist anchors were integrated so visible blade grips and combat contact use the same pose data. Headless tests covered eight attack directions, live Floor 1 melee, Guardian combat, and roll/attack Movie Maker capture. The Linux VisitCamp export was exercised with mouse, D, and Space input. Reported build had zero warnings/errors; see [animation implementation and verification](AGENT_EXECUTION_LOG.md#hero-motion-repair).
+
+## Date not recorded — Unified human cast, live vitals and sword motion
+
+Ilyra, Sister Mara, and the survivor received separate four-direction art based on the approved adventurer reference. A shared human renderer replaced the keeper illustration and resident/encounter icons, with registered body landmarks and a 112-cell attack atlas. Camp HP/AP bars and stamina behavior were restored and checked in both languages. Review identified and corrected a floating hilt and disconnected pose keys. The full headless suite, live Guardian fight, all four attacks/rolls, and a freshly extracted Linux package were exercised; a 12.4-second 1280×720 recording captured gameplay actions. See the [cast guide](../../art-v3/creatures/rpgmaker/cast/ART_GUIDE_zh-TW.md) and [execution record](AGENT_EXECUTION_LOG.md#unified-human-cast-live-vitals-and-sword-motion).
+
+## Date not recorded — Camp sword acting and directional contact
+
+Four directional sword-action strips were authored with hand metadata and integrated with projected blade travel and matching collision/contact. Each direction includes five action drawings with idle endpoints. Review confirmed readable facing, connected grip, and recovery. Input-driven captures included six attacks and four-direction frame probes; tests checked eight aim directions, wall occlusion, out-of-range targets, a live enemy, and the Guardian. The Linux archive was launched and controlled with mouse and dodge input. See [execution record](AGENT_EXECUTION_LOG.md#camp-sword-acting-and-directional-contact).
+
+## Date not recorded — Vertical cuts, dungeon movement and inventory
+
+An original slate-and-brass interface frame and loot icon sheet were integrated; item art is mapped to saved IDs. Dungeon-only camera/hero framing was adjusted and movement measured at 180 px/s, with a 105 px open roll and an 18 px wall-adjacent roll. Directional sprite and grip metadata were compared against the prior export; left/right hashes matched. Combat tests exercised straight/diagonal targets and the two-phase Guardian. See [inventory art](../../godot/Assets/Art/Interface/) and [execution record](AGENT_EXECUTION_LOG.md#vertical-cuts-dungeon-movement-and-inventory).
+
+## Date not recorded — Vertical stroke direction correction
+
+Up- and down-facing blade paths and body keys were revised and checked against captured sprite-pixel coordinates. Side-facing art/metadata hashes matched the previous release. Focused articulation/contact regressions passed, and the archive was launched in a real window. See [execution record](AGENT_EXECUTION_LOG.md#vertical-stroke-direction-correction).
+
+## Date not recorded — Sword hand, wrist and forearm alignment
+
+A closed-fist equipment layer, elbow landmarks, and cuff/forearm orientation were corrected, particularly for the rear-facing cross-body pose. Review flagged and then confirmed the down-facing windup improvement. Assertions check grip position and axes across eight attack aims; the packaged game was inspected. See [execution record](AGENT_EXECUTION_LOG.md#sword-hand-wrist-and-forearm-alignment).
+
+## Date not recorded — Vertical sword animation timing
+
+The front/rear action timing was revised to make chamber, release, and follow-through legible in projection. Contact begins at the release frame; side-facing source assets were byte-compared with the previous export. A comparison movie and frame-level regression windows were reviewed. See [execution record](AGENT_EXECUTION_LOG.md#vertical-sword-animation-timing).
+
+## Date not recorded — Rebuilt front and rear sword action poses
+
+Ten new front/rear poses were prepared and registered from referenced LPC Revised Halfslash/Backslash material. New body keys, elbow overrides, and chamber timing replaced the prior vertical rows. Motion/contact probes covered guard, hilt continuity, and eight aims. See [execution record](AGENT_EXECUTION_LOG.md#rebuilt-front-and-rear-sword-action-poses).
+
+## Date not recorded — Full adventurer redesign
+
+The teal-scarf adventurer gained 20 original sword-action key cels plus repacked four-direction attacks, 48 px locomotion, roll, and icon assets. Runtime integration included idle/walk phase, scarf palette, export metadata, and probes. Visual QA found a source matte and a downward blade-path issue; both were addressed and directional readability checked. See [execution record](AGENT_EXECUTION_LOG.md#full-adventurer-redesign).
+
+## Date not recorded — Direct original sword-animation playtest
+
+A standalone reference scene was built around credited, unmodified Calciumtrice LPC source art, isolated from world/persistence systems. The package records CC BY 4.0 attribution. Input smoke exercised movement and all six source attack frames in each facing; the Linux launcher was also tested. This was a reference/playtest scene, not the campaign combat implementation. See [execution record](AGENT_EXECUTION_LOG.md#direct-original-sword-animation-playtest).
+
+## Date not recorded — Original slash and thrust comparison
+
+Credited Universal LPC slash layers and Calciumtrice thrust source were assembled in a standalone preview, with idle/walk weapon layers and slash/thrust switching. Source hashes and license records were checked; ordinary input exercised startup, movement, switching, four aims, and attack cels. See [execution record](AGENT_EXECUTION_LOG.md#original-slash-and-thrust-comparison).
+
+## Date not recorded — Reference camp weapons and rolls
+
+Arming-sword and thrusting-sword reference animations gained distinct attack cadence and four-direction rolls. Six roll cels per facing were registered to preserve projected size and anchors. Input probes covered both weapons and extracted Linux launch. See [execution record](AGENT_EXECUTION_LOG.md#reference-camp-weapons-and-rolls).
+
+## Date not recorded — One warrior with two weapons
+
+A single reference warrior now shares walk, guard, position, scale, and roll across LPC slash and longsword thrust sets. Attack readability, edge-on vertical blade views, weapon swaps, recovery, and normal camp behavior were reviewed; deterministic asset checks and exported input smoke passed. See [execution record](AGENT_EXECUTION_LOG.md#one-warrior-with-two-weapons).
+
+## Date not recorded — Thrusting sword idle breathing
+
+The longsword layers were registered to the four-direction breathing idle. Pixel comparisons found moving blade tips while attack/walk atlases stayed byte-identical; runtime probes covered idle loops, swaps, attacks, rolls, and camp. See [execution record](AGENT_EXECUTION_LOG.md#thrusting-sword-idle-breathing).
+
+## Date not recorded — Weapons shown only during attacks
+
+The campaign/reference hero's idle and walk atlases were made unarmed, with weapon-specific attack art selected only during attack state. Art review confirmed all facings and roll cels remained unarmed; packers, 60 Hz input probes, camp, and extracted launcher were exercised. See [execution record](AGENT_EXECUTION_LOG.md#weapons-shown-only-during-attacks).
+
+## Date not recorded — Camp flame and day/night lighting
+
+Camp-only day/night control and breathing firelight were added with a warm pool around the flame, cool full-scene night treatment, and readable HUD. Build, camp and reference-scene smoke passed; day/night GPU captures were inspected. See [CampFireLighting.cs](../../godot/World/CampFireLighting.cs), [CampNightOverlay.gdshader](../../godot/Art/CampNightOverlay.gdshader), and [execution record](AGENT_EXECUTION_LOG.md#camp-flame-and-daynight-lighting).
+
+## Date not recorded — Sprint, attributes, draggable inventory, and combat audio
+
+Shift sprint, attribute and inventory controls, drag previews/equipment transitions, camp placement, and original gait/slash/thrust/damage audio were integrated. Inventory placement round-trips through character snapshots. Camp light and exported launchers were checked; the full headless suite and focused inventory/camp checks passed. See [execution record](AGENT_EXECUTION_LOG.md#sprint-attributes-draggable-inventory-and-combat-audio).
+
+## Date not recorded — Temporary LPC hero in the starting camp
+
+The Floor 0 player temporarily used a weaponless LPC action atlas while preserving controller, collision, stats, gear, HUD, and camp systems; dungeon descent retained its own appearance. Camp checks covered sheets, four orientations, slash, roll, and return to idle, while Floor 1 checked the equipment renderer. See [execution record](AGENT_EXECUTION_LOG.md#temporary-lpc-hero-in-the-starting-camp).
+
+## Date not recorded — Common camp pixel scale and rhythm
+
+Camp terrain, props, wildlife, and motion masks were aligned to a shared pixel grid. Ilyra and other humans used LPC rendering with shared foot scale; harmonized camp motion covered fabric, foliage, shadows, water, flame, and light. Cast/camp tests checked alignment and animation phase, and exported launchers received input smoke. See [execution record](AGENT_EXECUTION_LOG.md#common-camp-pixel-scale-and-rhythm).
+
+## Date not recorded — Connected campaign, Ilyra, and melee Foley
+
+Ilyra's costume and facing art were refined; grass/foliage contact and melee Foley were added. The LPC player art was applied throughout the campaign while retaining the campaign entry point and save identity. Inventory geometry and return/save behavior were checked through stairs and waystones; extracted Linux input saved the character on Floor 1. See [execution record](AGENT_EXECUTION_LOG.md#connected-campaign-ilyra-and-melee-foley).
+
+## Date not recorded — Ilyra facings, cuttable flowers, and camp motion
+
+Ilyra's four-facing sheet, cuttable flower clumps, petal effects, and anchored tent/pennant movement were integrated. Review corrected row order, profile visibility, and a detached source pixel. Full headless suite and Linux export passed; live input cut flowers and removed their shadows. See [execution record](AGENT_EXECUTION_LOG.md#ilyra-facings-cuttable-flowers-and-camp-motion).
+
+## Date not recorded — Ilyra character redraw
+
+Ilyra was redrawn as a coherent four-direction sprite with a legible bell staff, face, hair, and costume. Independent art review identified weak bell contrast, followed by a focused revision. Deterministic rebuild, cast smoke, live facing inspection, full suite, and Linux export were recorded as passing. See [execution record](AGENT_EXECUTION_LOG.md#ilyra-character-redraw).
+
+## Date not recorded — Authored campfire cels
+
+An original eight-cel flame loop and fixed pixel firepit were added to the camp and reference scene. Build and normal-zoom 60 fps captures were inspected; flame silhouettes changed while firepit geometry remained anchored. See [execution record](AGENT_EXECUTION_LOG.md#authored-campfire-cels).
+
+## 2026-11-29 — Dungeon enemy variety follow-up
+
+Floor-specific attack variants and the tomb guardian's heavy sweep were integrated. The focused campaign smoke observed a Floor 1 rat hit and a Floor 4 guardian hit, with guardian health verified; local .NET build and focused run reported zero warnings. See [dungeon_enemy_variety_smoke.gd](../../godot/tests/dungeon_enemy_variety_smoke.gd) and [execution record](AGENT_EXECUTION_LOG.md#dungeon-enemy-variety-follow-up-2026-11-29).
+
+## Date not recorded — Camp scale, wind and wildlife
+
+Ilyra's pixel width/feet were matched to the hero; gust-driven tent and pennant response and butterfly takeoff from cut foliage were added. Review removed a detached pixel and checked support stability. Headless tests, 60 fps captures, first descent, and extracted Linux package were exercised. See [execution record](AGENT_EXECUTION_LOG.md#camp-scale-wind-and-wildlife).
+
+## Date not recorded — Shared dungeon backpack and inventory drag
+
+Inventory drag preview alignment, footprint checks, cancellation, and camp-to-dungeon persistence were corrected. Native X11 mouse checks verified occupied drops, save/reload, waystone return, and sword re-equipping. The full headless suite and extracted Linux package passed. See [execution record](AGENT_EXECUTION_LOG.md#shared-dungeon-backpack-and-inventory-drag).
+
+## Date not recorded — Dungeon loot and character progression
+
+Durable seeded floor chests, localized four-attribute UI, earned/retroactive points, mana, and Ember Pulse were added alongside enemy sweeps/rushes and the tomb guardian. A rendered progression probe earned and spent points, cast, and restored saved values; the extracted campaign reached Floor 1 and saved mana/attributes. See [execution record](AGENT_EXECUTION_LOG.md#dungeon-loot-and-character-progression).
+
+## Date not recorded — Dungeon re-entry, coins and cursed weapon affixes
+
+Per-world/floor/visit seeds, stable completed-floor snapshots, gold pickups, six weapon bases, ten affixes, and three curses were integrated. Tests covered disk restoration, curse effects, item movement through ground/bag/equipment/graves, and cleanup on unfinished-floor regeneration. Headless suite and extracted Linux input/save smoke passed. See [WeaponAffixes.cs](../../godot/Application/WeaponAffixes.cs) and [execution record](AGENT_EXECUTION_LOG.md#dungeon-re-entry-coins-and-cursed-weapon-affixes).
+
+## Date not recorded — D2 dungeon research and catacomb art preview
+
+A fixed D2MOO revision and independent OpenDiablo2 repository were researched; findings were documented as design reference, not proof of equivalent implementation. Original Catacomb art was integrated behind a preview flag using existing topology/collision/save logic. Build and deterministic art rebuild passed. One synthetic headless drag probe failed to start in that run; the same probe passed with native X11 input and remaining tests passed separately. See [D2_DUNGEON_GENERATION.md](D2_DUNGEON_GENERATION.md) and [execution record](AGENT_EXECUTION_LOG.md#d2-dungeon-research-and-catacomb-art-preview).
+
+## Date not recorded — Dungeon generation, settings and equipment feedback
+
+Adjacent-growth generation, alternate room sizes, blocked/lit jail pockets, mixed encounters, early recall, generation-version persistence, cursor-held item previews, combat-stat comparisons, improved rat alerts, saved settings, developer catalog, and death registry were integrated. Connectivity checks covered 80 seeds; title/save, UI, and generation tests passed. Backpack drag required native X11 for synthetic input; that roundtrip passed, as did build and headless suite. See [DungeonWorld.cs](../../godot/Scripts/DungeonWorld.cs) and [execution record](AGENT_EXECUTION_LOG.md#dungeon-generation-settings-and-equipment-feedback).
+
+## 2026-11-30 — Dungeon depth, elite encounters and touch loot
+
+Generation scheme 4 added east stair approach, catacomb prop depth, and room outlines; new floors use clustered mixed encounters while completed floors retain their seed/layout. Class-specific gear, persistent item IDs, rarity/tooltips, four seeded elite modifiers, shared pixel glyphs, potion belt, contact loot, chest feedback/audio, and torch animation were integrated. Full headless and rendered probes plus extracted Linux startup passed; disk reload checked gear IDs and resources. See [execution record](AGENT_EXECUTION_LOG.md#dungeon-depth-elite-encounters-and-touch-loot-2026-11-30).
+
+## 2026-11-30 — Legacy Floor 1 layout upgrade
+
+A read-only copy of the live autosave established that Floor 1 was complete (3/3) on the old fixed-grid generator. First entry through Continue/stair/waystone now migrates that legacy floor once, clearing its old survey and relocating the player while preserving character, world anchors, graves, and completed growth-layout floors. Separate-process and extracted-launcher tests used a copy; the original save was not modified. See [execution record](AGENT_EXECUTION_LOG.md#legacy-floor-1-layout-upgrade).
+
+## 2026-11-30 — Starting camp merchant and gear icon routing
+
+A Larkspur Trader, bilingual buy/sell views, stable pricing, item roll identity, half-price sales, and capacity-aware transactions were added with original icons for gear and trade marker. Rendered captures showed the actor/UI; live interaction bought a draught (100 to 88 gold) and sold a four-draught stack (24 gold). Build/import reported zero warnings/errors. See [Main.Merchant.cs](../../godot/Scripts/Main.Merchant.cs) and [execution record](AGENT_EXECUTION_LOG.md#starting-camp-merchant-and-gear-icon-routing-2026-11-30).
+
+## 2026-11-30 — Dungeon content and contact threats
+
+Seeded Floors 1–4 gained spring, optional ambush, supply cache, and spore hazard events. Enemy counts, scale, health, pursuit, range, damage, and contact damage were increased; chest claims became transactional and capacity-aware. Focused smoke checked event outcomes, saves, full-pack retry, enemy attacks/contact, chest claim, re-entry, and 1,000-map connectivity. A copied Floor 2 save rendered normally; the reported black screen was not reproduced in that tested path. See [execution record](AGENT_EXECUTION_LOG.md#dungeon-content-and-contact-threats-2026-11-30).
+
+## 2026-11-30 — Inventory capacity, equipment slots and weapon types
+
+A fixed 10×4 backpack API now governs pickups, trades, chests, graves, and swaps. Legacy overflow remains visible/removable; new acquisitions are capped and failed transactions roll back. Ring and amulet slots are distinct, old accessory saves migrate by name, and dagger/staff/greatsword bases carry size/handedness rules. Native X11 smoke checked capacity, overflow scrolling, migration, invalid two-handed/off-hand swap, discard, and pickup after space was made. Focused headless checks passed. See [execution record](AGENT_EXECUTION_LOG.md#inventory-capacity-equipment-slots-and-weapon-types-2026-11-30).
+
+## 2026-11-30 — Expedition HUD, controls and release integration
+
+The HUD gained XP, target health, level-up shortcut, fog map, guard controls, shield-based damage/stamina behavior, and original audio cues. Camp travel supports floor selection with explicit generated-state reset confirmation. Linux launch now prefers X11 when available; a copied legacy save rendered fullscreen and the reported blackout was not reproduced on that path. Persistence, dungeon, camp, animation, encounter, chest, loot, inventory, merchant, and Guardian checks were run. One loot smoke initially hit a Godot wrapper teardown issue; a test-only deferred collector fixed shutdown and the remaining run passed. See [execution record](AGENT_EXECUTION_LOG.md#expedition-hud-controls-and-release-integration).
+
+## 2026-11-30 — Linux startup recovery and bilingual development history
+
+The affected launcher process was waiting for GPU synchronization on the X11 path in a Wayland session. The rebuilt Linux launcher selects native Wayland in that session and accepts `--safe-windowed` to bypass the saved fullscreen preference for one launch. On the RTX 5070 Ti, default Wayland with saved fullscreen, windowed Wayland, and windowed X11 passed startup checks using a copy of the existing save. A native windowed capture showed the Traditional Chinese title and Continue button. Godot reported resources still in use when the windowed test exited. The settings and title-to-dungeon smoke tests passed. The separate English and Traditional Chinese histories now cover the retained development records, with synchronized updates required by the project instructions. [Execution record](AGENT_EXECUTION_LOG.md#linux-startup-recovery-and-bilingual-development-history-2026-11-30) · [Project instructions](../../AGENTS.md)
+
+## 2026-11-30 — Campaign pixel-art alignment
+
+The equipment, character attributes, backpack and gear comparison now use the campaign pixel theme. The equipment portrait is cropped from the live LPC adventurer's frontal idle cel. Sixteen painted gear and loot sprites were reduced to discrete pixel clusters, and the inventory, shop and active ground markers share the corresponding sprites. The new 480 × 270 title artwork uses the same adventurer atlas. Settings, catalog, dialogs, resource bars, map signs and enemy attack indicators use the shared hard-edged treatment and bilingual Cubic 11 type. Five dungeon paving sheets, ten landmarks and six buildable furnishings received restricted pixel palettes. Night lighting and contact shadows retain their soft falloff. [Asset manifest](../art/ASSET_MANIFEST.md) · [Execution record](AGENT_EXECUTION_LOG.md#campaign-pixel-art-alignment-2026-11-30)
+
+Verified the equipment and attributes in the live renderer alongside the item comparison, shop, settings, and combat HUD. The updated backpack roundtrip and remaining headless regressions passed. The Linux campaign was rebuilt. [Equipment capture](../art/inventory-equipment-pixel-review.png) · [Attributes capture](../art/inventory-attributes-pixel-review.png)
+
+## 2026-11-30 — Settings-accessible test workshop
+
+The new workshop is available from Settings at the title and during a campaign. Its 20 combat doors show peaceful animated previews beside the entrances to isolated trials, including the Guardian, raiders, elite modifiers and distinct attack variants. The southern hall has 26 interactive stations, with changes such as a chest lid opening, a spring draining, loot spilling into real ground pickups, petals scattering and an ambush releasing two enemies. The workshop borrows an active hero's equipped gear and attributes and supplies a separate testing pack. Travel, building and resurrection exhibits use workshop fixtures for campaign prerequisites. Reset and return controls preserve the original live campaign and save.
+
+Campaign events, objective props, graves, waystones and expedition shrines now use physical world props. Spent objectives and shrines retain visible changes on re-entry. Verified named encounters, hostile damage, prop changes and save isolation in the workshop smoke test and inspected hardware-rendered room captures. [Combat hall](../art/qa_gameplay_screenshots/workshop-combat-hall.png) · [Opened chest](../art/qa_gameplay_screenshots/workshop-open-chest.png) · [Execution record](AGENT_EXECUTION_LOG.md#settings-accessible-test-workshop-2026-11-30)
+
+## 2026-11-30 — Enemy sprite redraw and committed attacks
+
+Skeleton warriors and archers, the Tomb Guardian, goblin archers and captains, giant rats, cave spiders and the Jade Colossus received new directional sprites. Humanoid silhouettes share the adventurer’s pixel scale and planted foot line. Hostile encounters and peaceful workshop previews use the same atlases. Swords deal damage and a short recoil at the contact pose, bows release an actual arrow on the release pose, and chargers close the distance before body contact. Enemies detect sooner and keep chasing past their initial detection range, including around dungeon corners.
+
+The workshop replay checked sprite scale, the exact sword, bow and charge frames, damage, melee recoil, and arrow flight. The full headless suite passed, and the rebuilt Linux campaign started under native Wayland on the RTX 5070 Ti. [Combat capture](../art/qa_gameplay_screenshots/enemy-redraw-combat.png) · [Execution record](AGENT_EXECUTION_LOG.md#enemy-sprite-redraw-and-committed-attacks-2026-11-30)
+
+## 2026-11-30 — Player and enemy contact separation
+
+On vertical contact, grounded movement could treat the other actor as a moving platform and inherit its velocity. The player, ordinary enemies and the Guardian now use floating top-down motion without platform carry. Normal movement, sword movement and hit recoil use mutual player/enemy body collision. A roll passes through enemies in both directions of the collision check and restores solid bodies at the end. Walls remain solid, and damage and invulnerability checks follow their existing timing. Melee enemies with a prepared strike hold their distance during cooldown. A hit preserves lateral and retreat input, and the player can roll out of recoil.
+
+The regression covers body clearance, lateral escape, recoil steering, rolling through an enemy, and separation after landing at the same footprint beside a wall. Three damaging Goblin Captain contact and retreat cycles passed in the live workshop. The full headless runner passed and the rebuilt Linux campaign successfully started on native Wayland. [Execution record](AGENT_EXECUTION_LOG.md#player-and-enemy-contact-separation-2026-11-30)
+
+## 2026-11-30 — Directional adventurer roll redraw
+
+The bald LPC adventurer gained 12 roll cels per facing. The complete reference motions informed the push-off, shoulder tuck, inversion, heel swing, planted boot and recovery. The poses share the live idle endpoints, palette and ground anchor. Camp, dungeon, workshop and the two-weapon tryout use the same new atlas and timing. The roll still lasts 0.36 seconds and travels 105 world pixels in open space. All four directions were captured in the live workshop. The headless checks passed across two runs, and the new Linux build started under native Wayland. [Slow-motion comparison](../art/qa_gameplay_screenshots/hero-roll-motion.gif) [Art sources](../../art-v3/reference-rolls/README.md) · [Execution record](AGENT_EXECUTION_LOG.md#directional-adventurer-roll-redraw-2026-11-30)
+
+## 2026-11-30 — Longer dodge and visible floor arrival
+
+An unobstructed roll now covers 210 world pixels in 0.36 seconds. Enemy-hit invulnerability covers the first 0.22 seconds, about 13 physics ticks at 60 Hz. The end of the roll is vulnerable and spore hazards follow their own damage rules. Both values are shown in the bilingual skill catalog.
+
+The departing world detaches before its resources are freed at frame end. The destination camera takes ownership after map assembly and projects the spawn immediately, and the transition saves the new spawn rather than the previous stair. Real E descents through Floor 5 passed on the native Wayland renderer. A separate replay with a copy of the current save and fullscreen settings rendered Floors 2–4. The previously reported persistent blackout did not reproduce in those replays. [Landing frames](../art/qa_gameplay_screenshots/floor-transition-view.png) · [Execution record](AGENT_EXECUTION_LOG.md#longer-dodge-and-visible-floor-arrival-2026-11-30)
+
+## 2026-11-30 — Right-hand slash, solid crates, RPG equipment and settled encounters
+
+The east-facing slash now brings the near right arm across to the original sword grip. The blade arc and combat contact remain aligned. Wooden boxes use ground footprints and depth sorting. The equipment art uses a consistent pixel family and the equipped chest palette appears on the live LPC hero and the equipment portrait.
+
+After leaving a settled Floor 1–4 dungeon and returning, each defeated normal enemy has a 35% chance to repopulate its original slot. The generation and chest layout stay fixed. Restored encounters use new loot identities, while older drops and one-off encounter state remain in place. Continuing a saved visit restores its sampled population. A copy of the affected campaign returned to its previously empty Floor 1 with 16 enemies. The full headless suite and the rebuilt Linux fullscreen startup passed. [Live outfit and slash](../art/qa_gameplay_screenshots/hero-gear-and-east-slash.png) [Execution record](AGENT_EXECUTION_LOG.md#right-hand-slash-solid-crates-rpg-equipment-and-settled-encounters-2026-11-30)
+
+## 2026-11-30 — Original sword motion, modular gear, and the workshop armory
+
+The ordinary sword and unarmed strike return to their original four-direction LPC cels. Daggers, greatswords, and staves have their own attack art anchored to the same hand poses. The sword, hood or cap, chest armor, gloves, footwear, shield, ring, and amulet are selected from the equipped items. Armor and accessories follow walk, combat, and dodge poses. The backpack portrait and fitting mirror show the active outfit.
+
+The gear menu opens an armory from the title and campaign. The workshop also has a usable armory bench. The armory offers the current equipment catalog for free fitting and combat trials. Two-handed items use the off-hand slot, and the workshop keeps its trial loadout separate from the campaign. Press B for the redesigned backpack with large flank weapon sockets, equipment and a live portrait above the fixed 10 × 4 grid, and the existing drag, discard and comparison actions. Press I for character attributes.
+
+The full automated suite passed. The rebuilt Linux package opened the armory and backpack with native input. An NVIDIA Wayland startup check preserved all original save and settings files. [Fitting mirror](../art/qa_gameplay_screenshots/armory-fitting-mirror.png) · [Backpack](../art/qa_gameplay_screenshots/armory-equipped-pack.png) · [Execution record](AGENT_EXECUTION_LOG.md#original-sword-motion-modular-gear-and-the-workshop-armory-2026-11-30)
+
+## 2026-11-30 — Fitted adventurer wardrobe
+
+The chest and footwear art is redrawn inside the adventurer’s own poses. The Wayfarer coat follows the shoulder folds and belt. Chitin armor has curved plate highlights and overlapping lower sections. Footwear continues through the ankle and keeps the original sole line. The helmet and hood fit the scalp around the visible face, and the smaller jewelry and directional shield follow the neckline and wrist. The guarded buckler uses the same materials and proportions.
+
+The four armed attack families use fitted cels with the visible blade, hilt or shaft left clear. The workshop, campaign, fitting mirror and backpack use the same equipped pieces.
+
+The full headless suite passed. The five in-game pose captures were reviewed, and the exported Linux build opened the armory and equipped armor with mouse input. [In-game poses](../art/qa_gameplay_screenshots/fitted-wardrobe-in-game.png) · [Execution record](AGENT_EXECUTION_LOG.md#fitted-adventurer-wardrobe-2026-11-30)
+
+## 2026-11-30 — Shared helmet fit and visible gloves
+
+The iron helmet and leather coif were redrawn together around one skull, jaw and neck shape. The iron helmet uses a closed visor, while the leather coif frames the eyes and cheeks. Both materials use the same cel placement and return to the idle fit at the ends of the roll.
+
+Glove pixels follow the visible knuckles through each strike. The grip can sit behind the fingers while the blade remains visible. Rings and amulets retain their equipment slots, stats and icons. They are hidden on the character, fitting mirror and paperdoll.
+
+The full headless suite passed. The Godot viewport captured both headgear materials and all four weapon families in four directions, and the exported Linux game accepted a mouse-driven headgear trial. [Headgear and grip verification](AGENT_EXECUTION_LOG.md#shared-helmet-fit-and-visible-gloves-2026-11-30)
+
+## 2026-11-30 — Creative town construction art
+
+The first art kit supplies reusable assets for custom construction on a 32-pixel orthogonal grid. It includes 12 ground materials with both board orientations, 16 timber wall and 16 fence connections, four gate states, four plant stages, and 47 water shoreline and channel masks with a four-frame surface. Region and anchor metadata ship with the project art. The packer and composite verify the assembly, and Godot loaded all 12 textures and three manifests. [Construction sample](../../art-v3/creative-town/preview/construction-grid.png) · [Execution record](AGENT_EXECUTION_LOG.md#creative-town-construction-art-2026-11-30)
+
+## 2026-11-30 — Unified creative town pixel art
+
+Flooring, grasses, pond texture and all four plant stages were replaced from one ImageGen master. Tree trunks and timber pieces share the same wood colors. Small meadow clusters replace oversized repeats, and a lower-contrast olive bank and sparse ripples connect the pond to its channel. The kit retains 32-pixel placements and stepped banks. Atlas checks, root-line checks and Godot loading passed. [Composite](../../art-v3/creative-town/preview/construction-grid.png) · [Execution record](AGENT_EXECUTION_LOG.md#unified-creative-town-pixel-art-2026-11-30)
+
+## 2026-11-30 — Playable creative rooms and furniture
+
+The title opens a separate 160 × 112 creative meadow. Build timber walls and gates, paint ground tiles, and fill an enclosed room with F or the room-fill tool. Walls and gates seal a room for floor detection, and the renderer extends the neighboring indoor material under visible wall feet. Explore mode lets the hero walk and operate gates. Town saves use an independent JSON file.
+
+Twelve original ImageGen furniture sprites are placeable in the Interiors catalog. Placement requires clear flooring across each footprint. The input regression closes a room, fills 98 floor tiles, places all 12 items, opens and walks through the gate, and reopens the saved town. Native 960 × 540 captures checked the four interior wall edges and the scrolling catalog. [Furnished room](../art/qa_gameplay_screenshots/creative-town-furnished.png) · [Execution record](AGENT_EXECUTION_LOG.md#playable-creative-rooms-and-furniture-2026-11-30)
+
+## 2026-11-30 — Creative furniture scale
+
+The twelve furniture sprites share the adventurer and 32-pixel floor grid as a scale reference. The adult bed is now 38 × 59 pixels and the handheld lantern is 10 × 19. Seating, tables, storage and fixtures were sized together. Catalog thumbnails render at the same native scale. Existing furniture placements load with the revised sprites. A native input regression checked the room, sprite and thumbnail scales, gate and saved layout. [Native room](../art/qa_gameplay_screenshots/creative-town-furniture-scale.png) · [Execution record](AGENT_EXECUTION_LOG.md#creative-furniture-scale-2026-11-30)
+
+## 2026-11-30 — Tall creative town walls and indoor cutaway
+
+Wood walls and both door orientations use 32 × 64 pixel sprites with continuous trim. In Explore mode, entering an enclosed room hides its camera-facing south wall and doors and redraws the end of each side wall. Walking outside or switching to Build restores the full room outline. Hidden closed walls and doors still block movement. A compact exploration bar leaves room on screen and shows the interaction prompt near a door.
+
+Native input checked room entry and exit, both door orientations, corner restoration, wall collision, adjacent rooms, interior partitions, and reloading the layout. [Outside](../art/qa_gameplay_screenshots/creative-town-tall-walls-outside.png) · [Inside](../art/qa_gameplay_screenshots/creative-town-tall-walls-inside.png) · [Execution record](AGENT_EXECUTION_LOG.md#tall-creative-town-walls-and-indoor-cutaway-2026-11-30)
+
+## 2026-12-01 — Seamless town wall corners and wide doors
+
+Town wall caps and sills now join the side walls on the same centerline. Newly placed wooden doors occupy two tiles, including when rotated. The front door has a 45-pixel clear opening, and the interior floor extends under both threshold tiles. Older one-tile doors keep their saved footprints and use the corresponding sprites.
+
+Native input checked both orientations, the second threshold cell, the closing guard, the front-wall cutaway, and old save compatibility. [Outside](../art/qa_gameplay_screenshots/creative-town-joined-walls-outside.png) · [Door crossing](../art/qa_gameplay_screenshots/creative-town-wide-door-crossing.png) · [Execution record](AGENT_EXECUTION_LOG.md#seamless-town-wall-corners-and-wide-doors-2026-12-01)
+
+## 2026-12-01 — Translucent indoor foreground walls
+
+Exploring an enclosed room now renders its camera-facing wall and wooden doors at 28% opacity. Their joined sprites and the open or closed door art stay in place. The side walls and back wall stay opaque. Full opacity returns when leaving the room or switching to Build.
+
+Native input checked the original atlas regions, both door states during the fade, collision, room partitions, and opacity restoration. [Indoor capture](../art/qa_gameplay_screenshots/creative-town-translucent-front-wall.png) · [Execution record](AGENT_EXECUTION_LOG.md#translucent-indoor-foreground-walls-2026-12-01)
+
+## 2026-12-01 — Creative farms, gardens and plazas
+
+Creative Town can plant wheat and climbing beans on tilled soil or damp earth. Both crops have seedling, growing and ripe sprites. Growth advances while visiting Creative Town and unlocks harvest at 15 seconds. Use E near ripe crops. The town save records crop ages and harvest totals.
+
+The new Garden and Plaza pieces include flower beds, berry bushes, street lamps with glimmer, animated fountains and stone borders with 16 auto-connected shapes. Native tests placed the full set, verified the corner regions and animated spray, rejected premature harvest, and restored crop growth. [Native farm and plaza](../art/qa_gameplay_screenshots/creative-town-plaza-and-farm.png) · [Execution record](AGENT_EXECUTION_LOG.md#creative-farms-gardens-and-plazas-2026-12-01)
+
+## 2026-12-01 — House signs and resident bedtime
+
+Place a house sign from Homes and drag from the sign to an interior tile in Build mode. Four-sided enclosure, a bed and an indoor lantern define a bedroom. A walkable wooden door provides entry. Assign Keeper Ilyra or Sister Mara from the sign panel. The sign stores one resident and one room.
+
+Creative Town has a saved clock. Assigned residents walk to their bedrooms after 20:00, open the door, sleep under the blanket and leave at dawn. NPCs share the approved cast art. Native testing checked sign dragging, bedroom recognition, nighttime entry, sleeping, dawn exit and save restoration. [Assignment](../art/qa_gameplay_screenshots/creative-town-resident-assignment.png) · [Sleeping](../art/qa_gameplay_screenshots/creative-town-resident-sleeping.png) · [Execution record](AGENT_EXECUTION_LOG.md#house-signs-and-resident-bedtime-2026-12-01)
+
+## 2026-12-01 — Complete houses and construction controls
+
+A house groups its enclosed rooms across interior partitions. To register it, every interior tile must have a completed floor, and one room needs a bed and lantern. A hall may be the sign target. Interior rooms share one house sign.
+
+Creative mode starts with 1,000,000 each of wood, stone and gold, shows prices and balances, and charges each successful placement. Room fill first checks the full cost. Hold right mouse to pan; hold left to continuously remove in demolition mode. Roads directly against timber walls or doors render flush with the footing and leave intentional grass outside the road edge. [Multi-room house](../art/qa_gameplay_screenshots/creative-town-multi-room-house.png) · [Roads and resources](../art/qa_gameplay_screenshots/creative-town-road-and-budget.png) · [Execution record](AGENT_EXECUTION_LOG.md#complete-houses-and-construction-controls-2026-12-01)
+
+## 2026-12-01 — Living surface world and exploration fog
+
+Campaign Floor 0 opens onto a seeded 9 × 7 world with coast, forest, marsh, uplands, two factions and three towns. Follow a trail marker and press E to cross into the adjoining sector. Bandits raid, monster packs move, and a roaming colossus can damage settlements. Game time advances both on the surface and underground. Ruins, discoveries and the state of threats persist in the campaign save. Only the current surface sector is materialized.
+
+Press M on Floor 0 to see the sectors the hero has entered. Settings → Developer Database → World map shows the complete map and current world state without changing exploration progress. [Player fog](../art/qa_gameplay_screenshots/overworld-player-fog.png) · [Developer map](../art/qa_gameplay_screenshots/overworld-developer-full.png) · [Execution record](AGENT_EXECUTION_LOG.md#living-surface-world-and-exploration-fog-2026-12-01)
+
+## 2026-12-01 — Pixel world atlas and shared human proportions
+
+The world map uses 18 pixel sprites for terrain, roads, landmarks, hostile groups, the player pin, index headings, and the Lantern Covenant and Ember March banners. The banners appear with settlements and in the sidebar. Routes and markers respect the same exploration fog as the terrain. The camp help now lists M for the world map.
+
+Ilyra, Sister Mara, the Wayfinder, and the merchant use the adventurer's native four-facing idle and walk cels with individually drawn clothing and hair. Each retains the same anatomy, frame scale and foot anchor. The new sprites appear in the camp, surface towns, dungeon encounters, saved-room jobs, workshop and Creative Town. Sleeping residents use their own faces.
+
+Native input checks confirmed the legend, banners and exploration fog. Sprite checks verified actual proportions and movement in camp, surface towns and dungeon encounters, plus the assigned resident's sleep appearance. [Full atlas](../art/qa_gameplay_screenshots/world-atlas-pixel-developer.png) · [Explored areas](../art/qa_gameplay_screenshots/world-atlas-pixel-explored.png) · [Camp cast](../art/qa_gameplay_screenshots/lpc-cast-camp-comparison.png) · [Four facings](../art/qa_gameplay_screenshots/lpc-cast-four-facings.png) · [Execution record](AGENT_EXECUTION_LOG.md#pixel-world-atlas-and-shared-human-proportions-2026-12-01)
+
+## 2026-12-01 — Individual NPC faces and Ilyra’s white hair
+
+Ilyra, Mara, the Wayfinder and the merchant have distinct facial features, complexions, clothing details and footwear. Ilyra’s white hair has a diagonal part, a longer lock beside her cheek and gathered hair visible from behind. Mara has softer eyes and a cream veil over auburn hair. The Wayfinder has low-set eyes and stubble against a rust scarf, while the merchant has broad brows, a warmer complexion and a moustache. The four characters retain the adventurer’s animation rig and proportions.
+
+The cast smoke now checks the facial interiors, sizes and foot origins in the real idle sheets. In-game captures compare the cast with the adventurer at normal gameplay scale. [Four facings](../art/qa_gameplay_screenshots/npc-identity-four-facings.png) · [Camp](../art/qa_gameplay_screenshots/npc-identity-ilyra-camp.png) · [Dungeon](../art/qa_gameplay_screenshots/npc-identity-mara-dungeon.png) · [Execution record](AGENT_EXECUTION_LOG.md#individual-npc-faces-and-ilyras-white-hair-2026-12-01)
+
+## 2026-12-01 — Six profession NPCs and a workshop gallery
+
+Six original occupation looks share the adventurer’s pixel scale and foot poses. The blacksmith carries a hammer, the farmer a straw hat and grain sack, the apothecary belt vials, the cook a white toque and ladle, the stonemason a chisel and work gloves, and the cartographer rolled charts. Each has a different face, costume and silhouette, with four-facing idle and walk sheets.
+
+From the test workshop arrival point, approach the profession gallery arch to the right and press E. Press E near any character for a short walk in all four directions. The gallery’s recall stone returns to the test hall. [Cast sheet](../art/qa_gameplay_screenshots/npc-professions-four-facings.png) · [Gallery](../art/qa_gameplay_screenshots/npc-profession-gallery.png) · [Execution record](AGENT_EXECUTION_LOG.md#six-profession-npcs-and-a-workshop-gallery-2026-12-01)
+
+## 2026-12-01 — Placeable furniture for six professions
+
+Creative Town’s Profession furniture category has 18 pieces, three per trade. Build a forge and anvil, grain and seed stations, an apothecary’s bench, a kitchen, a mason’s work area, or a map room. Props use one- or two-cell footprints, native-size previews, construction costs and the usual floor and occupancy checks. Fixtures and their costs survive save and reload. The Test Workshop gallery pairs the six NPCs with their new workstations.
+
+A native input test placed all 18 fixtures, rejected partially floored and overlapping placements, checked movement collision and far-cell demolition of a wide forge, and reloaded the saved layout. [Sprite sheet](../art/qa_gameplay_screenshots/profession-furniture-sprite-sheet.png) · [Furnished interior](../art/qa_gameplay_screenshots/creative-town-profession-furniture.png) · [Execution record](AGENT_EXECUTION_LOG.md#placeable-furniture-for-six-professions-2026-12-01)
+
+## 2026-12-01 — Seamless surface regions and the dragon lair
+
+Floor 0 connects the existing world map to walkable terrain. Follow paths through meadows, forests, marshes, highlands, coastline, settlements, ruins and bandit territory. The dragon lair has new pixel sprites for its entrance, egg nest, hoard and bones. Its icon appears in the developer map and on the player's M map after visiting. Each site's position is derived from the world seed.
+
+Floor 0 streams the current 960 × 640 region and its eight neighbors at most. Leaving the area frees distant terrain, scenery, collision and resident nodes. Surface enemies are projected for the current region, and the authored starting camp stays resident while Floor 0 is open. World simulation continues separately from this scene window. Current and legacy surface saves restore to the connected map while retaining exploration. [Art prompts](../../art-v3/overworld/source/region-art-prompts.md) · [Dragon lair](../art/qa_gameplay_screenshots/seamless-overworld-dragon-lair.png) · [Coast](../art/qa_gameplay_screenshots/seamless-overworld-coastline.png) · [Execution record](AGENT_EXECUTION_LOG.md#seamless-surface-regions-and-the-dragon-lair-2026-12-01)
+
+The exported Linux game passed a keyboard crossing from camp and revealed the entered region on M. The native route also verified distant chunk disposal, walking into the lair, shore collision and save restoration. The camp panorama still shows a visible transition to the surrounding terrain.
+
+## 2026-12-01 — Walk straight out of camp
+
+The camp preview and the campaign now share the continuous surface. The dungeon stair was moved north of the east trail, so holding D from the camp spawn reaches the first neighboring region. The camp HUD, a trail sign and Ilyra show the route. Both Linux launchers were tested from spawn through the first crossing and M atlas. The preview has its own temporary world and preserves the campaign save. [Execution record](AGENT_EXECUTION_LOG.md#walk-straight-out-of-camp-2026-12-01)
+
+## 2026-12-01 — Camp-scale surface art and stable encounter terrain
+
+The surface uses four new camp-matched pixel materials for grass, trails, water and wet earth. Textures track the world coordinate and render at the camp pixel pitch. Trails bend and meet the same centerline across chunk borders, and marsh pools and coastlines use finer edge coverage over their existing collision grid. Forest canopies use the camp's tree art with seeded clusters and trunk collision. [Source prompt](../../art-v3/overworld/source/surface-materials-prompt.md) · [Camp crossing](../art/qa_gameplay_screenshots/overworld-materials-camp-crossing.png) · [Marsh](../art/qa_gameplay_screenshots/overworld-materials-marsh.png)
+
+Bandit and roaming beast victories no longer replace the terrain beneath the player. A roaming beast moves independently of scene layout. A loaded chunk retains its terrain and collision until it leaves the streaming neighborhood. Town damage can still appear as ruins when the area is loaded again. [Execution record](AGENT_EXECUTION_LOG.md#camp-scale-surface-art-and-stable-encounter-terrain-2026-12-01)
+
+## 2026-12-01 — Connected camp verge, quieter trails and shared campaign HUD
+
+Camp's walkable surface now meets surrounding terrain through matching sandstone banks, ferns, and grass. The painted horizon is omitted on the streamed surface. Seeded landmark routes use fewer junctions and curve through shared edge positions. Land remains open away from the marked roads. The small exterior flower planters were replaced with camp-scale walk-through wildflowers. Tree canopies sway in the wind and fade locally when they cover the hero. [Verified camp crossing](../art/qa_gameplay_screenshots/overworld-verge-crossing.png) · [Generated art prompt](../../art-v3/overworld/source/verge-props-prompt.md)
+
+Surface and dungeon use the same status layout, inventory, equipment, drag-and-drop and map controls. The surface corner map shows discovered terrain and trails, Tab changes its scale, and M opens the world atlas. In the dungeon, M shows the floor chart. A real inventory round trip checks item/equipment continuity and controls through descent, return and reload. [Execution record](AGENT_EXECUTION_LOG.md#connected-camp-verge-quieter-trails-and-shared-campaign-hud-2026-12-01)
+
+## 2026-12-01 — Rounded shores, animated surf and bandit encampments
+
+Coast regions share a single deterministic shoreline field, with rounded coastal corners, visible travelling water crests and shore foam. Dragon-lair basalt blends through gravel into grass. The lower-left minimap uses pixel terrain and landmark symbols, softer exploration fog and a live FPS readout underneath.
+
+Three reachable bandit camps field 7, 12 and 18 opponents with mixed melee, ranged and heavier units. Camp layouts scale up through tents, fires, supplies, palisades and a large watchtower. Precise prop footprints keep passages clear. Older campaigns preserve the original medium camp's status and gain the other two sites. [Art prompts](../../art-v3/overworld/source/bandit-camp-props-prompt.md)
+
+## 2026-12-01 — Git baseline and backup workflow
+
+Established the first Git revision for the game sources, playable assets, asset build inputs and development history. Added exclusions for local Godot user data and Python caches. The development rules now call for a commit at each verified handoff and a commit identifier alongside archived releases and master assets.
+
+## Current scope and verification limits
+
+The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

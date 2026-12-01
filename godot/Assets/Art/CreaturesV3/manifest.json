@@ -1,0 +1,649 @@
+{
+  "title": "Abyssal Legacy original creature and hero animation pack v1.2",
+  "direction_order": [
+    "north",
+    "west",
+    "east",
+    "south"
+  ],
+  "assets": [
+    {
+      "id": "goblin_archer",
+      "name": "Goblin Archer",
+      "role": "ranged skirmisher",
+      "file": "sheets/goblin_archer_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 2,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 9,
+          "loop": true
+        },
+        "attack": {
+          "frames": 5,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 2
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 9,
+          "loop": false
+        },
+        "charge": {
+          "frames": 3,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 1
+        },
+        "recovery": {
+          "frames": 2,
+          "fps": 11,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death",
+        "charge",
+        "recovery"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "goblin_captain",
+      "name": "Goblin Captain",
+      "role": "elite commander",
+      "file": "sheets/goblin_captain_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 2,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 9,
+          "loop": true
+        },
+        "attack": {
+          "frames": 5,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 2
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 9,
+          "loop": false
+        },
+        "charge": {
+          "frames": 3,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 1
+        },
+        "recovery": {
+          "frames": 2,
+          "fps": 11,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death",
+        "charge",
+        "recovery"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "cave_spider",
+      "name": "Cave Spider",
+      "role": "pounce and poison",
+      "file": "sheets/cave_spider_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 3,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 6,
+          "fps": 11,
+          "loop": true
+        },
+        "attack": {
+          "frames": 7,
+          "fps": 14,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 13,
+          "loop": false
+        },
+        "death": {
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "charge": {
+          "frames": 5,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 2
+        },
+        "recovery": {
+          "frames": 3,
+          "fps": 11,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death",
+        "charge",
+        "recovery"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "skeleton_warrior",
+      "name": "Skeleton Warrior",
+      "role": "guard and sword strike",
+      "file": "sheets/skeleton_warrior_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 8,
+          "fps": 12,
+          "loop": false,
+          "impact_frame": 4
+        },
+        "charge": {
+          "frames": 6,
+          "fps": 9,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "charge",
+        "hit",
+        "death"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "skeleton_archer",
+      "name": "Skeleton Archer",
+      "role": "backstep and ranged shot",
+      "file": "sheets/skeleton_archer_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 6,
+          "fps": 12,
+          "loop": false,
+          "impact_frame": 2
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "tomb_guardian",
+      "name": "Undead Tomb Guardian",
+      "role": "heavy glaive and ward",
+      "file": "sheets/tomb_guardian_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "frames": 8,
+          "fps": 11,
+          "loop": false,
+          "impact_frame": 4
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 9,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 5,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "giant_rat",
+      "name": "Giant Rat",
+      "role": "low rush and bite",
+      "file": "sheets/giant_rat_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 3,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 6,
+          "fps": 11,
+          "loop": true
+        },
+        "attack": {
+          "frames": 7,
+          "fps": 14,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 13,
+          "loop": false
+        },
+        "death": {
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "charge": {
+          "frames": 5,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 2
+        },
+        "recovery": {
+          "frames": 3,
+          "fps": 11,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death",
+        "charge",
+        "recovery"
+      ],
+      "foot_y": 96
+    },
+    {
+      "id": "abyssal_guardian",
+      "name": "Abyssal Guardian",
+      "role": "multi-phase arena boss",
+      "file": "sheets/abyssal_guardian_actions.png",
+      "cell_px": [
+        64,
+        64
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 6 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "telegraph": {
+          "frames": 4,
+          "fps": 8,
+          "loop": false
+        },
+        "melee": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "slam": {
+          "frames": 4,
+          "fps": 9,
+          "loop": false
+        },
+        "rift": {
+          "frames": 5,
+          "fps": 9,
+          "loop": false
+        },
+        "hit": {
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "phase_shift": {
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        },
+        "recovery": {
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "death": {
+          "frames": 6,
+          "fps": 7,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "telegraph",
+        "melee",
+        "slam",
+        "rift",
+        "hit",
+        "phase_shift",
+        "recovery",
+        "death"
+      ]
+    },
+    {
+      "id": "wanderer_hero",
+      "name": "Wanderer",
+      "role": "player character",
+      "file": "wanderer_hero_actions.png",
+      "cell_px": [
+        36,
+        48
+      ],
+      "layout": "action-major blocks; directions north, west, east, south; frames left-to-right; 4-column hold for short actions",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "dodge": {
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "dodge",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "sister_mara",
+      "name": "Sister Mara",
+      "role": "settlement cleric",
+      "file": "sister_mara_actions.png",
+      "cell_px": [
+        36,
+        48
+      ],
+      "layout": "action-major blocks; directions north, west, east, south; frames left-to-right; 4-column hold for short actions",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "dodge": {
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "dodge",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "jade_colossus",
+      "name": "Abyssal Guardian",
+      "role": "multi-phase arena boss",
+      "file": "jade_colossus_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "actions": {
+        "idle": {
+          "frames": 3,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 6,
+          "fps": 11,
+          "loop": true
+        },
+        "telegraph": {
+          "frames": 3,
+          "fps": 9,
+          "loop": false
+        },
+        "melee": {
+          "frames": 7,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "slam": {
+          "frames": 7,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "rift": {
+          "frames": 7,
+          "fps": 13,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 13,
+          "loop": false
+        },
+        "phase_shift": {
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "recovery": {
+          "frames": 3,
+          "fps": 11,
+          "loop": false
+        },
+        "death": {
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "telegraph",
+        "melee",
+        "slam",
+        "rift",
+        "hit",
+        "phase_shift",
+        "recovery",
+        "death"
+      ],
+      "foot_y": 96
+    }
+  ]
+}

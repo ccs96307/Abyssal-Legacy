@@ -1,0 +1,13 @@
+4 Direction Animated Warrior by Calciumtrice
+Source: https://opengameart.org/content/4-direction-animated-warrior
+Original sprite sheet: https://opengameart.org/sites/default/files/warrior_6.png
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Abyssal Legacy extracted the original sword-equipped rows and reordered them
+into Down, Left, Right, Up for the in-game comparison. No art pixels were
+redrawn, mirrored, or interpolated. The game displays the original 100 ms per
+cel timing shown in the artist's demonstration GIFs.
+
+The six-frame tumble per facing is a new roll
+illustration drawn from the visual design of Calciumtrice's warrior.

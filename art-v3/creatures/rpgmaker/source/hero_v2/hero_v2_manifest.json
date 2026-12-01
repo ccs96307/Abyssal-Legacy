@@ -1,0 +1,47 @@
+{
+  "frame_size": [
+    48,
+    48
+  ],
+  "walk_sheet_size": [
+    576,
+    192
+  ],
+  "roll_sheet_size": [
+    288,
+    192
+  ],
+  "walk_columns": 12,
+  "roll_columns": 6,
+  "direction_rows": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "walk_columns_order": [
+    "gait_1a",
+    "gait_1b",
+    "gait_2a",
+    "gait_2b",
+    "gait_3a",
+    "gait_3b",
+    "gait_4a",
+    "gait_4b",
+    "idle_1",
+    "idle_2",
+    "idle_3",
+    "idle_4"
+  ],
+  "sha256": {
+    "hero_v2_walk.png": "f160066623d711e888adc2d9208953bc1af30c358c5846053cdfe7f3c133afe1",
+    "hero_v2_roll.png": "6d69a0c18b2cdd0d882b24b9b63c8494eebe5bbf3edbc7f9598099e74ffcf20e",
+    "hero_v2_icon.png": "8713f625df00164042aab956e7ddf018476b88357e735938982f33030d092363"
+  },
+  "source_files": [
+    "walk_painting.png",
+    "roll_painting.png"
+  ],
+  "packing": "build_hero_v2.py; only low-alpha red edge matte filtered; walk cels fit to 39px and grounded at y=45; roll cels share a row scale and baseline.",
+  "note": "Each gait key occupies two columns, followed by four idle columns. Directions are down, left, right, up; no mirroring."
+}

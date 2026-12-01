@@ -1,0 +1,184 @@
+{
+  "generator": "build_undead_atlases.py",
+  "source_kind": "Original Pillow-authored pixel clusters; no external images or model output embedded.",
+  "assets": [
+    {
+      "id": "skeleton_warrior",
+      "name": "Skeleton Warrior",
+      "source_file": "undead-authored/skeleton_warrior_128_actions.png",
+      "runtime_file": "Assets/Art/CreaturesV3/skeleton_warrior_128_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "baseline_y": 96,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "charge",
+        "hit",
+        "death"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "charge": {
+          "frames": 6,
+          "fps": 9,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "attack_events": {
+        "impact_frame": 4
+      },
+      "charge_events": {
+        "contact_frame": 3
+      },
+      "pixel_density_relative_to_hero": 1.5,
+      "sha256": "94f87f3f82f2808cd70b9b2c23091e99938decb1c4d12c2df5cba8151a7e97c3"
+    },
+    {
+      "id": "skeleton_archer",
+      "name": "Skeleton Archer",
+      "source_file": "undead-authored/skeleton_archer_128_actions.png",
+      "runtime_file": "Assets/Art/CreaturesV3/skeleton_archer_128_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "baseline_y": 96,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "attack_events": {
+        "release_frame": 2,
+        "impact_frame": 2
+      },
+      "pixel_density_relative_to_hero": 1.5,
+      "sha256": "a5dd6514814ad56b351de075baf218863ad881bbfb547ad24df941585d34ba1d"
+    },
+    {
+      "id": "tomb_guardian",
+      "name": "Tomb Guardian",
+      "source_file": "undead-authored/tomb_guardian_128_actions.png",
+      "runtime_file": "Assets/Art/CreaturesV3/tomb_guardian_128_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "baseline_y": 96,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "frames": 8,
+          "fps": 11,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 9,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 5,
+          "loop": false
+        }
+      },
+      "attack_events": {
+        "impact_frame": 4
+      },
+      "pixel_density_relative_to_hero": 1.5,
+      "sha256": "b12aa3b64bc43756d27b85e1ffec3661d453dfe46015ba6376478ddecbd2ee1d"
+    }
+  ]
+}

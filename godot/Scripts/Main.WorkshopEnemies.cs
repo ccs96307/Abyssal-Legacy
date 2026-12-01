@@ -1,0 +1,168 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using AbyssalLegacy.Art;
+using AbyssalLegacy.Combat;
+
+namespace AbyssalLegacy;
+
+/// <summary>Enemy roster, peaceful previews, and campaign-authentic combatants for the workshop.</summary>
+public partial class Main
+{
+    private sealed record WorkshopEnemyEntry(
+        string Id, string NameEn, string NameZh, string DetailEn, string DetailZh, string AssetId, int Floor,
+        bool Guardian = false, bool Raider = false, string Elite = "", string Variant = "");
+
+    private static readonly string[] WorkshopCreatures =
+        ["giant_rat", "goblin_archer", "goblin_captain", "cave_spider", "skeleton_warrior", "skeleton_archer", "tomb_guardian"];
+
+    /// <summary>Complete door roster: floor creatures, the Floor 5 boss, raid loadouts, and each elite modifier.</summary>
+    private IReadOnlyList<WorkshopEnemyEntry> EnemyWorkshopEntries()
+    {
+        var entries = new List<WorkshopEnemyEntry>();
+        foreach (string asset in WorkshopCreatures)
+        {
+            int floor = asset switch
+            {
+                "giant_rat" or "goblin_archer" => 1,
+                "goblin_captain" => 2,
+                "cave_spider" => 3,
+                _ => 4,
+            };
+            entries.Add(new WorkshopEnemyEntry(asset, WorkshopEnemyName(asset), WorkshopEnemyNameZh(asset), $"Floor {floor} campaign combat", $"第 {floor} 層戰鬥", asset, floor));
+        }
+        entries.Add(new WorkshopEnemyEntry("abyssal_guardian", "Abyssal Guardian", "深淵守衛者", "Floor 5 · two phase boss", "第五層・雙階段首領", "jade_colossus", 5, Guardian: true));
+
+        string[] raidAssets = ["giant_rat", "goblin_archer", "cave_spider", "skeleton_warrior"];
+        for (int i = 0; i < raidAssets.Length; i++)
+        {
+            string asset = raidAssets[i];
+            entries.Add(new WorkshopEnemyEntry($"raid_{asset}", $"Raid · {WorkshopEnemyName(asset)}", $"襲營・{WorkshopEnemyNameZh(asset)}", "Camp raid loadout", "襲擊營地配置", asset, i + 1, Raider: true));
+        }
+
+        string[] modifiers = ["frenzied", "armored", "vampiric", "arcane"];
+        foreach (string modifier in modifiers)
+        {
+            string asset = modifier switch { "frenzied" => "giant_rat", "armored" => "skeleton_warrior", "vampiric" => "goblin_captain", _ => "goblin_archer" };
+            int floor = asset switch { "giant_rat" => 1, "goblin_captain" => 2, _ => 4 };
+            string modZh = modifier switch { "frenzied" => "狂暴", "armored" => "重甲", "vampiric" => "吸血", _ => "奧術" };
+            entries.Add(new WorkshopEnemyEntry($"elite_{modifier}", $"Elite · {TitleCase(modifier)}", $"精銳・{modZh}", $"{TitleCase(modifier)} elite modifier", $"{modZh}精銳強化", asset, floor, Elite: modifier));
+        }
+        entries.Add(new("rat_sweep", "Giant Rat · Sweeping Bite", "巨鼠・橫掃撕咬",
+            "Wide sweeping bite", "大範圍橫掃撕咬", "giant_rat", 1, Variant: "rat_sweep"));
+        entries.Add(new("goblin_rush", "Goblin Captain · Rush", "哥布林隊長・突進",
+            "Long charging attack", "長距離突進", "goblin_captain", 2, Variant: "goblin_rush"));
+        entries.Add(new("skeleton_charge", "Skeleton Warrior · Charge", "骷髏戰士・衝鋒",
+            "Heavy charge", "重型衝鋒", "skeleton_warrior", 4, Variant: "skeleton_charge"));
+        entries.Add(new("contact_spider", "Cave Spider · Contact", "洞穴蜘蛛・接觸傷害",
+            "Contact pressure", "接觸傷害", "cave_spider", 3, Variant: "contact"));
+        return entries;
+    }
+
+    /// <summary>A non-combatant preview using the same action-sheet animator as campaign enemies.</summary>
+    private Node2D BuildWorkshopEnemyPreview(string assetId, Vector2 position)
+    {
+        bool guardian = assetId == "jade_colossus";
+        var preview = new Node2D { Name = $"WorkshopPreview-{assetId}", Position = position };
+        AddCreatureVisual(preview, assetId, guardian ? 1.20f : 1.5f);
+        return preview;
+    }
+
+    /// <summary>Builds an actual campaign enemy/boss scene with its campaign animation and tuning.</summary>
+    private EnemyCombatant SpawnWorkshopEnemyActor(WorkshopEnemyEntry entry, Vector2 position)
+    {
+        string scenePath = entry.Guardian ? "res://Scenes/CombatGuardian.tscn" : "res://Scenes/CombatEnemy.tscn";
+        var actor = GD.Load<PackedScene>(scenePath)?.Instantiate<CharacterBody2D>()
+            ?? throw new InvalidOperationException($"Workshop enemy scene not found: {scenePath}");
+        actor.Name = $"WorkshopEnemy-{entry.Id}";
+        actor.Position = position;
+        bool isCryptGuardian = entry.AssetId == "tomb_guardian";
+        AddCreatureVisual(actor, entry.AssetId);
+        if (actor is EnemyCombatant enemy)
+        {
+            int floor = entry.Floor;
+            enemy.MoveSpeed = 58 + floor * 4;
+            enemy.AttackDamage = 8 + floor * 2.5f;
+            enemy.NoticeRange = EnemyNoticeRange(floor);
+            enemy.TelegraphDuration = Math.Max(.32f, .54f - floor * .035f);
+            enemy.Cooldown = Math.Max(.18f, .30f - floor * .018f);
+            if (entry.Raider)
+            {
+                enemy.AttackRange = 26; enemy.AttackRadius = 28; enemy.AttackDamage = 12;
+            }
+            var health = actor.GetNodeOrNull<HealthComponent>("Health");
+            if (health is not null)
+            {
+                health.MaxHealth = entry.Guardian ? 330 : entry.Raider ? 28 : floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 };
+                health.CurrentHealth = health.MaxHealth;
+            }
+        }
+        _worldRoot!.AddChild(actor);
+        var combatant = (EnemyCombatant)actor;
+        if (entry.Raider)
+        {
+            combatant.AttackRange = 26;
+            combatant.AttackRadius = 28;
+        }
+        ConfigureEnemyVariant(combatant, actor.GetNode<HealthComponent>("Health"),
+            isCryptGuardian ? "crypt_sweep" : entry.Variant);
+        if (entry.Variant == "contact") combatant.ConfigureContactDamage(4 + entry.Floor * 2, .9f);
+        if (entry.Elite.Length != 0) ApplyEliteModifier(combatant, combatant.Name.ToString(), entry.Floor, entry.Elite);
+        return combatant;
+    }
+
+    private static void ConfigureEnemyVariant(EnemyCombatant foe, HealthComponent? health, string variant)
+    {
+        switch (variant)
+        {
+            case "crypt_sweep":
+                foe.AttackPattern = "sweeping_strike";
+                foe.AttackRange = 46;
+                foe.AttackRadius = 47;
+                foe.MoveSpeed = 36;
+                foe.AttackDamage *= 1.2f;
+                foe.TelegraphDuration = Math.Max(.82f, foe.TelegraphDuration + .28f);
+                foe.RecoveryDuration += .2f;
+                foe.CanBeKnockedBack = false;
+                if (health is not null) health.CurrentHealth = health.MaxHealth = 62;
+                break;
+            case "rat_sweep":
+                foe.AttackPattern = "sweeping_strike";
+                foe.AttackRange = 30;
+                foe.AttackRadius = 30;
+                foe.AttackDamage *= 1.12f;
+                foe.RecoveryDuration += .08f;
+                if (health is not null) health.CurrentHealth = health.MaxHealth = Mathf.RoundToInt(health.MaxHealth * 1.12f);
+                break;
+            case "goblin_rush" or "skeleton_charge":
+                bool goblin = variant == "goblin_rush";
+                foe.ConfigureAttackArchetype(EnemyCombatant.AttackArchetype.Charger);
+                foe.AttackRange = goblin ? 78 : 70;
+                foe.AttackRadius = goblin ? 22 : 24;
+                foe.ChargeSpeed = goblin ? 178 : 168;
+                foe.TelegraphDuration += .14f;
+                foe.RecoveryDuration += .12f;
+                foe.AttackDamage *= goblin ? 1.12f : 1.08f;
+                foe.CanBeKnockedBack = goblin;
+                if (health is not null)
+                    health.CurrentHealth = health.MaxHealth = Mathf.RoundToInt(health.MaxHealth * (goblin ? 1.2f : 1.16f));
+                break;
+        }
+    }
+
+    private static string WorkshopEnemyName(string asset) => asset switch
+    {
+        "giant_rat" => "Giant Rat", "goblin_archer" => "Goblin Archer", "goblin_captain" => "Goblin Captain",
+        "cave_spider" => "Cave Spider", "skeleton_warrior" => "Skeleton Warrior",
+        "skeleton_archer" => "Skeleton Archer", "tomb_guardian" => "Tomb Guardian", _ => asset,
+    };
+
+    private static string WorkshopEnemyNameZh(string asset) => asset switch
+    {
+        "giant_rat" => "巨鼠", "goblin_archer" => "哥布林弓手", "goblin_captain" => "哥布林隊長",
+        "cave_spider" => "洞穴蜘蛛", "skeleton_warrior" => "骷髏戰士",
+        "skeleton_archer" => "骷髏弓手", "tomb_guardian" => "墓穴守衛", _ => asset,
+    };
+
+    private static string TitleCase(string value) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(value);
+}

@@ -1,0 +1,70 @@
+using AbyssalLegacy.Art;
+using AbyssalLegacy.Combat;
+using Godot;
+
+namespace AbyssalLegacy;
+
+public partial class Main
+{
+    private CreatureAnimationComponent AddCreatureVisual(Node2D host, string assetId, float pixelScale = 1.5f)
+    {
+        host.GetNodeOrNull<Sprite2D>("Sprite2D")?.QueueFree();
+        bool boss = assetId == "jade_colossus";
+        var sprite = new AnimatedSprite2D
+        {
+            Name = "CreatureSprite",
+            Scale = Vector2.One * pixelScale,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            Material = boss ? new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/GuardianPatina.gdshader") } : null,
+        };
+        host.AddChild(sprite);
+        var animator = new CreatureAnimationComponent
+        {
+            Name = "CreatureAnimator",
+            AssetId = assetId,
+            TexturePath = $"res://Assets/Art/CreaturesV3/{assetId}_actions.png",
+            SpritePath = new NodePath("../CreatureSprite"),
+        };
+        host.AddChild(animator);
+        if (host is not EnemyCombatant combatant) return animator;
+
+        _creatureAnimators[host] = animator;
+        if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
+        {
+            int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" or "cave_spider" => 71, _ => 85 };
+            feedback.HealthBarOffset = new Vector2(0, -clearance);
+        }
+        combatant.TelegraphStarted += (target, duration, pattern) =>
+        {
+            string action = pattern switch
+            {
+                "ground_slam" when boss => "slam",
+                "rift_wave" when boss => "rift",
+                "charge_line" when animator.HasAction("charge") => "charge",
+                _ => boss ? "melee" : "attack",
+            };
+            animator.WindUpCombatAction(action, target - host.GlobalPosition, duration);
+        };
+        combatant.AttackCommitted += (_, pattern) => animator.CommitCombatAction(pattern == "charge_line");
+        combatant.AttackResolved += (_, _, pattern) =>
+        {
+            if (pattern == "charge_line") animator.FinishChargeAnimation();
+        };
+        combatant.Staggered += _ => animator.PlayAction("hit");
+        combatant.EnemyDied += _ => animator.PlayAction("death");
+        if (host.GetNodeOrNull<HealthComponent>("Health") is { } health)
+            health.Damaged += (_, _, _, current) =>
+            {
+                if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging)
+                    animator.PlayAction("hit");
+            };
+        if (combatant is AbyssalGuardian guardian)
+            guardian.PhaseChanged += _ =>
+            {
+                if (!combatant.IsTelegraphing) animator.PlayAction("phase_shift");
+            };
+        return animator;
+    }
+
+    private static float EnemyNoticeRange(int floor) => 278f + 20f * floor;
+}

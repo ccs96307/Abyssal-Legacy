@@ -1,0 +1,250 @@
+using AbyssalLegacy.Application;
+using AbyssalLegacy.Art;
+using AbyssalLegacy.Combat;
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AbyssalLegacy;
+
+public partial class Main
+{
+    private ConfigFile _preferences = new();
+    private Control _settingsOverlay = null!;
+    private VBoxContainer _settingsContent = null!;
+    private Button _settingsButton = null!;
+    private Button _settingsTab = null!;
+    private Button _catalogTab = null!;
+    private Label _settingsTitle = null!;
+    private bool _settingsPausedBefore;
+    private bool _catalogOpen;
+    private int _catalogCategory;
+    private string _catalogQuery = "";
+    private float _masterVolume = 1f;
+    private bool _fullScreen;
+    private VBoxContainer _catalogEntries = null!;
+
+    private string Bilingual(string english, string chinese) => _traditionalChinese ? chinese : english;
+
+    private void LoadSettings()
+    {
+        _preferences.Load("user://settings.cfg");
+        _traditionalChinese = _preferences.GetValue("game", "language", "zh-TW").AsString() == "zh-TW";
+        _masterVolume = Mathf.Clamp(_preferences.GetValue("audio", "master_volume", 1f).AsSingle(), 0, 1);
+        _fullScreen = !OS.HasEnvironment("ABYSSAL_WINDOWED") &&
+            _preferences.GetValue("video", "fullscreen", false).AsBool();
+        _runMode = _preferences.GetValue("game", "run_mode", false).AsBool();
+        ApplyMasterVolume();
+        if (_fullScreen && DisplayServer.GetName() != "headless")
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+    }
+
+    private void ApplyMasterVolume()
+    {
+        AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(.0001f, _masterVolume)));
+        AudioServer.SetBusMute(0, _masterVolume == 0);
+    }
+
+    private void SaveSettings() => _preferences.Save("user://settings.cfg");
+
+    private void BuildSettings()
+    {
+        _settingsButton = new Button
+        {
+            Name = "SettingsGear", ZIndex = 2, Size = new Vector2(38, 34), Position = new Vector2(-56, 14),
+            AnchorLeft = 1, AnchorRight = 1, Icon = MakeGearIcon(),
+            IconAlignment = HorizontalAlignment.Center, FocusMode = Control.FocusModeEnum.None,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        StyleButton(_settingsButton, new Color("#292920"));
+        _root.AddChild(_settingsButton);
+        _settingsButton.Pressed += OpenSettings;
+
+        _settingsOverlay = new ColorRect
+        {
+            Name = "SettingsOverlay", ZIndex = 3, Color = new Color("#080b10cb"), AnchorRight = 1, AnchorBottom = 1,
+            MouseFilter = Control.MouseFilterEnum.Stop, Visible = false,
+        };
+        _root.AddChild(_settingsOverlay);
+        var card = new Panel
+        {
+            AnchorLeft = .5f, AnchorRight = .5f, AnchorTop = .5f, AnchorBottom = .5f,
+            OffsetLeft = -356, OffsetRight = 356, OffsetTop = -245, OffsetBottom = 245,
+        };
+        card.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#182125"), new Color("#b79960")));
+        _settingsOverlay.AddChild(card);
+        var layout = new VBoxContainer
+        {
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 24, OffsetRight = -24, OffsetTop = 18, OffsetBottom = -20,
+        };
+        layout.AddThemeConstantOverride("separation", 9);
+        card.AddChild(layout);
+        var header = new HBoxContainer();
+        layout.AddChild(header);
+        _settingsTitle = Txt("", 20, new Color("#f0d69c"));
+        _settingsTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        header.AddChild(_settingsTitle);
+        var close = PixelClose("CloseSettings", CloseSettings);
+        close.CustomMinimumSize = new Vector2(36, 30);
+        header.AddChild(close);
+        var tabs = new HBoxContainer();
+        layout.AddChild(tabs);
+        _settingsTab = SettingsControl("PreferencesTab", "", () => { _catalogOpen = false; RefreshSettings(); });
+        _catalogTab = SettingsControl("CatalogTab", "", () => { _catalogOpen = true; RefreshSettings(); });
+        _settingsTab.SizeFlagsHorizontal = _catalogTab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        tabs.AddChild(_settingsTab);
+        tabs.AddChild(_catalogTab);
+        _settingsContent = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        _settingsContent.AddThemeConstantOverride("separation", 9);
+        layout.AddChild(_settingsContent);
+        RefreshSettings();
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsOverlay.Visible) return;
+        if (GetViewport().GuiIsDragging()) GetViewport().GuiCancelDrag();
+        _settingsPausedBefore = GetTree().Paused;
+        _combat?.SuppressAttackUntilRelease();
+        GetTree().Paused = true;
+        _settingsOverlay.Show();
+        RefreshSettings();
+    }
+
+    private void CloseSettings()
+    {
+        _settingsOverlay.Hide();
+        SaveSettings();
+        _settingsButton.ReleaseFocus();
+        GetTree().Paused = _settingsPausedBefore;
+    }
+
+    private void RefreshSettings()
+    {
+        _settingsButton.TooltipText = Bilingual("Settings", "設定");
+        _settingsTitle.Text = Bilingual("Settings", "設定");
+        _settingsTab.Text = Bilingual("Preferences", "遊戲設定");
+        _catalogTab.Text = Bilingual("Developer Database", "開發資料庫");
+        StyleButton(_settingsTab, new Color(_catalogOpen ? "#302a21" : "#655035"));
+        StyleButton(_catalogTab, new Color(_catalogOpen ? "#655035" : "#302a21"));
+        RemoveUiChildren(_settingsContent);
+        if (_catalogOpen) BuildDeveloperCatalog();
+        else BuildPreferences();
+    }
+
+    private Button SettingsControl(string name, string title, Action pressed)
+    {
+        var button = new Button { Name = name, Text = title, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 34) };
+        StyleButton(button, new Color("#342c22"));
+        button.Pressed += pressed;
+        return button;
+    }
+
+    private void BuildPreferences()
+    {
+        var language = SettingsControl("LanguageToggle", Bilingual("English", "繁體中文"), ToggleLanguage);
+        _settingsContent.AddChild(SettingRow(Bilingual("Game language", "遊戲語言"), language));
+
+        var mute = SettingsControl("SoundToggle", Bilingual(_audio.Muted ? "Enable sounds" : "Mute sounds", _audio.Muted ? "開啟音效" : "關閉音效"), () =>
+        {
+            _audio.ToggleMute();
+            RefreshSettings();
+        });
+        _settingsContent.AddChild(SettingRow(Bilingual("Sound effects and ambience", "音效與環境聲"), mute));
+
+        var volume = new HSlider { Name = "MasterVolume", MinValue = 0, MaxValue = 100, Step = 1, Value = (int)Mathf.Round(_masterVolume * 100), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+        var rail = new StyleBoxFlat { BgColor = new Color("#282319"), BorderColor = new Color("#71572f"), BorderWidthBottom = 1, BorderWidthTop = 1, ContentMarginTop = 3, ContentMarginBottom = 3 };
+        volume.AddThemeStyleboxOverride("slider", rail);
+        volume.AddThemeStyleboxOverride("grabber_area", new StyleBoxFlat { BgColor = new Color("#c19b59"), ContentMarginTop = 3, ContentMarginBottom = 3 });
+        volume.AddThemeStyleboxOverride("grabber_area_highlight", new StyleBoxFlat { BgColor = new Color("#e0c27c"), ContentMarginTop = 3, ContentMarginBottom = 3 });
+        var thumb = new[] { ".###.", "#####", "##.##", "#####", ".###." };
+        volume.AddThemeIconOverride("grabber", MakePixelGlyph(thumb, new Color("#d4b57c")));
+        volume.AddThemeIconOverride("grabber_highlight", MakePixelGlyph(thumb, new Color("#ffe6a3")));
+        var value = Txt($"{volume.Value:0}%", 12, new Color("#e0cb9c"));
+        value.CustomMinimumSize = new Vector2(42, 0);
+        var controls = new HBoxContainer { CustomMinimumSize = new Vector2(260, 32) };
+        controls.AddChild(volume);
+        controls.AddChild(value);
+        volume.ValueChanged += amount =>
+        {
+            _masterVolume = (float)amount / 100;
+            value.Text = $"{amount:0}%";
+            _preferences.SetValue("audio", "master_volume", _masterVolume);
+            ApplyMasterVolume();
+        };
+        volume.DragEnded += _ => SaveSettings();
+        _settingsContent.AddChild(SettingRow(Bilingual("Master volume", "主音量"), controls));
+
+        var display = SettingsControl("DisplayMode", Bilingual(_fullScreen ? "Use windowed mode" : "Use fullscreen", _fullScreen ? "切換成視窗" : "切換成全螢幕"), () =>
+        {
+            _fullScreen = !_fullScreen;
+            if (DisplayServer.GetName() != "headless")
+                DisplayServer.WindowSetMode(_fullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+            _preferences.SetValue("video", "fullscreen", _fullScreen);
+            SaveSettings();
+            RefreshSettings();
+        });
+        _settingsContent.AddChild(SettingRow(Bilingual("Display mode", "顯示模式"), display));
+        var armory = SettingsControl("EnterArmory", InWorkshop
+            ? Bilingual("Open armory", "開啟測試武器庫")
+            : Bilingual("Travel to armory", "前往測試武器庫"), () => Callable.From(TravelToWorkshopArmory).CallDeferred());
+        _settingsContent.AddChild(SettingRow(Bilingual("Free equipment trials", "自由試穿與試武器"), armory));
+        if (!InWorkshop)
+        {
+            var workshop = SettingsControl("EnterWorkshop", Bilingual("Travel to test workshop", "傳送到測試工坊"),
+                () => Callable.From(EnterWorkshop).CallDeferred());
+            _settingsContent.AddChild(SettingRow(Bilingual("Enemies, props and NPCs", "敵人、互動物件與職業角色"), workshop));
+        }
+        else
+        {
+            var leave = SettingsControl("LeaveWorkshop", Bilingual("Return to campaign", "返回原本的位置"), LeaveWorkshopFromLab);
+            _settingsContent.AddChild(SettingRow(Bilingual("Test workshop", "測試工坊"), leave));
+            if (_workshopFight is { } fight)
+            {
+                var retry = SettingsControl("RetryWorkshopFight", Bilingual("Restart fight", "重新挑戰"),
+                    () => { CloseSettings(); EnterWorkshopFight(fight); });
+                _settingsContent.AddChild(SettingRow(Bilingual("Current opponent", "目前的敵人"), retry));
+            }
+            else
+            {
+                var reset = SettingsControl("ResetWorkshop", Bilingual("Reset exhibits", "重置所有展品"), ResetWorkshopFromSettings);
+                _settingsContent.AddChild(SettingRow(Bilingual("Interactive displays", "互動展區"), reset));
+            }
+        }
+    }
+
+    private Control SettingRow(string title, Control control)
+    {
+        var row = new HBoxContainer();
+        var label = Txt(title, 13, new Color("#e6d8bb"));
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        control.CustomMinimumSize = new Vector2(260, 34);
+        row.AddChild(label);
+        row.AddChild(control);
+        return row;
+    }
+
+    private static void RemoveUiChildren(Control parent)
+    {
+        foreach (var child in parent.GetChildren()) { parent.RemoveChild(child); child.QueueFree(); }
+    }
+
+    private static Texture2D MakeGearIcon()
+    {
+        string[] mask =
+        [
+            "......###......", "......#o#......", "..##..#o#..##..", "..#o###o###o#..",
+            "...#ooooooo#...", "...#oo###oo#...", "####o#...#o####", "#oooo#...#oooo#",
+            "####o#...#o####", "...#oo###oo#...", "...#ooooooo#...", "..#o###o###o#..",
+            "..##..#o#..##..", "......#o#......", "......###......",
+        ];
+        var gear = Image.CreateEmpty(15, 15, false, Image.Format.Rgba8);
+        for (int y = 0; y < mask.Length; y++)
+            for (int x = 0; x < mask[y].Length; x++)
+                if (mask[y][x] != '.')
+                    gear.SetPixel(x, y, mask[y][x] == 'o' ? new Color("#d9bd7c") : new Color(y < 7 ? "#f4dca2" : "#80633e"));
+        gear.Resize(24, 24, Image.Interpolation.Nearest);
+        return ImageTexture.CreateFromImage(gear);
+    }
+}

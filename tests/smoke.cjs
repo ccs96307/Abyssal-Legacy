@@ -1,0 +1,33 @@
+// Browser smoke test using Chrome's built-in DevTools Protocol; no npm packages.
+const assert = require('node:assert/strict');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const tabs = await (await fetch('http://127.0.0.1:9222/json')).json();
+  const page = tabs.find(t => t.type === 'page' && t.url.includes('127.0.0.1:8000'));
+  assert(page, 'game page is open');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let id = 0; const pending = new Map();
+  ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(m.error) : p.resolve(m.result); } };
+  const cdp = (method, params={}) => new Promise((resolve,reject) => { const n=++id; pending.set(n,{resolve,reject}); ws.send(JSON.stringify({id:n,method,params})); });
+  const evalJS = async expression => (await cdp('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+  await cdp('Runtime.enable');
+  await evalJS("localStorage.clear()"); await cdp('Page.reload'); await sleep(1000);
+  await evalJS("document.querySelector('#begin').click()"); await sleep(500);
+  let state = await evalJS("JSON.parse(localStorage.getItem('abyssal-v1'))");
+  assert.equal(state.floor, 0, 'new character starts at the entrance');
+  assert(state.character.name, 'named character created');
+  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68}); await sleep(850);
+  await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
+  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'e',code:'KeyE',windowsVirtualKeyCode:69}); await sleep(150);
+  await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'e',code:'KeyE',windowsVirtualKeyCode:69}); await sleep(500);
+  state = await evalJS("JSON.parse(localStorage.getItem('abyssal-v1'))");
+  assert.equal(state.floor, 1, 'interacting with entrance guide reaches Floor 1');
+  const savedName = state.character.name;
+  await cdp('Page.reload'); await sleep(800);
+  state = await evalJS("JSON.parse(localStorage.getItem('abyssal-v1'))");
+  assert.equal(state.floor, 1, 'floor state survives reload');
+  assert.equal(state.character.name, savedName, 'character state survives reload');
+  console.log('PASS: start, entrance interaction, Floor 1 transition, and reload persistence');
+  ws.close();
+})().catch(e => { console.error(e); process.exit(1); });

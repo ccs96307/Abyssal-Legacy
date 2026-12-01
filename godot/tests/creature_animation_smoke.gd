@@ -1,0 +1,81 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var goblin_host := Node2D.new()
+	root.add_child(goblin_host)
+	var goblin := CreatureAnimationComponent.new()
+	goblin.AssetId = "goblin_archer"
+	goblin.TexturePath = "res://Assets/Art/CreaturesV3/goblin_archer_actions.png"
+	goblin.SpritePath = NodePath("../CreatureSprite")
+	goblin_host.add_child(goblin)
+	await process_frame
+	if goblin.CellSize != Vector2i(128, 128):
+		push_error("Goblin sheet did not read its manifest cell size")
+		quit(1)
+		return
+	var goblin_sprite: AnimatedSprite2D = goblin.Sprite
+	if goblin_sprite == null or not goblin_sprite.sprite_frames.has_animation("attack_east"):
+		push_error("Goblin directional attack animations were not built")
+		quit(1)
+		return
+	var goblin_frame: AtlasTexture = goblin_sprite.sprite_frames.get_frame_texture("attack_east", 2) as AtlasTexture
+	if goblin_frame == null or goblin_frame.region != Rect2(256, 1280, 128, 128) or goblin_sprite.offset.y != -32:
+		push_error("Goblin attack release or foot line uses incorrect imported metadata")
+		quit(1)
+		return
+	goblin.PlayAction("attack", Vector2.LEFT)
+	if goblin_sprite.animation != "attack_west" or goblin.CurrentDirection != "west":
+		push_error("Explicit action did not select west-facing attack")
+		quit(1)
+		return
+	goblin.SetMotion(Vector2.UP)
+	if goblin_sprite.animation != "attack_north":
+		push_error("Locked attack did not preserve action while changing facing")
+		quit(1)
+		return
+	if goblin_sprite.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
+		push_error("Creature sprites are not using nearest texture filtering")
+		quit(1)
+		return
+
+	var boss_host := Node2D.new()
+	root.add_child(boss_host)
+	var boss := CreatureAnimationComponent.new()
+	boss.AssetId = "abyssal_guardian"
+	boss.TexturePath = "res://Assets/Art/CreaturesV3/abyssal_guardian_actions.png"
+	boss.SpritePath = NodePath("../CreatureSprite")
+	boss_host.add_child(boss)
+	await process_frame
+	var boss_sprite: AnimatedSprite2D = boss.Sprite
+	if boss.CellSize != Vector2i(64, 64) or boss_sprite == null or not boss_sprite.sprite_frames.has_animation("rift_east"):
+		push_error("Guardian sheet/action metadata was not imported")
+		quit(1)
+		return
+	var boss_frame: AtlasTexture = boss_sprite.sprite_frames.get_frame_texture("rift_east", 4) as AtlasTexture
+	if boss_frame == null or boss_frame.region != Rect2(256, 1152, 64, 64):
+		push_error("Guardian rift/east/fifth frame uses an incorrect sheet rect")
+		quit(1)
+		return
+	boss.PlayAction("slam", Vector2.DOWN)
+	if boss_sprite.animation != "slam_south" or boss.CurrentAction != "slam":
+		push_error("Guardian explicit slam action did not select south-facing animation")
+		quit(1)
+		return
+	for asset_id in ["goblin_captain", "skeleton_warrior", "skeleton_archer", "tomb_guardian", "cave_spider", "giant_rat"]:
+		var host := Node2D.new()
+		root.add_child(host)
+		var animator := CreatureAnimationComponent.new()
+		animator.AssetId = asset_id
+		animator.TexturePath = "res://Assets/Art/CreaturesV3/%s_actions.png" % asset_id
+		animator.SpritePath = NodePath("../CreatureSprite")
+		host.add_child(animator)
+		await process_frame
+		if animator.Sprite == null or not animator.Sprite.sprite_frames.has_animation("idle_south") or not animator.Sprite.sprite_frames.has_animation("death_west"):
+			push_error("Creature sheet did not produce the complete idle/death direction set: " + asset_id)
+			quit(1)
+			return
+	print("PASS: creature manifest loading, enemy/boss frame rects, actions, cardinal facing and nearest filtering")
+	quit(0)

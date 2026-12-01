@@ -1,0 +1,20 @@
+# Keeper Ilyra camp sprite
+
+Ilyra's transparent four-direction sprite was generated with the built-in ImageGen tool for Abyssal Legacy. `source/Ilyra.png` supplied the character design and `../creatures/rpgmaker/cast/ilyra_generated.png` supplied the four-direction layout. `source/Ilyra_directional.png` is the retained original-size sprite source. No external character layer is used in this sheet.
+
+`pack_ilyra.py` prepares it for the camp renderer at the active adventurer's native pixel scale. The head and body are fitted together to put Ilyra on the same visual scale as the camp hero. Both front-facing sprites are 30 native pixels wide. Ilyra's 48-pixel silhouette ends at the hero's visible y=94 foot line inside the common 128-pixel cell. The 384×512 atlas rows are Down, Left, Right and Up. Each row contains a standing cel, a subtle variation in the mantle highlights, and a stepping cel. The two idle cels share their outlines and foot registration.
+
+Rebuild and verify the atlas with:
+
+```sh
+python3 art-v3/sunlit-camp/pack_ilyra.py
+python3 art-v3/sunlit-camp/pack_ilyra.py --check
+```
+
+## ImageGen production prompt
+
+Asset for the original game Abyssal Legacy: production sprite sheet for the white-haired woman Ilyra, keeper of a woodland camp. Reference 1 is current project concept Ilyra for her identity and colors, Reference 2 is the older actual sheet for viewing directions ONLY. Redraw a consistent and beautiful new NPC, NOT a generic bald sprite with a swatch on top. Four rows, three columns, each sprite same placement and scale, rows exactly FRONT (down) / LEFT profile / RIGHT profile / BACK (up), columns left foot forward / rest pose / right foot forward. 16-bit authentic handheld JRPG pixel sprites, visibly deliberate contiguous pixel clusters on a 48 pixel tall by 32 pixel wide character nominal grid, clean crisp pixels. 3/4 top-down camera slightly above, vertically compact 2.3 heads, soft expressive eyes, natural silver-white hair with side parting, locks flowing behind the ear and ending at shoulder, same hair color from every direction with blue-plum half tones. Entire scalp covered with organically shaped strands. Fitted layered dark teal traveling cape with tiny antique gold clasp and hem, cream tunic, rust red belt sash, leather boots and small field notebook. Slender wooden lantern staff with tiny brass bell cradled in anatomical left hand (right side of image in front view and left in rear); hold staff vertically, preserve pose across frames. Shading from upper-left, warm deep brown-plum outline rather than black, strong silhouette. Render on truly transparent background, no labels, no gridlines, no shading on ground, no blurs, no duplicate sprites, no gradients. Exactly twelve distinct nonoverlapping sprites in uniform 3 by 4 alignment. Deliberate pixel forms over painterly detail. Give particular priority to Ilyra looking endearing and polished at actual game scale.
+
+## ImageGen refinement prompt
+
+Production sprite art refinement for original game. Existing attached sheet depicts Ilyra with beautiful layered white hair and her own design. Preserve the exact four facing rows Down, Left, Right, Up, three walking columns, all twelve cels, all positions, rich dark teal cape with fine gold trim, flattering feminine face and layered cream/sienna costume. Preserve the staff holding left hand and the dark wood shaft. Refine color readability for truly tiny 48-pixel-tall in-game viewing: make each brass bell a crisp, tiny single honey-gold shape with one cream-yellow highlight against the shadow of the crook, without yellowing the hand or shaft. Ensure the two pupils and iris shapes have good dark-to-light contrast so her expression reads. Clean clusters, modest split between neutral white and slightly lilac-gray hair shadows, similar charm to original reference remade sprite. Render as sharp pixel art with a completely transparent background, no floor, no subpixel blur or type. Favor preserving the current art and changing only bell and eye contrast.

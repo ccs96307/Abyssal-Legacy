@@ -1,0 +1,598 @@
+{
+  "generator": "art-v2/tools/build_pixel_art.py",
+  "version": "1.0",
+  "godot_runtime_mapping": {
+    "sprites/wanderer_sheet.png": "Assets/Art/Characters/wanderer_sheet.png",
+    "sprites/goblin_sheet.png": "Assets/Art/Creatures/goblin_sheet.png",
+    "sprites/slime_sheet.png": "Assets/Art/Creatures/slime_sheet.png",
+    "sprites/abyss_guardian_sheet.png": "Assets/Art/Creatures/abyss_guardian_sheet.png",
+    "sprites/cleric_sheet.png": "Assets/Art/Characters/cleric_sheet.png",
+    "tiles/00_entrance_tiles.png": "Assets/Art/Tiles/00_entrance_tiles.png",
+    "tiles/01_dungeon_tiles.png": "Assets/Art/Tiles/01_dungeon_tiles.png",
+    "tiles/02_goblin_tiles.png": "Assets/Art/Tiles/02_goblin_tiles.png",
+    "tiles/03_cavern_tiles.png": "Assets/Art/Tiles/03_cavern_tiles.png",
+    "tiles/04_crypt_tiles.png": "Assets/Art/Tiles/04_crypt_tiles.png",
+    "tiles/05_abyss_tiles.png": "Assets/Art/Tiles/05_abyss_tiles.png",
+    "icons/sword.png": "Assets/Art/Icons/sword.png",
+    "icons/potion.png": "Assets/Art/Icons/potion.png",
+    "icons/grave.png": "Assets/Art/Icons/grave.png",
+    "icons/portal.png": "Assets/Art/Icons/portal.png",
+    "icons/armor.png": "Assets/Art/Icons/armor.png",
+    "icons/relic.png": "Assets/Art/Icons/relic.png",
+    "icons/heart.png": "Assets/Art/Icons/heart.png",
+    "fx/slash_sheet.png": "Assets/Art/FX/slash_sheet.png",
+    "fx/impact_sheet.png": "Assets/Art/FX/impact_sheet.png",
+    "fx/dodge_sheet.png": "Assets/Art/FX/dodge_sheet.png",
+    "ui/panel.png": "Assets/Art/UI/panel.png"
+  },
+  "generator_dependencies": [
+    "Python 3",
+    "Pillow"
+  ],
+  "runtime_dependencies": [],
+  "source_kind": "Original deterministic hand-authored pixel rendering with Pillow primitives; no model checkpoints, external art, or licensed third-party assets.",
+  "palette": {
+    "ink": "#101824",
+    "outline": "#1b2633",
+    "leather": "#563c37",
+    "leather2": "#795347",
+    "cloth": "#31545a",
+    "cloth2": "#467b78",
+    "cloth3": "#74b7a0",
+    "skin": "#d4a27f",
+    "skinHi": "#f0c29a",
+    "gold": "#f3cc72",
+    "steel": "#829ca0",
+    "steelHi": "#d5ded0",
+    "red": "#c55f66",
+    "teal": "#6dd9c7",
+    "shadow": "#18232e"
+  },
+  "animations": {
+    "wanderer": {
+      "file": "sprites/wanderer_sheet.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "rows": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "frames_per_direction": 4,
+      "fps": 8,
+      "loop": "walk"
+    },
+    "goblin": {
+      "file": "sprites/goblin_sheet.png",
+      "cell_px": [
+        32,
+        36
+      ],
+      "rows": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "frames_per_direction": 4,
+      "fps": 7,
+      "loop": "walk"
+    },
+    "slime": {
+      "file": "sprites/slime_sheet.png",
+      "cell_px": [
+        32,
+        24
+      ],
+      "frames": 4,
+      "fps": 6,
+      "loop": "idle"
+    },
+    "abyss_guardian": {
+      "file": "sprites/abyss_guardian_sheet.png",
+      "cell_px": [
+        64,
+        64
+      ],
+      "frames": 4,
+      "fps": 5,
+      "loop": "idle/pulse"
+    },
+    "cleric": {
+      "file": "sprites/cleric_sheet.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "rows": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "frames_per_direction": 4,
+      "fps": 6,
+      "loop": "walk"
+    }
+  },
+  "vfx": {
+    "slash": {
+      "file": "fx/slash_sheet.png",
+      "frames": 5,
+      "cell_px": [
+        32,
+        32
+      ],
+      "fps": 18
+    },
+    "impact": {
+      "file": "fx/impact_sheet.png",
+      "frames": 4,
+      "cell_px": [
+        32,
+        32
+      ],
+      "fps": 18
+    },
+    "dodge": {
+      "file": "fx/dodge_sheet.png",
+      "frames": 4,
+      "cell_px": [
+        32,
+        32
+      ],
+      "fps": 18
+    }
+  },
+  "files": [
+    {
+      "path": "fx/dodge_sheet.png",
+      "size_px": [
+        128,
+        32
+      ],
+      "mode": "RGBA",
+      "sha256": "6b93e52b2bcba928eaac73cb3c97e1428b374c510e6281310ca91902c69a2f0b"
+    },
+    {
+      "path": "fx/impact_sheet.png",
+      "size_px": [
+        128,
+        32
+      ],
+      "mode": "RGBA",
+      "sha256": "2da0d01dcce08df5278e54bcb360b2ef96203897a9ea4fbd6a84b336332fd53b"
+    },
+    {
+      "path": "fx/slash_sheet.png",
+      "size_px": [
+        160,
+        32
+      ],
+      "mode": "RGBA",
+      "sha256": "cd73b6204669c4b692c0b8b68410173c0d97d51417f765281ef7352306414779"
+    },
+    {
+      "path": "icons/armor.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "68e6ade348be053d129804aef3ddb2820d56e0f580769a2380876336a29554ab"
+    },
+    {
+      "path": "icons/grave.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "63df95809f764797b9c6148b2db3afac00e0f33f392ed7867c5b60b79620285a"
+    },
+    {
+      "path": "icons/heart.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "9c16b142b82d4b2c7e9300d83aefbc88e0169d3a5300a6fbcb78269bfb90bc74"
+    },
+    {
+      "path": "icons/portal.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "55764cb5ac779706afdd94a0895951f323ffcd7417e2654fc0fe10ae9d6ba6e0"
+    },
+    {
+      "path": "icons/potion.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "c75af3b2676438657561c2aac38ffd8d0a2d9486735bf30965c1d41e3198308e"
+    },
+    {
+      "path": "icons/relic.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "c1100f9fb5ef03dbe1679935fb92e35785f53fb44a5f79cbebe488038e824827"
+    },
+    {
+      "path": "icons/sword.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "fd0f3e1c1aab2aef5585eed1c34571080c77775a56f412995f1bba5d49825cea"
+    },
+    {
+      "path": "preview/contact_sheet.png",
+      "size_px": [
+        860,
+        590
+      ],
+      "mode": "RGB",
+      "sha256": "752e15c1c4c5abbb42d8de0381be33bf690a7b53fb1eacd87a3e96cad28a8178"
+    },
+    {
+      "path": "sprites/abyss_guardian.png",
+      "size_px": [
+        64,
+        64
+      ],
+      "mode": "RGBA",
+      "sha256": "6e232a8fd24c5f288c13d7feff31bf7605ad5c32fa9fea4337898171c90f6355"
+    },
+    {
+      "path": "sprites/abyss_guardian_sheet.png",
+      "size_px": [
+        256,
+        64
+      ],
+      "mode": "RGBA",
+      "sha256": "ea243545755c32cfa17f3495f4c7b457b118983168cc27e908a07de0e86dfd2c"
+    },
+    {
+      "path": "sprites/cleric.png",
+      "size_px": [
+        32,
+        40
+      ],
+      "mode": "RGBA",
+      "sha256": "184f8c18d46cdb4b8f9cf9a31a8199967024e94d2e7011c21133befbf84c8409"
+    },
+    {
+      "path": "sprites/cleric_sheet.png",
+      "size_px": [
+        128,
+        160
+      ],
+      "mode": "RGBA",
+      "sha256": "cbc57ca29c793bb8c27f2616ae3845dfd8864140da1e04f77f648db65d156c78"
+    },
+    {
+      "path": "sprites/goblin.png",
+      "size_px": [
+        32,
+        36
+      ],
+      "mode": "RGBA",
+      "sha256": "da326971a6b96da1bd8b29a60a2e1280559afeaf2d6cca20e17727c891616c49"
+    },
+    {
+      "path": "sprites/goblin_sheet.png",
+      "size_px": [
+        128,
+        144
+      ],
+      "mode": "RGBA",
+      "sha256": "43abacc5a4191a3c356e9622c8b3a7148a9199c19e3119bcd43224c222c1709c"
+    },
+    {
+      "path": "sprites/slime.png",
+      "size_px": [
+        32,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "3e2f641a9e9db72f6cc02f6119c942d28894b9bdd0f71ce33a79cda6766d6239"
+    },
+    {
+      "path": "sprites/slime_sheet.png",
+      "size_px": [
+        128,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "6fc326f7b3a5e72a8007db13167fddb97fb4d41bc7951f08c5ff345ebd80b4dd"
+    },
+    {
+      "path": "sprites/wanderer.png",
+      "size_px": [
+        32,
+        40
+      ],
+      "mode": "RGBA",
+      "sha256": "52e60a243049328da19a19016f536a3b0ebf25f04e67813486f41ec708bee89f"
+    },
+    {
+      "path": "sprites/wanderer_sheet.png",
+      "size_px": [
+        128,
+        160
+      ],
+      "mode": "RGBA",
+      "sha256": "a786eeac71a68ae82c0e177894e27213b1f31fbc4e94f038c2454c91a46702da"
+    },
+    {
+      "path": "tiles/00_entrance_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "cc7a1c45aad5007b69edd3465de6487e5ce78698b807093a2bf5e70c0a8ed104"
+    },
+    {
+      "path": "tiles/01_dungeon_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "b212d51c48a46cd77593ae2d5f3e2f6562a94f91eba6e985a680cca6850c6038"
+    },
+    {
+      "path": "tiles/02_goblin_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "1b7fad44a4f218a484d66be4b602ffd4e7413040d2f14cde6596d7c0064773c2"
+    },
+    {
+      "path": "tiles/03_cavern_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "730b7bdc08289cce387517b59a36fa3374258953cf8be041e91e9d6c2f173031"
+    },
+    {
+      "path": "tiles/04_crypt_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "cdb7487c4175ca81fb188183a22de195900cdf6d3fa6aac3578de72dd45eb45a"
+    },
+    {
+      "path": "tiles/05_abyss_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "711b6f59730470689b2fbe1316461daef46341c32a62dbba1609b468e3043fdd"
+    },
+    {
+      "path": "ui/panel.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "mode": "RGBA",
+      "sha256": "229fb56b77694b51fa9d30395fcdbbdc26d5355e0802dda29f3ca7494b16a7d3"
+    }
+  ],
+  "tilesets": {
+    "sheet_cell_px": [
+      16,
+      16
+    ],
+    "atlas_grid": [
+      12,
+      8
+    ],
+    "columns": [
+      "floor",
+      "etched_floor",
+      "debris_floor",
+      "rune_floor",
+      "wall_cap",
+      "wall_face",
+      "corner",
+      "pillar",
+      "torch",
+      "growth",
+      "grave",
+      "altar_or_portal_socket"
+    ],
+    "biomes": [
+      {
+        "floor": 0,
+        "id": "entrance",
+        "atlas": "tiles/00_entrance_tiles.png",
+        "palette": [
+          "#29343a",
+          "#35454a",
+          "#496064",
+          "#647674",
+          "#8c9a89",
+          "#c2b88f"
+        ],
+        "accent": "#bd9760",
+        "cols": [
+          "floor",
+          "etched_floor",
+          "debris_floor",
+          "rune_floor",
+          "wall_cap",
+          "wall_face",
+          "corner",
+          "pillar",
+          "torch",
+          "growth",
+          "grave",
+          "altar_or_portal_socket"
+        ]
+      },
+      {
+        "floor": 1,
+        "id": "dungeon",
+        "atlas": "tiles/01_dungeon_tiles.png",
+        "palette": [
+          "#222b35",
+          "#303c45",
+          "#43535a",
+          "#61716e",
+          "#9b9a83",
+          "#d2b979"
+        ],
+        "accent": "#d2a55d",
+        "cols": [
+          "floor",
+          "etched_floor",
+          "debris_floor",
+          "rune_floor",
+          "wall_cap",
+          "wall_face",
+          "corner",
+          "pillar",
+          "torch",
+          "growth",
+          "grave",
+          "altar_or_portal_socket"
+        ]
+      },
+      {
+        "floor": 2,
+        "id": "goblin",
+        "atlas": "tiles/02_goblin_tiles.png",
+        "palette": [
+          "#26302d",
+          "#34443a",
+          "#4c5d47",
+          "#6f7851",
+          "#a08b5c",
+          "#d0b57a"
+        ],
+        "accent": "#c98d56",
+        "cols": [
+          "floor",
+          "etched_floor",
+          "debris_floor",
+          "rune_floor",
+          "wall_cap",
+          "wall_face",
+          "corner",
+          "pillar",
+          "torch",
+          "growth",
+          "grave",
+          "altar_or_portal_socket"
+        ]
+      },
+      {
+        "floor": 3,
+        "id": "cavern",
+        "atlas": "tiles/03_cavern_tiles.png",
+        "palette": [
+          "#1e2d3a",
+          "#293b4d",
+          "#38566a",
+          "#4f7880",
+          "#7eaba0",
+          "#c2d7a0"
+        ],
+        "accent": "#72cfbb",
+        "cols": [
+          "floor",
+          "etched_floor",
+          "debris_floor",
+          "rune_floor",
+          "wall_cap",
+          "wall_face",
+          "corner",
+          "pillar",
+          "torch",
+          "growth",
+          "grave",
+          "altar_or_portal_socket"
+        ]
+      },
+      {
+        "floor": 4,
+        "id": "crypt",
+        "atlas": "tiles/04_crypt_tiles.png",
+        "palette": [
+          "#272735",
+          "#373947",
+          "#4d5160",
+          "#73727b",
+          "#a59b91",
+          "#dfc68b"
+        ],
+        "accent": "#dbc985",
+        "cols": [
+          "floor",
+          "etched_floor",
+          "debris_floor",
+          "rune_floor",
+          "wall_cap",
+          "wall_face",
+          "corner",
+          "pillar",
+          "torch",
+          "growth",
+          "grave",
+          "altar_or_portal_socket"
+        ]
+      },
+      {
+        "floor": 5,
+        "id": "abyss",
+        "atlas": "tiles/05_abyss_tiles.png",
+        "palette": [
+          "#1a1830",
+          "#292447",
+          "#413467",
+          "#60488a",
+          "#9470ad",
+          "#e0a9b5"
+        ],
+        "accent": "#f0adcc",
+        "cols": [
+          "floor",
+          "etched_floor",
+          "debris_floor",
+          "rune_floor",
+          "wall_cap",
+          "wall_face",
+          "corner",
+          "pillar",
+          "torch",
+          "growth",
+          "grave",
+          "altar_or_portal_socket"
+        ]
+      }
+    ]
+  }
+}

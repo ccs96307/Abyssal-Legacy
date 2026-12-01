@@ -1,0 +1,61 @@
+LPC reference animation atlas
+
+Composed from Universal LPC Spritesheet Character Generator source layers at commit 86a3719ee4a7e2e9fb27c7c152e29a741d3e930a:
+https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/tree/86a3719ee4a7e2e9fb27c7c152e29a741d3e930a
+
+Layers used: body/bodies/male (slash, walk, idle); head/heads/human/male (slash, walk, idle); torso/armour/leather/male (slash, walk, idle); legs/pants/male (slash, walk, idle); arming sword foreground and background layers (slash) and arming sword foreground and background idle and walk layers.
+
+Attribution: bluecarrot16; JaidynReiman; Benjamin K. Smith (BenCreating); Evert; Eliza Wyatt (ElizaWy); TheraHedwig; MuffinElZangano; Durrani; Johannes Sjölund (wulax); Stephen Challener (Redshrike); Matthew Krohn (makrohn); Pierre Vigier (pvigier); DCSS artists; sword layers credited by the LPC sheet definitions to ElizaWy (walk/down by JaidynReiman).
+
+The selected source layers list OGA-BY 3.0 among their licenses. Layer-specific full author, license, and original URL records are in the accompanying source/SELECTED_CREDITS.csv. Sword layers were taken from the LPC arming sword slash sets; the included original layer PNGs are retained under source/.
+
+License: OpenGameArt attribution license, version 3.0 (OGA-BY 3.0), as listed for the selected LPC layers. https://static.opengameart.org/OGA-BY-3.0.txt
+
+The slash atlas preserves the six source slash cels. The starting camp uses these same LPC layers and has a weaponless variant of the six cels for an empty weapon slot. It is organized as rows Down, Left, Right, Up, with 128x128 transparent cells. The live preview uses unarmed walk and idle for both weapons. These atlases use the original LPC movement/idle cels and the same clothing/head layers. Source layers and deterministic extraction are retained under art-v3/third-party/lpc-slash/.
+
+Both weapons share a four-facing roll with six new illustrations per direction based
+on the character assembled from these layers. The attack still uses its
+six original cels. The tryout plays the equipped arming sword's attack
+at 75 ms per cel, while walking and idle use the original 125 ms.
+
+Thrust attack addition: the same male body, bald human male head, leather torso, and pants use their original LPC thrust action layers from Universal LPC Spritesheet Character Generator commit 86a3719ee4a7e2e9fb27c7c152e29a741d3e930a. Weapon is the LPC longsword attack-thrust foreground and background layers by Johannes Sjölund (wulax) and bluecarrot16. The archived armed walk and idle atlases use the original longsword walk layers. Full layer credits are in LPC-Slash-Layers.csv in this package (art-v3/third-party/lpc-slash/source/SELECTED_CREDITS.csv in the project). The three lpc_thrust composites are released under CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/.
+
+The slash_blade_mask atlas is derived from the same foreground and background sword layers and marks exposed metal for the campaign prefix palette. The grip and character poses stay on the original cels.
+
+The camp trader is a costume derivative of the same LPC idle layers. The camp
+trader's felt cap, satchel, beard pixels and coat palette were authored for
+Abyssal Legacy in art-v3/creatures/rpgmaker/cast/pack_merchant.py.
+
+The goblin archer and goblin captain reuse the LPC idle, walk, slash and unarmed
+character posing layers credited above. Abyssal Legacy modified the colors,
+heads, costumes, bow poses and the captain's charge. The goblin derivative
+art is offered under OGA-BY 3.0, with the deterministic packer at
+art-v3/creatures/rebuild_goblins.py.
+
+The 12-cel-per-direction LPC roll in lpc_roll.png uses the live idle endpoints
+and the same LPC character design, with original pose studies and compositing
+for Abyssal Legacy. It is distributed under OGA-BY 3.0. The complete CC0
+ForwardRoll sprites by Hormelz were consulted as motion reference.
+https://hormelz.itch.io/8-directional-melee-character
+
+The dagger and greatsword use grip-anchored variants of the original LPC sword
+art. The staff was drawn for Abyssal Legacy and follows the same hand keys.
+The resulting atlases are offered under OGA-BY 3.0. Rebuild with
+art-v3/third-party/lpc-slash/pack_weapon_variants.py.
+
+The adventurer equipment modules were drawn for Abyssal Legacy and registered
+to the live LPC idle, walking, attack and roll cels. They are available under
+OGA-BY 3.0 with sources at art-v3/hero-gear/.
+
+Ilyra, Sister Mara, the Wayfinder, and the merchant use wardrobe derivatives
+of the same unarmed LPC idle and walk composites. Abyssal Legacy authored
+the hair, accessories, markings and clothes on the original cels. The eight
+NPC atlases under Assets/Art/CharactersRpgMaker are offered under OGA-BY 3.0.
+They can be rebuilt from the credited LPC body poses with
+art-v3/creatures/rpgmaker/cast/pack_lpc_humans.py.
+
+The blacksmith, farmer, apothecary, cook, stonemason and cartographer use
+the original LPC idle and walking poses detailed above. Abyssal Legacy
+authored the faces, hair, clothes and trade tools on the shared poses.
+These derivative atlases are offered under OGA-BY 3.0 with the packer at
+art-v3/creatures/rpgmaker/cast/pack_lpc_jobs.py.

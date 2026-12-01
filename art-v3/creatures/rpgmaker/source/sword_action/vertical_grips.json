@@ -1,0 +1,83 @@
+{
+  "canvas": [
+    240,
+    96
+  ],
+  "cell": 48,
+  "facing": {
+    "front": [
+      {
+        "column": 0,
+        "grip_canvas": [
+          15,
+          31
+        ]
+      },
+      {
+        "column": 1,
+        "grip_canvas": [
+          83,
+          20
+        ]
+      },
+      {
+        "column": 2,
+        "grip_canvas": [
+          119,
+          30
+        ]
+      },
+      {
+        "column": 3,
+        "grip_canvas": [
+          149,
+          27
+        ]
+      },
+      {
+        "column": 4,
+        "grip_canvas": [
+          208,
+          31
+        ]
+      }
+    ],
+    "back": [
+      {
+        "column": 0,
+        "grip_canvas": [
+          32,
+          78
+        ]
+      },
+      {
+        "column": 1,
+        "grip_canvas": [
+          62,
+          66
+        ]
+      },
+      {
+        "column": 2,
+        "grip_canvas": [
+          122,
+          71
+        ]
+      },
+      {
+        "column": 3,
+        "grip_canvas": [
+          187,
+          70
+        ]
+      },
+      {
+        "column": 4,
+        "grip_canvas": [
+          224,
+          80
+        ]
+      }
+    ]
+  }
+}

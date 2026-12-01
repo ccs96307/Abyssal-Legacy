@@ -1,0 +1,65 @@
+shader_type canvas_item;
+
+uniform sampler2D grass : filter_nearest, repeat_enable;
+uniform sampler2D earth : filter_nearest, repeat_enable;
+uniform sampler2D water : filter_nearest, repeat_enable;
+uniform sampler2D loam : filter_nearest, repeat_enable;
+uniform sampler2D basalt : filter_nearest, repeat_enable;
+uniform bool volcanic = false;
+uniform vec2 region_origin;
+uniform vec2 region_extent;
+uniform float pixel_pitch = 1.7777778;
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(91.17, 163.79))) * 43758.5453);
+}
+
+float noise_at(vec2 p) {
+    vec2 c = floor(p);
+    vec2 f = fract(p);
+    f *= f * (3.0 - 2.0 * f);
+    return mix(mix(hash(c), hash(c + vec2(1, 0)), f.x),
+               mix(hash(c + vec2(0, 1)), hash(c + vec2(1, 1)), f.x), f.y);
+}
+
+void fragment() {
+    vec4 terrain = texture(TEXTURE, UV);
+    vec2 p = floor((region_origin + UV * region_extent) / pixel_pitch);
+    float fine = noise_at(p * .21) - .5;
+    float light = noise_at(p * .013) - .5;
+    float height = noise_at(p * vec2(.0047, .0105));
+    float slope = height - noise_at((p + vec2(-9, -15)) * vec2(.0047, .0105));
+    vec3 meadow = texture(grass, p / 144.0).rgb * (1.0 + light * .16 + (height - .5) * .17 + slope * .29);
+    vec3 path = texture(earth, p / 144.0).rgb;
+    vec3 mud = mix(texture(loam, p / 144.0).rgb, meadow, .27);
+    float trail = smoothstep(.39, .58, terrain.r + fine * .31);
+    float wet = smoothstep(.38, .65, terrain.g + fine * .29);
+    vec3 ground = mix(mix(meadow, mud, wet), path, trail);
+    if (volcanic) {
+        float burnt = smoothstep(.18, .60, terrain.a + fine * .31);
+        float rock_edge = smoothstep(.41, .70, terrain.a + fine * .33);
+        vec3 stone = texture(basalt, p / 164.0).rgb;
+        vec3 ashes = mix(mud * vec3(.74, .65, .68), stone, .38);
+        ground = mix(ground, ashes, burnt * .91);
+        ground = mix(ground, stone, rock_edge);
+    } else {
+        float sand = smoothstep(.37, .63, terrain.a + fine * .33);
+        ground = mix(ground, mix(path, vec3(.79,.72,.52), .45), sand);
+    }
+    float reach = terrain.b + fine * .19;
+    float surface = smoothstep(.47, .55, reach);
+    float bank = smoothstep(.30, .46, reach) * (1.0 - surface);
+    float swell = sin(p.x * .024 + p.y * .142 - TIME * 2.2);
+    float drift = sin(p.x * .043 - p.y * .071 + TIME * 1.18);
+    vec2 flow = floor(vec2(swell * 3.8 + drift * 2.4, swell * 1.85) + .5);
+    vec3 water_value = texture(water, (p + flow + floor(vec2(TIME * 2.4, -TIME * .64))) / 144.0).rgb;
+    float wind = noise_at(p * vec2(.023, .058) - vec2(TIME * .056, 0));
+    float crest = smoothstep(.72, .99, swell * .5 + .5) * smoothstep(.47, .86, wind);
+    water_value += vec3(.23,.34,.31) * crest;
+    water_value = mix(water_value, vec3(.31,.53,.48), (1.0 - smoothstep(.49, .78, reach)) * .48);
+    ground = mix(ground, mix(path, mud, wet * .52 + .28), bank * .74);
+    float ripple = abs(reach - (0.57 + .053 * sin(TIME * 2.6 + p.x * .087 + p.y * .053)));
+    float foam = (1.0 - smoothstep(.027, .079, ripple)) * smoothstep(.34, .83, wind + fine * .26);
+    water_value = mix(water_value, vec3(.64,.79,.73), foam * .68);
+    COLOR = vec4(mix(ground, water_value, surface), 1.0);
+}

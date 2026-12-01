@@ -1,0 +1,4082 @@
+{
+  "schema": "abyssal-environment-v3",
+  "source": "explicit Pillow pixel primitives; deterministic; no external sources",
+  "tile_size": [
+    16,
+    16
+  ],
+  "atlas_grid": [
+    16,
+    8
+  ],
+  "atlases": [
+    {
+      "id": "00_entrance",
+      "label": "ENTRANCE · lantern threshold",
+      "file": "environment/atlases/00_entrance_environment.png",
+      "dimensions": [
+        256,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "924fe24eaf4732850d6ab62619cb02900bf798e6f4aa432114834b8748c81c1b",
+      "cell": {
+        "width": 16,
+        "height": 16,
+        "columns": 16,
+        "rows": 8
+      },
+      "terrain_columns": "0-7",
+      "wall_modules_columns": "8-10",
+      "landmark_and_prop_columns": "11-15",
+      "tile_index_map": [
+        [
+          {
+            "x": 0,
+            "y": 0,
+            "kind": "entrance_step"
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "kind": "entrance_mosaic"
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "kind": "rune"
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "kind": "entrance_mosaic"
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "kind": "carved_wall"
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "kind": "wall_face"
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 0,
+            "kind": "arch"
+          },
+          {
+            "x": 12,
+            "y": 0,
+            "kind": "column"
+          },
+          {
+            "x": 13,
+            "y": 0,
+            "kind": "sconce"
+          },
+          {
+            "x": 14,
+            "y": 0,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 15,
+            "y": 0,
+            "kind": "statue"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1,
+            "kind": "entrance_step"
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 2,
+            "y": 1,
+            "kind": "entrance_mosaic"
+          },
+          {
+            "x": 3,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 4,
+            "y": 1,
+            "kind": "rune"
+          },
+          {
+            "x": 5,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 1,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 7,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 1,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 9,
+            "y": 1,
+            "kind": "carved_wall"
+          },
+          {
+            "x": 10,
+            "y": 1,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 1,
+            "kind": "column"
+          },
+          {
+            "x": 12,
+            "y": 1,
+            "kind": "arch"
+          },
+          {
+            "x": 13,
+            "y": 1,
+            "kind": "torch"
+          },
+          {
+            "x": 14,
+            "y": 1,
+            "kind": "urn"
+          },
+          {
+            "x": 15,
+            "y": 1,
+            "kind": "pillar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 2,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 1,
+            "y": 2,
+            "kind": "carved_wall"
+          },
+          {
+            "x": 2,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 3,
+            "y": 2,
+            "kind": "wall_face"
+          },
+          {
+            "x": 4,
+            "y": 2,
+            "kind": "carved_wall"
+          },
+          {
+            "x": 5,
+            "y": 2,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 6,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 7,
+            "y": 2,
+            "kind": "wall_face"
+          },
+          {
+            "x": 8,
+            "y": 2,
+            "kind": "arch"
+          },
+          {
+            "x": 9,
+            "y": 2,
+            "kind": "column"
+          },
+          {
+            "x": 10,
+            "y": 2,
+            "kind": "sconce"
+          },
+          {
+            "x": 11,
+            "y": 2,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 12,
+            "y": 2,
+            "kind": "statue"
+          },
+          {
+            "x": 13,
+            "y": 2,
+            "kind": "arch"
+          },
+          {
+            "x": 14,
+            "y": 2,
+            "kind": "rune"
+          },
+          {
+            "x": 15,
+            "y": 2,
+            "kind": "sconce"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 3,
+            "kind": "entrance_step"
+          },
+          {
+            "x": 1,
+            "y": 3,
+            "kind": "entrance_mosaic"
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 3,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 4,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 5,
+            "y": 3,
+            "kind": "rune"
+          },
+          {
+            "x": 6,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 7,
+            "y": 3,
+            "kind": "entrance_mosaic"
+          },
+          {
+            "x": 8,
+            "y": 3,
+            "kind": "carved_wall"
+          },
+          {
+            "x": 9,
+            "y": 3,
+            "kind": "wall_face"
+          },
+          {
+            "x": 10,
+            "y": 3,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 3,
+            "kind": "arch"
+          },
+          {
+            "x": 12,
+            "y": 3,
+            "kind": "pillar"
+          },
+          {
+            "x": 13,
+            "y": 3,
+            "kind": "urn"
+          },
+          {
+            "x": 14,
+            "y": 3,
+            "kind": "altar"
+          },
+          {
+            "x": 15,
+            "y": 3,
+            "kind": "sealed_gate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 4,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 4,
+            "kind": "rune"
+          },
+          {
+            "x": 2,
+            "y": 4,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 4,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 4,
+            "y": 4,
+            "kind": "arch"
+          },
+          {
+            "x": 5,
+            "y": 4,
+            "kind": "column"
+          },
+          {
+            "x": 6,
+            "y": 4,
+            "kind": "sconce"
+          },
+          {
+            "x": 7,
+            "y": 4,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 8,
+            "y": 4,
+            "kind": "arch"
+          },
+          {
+            "x": 9,
+            "y": 4,
+            "kind": "column"
+          },
+          {
+            "x": 10,
+            "y": 4,
+            "kind": "sconce"
+          },
+          {
+            "x": 11,
+            "y": 4,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 12,
+            "y": 4,
+            "kind": "urn"
+          },
+          {
+            "x": 13,
+            "y": 4,
+            "kind": "statue"
+          },
+          {
+            "x": 14,
+            "y": 4,
+            "kind": "chest"
+          },
+          {
+            "x": 15,
+            "y": 4,
+            "kind": "pillar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 5,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 1,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 2,
+            "y": 5,
+            "kind": "rune"
+          },
+          {
+            "x": 3,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 4,
+            "y": 5,
+            "kind": "arch"
+          },
+          {
+            "x": 5,
+            "y": 5,
+            "kind": "arch"
+          },
+          {
+            "x": 6,
+            "y": 5,
+            "kind": "column"
+          },
+          {
+            "x": 7,
+            "y": 5,
+            "kind": "torch"
+          },
+          {
+            "x": 8,
+            "y": 5,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 9,
+            "y": 5,
+            "kind": "column"
+          },
+          {
+            "x": 10,
+            "y": 5,
+            "kind": "torch"
+          },
+          {
+            "x": 11,
+            "y": 5,
+            "kind": "sconce"
+          },
+          {
+            "x": 12,
+            "y": 5,
+            "kind": "rune"
+          },
+          {
+            "x": 13,
+            "y": 5,
+            "kind": "urn"
+          },
+          {
+            "x": 14,
+            "y": 5,
+            "kind": "altar"
+          },
+          {
+            "x": 15,
+            "y": 5,
+            "kind": "chest"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 6,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 6,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 2,
+            "y": 6,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 6,
+            "kind": "rune"
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "kind": "column"
+          },
+          {
+            "x": 5,
+            "y": 6,
+            "kind": "sconce"
+          },
+          {
+            "x": 6,
+            "y": 6,
+            "kind": "arch"
+          },
+          {
+            "x": 7,
+            "y": 6,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "kind": "statue"
+          },
+          {
+            "x": 9,
+            "y": 6,
+            "kind": "chest"
+          },
+          {
+            "x": 10,
+            "y": 6,
+            "kind": "urn"
+          },
+          {
+            "x": 11,
+            "y": 6,
+            "kind": "pillar"
+          },
+          {
+            "x": 12,
+            "y": 6,
+            "kind": "torch"
+          },
+          {
+            "x": 13,
+            "y": 6,
+            "kind": "altar"
+          },
+          {
+            "x": 14,
+            "y": 6,
+            "kind": "arch"
+          },
+          {
+            "x": 15,
+            "y": 6,
+            "kind": "column"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 2,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 3,
+            "y": 7,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 4,
+            "y": 7,
+            "kind": "sconce"
+          },
+          {
+            "x": 5,
+            "y": 7,
+            "kind": "column"
+          },
+          {
+            "x": 6,
+            "y": 7,
+            "kind": "pillar"
+          },
+          {
+            "x": 7,
+            "y": 7,
+            "kind": "arch"
+          },
+          {
+            "x": 8,
+            "y": 7,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 9,
+            "y": 7,
+            "kind": "urn"
+          },
+          {
+            "x": 10,
+            "y": 7,
+            "kind": "statue"
+          },
+          {
+            "x": 11,
+            "y": 7,
+            "kind": "altar"
+          },
+          {
+            "x": 12,
+            "y": 7,
+            "kind": "chest"
+          },
+          {
+            "x": 13,
+            "y": 7,
+            "kind": "torch"
+          },
+          {
+            "x": 14,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "kind": "pillar"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "01_dungeon",
+      "label": "FLOOR 1 · abandoned cells",
+      "file": "environment/atlases/01_dungeon_environment.png",
+      "dimensions": [
+        256,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "e7681d665e22de5717a6020666f7523ffd028d24eac0db1ba502df91eabc14a3",
+      "cell": {
+        "width": 16,
+        "height": 16,
+        "columns": 16,
+        "rows": 8
+      },
+      "terrain_columns": "0-7",
+      "wall_modules_columns": "8-10",
+      "landmark_and_prop_columns": "11-15",
+      "tile_index_map": [
+        [
+          {
+            "x": 0,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "kind": "rune"
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "kind": "wall_face"
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 0,
+            "kind": "cell_door"
+          },
+          {
+            "x": 12,
+            "y": 0,
+            "kind": "bars"
+          },
+          {
+            "x": 13,
+            "y": 0,
+            "kind": "torch"
+          },
+          {
+            "x": 14,
+            "y": 0,
+            "kind": "crate"
+          },
+          {
+            "x": 15,
+            "y": 0,
+            "kind": "chest"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 2,
+            "y": 1,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 3,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 4,
+            "y": 1,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 5,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 1,
+            "kind": "rune"
+          },
+          {
+            "x": 7,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 1,
+            "kind": "wall_face"
+          },
+          {
+            "x": 9,
+            "y": 1,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 10,
+            "y": 1,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 1,
+            "kind": "bars"
+          },
+          {
+            "x": 12,
+            "y": 1,
+            "kind": "cell_door"
+          },
+          {
+            "x": 13,
+            "y": 1,
+            "kind": "sconce"
+          },
+          {
+            "x": 14,
+            "y": 1,
+            "kind": "crate"
+          },
+          {
+            "x": 15,
+            "y": 1,
+            "kind": "floor"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 2,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 1,
+            "y": 2,
+            "kind": "wall_face"
+          },
+          {
+            "x": 2,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 3,
+            "y": 2,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 4,
+            "y": 2,
+            "kind": "wall_face"
+          },
+          {
+            "x": 5,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 6,
+            "y": 2,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 7,
+            "y": 2,
+            "kind": "wall_face"
+          },
+          {
+            "x": 8,
+            "y": 2,
+            "kind": "cell_door"
+          },
+          {
+            "x": 9,
+            "y": 2,
+            "kind": "bars"
+          },
+          {
+            "x": 10,
+            "y": 2,
+            "kind": "sconce"
+          },
+          {
+            "x": 11,
+            "y": 2,
+            "kind": "torch"
+          },
+          {
+            "x": 12,
+            "y": 2,
+            "kind": "crate"
+          },
+          {
+            "x": 13,
+            "y": 2,
+            "kind": "chest"
+          },
+          {
+            "x": 14,
+            "y": 2,
+            "kind": "bars"
+          },
+          {
+            "x": 15,
+            "y": 2,
+            "kind": "cell_door"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 3,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 3,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 4,
+            "y": 3,
+            "kind": "rune"
+          },
+          {
+            "x": 5,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 3,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 7,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 3,
+            "kind": "wall_face"
+          },
+          {
+            "x": 9,
+            "y": 3,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 10,
+            "y": 3,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 3,
+            "kind": "cell_door"
+          },
+          {
+            "x": 12,
+            "y": 3,
+            "kind": "bars"
+          },
+          {
+            "x": 13,
+            "y": 3,
+            "kind": "torch"
+          },
+          {
+            "x": 14,
+            "y": 3,
+            "kind": "chest"
+          },
+          {
+            "x": 15,
+            "y": 3,
+            "kind": "crate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 4,
+            "kind": "cell_door"
+          },
+          {
+            "x": 1,
+            "y": 4,
+            "kind": "bars"
+          },
+          {
+            "x": 2,
+            "y": 4,
+            "kind": "torch"
+          },
+          {
+            "x": 3,
+            "y": 4,
+            "kind": "crate"
+          },
+          {
+            "x": 4,
+            "y": 4,
+            "kind": "chest"
+          },
+          {
+            "x": 5,
+            "y": 4,
+            "kind": "sconce"
+          },
+          {
+            "x": 6,
+            "y": 4,
+            "kind": "cell_door"
+          },
+          {
+            "x": 7,
+            "y": 4,
+            "kind": "bars"
+          },
+          {
+            "x": 8,
+            "y": 4,
+            "kind": "crate"
+          },
+          {
+            "x": 9,
+            "y": 4,
+            "kind": "torch"
+          },
+          {
+            "x": 10,
+            "y": 4,
+            "kind": "chest"
+          },
+          {
+            "x": 11,
+            "y": 4,
+            "kind": "cell_door"
+          },
+          {
+            "x": 12,
+            "y": 4,
+            "kind": "bars"
+          },
+          {
+            "x": 13,
+            "y": 4,
+            "kind": "wall_face"
+          },
+          {
+            "x": 14,
+            "y": 4,
+            "kind": "corner"
+          },
+          {
+            "x": 15,
+            "y": 4,
+            "kind": "sconce"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 5,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 2,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 5,
+            "kind": "crate"
+          },
+          {
+            "x": 4,
+            "y": 5,
+            "kind": "chest"
+          },
+          {
+            "x": 5,
+            "y": 5,
+            "kind": "torch"
+          },
+          {
+            "x": 6,
+            "y": 5,
+            "kind": "bars"
+          },
+          {
+            "x": 7,
+            "y": 5,
+            "kind": "cell_door"
+          },
+          {
+            "x": 8,
+            "y": 5,
+            "kind": "crate"
+          },
+          {
+            "x": 9,
+            "y": 5,
+            "kind": "cell_door"
+          },
+          {
+            "x": 10,
+            "y": 5,
+            "kind": "bars"
+          },
+          {
+            "x": 11,
+            "y": 5,
+            "kind": "torch"
+          },
+          {
+            "x": 12,
+            "y": 5,
+            "kind": "chest"
+          },
+          {
+            "x": 13,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 14,
+            "y": 5,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 15,
+            "y": 5,
+            "kind": "crate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 6,
+            "kind": "cell_door"
+          },
+          {
+            "x": 1,
+            "y": 6,
+            "kind": "bars"
+          },
+          {
+            "x": 2,
+            "y": 6,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 3,
+            "y": 6,
+            "kind": "wall_face"
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "kind": "sconce"
+          },
+          {
+            "x": 5,
+            "y": 6,
+            "kind": "torch"
+          },
+          {
+            "x": 6,
+            "y": 6,
+            "kind": "crate"
+          },
+          {
+            "x": 7,
+            "y": 6,
+            "kind": "chest"
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "kind": "cell_door"
+          },
+          {
+            "x": 9,
+            "y": 6,
+            "kind": "bars"
+          },
+          {
+            "x": 10,
+            "y": 6,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 6,
+            "kind": "wall_face"
+          },
+          {
+            "x": 12,
+            "y": 6,
+            "kind": "crate"
+          },
+          {
+            "x": 13,
+            "y": 6,
+            "kind": "torch"
+          },
+          {
+            "x": 14,
+            "y": 6,
+            "kind": "cell_door"
+          },
+          {
+            "x": 15,
+            "y": 6,
+            "kind": "bars"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 7,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 2,
+            "y": 7,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 3,
+            "y": 7,
+            "kind": "wall_face"
+          },
+          {
+            "x": 4,
+            "y": 7,
+            "kind": "corner"
+          },
+          {
+            "x": 5,
+            "y": 7,
+            "kind": "cell_door"
+          },
+          {
+            "x": 6,
+            "y": 7,
+            "kind": "bars"
+          },
+          {
+            "x": 7,
+            "y": 7,
+            "kind": "crate"
+          },
+          {
+            "x": 8,
+            "y": 7,
+            "kind": "chest"
+          },
+          {
+            "x": 9,
+            "y": 7,
+            "kind": "torch"
+          },
+          {
+            "x": 10,
+            "y": 7,
+            "kind": "sconce"
+          },
+          {
+            "x": 11,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 12,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 13,
+            "y": 7,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 14,
+            "y": 7,
+            "kind": "bars"
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "kind": "cell_door"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "02_goblin_hold",
+      "label": "FLOOR 2 · occupied warrens",
+      "file": "environment/atlases/02_goblin_hold_environment.png",
+      "dimensions": [
+        256,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "3e8ec08c1f9b4c82b60738790b889a380c8c2283756cd22c2233be8f450e2810",
+      "cell": {
+        "width": 16,
+        "height": 16,
+        "columns": 16,
+        "rows": 8
+      },
+      "terrain_columns": "0-7",
+      "wall_modules_columns": "8-10",
+      "landmark_and_prop_columns": "11-15",
+      "tile_index_map": [
+        [
+          {
+            "x": 0,
+            "y": 0,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "kind": "debris_floor"
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "kind": "debris_floor"
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "kind": "palisade"
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 0,
+            "kind": "barricade"
+          },
+          {
+            "x": 12,
+            "y": 0,
+            "kind": "flag"
+          },
+          {
+            "x": 13,
+            "y": 0,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 14,
+            "y": 0,
+            "kind": "campfire"
+          },
+          {
+            "x": 15,
+            "y": 0,
+            "kind": "crate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1,
+            "kind": "debris_floor"
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 2,
+            "y": 1,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 3,
+            "y": 1,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 4,
+            "y": 1,
+            "kind": "debris_floor"
+          },
+          {
+            "x": 5,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 1,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 7,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 1,
+            "kind": "palisade"
+          },
+          {
+            "x": 9,
+            "y": 1,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 10,
+            "y": 1,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 1,
+            "kind": "crate"
+          },
+          {
+            "x": 12,
+            "y": 1,
+            "kind": "barricade"
+          },
+          {
+            "x": 13,
+            "y": 1,
+            "kind": "flag"
+          },
+          {
+            "x": 14,
+            "y": 1,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 15,
+            "y": 1,
+            "kind": "campfire"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 2,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 1,
+            "y": 2,
+            "kind": "palisade"
+          },
+          {
+            "x": 2,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 3,
+            "y": 2,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 4,
+            "y": 2,
+            "kind": "palisade"
+          },
+          {
+            "x": 5,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 6,
+            "y": 2,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 7,
+            "y": 2,
+            "kind": "palisade"
+          },
+          {
+            "x": 8,
+            "y": 2,
+            "kind": "palisade"
+          },
+          {
+            "x": 9,
+            "y": 2,
+            "kind": "barricade"
+          },
+          {
+            "x": 10,
+            "y": 2,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 11,
+            "y": 2,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 12,
+            "y": 2,
+            "kind": "flag"
+          },
+          {
+            "x": 13,
+            "y": 2,
+            "kind": "crate"
+          },
+          {
+            "x": 14,
+            "y": 2,
+            "kind": "campfire"
+          },
+          {
+            "x": 15,
+            "y": 2,
+            "kind": "chest"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 3,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 1,
+            "y": 3,
+            "kind": "debris_floor"
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 3,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 4,
+            "y": 3,
+            "kind": "debris_floor"
+          },
+          {
+            "x": 5,
+            "y": 3,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 6,
+            "y": 3,
+            "kind": "timber_floor"
+          },
+          {
+            "x": 7,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 3,
+            "kind": "palisade"
+          },
+          {
+            "x": 9,
+            "y": 3,
+            "kind": "timber_wall"
+          },
+          {
+            "x": 10,
+            "y": 3,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 3,
+            "kind": "barricade"
+          },
+          {
+            "x": 12,
+            "y": 3,
+            "kind": "crate"
+          },
+          {
+            "x": 13,
+            "y": 3,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 14,
+            "y": 3,
+            "kind": "flag"
+          },
+          {
+            "x": 15,
+            "y": 3,
+            "kind": "campfire"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 4,
+            "kind": "barricade"
+          },
+          {
+            "x": 1,
+            "y": 4,
+            "kind": "flag"
+          },
+          {
+            "x": 2,
+            "y": 4,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 3,
+            "y": 4,
+            "kind": "campfire"
+          },
+          {
+            "x": 4,
+            "y": 4,
+            "kind": "crate"
+          },
+          {
+            "x": 5,
+            "y": 4,
+            "kind": "chest"
+          },
+          {
+            "x": 6,
+            "y": 4,
+            "kind": "barricade"
+          },
+          {
+            "x": 7,
+            "y": 4,
+            "kind": "flag"
+          },
+          {
+            "x": 8,
+            "y": 4,
+            "kind": "campfire"
+          },
+          {
+            "x": 9,
+            "y": 4,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 10,
+            "y": 4,
+            "kind": "crate"
+          },
+          {
+            "x": 11,
+            "y": 4,
+            "kind": "barricade"
+          },
+          {
+            "x": 12,
+            "y": 4,
+            "kind": "flag"
+          },
+          {
+            "x": 13,
+            "y": 4,
+            "kind": "torch"
+          },
+          {
+            "x": 14,
+            "y": 4,
+            "kind": "bars"
+          },
+          {
+            "x": 15,
+            "y": 4,
+            "kind": "chest"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 5,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 2,
+            "y": 5,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 3,
+            "y": 5,
+            "kind": "crate"
+          },
+          {
+            "x": 4,
+            "y": 5,
+            "kind": "barricade"
+          },
+          {
+            "x": 5,
+            "y": 5,
+            "kind": "flag"
+          },
+          {
+            "x": 6,
+            "y": 5,
+            "kind": "campfire"
+          },
+          {
+            "x": 7,
+            "y": 5,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 8,
+            "y": 5,
+            "kind": "crate"
+          },
+          {
+            "x": 9,
+            "y": 5,
+            "kind": "torch"
+          },
+          {
+            "x": 10,
+            "y": 5,
+            "kind": "flag"
+          },
+          {
+            "x": 11,
+            "y": 5,
+            "kind": "barricade"
+          },
+          {
+            "x": 12,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 13,
+            "y": 5,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 14,
+            "y": 5,
+            "kind": "campfire"
+          },
+          {
+            "x": 15,
+            "y": 5,
+            "kind": "crate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 6,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 1,
+            "y": 6,
+            "kind": "barricade"
+          },
+          {
+            "x": 2,
+            "y": 6,
+            "kind": "flag"
+          },
+          {
+            "x": 3,
+            "y": 6,
+            "kind": "campfire"
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "kind": "crate"
+          },
+          {
+            "x": 5,
+            "y": 6,
+            "kind": "chest"
+          },
+          {
+            "x": 6,
+            "y": 6,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 7,
+            "y": 6,
+            "kind": "flag"
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "kind": "barricade"
+          },
+          {
+            "x": 9,
+            "y": 6,
+            "kind": "crate"
+          },
+          {
+            "x": 10,
+            "y": 6,
+            "kind": "campfire"
+          },
+          {
+            "x": 11,
+            "y": 6,
+            "kind": "bars"
+          },
+          {
+            "x": 12,
+            "y": 6,
+            "kind": "cell_door"
+          },
+          {
+            "x": 13,
+            "y": 6,
+            "kind": "crate"
+          },
+          {
+            "x": 14,
+            "y": 6,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 15,
+            "y": 6,
+            "kind": "flag"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 7,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 2,
+            "y": 7,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 3,
+            "y": 7,
+            "kind": "campfire"
+          },
+          {
+            "x": 4,
+            "y": 7,
+            "kind": "weaponrack"
+          },
+          {
+            "x": 5,
+            "y": 7,
+            "kind": "barricade"
+          },
+          {
+            "x": 6,
+            "y": 7,
+            "kind": "flag"
+          },
+          {
+            "x": 7,
+            "y": 7,
+            "kind": "crate"
+          },
+          {
+            "x": 8,
+            "y": 7,
+            "kind": "chest"
+          },
+          {
+            "x": 9,
+            "y": 7,
+            "kind": "torch"
+          },
+          {
+            "x": 10,
+            "y": 7,
+            "kind": "bars"
+          },
+          {
+            "x": 11,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 12,
+            "y": 7,
+            "kind": "crate"
+          },
+          {
+            "x": 13,
+            "y": 7,
+            "kind": "flag"
+          },
+          {
+            "x": 14,
+            "y": 7,
+            "kind": "barricade"
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "kind": "weaponrack"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "03_gloom_cavern",
+      "label": "FLOOR 3 · bioluminescent grotto",
+      "file": "environment/atlases/03_gloom_cavern_environment.png",
+      "dimensions": [
+        256,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "3512a4d59e810f34ccdc28973b4f32e571e0c76f6b4fa919f9b5bd77ed4abfb7",
+      "cell": {
+        "width": 16,
+        "height": 16,
+        "columns": 16,
+        "rows": 8
+      },
+      "terrain_columns": "0-7",
+      "wall_modules_columns": "8-10",
+      "landmark_and_prop_columns": "11-15",
+      "tile_index_map": [
+        [
+          {
+            "x": 0,
+            "y": 0,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "kind": "water"
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "kind": "water"
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 0,
+            "kind": "crystal"
+          },
+          {
+            "x": 12,
+            "y": 0,
+            "kind": "fungi"
+          },
+          {
+            "x": 13,
+            "y": 0,
+            "kind": "web"
+          },
+          {
+            "x": 14,
+            "y": 0,
+            "kind": "roots"
+          },
+          {
+            "x": 15,
+            "y": 0,
+            "kind": "water"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 2,
+            "y": 1,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 3,
+            "y": 1,
+            "kind": "water"
+          },
+          {
+            "x": 4,
+            "y": 1,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 5,
+            "y": 1,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 6,
+            "y": 1,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 7,
+            "y": 1,
+            "kind": "water"
+          },
+          {
+            "x": 8,
+            "y": 1,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 9,
+            "y": 1,
+            "kind": "corner"
+          },
+          {
+            "x": 10,
+            "y": 1,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 11,
+            "y": 1,
+            "kind": "fungi"
+          },
+          {
+            "x": 12,
+            "y": 1,
+            "kind": "crystal"
+          },
+          {
+            "x": 13,
+            "y": 1,
+            "kind": "roots"
+          },
+          {
+            "x": 14,
+            "y": 1,
+            "kind": "web"
+          },
+          {
+            "x": 15,
+            "y": 1,
+            "kind": "water"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 1,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 2,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 3,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 4,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 5,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 6,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 7,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 8,
+            "y": 2,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 9,
+            "y": 2,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 10,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 2,
+            "kind": "water"
+          },
+          {
+            "x": 12,
+            "y": 2,
+            "kind": "crystal"
+          },
+          {
+            "x": 13,
+            "y": 2,
+            "kind": "fungi"
+          },
+          {
+            "x": 14,
+            "y": 2,
+            "kind": "web"
+          },
+          {
+            "x": 15,
+            "y": 2,
+            "kind": "roots"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 3,
+            "kind": "water"
+          },
+          {
+            "x": 1,
+            "y": 3,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 3,
+            "y": 3,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 4,
+            "y": 3,
+            "kind": "water"
+          },
+          {
+            "x": 5,
+            "y": 3,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 6,
+            "y": 3,
+            "kind": "cave_floor"
+          },
+          {
+            "x": 7,
+            "y": 3,
+            "kind": "cave_rubble"
+          },
+          {
+            "x": 8,
+            "y": 3,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 9,
+            "y": 3,
+            "kind": "corner"
+          },
+          {
+            "x": 10,
+            "y": 3,
+            "kind": "cave_wall"
+          },
+          {
+            "x": 11,
+            "y": 3,
+            "kind": "fungi"
+          },
+          {
+            "x": 12,
+            "y": 3,
+            "kind": "roots"
+          },
+          {
+            "x": 13,
+            "y": 3,
+            "kind": "crystal"
+          },
+          {
+            "x": 14,
+            "y": 3,
+            "kind": "water"
+          },
+          {
+            "x": 15,
+            "y": 3,
+            "kind": "web"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 4,
+            "kind": "water"
+          },
+          {
+            "x": 1,
+            "y": 4,
+            "kind": "water"
+          },
+          {
+            "x": 2,
+            "y": 4,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 4,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 4,
+            "y": 4,
+            "kind": "crystal"
+          },
+          {
+            "x": 5,
+            "y": 4,
+            "kind": "fungi"
+          },
+          {
+            "x": 6,
+            "y": 4,
+            "kind": "web"
+          },
+          {
+            "x": 7,
+            "y": 4,
+            "kind": "roots"
+          },
+          {
+            "x": 8,
+            "y": 4,
+            "kind": "water"
+          },
+          {
+            "x": 9,
+            "y": 4,
+            "kind": "crystal"
+          },
+          {
+            "x": 10,
+            "y": 4,
+            "kind": "fungi"
+          },
+          {
+            "x": 11,
+            "y": 4,
+            "kind": "web"
+          },
+          {
+            "x": 12,
+            "y": 4,
+            "kind": "roots"
+          },
+          {
+            "x": 13,
+            "y": 4,
+            "kind": "crystal"
+          },
+          {
+            "x": 14,
+            "y": 4,
+            "kind": "fungi"
+          },
+          {
+            "x": 15,
+            "y": 4,
+            "kind": "water"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 5,
+            "kind": "water"
+          },
+          {
+            "x": 2,
+            "y": 5,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 3,
+            "y": 5,
+            "kind": "roots"
+          },
+          {
+            "x": 4,
+            "y": 5,
+            "kind": "fungi"
+          },
+          {
+            "x": 5,
+            "y": 5,
+            "kind": "crystal"
+          },
+          {
+            "x": 6,
+            "y": 5,
+            "kind": "water"
+          },
+          {
+            "x": 7,
+            "y": 5,
+            "kind": "web"
+          },
+          {
+            "x": 8,
+            "y": 5,
+            "kind": "fungi"
+          },
+          {
+            "x": 9,
+            "y": 5,
+            "kind": "roots"
+          },
+          {
+            "x": 10,
+            "y": 5,
+            "kind": "crystal"
+          },
+          {
+            "x": 11,
+            "y": 5,
+            "kind": "water"
+          },
+          {
+            "x": 12,
+            "y": 5,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 13,
+            "y": 5,
+            "kind": "fungi"
+          },
+          {
+            "x": 14,
+            "y": 5,
+            "kind": "web"
+          },
+          {
+            "x": 15,
+            "y": 5,
+            "kind": "roots"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 6,
+            "kind": "crystal"
+          },
+          {
+            "x": 1,
+            "y": 6,
+            "kind": "fungi"
+          },
+          {
+            "x": 2,
+            "y": 6,
+            "kind": "web"
+          },
+          {
+            "x": 3,
+            "y": 6,
+            "kind": "roots"
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "kind": "water"
+          },
+          {
+            "x": 5,
+            "y": 6,
+            "kind": "crystal"
+          },
+          {
+            "x": 6,
+            "y": 6,
+            "kind": "fungi"
+          },
+          {
+            "x": 7,
+            "y": 6,
+            "kind": "water"
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "kind": "web"
+          },
+          {
+            "x": 9,
+            "y": 6,
+            "kind": "roots"
+          },
+          {
+            "x": 10,
+            "y": 6,
+            "kind": "crystal"
+          },
+          {
+            "x": 11,
+            "y": 6,
+            "kind": "fungi"
+          },
+          {
+            "x": 12,
+            "y": 6,
+            "kind": "water"
+          },
+          {
+            "x": 13,
+            "y": 6,
+            "kind": "roots"
+          },
+          {
+            "x": 14,
+            "y": 6,
+            "kind": "web"
+          },
+          {
+            "x": 15,
+            "y": 6,
+            "kind": "crystal"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 7,
+            "kind": "water"
+          },
+          {
+            "x": 1,
+            "y": 7,
+            "kind": "roots"
+          },
+          {
+            "x": 2,
+            "y": 7,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 3,
+            "y": 7,
+            "kind": "crystal"
+          },
+          {
+            "x": 4,
+            "y": 7,
+            "kind": "fungi"
+          },
+          {
+            "x": 5,
+            "y": 7,
+            "kind": "web"
+          },
+          {
+            "x": 6,
+            "y": 7,
+            "kind": "water"
+          },
+          {
+            "x": 7,
+            "y": 7,
+            "kind": "roots"
+          },
+          {
+            "x": 8,
+            "y": 7,
+            "kind": "fungi"
+          },
+          {
+            "x": 9,
+            "y": 7,
+            "kind": "crystal"
+          },
+          {
+            "x": 10,
+            "y": 7,
+            "kind": "web"
+          },
+          {
+            "x": 11,
+            "y": 7,
+            "kind": "water"
+          },
+          {
+            "x": 12,
+            "y": 7,
+            "kind": "roots"
+          },
+          {
+            "x": 13,
+            "y": 7,
+            "kind": "crystal"
+          },
+          {
+            "x": 14,
+            "y": 7,
+            "kind": "fungi"
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "kind": "water"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "04_necropolis",
+      "label": "FLOOR 4 · reliquary of the dead",
+      "file": "environment/atlases/04_necropolis_environment.png",
+      "dimensions": [
+        256,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "2715ff4ca297945ffde09e5299cd88d254c152e8983f626f1b5db5b33a263175",
+      "cell": {
+        "width": 16,
+        "height": 16,
+        "columns": 16,
+        "rows": 8
+      },
+      "terrain_columns": "0-7",
+      "wall_modules_columns": "8-10",
+      "landmark_and_prop_columns": "11-15",
+      "tile_index_map": [
+        [
+          {
+            "x": 0,
+            "y": 0,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "kind": "rune"
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 0,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 12,
+            "y": 0,
+            "kind": "urn"
+          },
+          {
+            "x": 13,
+            "y": 0,
+            "kind": "altar"
+          },
+          {
+            "x": 14,
+            "y": 0,
+            "kind": "statue"
+          },
+          {
+            "x": 15,
+            "y": 0,
+            "kind": "torch"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 2,
+            "y": 1,
+            "kind": "rune"
+          },
+          {
+            "x": 3,
+            "y": 1,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 4,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 5,
+            "y": 1,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 6,
+            "y": 1,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 7,
+            "y": 1,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 8,
+            "y": 1,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 9,
+            "y": 1,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 10,
+            "y": 1,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 1,
+            "kind": "urn"
+          },
+          {
+            "x": 12,
+            "y": 1,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 13,
+            "y": 1,
+            "kind": "statue"
+          },
+          {
+            "x": 14,
+            "y": 1,
+            "kind": "altar"
+          },
+          {
+            "x": 15,
+            "y": 1,
+            "kind": "pillar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 2,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 1,
+            "y": 2,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 2,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 3,
+            "y": 2,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 4,
+            "y": 2,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 5,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 6,
+            "y": 2,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 7,
+            "y": 2,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 8,
+            "y": 2,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 9,
+            "y": 2,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 10,
+            "y": 2,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 11,
+            "y": 2,
+            "kind": "statue"
+          },
+          {
+            "x": 12,
+            "y": 2,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 13,
+            "y": 2,
+            "kind": "urn"
+          },
+          {
+            "x": 14,
+            "y": 2,
+            "kind": "altar"
+          },
+          {
+            "x": 15,
+            "y": 2,
+            "kind": "torch"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 3,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 1,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 3,
+            "y": 3,
+            "kind": "rune"
+          },
+          {
+            "x": 4,
+            "y": 3,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 5,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 3,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 7,
+            "y": 3,
+            "kind": "crypt_floor"
+          },
+          {
+            "x": 8,
+            "y": 3,
+            "kind": "crypt_pier"
+          },
+          {
+            "x": 9,
+            "y": 3,
+            "kind": "crypt_wall"
+          },
+          {
+            "x": 10,
+            "y": 3,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 3,
+            "kind": "altar"
+          },
+          {
+            "x": 12,
+            "y": 3,
+            "kind": "torch"
+          },
+          {
+            "x": 13,
+            "y": 3,
+            "kind": "urn"
+          },
+          {
+            "x": 14,
+            "y": 3,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 15,
+            "y": 3,
+            "kind": "statue"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 4,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 1,
+            "y": 4,
+            "kind": "urn"
+          },
+          {
+            "x": 2,
+            "y": 4,
+            "kind": "altar"
+          },
+          {
+            "x": 3,
+            "y": 4,
+            "kind": "statue"
+          },
+          {
+            "x": 4,
+            "y": 4,
+            "kind": "torch"
+          },
+          {
+            "x": 5,
+            "y": 4,
+            "kind": "pillar"
+          },
+          {
+            "x": 6,
+            "y": 4,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 7,
+            "y": 4,
+            "kind": "urn"
+          },
+          {
+            "x": 8,
+            "y": 4,
+            "kind": "altar"
+          },
+          {
+            "x": 9,
+            "y": 4,
+            "kind": "statue"
+          },
+          {
+            "x": 10,
+            "y": 4,
+            "kind": "chest"
+          },
+          {
+            "x": 11,
+            "y": 4,
+            "kind": "torch"
+          },
+          {
+            "x": 12,
+            "y": 4,
+            "kind": "pillar"
+          },
+          {
+            "x": 13,
+            "y": 4,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 14,
+            "y": 4,
+            "kind": "urn"
+          },
+          {
+            "x": 15,
+            "y": 4,
+            "kind": "altar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 5,
+            "kind": "rune"
+          },
+          {
+            "x": 2,
+            "y": 5,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 3,
+            "y": 5,
+            "kind": "wall_face"
+          },
+          {
+            "x": 4,
+            "y": 5,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 5,
+            "y": 5,
+            "kind": "urn"
+          },
+          {
+            "x": 6,
+            "y": 5,
+            "kind": "altar"
+          },
+          {
+            "x": 7,
+            "y": 5,
+            "kind": "statue"
+          },
+          {
+            "x": 8,
+            "y": 5,
+            "kind": "torch"
+          },
+          {
+            "x": 9,
+            "y": 5,
+            "kind": "urn"
+          },
+          {
+            "x": 10,
+            "y": 5,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 11,
+            "y": 5,
+            "kind": "altar"
+          },
+          {
+            "x": 12,
+            "y": 5,
+            "kind": "statue"
+          },
+          {
+            "x": 13,
+            "y": 5,
+            "kind": "rune"
+          },
+          {
+            "x": 14,
+            "y": 5,
+            "kind": "pillar"
+          },
+          {
+            "x": 15,
+            "y": 5,
+            "kind": "chest"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 6,
+            "kind": "statue"
+          },
+          {
+            "x": 1,
+            "y": 6,
+            "kind": "pillar"
+          },
+          {
+            "x": 2,
+            "y": 6,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 3,
+            "y": 6,
+            "kind": "urn"
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "kind": "altar"
+          },
+          {
+            "x": 5,
+            "y": 6,
+            "kind": "wall_cap"
+          },
+          {
+            "x": 6,
+            "y": 6,
+            "kind": "wall_face"
+          },
+          {
+            "x": 7,
+            "y": 6,
+            "kind": "corner"
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 9,
+            "y": 6,
+            "kind": "altar"
+          },
+          {
+            "x": 10,
+            "y": 6,
+            "kind": "urn"
+          },
+          {
+            "x": 11,
+            "y": 6,
+            "kind": "statue"
+          },
+          {
+            "x": 12,
+            "y": 6,
+            "kind": "torch"
+          },
+          {
+            "x": 13,
+            "y": 6,
+            "kind": "rune"
+          },
+          {
+            "x": 14,
+            "y": 6,
+            "kind": "pillar"
+          },
+          {
+            "x": 15,
+            "y": 6,
+            "kind": "altar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 7,
+            "kind": "moss_floor"
+          },
+          {
+            "x": 2,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 3,
+            "y": 7,
+            "kind": "cracked_floor"
+          },
+          {
+            "x": 4,
+            "y": 7,
+            "kind": "urn"
+          },
+          {
+            "x": 5,
+            "y": 7,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 6,
+            "y": 7,
+            "kind": "pillar"
+          },
+          {
+            "x": 7,
+            "y": 7,
+            "kind": "statue"
+          },
+          {
+            "x": 8,
+            "y": 7,
+            "kind": "altar"
+          },
+          {
+            "x": 9,
+            "y": 7,
+            "kind": "torch"
+          },
+          {
+            "x": 10,
+            "y": 7,
+            "kind": "chest"
+          },
+          {
+            "x": 11,
+            "y": 7,
+            "kind": "wall_face"
+          },
+          {
+            "x": 12,
+            "y": 7,
+            "kind": "corner"
+          },
+          {
+            "x": 13,
+            "y": 7,
+            "kind": "sarcophagus"
+          },
+          {
+            "x": 14,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "kind": "urn"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "05_abyss",
+      "label": "FLOOR 5 · the abyssal seal",
+      "file": "environment/atlases/05_abyss_environment.png",
+      "dimensions": [
+        256,
+        128
+      ],
+      "mode": "RGBA",
+      "sha256": "f101b72c01ea6404b26d140d3e2592dcc6bfd2379b8e8811270e7bb71d3c7fce",
+      "cell": {
+        "width": 16,
+        "height": 16,
+        "columns": 16,
+        "rows": 8
+      },
+      "terrain_columns": "0-7",
+      "wall_modules_columns": "8-10",
+      "landmark_and_prop_columns": "11-15",
+      "tile_index_map": [
+        [
+          {
+            "x": 0,
+            "y": 0,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "kind": "rift"
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "kind": "sigil"
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "kind": "floor"
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "kind": "rift"
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "kind": "sigil"
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "kind": "abyss_panel"
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 0,
+            "kind": "obelisk"
+          },
+          {
+            "x": 12,
+            "y": 0,
+            "kind": "rift"
+          },
+          {
+            "x": 13,
+            "y": 0,
+            "kind": "sigil"
+          },
+          {
+            "x": 14,
+            "y": 0,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 15,
+            "y": 0,
+            "kind": "pillar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1,
+            "kind": "rift"
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 2,
+            "y": 1,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 3,
+            "y": 1,
+            "kind": "sigil"
+          },
+          {
+            "x": 4,
+            "y": 1,
+            "kind": "rift"
+          },
+          {
+            "x": 5,
+            "y": 1,
+            "kind": "floor"
+          },
+          {
+            "x": 6,
+            "y": 1,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 7,
+            "y": 1,
+            "kind": "rift"
+          },
+          {
+            "x": 8,
+            "y": 1,
+            "kind": "abyss_panel"
+          },
+          {
+            "x": 9,
+            "y": 1,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 10,
+            "y": 1,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 1,
+            "kind": "rift"
+          },
+          {
+            "x": 12,
+            "y": 1,
+            "kind": "obelisk"
+          },
+          {
+            "x": 13,
+            "y": 1,
+            "kind": "sigil"
+          },
+          {
+            "x": 14,
+            "y": 1,
+            "kind": "pillar"
+          },
+          {
+            "x": 15,
+            "y": 1,
+            "kind": "sealed_gate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 2,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 1,
+            "y": 2,
+            "kind": "abyss_panel"
+          },
+          {
+            "x": 2,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 3,
+            "y": 2,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 4,
+            "y": 2,
+            "kind": "abyss_panel"
+          },
+          {
+            "x": 5,
+            "y": 2,
+            "kind": "corner"
+          },
+          {
+            "x": 6,
+            "y": 2,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 7,
+            "y": 2,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 8,
+            "y": 2,
+            "kind": "obelisk"
+          },
+          {
+            "x": 9,
+            "y": 2,
+            "kind": "pillar"
+          },
+          {
+            "x": 10,
+            "y": 2,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 11,
+            "y": 2,
+            "kind": "rift"
+          },
+          {
+            "x": 12,
+            "y": 2,
+            "kind": "sigil"
+          },
+          {
+            "x": 13,
+            "y": 2,
+            "kind": "obelisk"
+          },
+          {
+            "x": 14,
+            "y": 2,
+            "kind": "rift"
+          },
+          {
+            "x": 15,
+            "y": 2,
+            "kind": "pillar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 3,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 1,
+            "y": 3,
+            "kind": "rift"
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 3,
+            "y": 3,
+            "kind": "sigil"
+          },
+          {
+            "x": 4,
+            "y": 3,
+            "kind": "rift"
+          },
+          {
+            "x": 5,
+            "y": 3,
+            "kind": "abyss_floor"
+          },
+          {
+            "x": 6,
+            "y": 3,
+            "kind": "floor"
+          },
+          {
+            "x": 7,
+            "y": 3,
+            "kind": "rift"
+          },
+          {
+            "x": 8,
+            "y": 3,
+            "kind": "abyss_panel"
+          },
+          {
+            "x": 9,
+            "y": 3,
+            "kind": "abyss_wall"
+          },
+          {
+            "x": 10,
+            "y": 3,
+            "kind": "corner"
+          },
+          {
+            "x": 11,
+            "y": 3,
+            "kind": "sigil"
+          },
+          {
+            "x": 12,
+            "y": 3,
+            "kind": "rift"
+          },
+          {
+            "x": 13,
+            "y": 3,
+            "kind": "pillar"
+          },
+          {
+            "x": 14,
+            "y": 3,
+            "kind": "obelisk"
+          },
+          {
+            "x": 15,
+            "y": 3,
+            "kind": "sealed_gate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 4,
+            "kind": "obelisk"
+          },
+          {
+            "x": 1,
+            "y": 4,
+            "kind": "rift"
+          },
+          {
+            "x": 2,
+            "y": 4,
+            "kind": "sigil"
+          },
+          {
+            "x": 3,
+            "y": 4,
+            "kind": "pillar"
+          },
+          {
+            "x": 4,
+            "y": 4,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 5,
+            "y": 4,
+            "kind": "rift"
+          },
+          {
+            "x": 6,
+            "y": 4,
+            "kind": "obelisk"
+          },
+          {
+            "x": 7,
+            "y": 4,
+            "kind": "sigil"
+          },
+          {
+            "x": 8,
+            "y": 4,
+            "kind": "pillar"
+          },
+          {
+            "x": 9,
+            "y": 4,
+            "kind": "rift"
+          },
+          {
+            "x": 10,
+            "y": 4,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 11,
+            "y": 4,
+            "kind": "obelisk"
+          },
+          {
+            "x": 12,
+            "y": 4,
+            "kind": "sigil"
+          },
+          {
+            "x": 13,
+            "y": 4,
+            "kind": "rift"
+          },
+          {
+            "x": 14,
+            "y": 4,
+            "kind": "pillar"
+          },
+          {
+            "x": 15,
+            "y": 4,
+            "kind": "sealed_gate"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 5,
+            "kind": "rift"
+          },
+          {
+            "x": 1,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 2,
+            "y": 5,
+            "kind": "sigil"
+          },
+          {
+            "x": 3,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 4,
+            "y": 5,
+            "kind": "rune"
+          },
+          {
+            "x": 5,
+            "y": 5,
+            "kind": "rift"
+          },
+          {
+            "x": 6,
+            "y": 5,
+            "kind": "obelisk"
+          },
+          {
+            "x": 7,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 8,
+            "y": 5,
+            "kind": "sigil"
+          },
+          {
+            "x": 9,
+            "y": 5,
+            "kind": "rift"
+          },
+          {
+            "x": 10,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 11,
+            "y": 5,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 12,
+            "y": 5,
+            "kind": "rift"
+          },
+          {
+            "x": 13,
+            "y": 5,
+            "kind": "sigil"
+          },
+          {
+            "x": 14,
+            "y": 5,
+            "kind": "floor"
+          },
+          {
+            "x": 15,
+            "y": 5,
+            "kind": "obelisk"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 6,
+            "kind": "obelisk"
+          },
+          {
+            "x": 1,
+            "y": 6,
+            "kind": "sigil"
+          },
+          {
+            "x": 2,
+            "y": 6,
+            "kind": "rift"
+          },
+          {
+            "x": 3,
+            "y": 6,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "kind": "pillar"
+          },
+          {
+            "x": 5,
+            "y": 6,
+            "kind": "rune"
+          },
+          {
+            "x": 6,
+            "y": 6,
+            "kind": "obelisk"
+          },
+          {
+            "x": 7,
+            "y": 6,
+            "kind": "rift"
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "kind": "sigil"
+          },
+          {
+            "x": 9,
+            "y": 6,
+            "kind": "pillar"
+          },
+          {
+            "x": 10,
+            "y": 6,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 11,
+            "y": 6,
+            "kind": "rift"
+          },
+          {
+            "x": 12,
+            "y": 6,
+            "kind": "obelisk"
+          },
+          {
+            "x": 13,
+            "y": 6,
+            "kind": "sigil"
+          },
+          {
+            "x": 14,
+            "y": 6,
+            "kind": "rift"
+          },
+          {
+            "x": 15,
+            "y": 6,
+            "kind": "pillar"
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 7,
+            "kind": "floor"
+          },
+          {
+            "x": 1,
+            "y": 7,
+            "kind": "rift"
+          },
+          {
+            "x": 2,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 3,
+            "y": 7,
+            "kind": "sigil"
+          },
+          {
+            "x": 4,
+            "y": 7,
+            "kind": "obelisk"
+          },
+          {
+            "x": 5,
+            "y": 7,
+            "kind": "pillar"
+          },
+          {
+            "x": 6,
+            "y": 7,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 7,
+            "y": 7,
+            "kind": "rift"
+          },
+          {
+            "x": 8,
+            "y": 7,
+            "kind": "sigil"
+          },
+          {
+            "x": 9,
+            "y": 7,
+            "kind": "obelisk"
+          },
+          {
+            "x": 10,
+            "y": 7,
+            "kind": "rift"
+          },
+          {
+            "x": 11,
+            "y": 7,
+            "kind": "pillar"
+          },
+          {
+            "x": 12,
+            "y": 7,
+            "kind": "sealed_gate"
+          },
+          {
+            "x": 13,
+            "y": 7,
+            "kind": "rune"
+          },
+          {
+            "x": 14,
+            "y": 7,
+            "kind": "sigil"
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "kind": "rift"
+          }
+        ]
+      ]
+    }
+  ]
+}

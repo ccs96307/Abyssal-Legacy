@@ -1,0 +1,495 @@
+{
+  "tile_size": 32,
+  "cardinal_bits": {
+    "N": 1,
+    "E": 2,
+    "S": 4,
+    "W": 8
+  },
+  "atlases": {
+    "surfaces": [
+      {
+        "id": "oak_boards_east_west",
+        "region": [
+          0,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "oak_boards_north_south",
+        "region": [
+          32,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "weathered_boards_east_west",
+        "region": [
+          64,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "weathered_boards_north_south",
+        "region": [
+          96,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "meadow",
+        "region": [
+          0,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "dirt_path",
+        "region": [
+          32,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "tilled_soil",
+        "region": [
+          64,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "limestone_paving",
+        "region": [
+          96,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "end_grain_floor",
+        "region": [
+          0,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "pebble_grass",
+        "region": [
+          32,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "sand",
+        "region": [
+          64,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "damp_earth",
+        "region": [
+          96,
+          64,
+          32,
+          32
+        ]
+      }
+    ],
+    "timber_walls": [
+      {
+        "id": "mask_00",
+        "region": [
+          0,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_01",
+        "region": [
+          32,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_02",
+        "region": [
+          64,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_03",
+        "region": [
+          96,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_04",
+        "region": [
+          0,
+          64,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_05",
+        "region": [
+          32,
+          64,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_06",
+        "region": [
+          64,
+          64,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_07",
+        "region": [
+          96,
+          64,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_08",
+        "region": [
+          0,
+          128,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_09",
+        "region": [
+          32,
+          128,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_0a",
+        "region": [
+          64,
+          128,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_0b",
+        "region": [
+          96,
+          128,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_0c",
+        "region": [
+          0,
+          192,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_0d",
+        "region": [
+          32,
+          192,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_0e",
+        "region": [
+          64,
+          192,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "mask_0f",
+        "region": [
+          96,
+          192,
+          32,
+          64
+        ]
+      }
+    ],
+    "rail_fences": [
+      {
+        "id": "mask_00",
+        "region": [
+          0,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_01",
+        "region": [
+          32,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_02",
+        "region": [
+          64,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_03",
+        "region": [
+          96,
+          0,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_04",
+        "region": [
+          0,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_05",
+        "region": [
+          32,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_06",
+        "region": [
+          64,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_07",
+        "region": [
+          96,
+          32,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_08",
+        "region": [
+          0,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_09",
+        "region": [
+          32,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_0a",
+        "region": [
+          64,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_0b",
+        "region": [
+          96,
+          64,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_0c",
+        "region": [
+          0,
+          96,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_0d",
+        "region": [
+          32,
+          96,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_0e",
+        "region": [
+          64,
+          96,
+          32,
+          32
+        ]
+      },
+      {
+        "id": "mask_0f",
+        "region": [
+          96,
+          96,
+          32,
+          32
+        ]
+      }
+    ],
+    "wood_gates": [
+      {
+        "id": "east_west_closed",
+        "region": [
+          0,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "east_west_open",
+        "region": [
+          32,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "north_south_closed",
+        "region": [
+          64,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "north_south_open",
+        "region": [
+          96,
+          0,
+          32,
+          64
+        ]
+      },
+      {
+        "id": "east_west_wide_closed",
+        "region": [
+          0,
+          64,
+          64,
+          64
+        ]
+      },
+      {
+        "id": "east_west_wide_open",
+        "region": [
+          64,
+          64,
+          64,
+          64
+        ]
+      },
+      {
+        "id": "north_south_wide_closed",
+        "region": [
+          0,
+          128,
+          32,
+          96
+        ]
+      },
+      {
+        "id": "north_south_wide_open",
+        "region": [
+          32,
+          128,
+          32,
+          96
+        ]
+      }
+    ]
+  },
+  "meadow_pattern": {
+    "file": "meadow_pattern.png",
+    "grid": [
+      4,
+      4
+    ],
+    "repeat_from_world_origin": true
+  }
+}

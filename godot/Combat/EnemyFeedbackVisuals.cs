@@ -1,0 +1,130 @@
+using Godot;
+using AbyssalLegacy.Art;
+
+namespace AbyssalLegacy.Combat;
+
+/// <summary>Compact overhead health and threat cues for an enemy. Keeps HUD information in world space.</summary>
+public partial class EnemyFeedbackVisuals : Node2D
+{
+    [Export] public NodePath CombatantPath { get; set; } = new("..");
+    [Export] public NodePath HealthPath { get; set; } = new("../Health");
+    [Export] public Vector2 HealthBarOffset { get; set; } = new(0, -28);
+    [Export] public Vector2 HealthBarSize { get; set; } = new(28, 4);
+
+    private EnemyCombatant? _enemy;
+    private HealthComponent? _health;
+    private float _shownRatio = 1f;
+    private bool _alerted;
+    private float _alertPulse;
+    private CanvasItem? _sprite;
+    private Color _spriteBaseColor = Colors.White;
+    private float _hitFlash;
+    private bool _isGiantRat;
+
+    public bool IsHealthVisible => Visible && _health is not null;
+    public bool IsAlertVisible => Visible && _alerted;
+    public float DisplayedHealthRatio => _shownRatio;
+
+    public override void _Ready()
+    {
+        _enemy = GetNodeOrNull<EnemyCombatant>(CombatantPath);
+        _health = GetNodeOrNull<HealthComponent>(HealthPath);
+        _sprite = GetParent()?.GetNodeOrNull<CanvasItem>("CreatureSprite") ?? GetParent()?.GetNodeOrNull<CanvasItem>("Sprite2D");
+        _isGiantRat = GetParent()?.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator")?.AssetId == "giant_rat";
+        if (_sprite is not null) _spriteBaseColor = _sprite.Modulate;
+        if (_health is not null)
+        {
+            _shownRatio = _health.Ratio;
+            _health.HealthChanged += OnHealthChanged;
+            _health.Damaged += OnDamaged;
+        }
+        if (_enemy is not null)
+        {
+            _alerted = _enemy.IsAlerted;
+            _enemy.AwarenessChanged += OnAwarenessChanged;
+            _enemy.EnemyDied += OnEnemyDied;
+        }
+        ZIndex = 20;
+        QueueRedraw();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_hitFlash > 0 && _sprite is not null && GodotObject.IsInstanceValid(_sprite))
+        {
+            _hitFlash = Mathf.Max(0, _hitFlash - (float)delta);
+            var strength = _hitFlash / 0.11f;
+            _sprite.Modulate = _spriteBaseColor.Lerp(new Color(2.8f, 2.4f, 1.7f), strength);
+        }
+        if (!_alerted) return;
+        _alertPulse += (float)delta;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (_health is not null)
+        {
+            var origin = HealthBarOffset - new Vector2(HealthBarSize.X * .5f, 0);
+            var size = HealthBarSize;
+            var bounds = new Rect2(origin - new Vector2(1, 1), size + new Vector2(2, 2));
+            DrawRect(bounds, new Color("#11151b"));
+            DrawRect(new Rect2(origin, size), new Color("#39252c"));
+            var fill = new Color("#55cf87").Lerp(new Color("#ed585d"), 1f - _shownRatio);
+            if (_shownRatio > 0f)
+                DrawRect(new Rect2(origin.Round(), new Vector2(Mathf.Max(1, Mathf.Round(size.X * _shownRatio)), size.Y)), fill);
+            DrawRect(new Rect2((origin + new Vector2(0, size.Y)).Round(), new Vector2(size.X, 1)), new Color("#8d7356"));
+        }
+
+        if (_alerted)
+        {
+            float bob = Mathf.Sin(_alertPulse * 7f) * 1.4f;
+            if (_isGiantRat)
+            {
+                // The rat is much shorter than the adventurer. An overhead bubble lands on the
+                // adventurer's face when they meet, so pin a tiny pixel warning to the rat's flank.
+                DrawAlert(new Vector2(24, HealthBarOffset.Y + 10 - bob * .25f).Round(), 1);
+                return;
+            }
+            DrawAlert(new Vector2(0, HealthBarOffset.Y - 12 - bob).Round(), 2);
+        }
+    }
+
+    private void DrawAlert(Vector2 center, int pixel)
+    {
+        var ink = new Color("#311b21");
+        var amber = new Color("#f5a84b");
+        Chip(-4, -3, 8, 6, ink);
+        Chip(-3, -4, 6, 8, ink);
+        Chip(-3, -2, 6, 4, amber);
+        Chip(-2, -3, 4, 6, amber);
+        Chip(-2, -3, 4, 1, new Color("#ffdc8d"));
+        Chip(-1, -2, 2, 3, ink);
+        Chip(-1, 2, 2, 1, ink);
+
+        void Chip(int x, int y, int width, int height, Color color) =>
+            DrawRect(new Rect2(center + new Vector2(x, y) * pixel, new Vector2(width, height) * pixel), color);
+    }
+
+    private void OnHealthChanged(float current, float maximum)
+    {
+        _shownRatio = maximum <= 0 ? 0 : Mathf.Clamp(current / maximum, 0, 1);
+        QueueRedraw();
+    }
+
+    private void OnDamaged(float amount, string kind, Node? source, float current)
+    {
+        if (_sprite is null || !GodotObject.IsInstanceValid(_sprite) || amount <= 0) return;
+        _hitFlash = 0.11f;
+        _sprite.Modulate = new Color(2.8f, 2.4f, 1.7f);
+    }
+
+    private void OnAwarenessChanged(bool alerted)
+    {
+        _alerted = alerted;
+        _alertPulse = 0;
+        QueueRedraw();
+    }
+
+    private void OnEnemyDied(Node? killer) => QueueFree();
+}

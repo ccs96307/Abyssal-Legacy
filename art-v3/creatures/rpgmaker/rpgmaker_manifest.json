@@ -1,0 +1,37 @@
+{
+  "format": "RPG Maker MV/MZ single-character charset ($ prefix)",
+  "frame_size": [
+    48,
+    48
+  ],
+  "sheet_size": [
+    144,
+    192
+  ],
+  "columns": 3,
+  "pattern_order": [
+    "left_step_or_windup",
+    "standing_or_committed",
+    "right_step_or_recovery"
+  ],
+  "direction_rows": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "attack_sheet": "$Wanderer_Attack.png",
+  "walk_sheet": "$Wanderer.png",
+  "portrait_file": "AdventurerPortrait.png",
+  "portrait_runtime_path": "res://Assets/Art/CharactersRpgMaker/AdventurerPortrait.png",
+  "walk_sha256": "a2410a8e2845371077358acd80d0f174895fc8bf7a42001103ba6d4a1f597f64",
+  "attack_sha256": "d2375651a6896044be7e55947ea9c37d947b5d1005269d3419eb972b39eb992b",
+  "portrait_sha256": "90312019ab2f33cdddae191832d6908a4f8964a85b1efd82add22cf4a39cc7e5",
+  "provenance": {
+    "method": "OpenAI built-in image_gen; source generations retained under source/",
+    "walk_prompt": "Original chestnut-haired forest-green hooded adventurer, 3x4 cardinal walk charset.",
+    "attack_prompt": "Matching adventurer identity; four directional wind-up, committed sword attack, recovery poses.",
+    "packing": "build_adventurer_sheets.py; opaque near-white generated preview backdrop removed; individual poses nearest-neighbor scaled into 48x48 RGBA cells."
+  },
+  "note": "Direction rows are down, left, right, up. Attack poses preserve rigid steel sword silhouettes and are authored per direction without mirroring."
+}

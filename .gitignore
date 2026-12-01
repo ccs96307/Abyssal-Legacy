@@ -1,0 +1,24 @@
+# Generated Godot / .NET state
+.godot/
+.mono/
+godot/.godot/
+godot/.mono/
+godot/bin/
+godot/obj/
+
+# Local toolchain (recreated from docs/BUILD.md)
+/tools/dotnet/
+/tools/godot/
+/tools/downloads/
+/tools/godot-user-data/
+/tools/runtime-user-data/
+/godot/app_userdata/
+__pycache__/
+*.pyc
+
+# Release output
+/builds/
+/release/
+
+**/bin/
+**/obj/

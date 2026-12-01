@@ -1,0 +1,246 @@
+{
+  "source_manifest": "../../art-v2/asset_manifest.json",
+  "source_kind": "Original deterministic hand-authored pixel rendering with Pillow primitives; no model checkpoints, external art, or licensed third-party assets.",
+  "runtime_filter": "nearest; mipmaps disabled",
+  "assets": [
+    {
+      "source": "fx/dodge_sheet.png",
+      "runtime_path": "Assets/Art/FX/dodge_sheet.png",
+      "size_px": [
+        128,
+        32
+      ],
+      "sha256": "6b93e52b2bcba928eaac73cb3c97e1428b374c510e6281310ca91902c69a2f0b"
+    },
+    {
+      "source": "fx/impact_sheet.png",
+      "runtime_path": "Assets/Art/FX/impact_sheet.png",
+      "size_px": [
+        128,
+        32
+      ],
+      "sha256": "2da0d01dcce08df5278e54bcb360b2ef96203897a9ea4fbd6a84b336332fd53b"
+    },
+    {
+      "source": "fx/slash_sheet.png",
+      "runtime_path": "Assets/Art/FX/slash_sheet.png",
+      "size_px": [
+        160,
+        32
+      ],
+      "sha256": "cd73b6204669c4b692c0b8b68410173c0d97d51417f765281ef7352306414779"
+    },
+    {
+      "source": "icons/armor.png",
+      "runtime_path": "Assets/Art/Icons/armor.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "68e6ade348be053d129804aef3ddb2820d56e0f580769a2380876336a29554ab"
+    },
+    {
+      "source": "icons/grave.png",
+      "runtime_path": "Assets/Art/Icons/grave.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "63df95809f764797b9c6148b2db3afac00e0f33f392ed7867c5b60b79620285a"
+    },
+    {
+      "source": "icons/heart.png",
+      "runtime_path": "Assets/Art/Icons/heart.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "9c16b142b82d4b2c7e9300d83aefbc88e0169d3a5300a6fbcb78269bfb90bc74"
+    },
+    {
+      "source": "icons/portal.png",
+      "runtime_path": "Assets/Art/Icons/portal.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "55764cb5ac779706afdd94a0895951f323ffcd7417e2654fc0fe10ae9d6ba6e0"
+    },
+    {
+      "source": "icons/potion.png",
+      "runtime_path": "Assets/Art/Icons/potion.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "c75af3b2676438657561c2aac38ffd8d0a2d9486735bf30965c1d41e3198308e"
+    },
+    {
+      "source": "icons/relic.png",
+      "runtime_path": "Assets/Art/Icons/relic.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "c1100f9fb5ef03dbe1679935fb92e35785f53fb44a5f79cbebe488038e824827"
+    },
+    {
+      "source": "icons/sword.png",
+      "runtime_path": "Assets/Art/Icons/sword.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "fd0f3e1c1aab2aef5585eed1c34571080c77775a56f412995f1bba5d49825cea"
+    },
+    {
+      "source": "sprites/abyss_guardian_sheet.png",
+      "runtime_path": "Assets/Art/Creatures/abyss_guardian_sheet.png",
+      "size_px": [
+        256,
+        64
+      ],
+      "sha256": "ea243545755c32cfa17f3495f4c7b457b118983168cc27e908a07de0e86dfd2c"
+    },
+    {
+      "source": "sprites/cleric_sheet.png",
+      "runtime_path": "Assets/Art/Characters/cleric_sheet.png",
+      "size_px": [
+        128,
+        160
+      ],
+      "sha256": "cbc57ca29c793bb8c27f2616ae3845dfd8864140da1e04f77f648db65d156c78"
+    },
+    {
+      "source": "sprites/goblin_sheet.png",
+      "runtime_path": "Assets/Art/Creatures/goblin_sheet.png",
+      "size_px": [
+        128,
+        144
+      ],
+      "sha256": "43abacc5a4191a3c356e9622c8b3a7148a9199c19e3119bcd43224c222c1709c"
+    },
+    {
+      "source": "sprites/slime_sheet.png",
+      "runtime_path": "Assets/Art/Creatures/slime_sheet.png",
+      "size_px": [
+        128,
+        24
+      ],
+      "sha256": "6fc326f7b3a5e72a8007db13167fddb97fb4d41bc7951f08c5ff345ebd80b4dd"
+    },
+    {
+      "source": "sprites/wanderer_sheet.png",
+      "runtime_path": "Assets/Art/Characters/wanderer_sheet.png",
+      "size_px": [
+        128,
+        160
+      ],
+      "sha256": "a786eeac71a68ae82c0e177894e27213b1f31fbc4e94f038c2454c91a46702da"
+    },
+    {
+      "source": "tiles/00_entrance_tiles.png",
+      "runtime_path": "Assets/Art/Tiles/00_entrance_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "sha256": "cc7a1c45aad5007b69edd3465de6487e5ce78698b807093a2bf5e70c0a8ed104"
+    },
+    {
+      "source": "tiles/01_dungeon_tiles.png",
+      "runtime_path": "Assets/Art/Tiles/01_dungeon_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "sha256": "b212d51c48a46cd77593ae2d5f3e2f6562a94f91eba6e985a680cca6850c6038"
+    },
+    {
+      "source": "tiles/02_goblin_tiles.png",
+      "runtime_path": "Assets/Art/Tiles/02_goblin_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "sha256": "1b7fad44a4f218a484d66be4b602ffd4e7413040d2f14cde6596d7c0064773c2"
+    },
+    {
+      "source": "tiles/03_cavern_tiles.png",
+      "runtime_path": "Assets/Art/Tiles/03_cavern_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "sha256": "730b7bdc08289cce387517b59a36fa3374258953cf8be041e91e9d6c2f173031"
+    },
+    {
+      "source": "tiles/04_crypt_tiles.png",
+      "runtime_path": "Assets/Art/Tiles/04_crypt_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "sha256": "cdb7487c4175ca81fb188183a22de195900cdf6d3fa6aac3578de72dd45eb45a"
+    },
+    {
+      "source": "tiles/05_abyss_tiles.png",
+      "runtime_path": "Assets/Art/Tiles/05_abyss_tiles.png",
+      "size_px": [
+        192,
+        128
+      ],
+      "sha256": "711b6f59730470689b2fbe1316461daef46341c32a62dbba1609b468e3043fdd"
+    },
+    {
+      "source": "ui/panel.png",
+      "runtime_path": "Assets/Art/UI/panel.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "sha256": "229fb56b77694b51fa9d30395fcdbbdc26d5355e0802dda29f3ca7494b16a7d3"
+    }
+  ],
+  "generated_atlases": {
+    "Assets/Art/Icons/items_atlas.png": {
+      "cell_px": [
+        24,
+        24
+      ],
+      "columns": 4,
+      "rows": 2,
+      "frames": [
+        "sword",
+        "potion",
+        "grave",
+        "portal",
+        "armor",
+        "relic",
+        "heart"
+      ]
+    },
+    "Assets/Art/FX/effects_atlas.png": {
+      "cell_px": [
+        32,
+        32
+      ],
+      "columns": 5,
+      "rows": 3,
+      "animations": {
+        "slash": {
+          "row": 0,
+          "frames": 5
+        },
+        "impact": {
+          "row": 1,
+          "frames": 4
+        },
+        "dodge": {
+          "row": 2,
+          "frames": 4
+        }
+      }
+    }
+  }
+}

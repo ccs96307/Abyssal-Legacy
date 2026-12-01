@@ -1,0 +1,1291 @@
+{
+  "name": "CreativeTown Water and Irrigation Autotile Atlas",
+  "version": 1,
+  "file": "water_autotile.png",
+  "tile_size_px": [
+    32,
+    32
+  ],
+  "atlas_size_px": [
+    256,
+    192
+  ],
+  "grid": [
+    8,
+    6
+  ],
+  "transparent_background": true,
+  "rendering": "Nearest-neighbor pixel clusters over a meadow near #708944. The bank edge is a subdued olive-ochre rim.",
+  "water_palette": {
+    "deep": "#2C6F7EFF",
+    "mid": "#398792FF",
+    "light": "#529FA4FF",
+    "glint": "#92C6B9D2",
+    "shore": "#565B35CD",
+    "shore_highlight": "#7D693DCD",
+    "foam": "#84A997D2"
+  },
+  "mask_convention": "8-bit mask, bit 0 north then clockwise; set bit means neighboring cell is water. Diagonal bits are retained only when both adjacent cardinal bits are set.",
+  "tile_count": 47,
+  "coverage": {
+    "bay_and_inside_corner": "Mask 0xFD has all four cardinal sides connected with the NE diagonal absent, producing a rounded inward bay; corner-turn mask 0x07 connects N/NE/E.",
+    "island_and_outer_corners": "Mask 0x00 is the isolated fully-banked pool/island-water cell; the atlas also contains all four outer-turn orientations.",
+    "narrow_channels": "Two opposite cardinal connections provide horizontal and vertical straight-channel tiles.",
+    "junctions": "T and four-way cardinal junctions have dedicated masks.",
+    "end_caps": "Single cardinal-neighbor masks provide four orientations of channel end cap."
+  },
+  "required_mask_examples": {
+    "isolated_pool_or_island_water_cell": 0,
+    "north_end_cap": 1,
+    "east_end_cap": 4,
+    "south_end_cap": 16,
+    "west_end_cap": 64,
+    "east_west_straight_channel": 68,
+    "north_south_straight_channel": 17,
+    "north_east_south_t_junction": 21,
+    "north_east_west_t_junction": 69,
+    "four_way_junction": 85,
+    "northeast_inside_bay_corner": 253,
+    "northeast_outer_turn": 7
+  },
+  "tiles": [
+    {
+      "id": 0,
+      "name": "mask_00",
+      "mask": 0,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        0,
+        0
+      ],
+      "pixel_rect": [
+        0,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 1,
+      "name": "mask_01",
+      "mask": 1,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        1,
+        0
+      ],
+      "pixel_rect": [
+        32,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 2,
+      "name": "mask_04",
+      "mask": 4,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        2,
+        0
+      ],
+      "pixel_rect": [
+        64,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 3,
+      "name": "mask_05",
+      "mask": 5,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        3,
+        0
+      ],
+      "pixel_rect": [
+        96,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 4,
+      "name": "mask_07",
+      "mask": 7,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        4,
+        0
+      ],
+      "pixel_rect": [
+        128,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 5,
+      "name": "mask_10",
+      "mask": 16,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        5,
+        0
+      ],
+      "pixel_rect": [
+        160,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 6,
+      "name": "mask_11",
+      "mask": 17,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        6,
+        0
+      ],
+      "pixel_rect": [
+        192,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 7,
+      "name": "mask_14",
+      "mask": 20,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        7,
+        0
+      ],
+      "pixel_rect": [
+        224,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 8,
+      "name": "mask_15",
+      "mask": 21,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        0,
+        1
+      ],
+      "pixel_rect": [
+        0,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 9,
+      "name": "mask_17",
+      "mask": 23,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        1,
+        1
+      ],
+      "pixel_rect": [
+        32,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 10,
+      "name": "mask_1C",
+      "mask": 28,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        2,
+        1
+      ],
+      "pixel_rect": [
+        64,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 11,
+      "name": "mask_1D",
+      "mask": 29,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        3,
+        1
+      ],
+      "pixel_rect": [
+        96,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 12,
+      "name": "mask_1F",
+      "mask": 31,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": false,
+        "NW": false
+      },
+      "atlas_xy": [
+        4,
+        1
+      ],
+      "pixel_rect": [
+        128,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 13,
+      "name": "mask_40",
+      "mask": 64,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        5,
+        1
+      ],
+      "pixel_rect": [
+        160,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 14,
+      "name": "mask_41",
+      "mask": 65,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        6,
+        1
+      ],
+      "pixel_rect": [
+        192,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 15,
+      "name": "mask_44",
+      "mask": 68,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        7,
+        1
+      ],
+      "pixel_rect": [
+        224,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 16,
+      "name": "mask_45",
+      "mask": 69,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        0,
+        2
+      ],
+      "pixel_rect": [
+        0,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 17,
+      "name": "mask_47",
+      "mask": 71,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        1,
+        2
+      ],
+      "pixel_rect": [
+        32,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 18,
+      "name": "mask_50",
+      "mask": 80,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        2,
+        2
+      ],
+      "pixel_rect": [
+        64,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 19,
+      "name": "mask_51",
+      "mask": 81,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        3,
+        2
+      ],
+      "pixel_rect": [
+        96,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 20,
+      "name": "mask_54",
+      "mask": 84,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        4,
+        2
+      ],
+      "pixel_rect": [
+        128,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 21,
+      "name": "mask_55",
+      "mask": 85,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        5,
+        2
+      ],
+      "pixel_rect": [
+        160,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 22,
+      "name": "mask_57",
+      "mask": 87,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        6,
+        2
+      ],
+      "pixel_rect": [
+        192,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 23,
+      "name": "mask_5C",
+      "mask": 92,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        7,
+        2
+      ],
+      "pixel_rect": [
+        224,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 24,
+      "name": "mask_5D",
+      "mask": 93,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        0,
+        3
+      ],
+      "pixel_rect": [
+        0,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 25,
+      "name": "mask_5F",
+      "mask": 95,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        1,
+        3
+      ],
+      "pixel_rect": [
+        32,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 26,
+      "name": "mask_70",
+      "mask": 112,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        2,
+        3
+      ],
+      "pixel_rect": [
+        64,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 27,
+      "name": "mask_71",
+      "mask": 113,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        3,
+        3
+      ],
+      "pixel_rect": [
+        96,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 28,
+      "name": "mask_74",
+      "mask": 116,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        4,
+        3
+      ],
+      "pixel_rect": [
+        128,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 29,
+      "name": "mask_75",
+      "mask": 117,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        5,
+        3
+      ],
+      "pixel_rect": [
+        160,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 30,
+      "name": "mask_77",
+      "mask": 119,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        6,
+        3
+      ],
+      "pixel_rect": [
+        192,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 31,
+      "name": "mask_7C",
+      "mask": 124,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": false,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        7,
+        3
+      ],
+      "pixel_rect": [
+        224,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 32,
+      "name": "mask_7D",
+      "mask": 125,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        0,
+        4
+      ],
+      "pixel_rect": [
+        0,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 33,
+      "name": "mask_7F",
+      "mask": 127,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": false
+      },
+      "atlas_xy": [
+        1,
+        4
+      ],
+      "pixel_rect": [
+        32,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 34,
+      "name": "mask_C1",
+      "mask": 193,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        2,
+        4
+      ],
+      "pixel_rect": [
+        64,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 35,
+      "name": "mask_C5",
+      "mask": 197,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        3,
+        4
+      ],
+      "pixel_rect": [
+        96,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 36,
+      "name": "mask_C7",
+      "mask": 199,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": false,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        4,
+        4
+      ],
+      "pixel_rect": [
+        128,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 37,
+      "name": "mask_D1",
+      "mask": 209,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        5,
+        4
+      ],
+      "pixel_rect": [
+        160,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 38,
+      "name": "mask_D5",
+      "mask": 213,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        6,
+        4
+      ],
+      "pixel_rect": [
+        192,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 39,
+      "name": "mask_D7",
+      "mask": 215,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        7,
+        4
+      ],
+      "pixel_rect": [
+        224,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 40,
+      "name": "mask_DD",
+      "mask": 221,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        0,
+        5
+      ],
+      "pixel_rect": [
+        0,
+        160,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 41,
+      "name": "mask_DF",
+      "mask": 223,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": false,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        1,
+        5
+      ],
+      "pixel_rect": [
+        32,
+        160,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 42,
+      "name": "mask_F1",
+      "mask": 241,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": false,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        2,
+        5
+      ],
+      "pixel_rect": [
+        64,
+        160,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 43,
+      "name": "mask_F5",
+      "mask": 245,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        3,
+        5
+      ],
+      "pixel_rect": [
+        96,
+        160,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 44,
+      "name": "mask_F7",
+      "mask": 247,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": false,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        4,
+        5
+      ],
+      "pixel_rect": [
+        128,
+        160,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 45,
+      "name": "mask_FD",
+      "mask": 253,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": false,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        5,
+        5
+      ],
+      "pixel_rect": [
+        160,
+        160,
+        32,
+        32
+      ]
+    },
+    {
+      "id": 46,
+      "name": "mask_FF",
+      "mask": 255,
+      "bits_clockwise_from_north": "N,NE,E,SE,S,SW,W,NW",
+      "neighbors": {
+        "N": true,
+        "NE": true,
+        "E": true,
+        "SE": true,
+        "S": true,
+        "SW": true,
+        "W": true,
+        "NW": true
+      },
+      "atlas_xy": [
+        6,
+        5
+      ],
+      "pixel_rect": [
+        192,
+        160,
+        32,
+        32
+      ]
+    }
+  ],
+  "surface_animation": {
+    "file": "water_surface_frames.png",
+    "frame_size": [
+      64,
+      64
+    ],
+    "frames": 4,
+    "layout": "horizontal",
+    "world_repeat_px": [
+      64,
+      64
+    ],
+    "fill_mask": "water_fill_mask.png",
+    "fill_mask_channel": "red",
+    "mask_tile_rects": "same pixel_rect as water_autotile.png"
+  }
+}

@@ -1,0 +1,7 @@
+# Project status
+
+**Playable MVP delivered:** the native Godot .NET build covers Floors 1–5 and runs from the entrance through the Guardian encounter. Chinese and English language switching, a continuously moving chibi player with four-direction RPG Maker walk/attack charsets, a 48px authored pixel-art tile atlas, variable-size connected rooms, fog-of-war minimap, click-to-pickup items, a right-side equipment/backpack, enemy HP and aggro feedback, and distinct enemy attack patterns are included. The Linux x86_64 package is under `release/linux/`; see `BUILD.md` for launch, source-run, test and export commands.
+
+Automated checks passed, including real in-world melee input, pickup/inventory/localization smoke, randomized 4-way topology and fog persistence, RPG Maker cardinal attack atlas validation, 1,000 generated maps, fixture-assisted five-floor objective/Guardian progression, camp/raid restart and reward, resurrection, and cross-process save restoration. An independent QA pass captured every floor, melee, the Guardian, and the inventory panel at 1280×720.
+
+Remaining evidence limit: no independent unassisted fresh-save campaign playthrough has been completed. Automated five-floor acceptance still uses controlled fixtures for progression. Full verification and project provenance are in [`docs/development/STATUS.md`](docs/development/STATUS.md) and [`docs/development/AGENT_EXECUTION_LOG.md`](docs/development/AGENT_EXECUTION_LOG.md).

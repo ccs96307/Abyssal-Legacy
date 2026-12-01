@@ -1,0 +1,36 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://Combat/EnemyCombatant.cs" id="1_ai"]
+[ext_resource type="Script" path="res://Combat/HealthComponent.cs" id="2_health"]
+[ext_resource type="Texture2D" path="res://Combat/Assets/slime_mvp.png" id="3_tex"]
+[ext_resource type="Script" path="res://Combat/TelegraphVisuals.cs" id="4_telegraph"]
+[ext_resource type="Script" path="res://Combat/EnemyFeedbackVisuals.cs" id="5_feedback"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_enemy"]
+radius = 7.0
+
+[node name="DungeonEnemy" type="CharacterBody2D" groups=["damageable"]]
+collision_layer = 4
+collision_mask = 9
+motion_mode = 1
+platform_floor_layers = 0
+script = ExtResource("1_ai")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("3_tex")
+scale = Vector2(0.55, 0.55)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_enemy")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+MaxHealth = 24.0
+CurrentHealth = 24.0
+
+[node name="TelegraphVisuals" type="Node2D" parent="."]
+script = ExtResource("4_telegraph")
+z_index = -1
+
+[node name="EnemyFeedbackVisuals" type="Node2D" parent="."]
+script = ExtResource("5_feedback")

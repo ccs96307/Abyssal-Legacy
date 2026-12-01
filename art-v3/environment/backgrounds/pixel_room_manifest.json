@@ -1,0 +1,123 @@
+{
+  "schema": "abyssal-concept-cleaned-backdrops-v1",
+  "canvas": [
+    960,
+    540
+  ],
+  "logical_canvas": [
+    480,
+    270
+  ],
+  "cleanup": "center crop 16:9; LANCZOS reduction to 480x270; 64-color median-cut quantization with no dithering; 2x nearest-neighbor enlargement",
+  "runtime_role": "Full-screen static backdrop; place actors and gameplay props above it. The broad center lane is intentionally kept open by concept composition.",
+  "files": [
+    {
+      "id": "00_entrance",
+      "label": "Ancient carved threshold",
+      "file": "environment/backgrounds/00_entrance_pixel.png",
+      "source_concept": "environment/concepts/raw/00_entrance_concept.png",
+      "source_sha256": "9f3c00f5deec5b45eee96e8aa625ee62749a7fb530694292d0878bedfd3f51fc",
+      "sha256": "58a395b97f126283de9b24a8b949777d315231da1c6cd3fe57c2d0dd9ac5addb",
+      "size": [
+        960,
+        540
+      ],
+      "logical_size": [
+        480,
+        270
+      ],
+      "mode": "RGB",
+      "description": "Concept-derived, palette-limited nearest-neighbour room backdrop with readable center space and distinct biome framing."
+    },
+    {
+      "id": "01_dungeon",
+      "label": "Abandoned cells",
+      "file": "environment/backgrounds/01_dungeon_pixel.png",
+      "source_concept": "environment/concepts/raw/01_dungeon_concept.png",
+      "source_sha256": "e711a25727f7b7d6c54420c7eb533faf523a6cbbbb05ed5c9067ebf925f7ec59",
+      "sha256": "38b75db3f67347bf90c0ecee4582d0f95beb4e7bbcd493725bc75e8c3af2e85c",
+      "size": [
+        960,
+        540
+      ],
+      "logical_size": [
+        480,
+        270
+      ],
+      "mode": "RGB",
+      "description": "Concept-derived, palette-limited nearest-neighbour room backdrop with readable center space and distinct biome framing."
+    },
+    {
+      "id": "02_goblin_hold",
+      "label": "Goblin timber hold",
+      "file": "environment/backgrounds/02_goblin_hold_pixel.png",
+      "source_concept": "environment/concepts/raw/02_goblin_hold_concept.png",
+      "source_sha256": "d83268df78e2c292a01e62641c0e3a550cea242df86bbea28ff571f423ad5e86",
+      "sha256": "9cc75cefbdc9b4a01ce48cf1daec1f4403f2682d10728f748e59e2aabde4cbaa",
+      "size": [
+        960,
+        540
+      ],
+      "logical_size": [
+        480,
+        270
+      ],
+      "mode": "RGB",
+      "description": "Concept-derived, palette-limited nearest-neighbour room backdrop with readable center space and distinct biome framing."
+    },
+    {
+      "id": "03_gloom_cavern",
+      "label": "Gloom cavern",
+      "file": "environment/backgrounds/03_gloom_cavern_pixel.png",
+      "source_concept": "environment/concepts/raw/03_gloom_cavern_concept.png",
+      "source_sha256": "302ea85bbb3ab27756e60535e96cf0fdb7aac6afe464f854699c330c67573ccb",
+      "sha256": "abfab5a3e0508bb15bfb2e095c51da09b789a651147c90faab5a1d6a7e83e10c",
+      "size": [
+        960,
+        540
+      ],
+      "logical_size": [
+        480,
+        270
+      ],
+      "mode": "RGB",
+      "description": "Concept-derived, palette-limited nearest-neighbour room backdrop with readable center space and distinct biome framing."
+    },
+    {
+      "id": "04_necropolis",
+      "label": "Necropolis reliquary",
+      "file": "environment/backgrounds/04_necropolis_pixel.png",
+      "source_concept": "environment/concepts/raw/04_necropolis_concept.png",
+      "source_sha256": "c6a71549951fcd82401ba96d50bba1617d4bd449b02e1292dbe10b9b61fce39e",
+      "sha256": "6027a84df59272e91dbe5ac6cc6014207ac042bae0785efc12fc15325058b492",
+      "size": [
+        960,
+        540
+      ],
+      "logical_size": [
+        480,
+        270
+      ],
+      "mode": "RGB",
+      "description": "Concept-derived, palette-limited nearest-neighbour room backdrop with readable center space and distinct biome framing."
+    },
+    {
+      "id": "05_abyss",
+      "label": "Abyssal seal chamber",
+      "file": "environment/backgrounds/05_abyss_pixel.png",
+      "source_concept": "environment/concepts/raw/05_abyss_concept.png",
+      "source_sha256": "8d2842b647ab5551e787226395295e8846cd377ca6a924edd46037701a06e84a",
+      "sha256": "d3a5add1e02c7759cd75f3c4fbf02308eddd2600adbd5c3514c90af90464e4e9",
+      "size": [
+        960,
+        540
+      ],
+      "logical_size": [
+        480,
+        270
+      ],
+      "mode": "RGB",
+      "description": "Concept-derived, palette-limited nearest-neighbour room backdrop with readable center space and distinct biome framing."
+    }
+  ]
+}

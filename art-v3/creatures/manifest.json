@@ -1,0 +1,676 @@
+{
+  "title": "Abyssal Legacy original creature and hero animation pack v1.2",
+  "source": "art-v3/tools/creature_sheets.py",
+  "generator": "Python + Pillow, explicit pixel clusters, deterministic; no third-party runtime art/model/font",
+  "direction_order": [
+    "north",
+    "west",
+    "east",
+    "south"
+  ],
+  "frame_contract": "All cells use top-down 3/4 stance with foot contact at cell base. Animation rows are action-major then direction; frame columns run left-to-right. Nearest-neighbor only.",
+  "iteration_notes": [
+    "Candidate 0 used identical face/front poses and was rejected because cardinal direction changes were visually ambiguous.",
+    "Candidate 1 added a back-view head/armor treatment, handed weapon cues and consistent contact shadows.",
+    "Final creature set uses role-specific props and silhouette cues rather than palette-only variants; a generated seven-enemy lineup informed material highlights and compact prop readability, then each runtime frame was hand-cleaned with deterministic pixel clusters.",
+    "Guardian Candidate 1 is preserved as a fallback sheet. A new original generated pixel-concept informed the eclipse mask, broken ivory crown prongs, cyan-rimmed drowned mantle, faceted pink heart, and hooked crescent sword. Those motifs were manually redrawn as discrete Pillow pixel clusters; the raw generated concept is not embedded into runtime frames.",
+    "Guardian action poses use distinct hand-cleaned overlays for tells, melee, slam, rift, hit, phase shift, recovery, and death; labeled 3\u00d7 progression and 2\u00d7 in-game camera reviews are generated."
+  ],
+  "concept_sources": [
+    {
+      "file": "concepts/abyssal_guardian_pixel_concept_raw.png",
+      "type": "original generated design reference",
+      "runtime_use": "visual reference only; not embedded in runtime sheets"
+    },
+    {
+      "file": "concepts/enemy_roster_pixel_concept_raw.png",
+      "type": "original generated seven-enemy lineup reference",
+      "runtime_use": "visual reference only; not embedded in runtime sheets"
+    },
+    {
+      "file": "concepts/abyssal_guardian_concept_raw.png",
+      "type": "original generated exploratory concept",
+      "runtime_use": "exploration only"
+    }
+  ],
+  "fallbacks": [
+    "sheets/abyssal_guardian_actions_fallback_v1.png",
+    "preview/guardian_states_fallback_v1_3x.png"
+  ],
+  "assets": [
+    {
+      "id": "goblin_archer",
+      "name": "Goblin Archer",
+      "role": "ranged skirmisher",
+      "file": "sheets/goblin_archer_actions.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#3c4936",
+        "#7d9b55",
+        "#b1c47a",
+        "#594337",
+        "#d4a257"
+      ],
+      "sha256": "bd4c4c179ce3744c198a1b4685c198e76b8ec729148390c8b696bb16074390f8",
+      "size_bytes": 11878,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "goblin_captain",
+      "name": "Goblin Captain",
+      "role": "elite commander",
+      "file": "sheets/goblin_captain_actions.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#493b32",
+        "#7f9854",
+        "#c5b974",
+        "#855246",
+        "#e4ae57"
+      ],
+      "sha256": "1e19a478b36b08ba702816ae3ab88eef5013909e1e93408bbb15405c4c098e9e",
+      "size_bytes": 10804,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "cave_spider",
+      "name": "Cave Spider",
+      "role": "pounce and poison",
+      "file": "sheets/cave_spider_actions.png",
+      "cell_px": [
+        32,
+        32
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#22323d",
+        "#3e6471",
+        "#719ba0",
+        "#25333f",
+        "#69dfd0"
+      ],
+      "sha256": "7e93ead2fd3d88970c5c4c0a17a4ece0f85ede1a4057b71731c26df03557a87f",
+      "size_bytes": 12225,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "skeleton_warrior",
+      "name": "Skeleton Warrior",
+      "role": "guard and sword strike",
+      "file": "sheets/skeleton_warrior_actions.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#343a43",
+        "#a9a58f",
+        "#e4d7b5",
+        "#4a3b48",
+        "#efc36c"
+      ],
+      "sha256": "65b2335112546d0e29dd773329f1804ea1c854ac694f828319179d53e53896b9",
+      "size_bytes": 9851,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "skeleton_archer",
+      "name": "Skeleton Archer",
+      "role": "backstep and ranged shot",
+      "file": "sheets/skeleton_archer_actions.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#303743",
+        "#a4a294",
+        "#ddd0ae",
+        "#394858",
+        "#91b1bb"
+      ],
+      "sha256": "47c6ffe4669126990a098dcd1e0035bd52a9f97c8576d109289fd4ffbf05d570",
+      "size_bytes": 9559,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "tomb_guardian",
+      "name": "Undead Tomb Guardian",
+      "role": "heavy glaive and ward",
+      "file": "sheets/tomb_guardian_actions.png",
+      "cell_px": [
+        32,
+        40
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#323142",
+        "#817c89",
+        "#b7afad",
+        "#4a4056",
+        "#d4b46d"
+      ],
+      "sha256": "86bc44dbb8d844d03a6dbd0ddb844527f760e730bc5a7036671394684728034d",
+      "size_bytes": 10914,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "giant_rat",
+      "name": "Giant Rat",
+      "role": "low rush and bite",
+      "file": "sheets/giant_rat_actions.png",
+      "cell_px": [
+        32,
+        32
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 4 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#43383b",
+        "#816268",
+        "#b8877e",
+        "#55454c",
+        "#d57578"
+      ],
+      "sha256": "59893f9b9740baca5b623ae038f4d778dc6d9d639aac8cba9f2c8cd9791baa44",
+      "size_bytes": 10527,
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    {
+      "id": "abyssal_guardian",
+      "name": "Abyssal Guardian",
+      "role": "multi-phase arena boss",
+      "file": "sheets/abyssal_guardian_actions.png",
+      "cell_px": [
+        64,
+        64
+      ],
+      "layout": "action-major rows; directions north, west, east, south within each action; frames left-to-right; short actions hold final frame to 6 columns",
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "telegraph": {
+          "frames": 4,
+          "fps": 8,
+          "loop": false
+        },
+        "melee": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "slam": {
+          "frames": 4,
+          "fps": 9,
+          "loop": false
+        },
+        "rift": {
+          "frames": 5,
+          "fps": 9,
+          "loop": false
+        },
+        "hit": {
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "phase_shift": {
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        },
+        "recovery": {
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "death": {
+          "frames": 6,
+          "fps": 7,
+          "loop": false
+        }
+      },
+      "sha256": "f6fd63543f0d35e2b9f86896a0f3e1d9bf481b9425b597f84ae36ba3bdca709e",
+      "size_bytes": 174827,
+      "art_notes": "64\u00d764 broad horned silhouette, segmented tomb-metal shoulders, central faceted core; attack states have unique arm/crown geometry; attack timings still require playtest alignment.",
+      "action_order": [
+        "idle",
+        "telegraph",
+        "melee",
+        "slam",
+        "rift",
+        "hit",
+        "phase_shift",
+        "recovery",
+        "death"
+      ]
+    },
+    {
+      "id": "wanderer_hero",
+      "name": "Wanderer",
+      "role": "player character",
+      "file": "wanderer_hero_actions.png",
+      "cell_px": [
+        36,
+        48
+      ],
+      "layout": "action-major blocks; directions north, west, east, south; frames left-to-right; 4-column hold for short actions",
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "dodge",
+        "hit",
+        "death"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "dodge": {
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#10151d",
+        "#26303b",
+        "#3d4551",
+        "#68747b",
+        "#bb8064",
+        "#e0aa83",
+        "#283c8d",
+        "#5375dc",
+        "#293044",
+        "#55576f",
+        "#942d5a",
+        "#df536c",
+        "#087f85",
+        "#35d0bd",
+        "#503d37",
+        "#a4774d",
+        "#9ca9a4",
+        "#e2e0c9",
+        "#d4a64c",
+        "#70e1d0"
+      ],
+      "concept_source": "concepts/wanderer_concept_raw.png",
+      "runtime_art_note": "Source concept is reference-only; runtime sheet is deterministic discrete pixel-cluster art. v1.2 adds cobalt hair, a split crimson/magenta mantle, teal/gold accents, stronger silhouette clusters, and broader readable sword sweeps.",
+      "sha256": "415ea1ce3664f0af02ed99f90123dac2bd011bd5994c4b0af6c5a078042a535f",
+      "size_bytes": 31480
+    },
+    {
+      "id": "sister_mara",
+      "name": "Sister Mara",
+      "role": "settlement cleric",
+      "file": "sister_mara_actions.png",
+      "cell_px": [
+        36,
+        48
+      ],
+      "layout": "action-major blocks; directions north, west, east, south; frames left-to-right; 4-column hold for short actions",
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "dodge",
+        "hit",
+        "death"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 12,
+          "loop": false
+        },
+        "dodge": {
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 4,
+          "fps": 6,
+          "loop": false
+        }
+      },
+      "palette": [
+        "#11141e",
+        "#2c2938",
+        "#85533f",
+        "#bd8061",
+        "#c9bba0",
+        "#f0e5cb",
+        "#26356f",
+        "#7788d9",
+        "#543642",
+        "#9e3e68",
+        "#dd627c",
+        "#b9ad94",
+        "#e5d7b7",
+        "#423039",
+        "#735447",
+        "#785a47",
+        "#e1b64f",
+        "#54e4d0",
+        "#8d9a91"
+      ],
+      "concept_source": "concepts/sister_mara_concept_raw.png",
+      "runtime_art_note": "Source concept is reference-only; runtime sheet is deterministic discrete pixel-cluster art. v1.2 adds cobalt hair, a split crimson/magenta mantle, teal/gold accents, stronger silhouette clusters, and broader readable sword sweeps.",
+      "sha256": "b1b00a711d7720497365647790a76054ff4417ba12f05412a5c071a70dd22730",
+      "size_bytes": 23493
+    }
+  ],
+  "review_previews": [
+    "preview/creature_action_contact.png",
+    "preview/guardian_states_3x.png",
+    "preview/guardian_concept_cleanup_review.png",
+    "preview/guardian_scale_review.png",
+    "preview/enemy_scale_review.png"
+  ],
+  "validation": {
+    "cell_alignment": "checked",
+    "expected_action_direction_rows": "checked",
+    "nonempty_actor_pixels": "checked for every used frame/direction",
+    "distinct_cardinal_facing": "checked for idle, walk, attack rows",
+    "progressive_frame_difference": "checked for every adjacent used frame and direction",
+    "sha256": "recorded after deterministic generation"
+  },
+  "remaining_gaps": [
+    "No integration into Godot scenes yet.",
+    "No gameplay-scale animation playback or independent final art review yet.",
+    "Player sprite/action sheet and weapon attachment pass are absent.",
+    "No individual slime attack/hit/death redesign; existing art-v2 slime pulse remains.",
+    "Goblin Warrior/Spearman/Shaman and palette variants; spider hatchling/queen/web/climb; skeleton brute/shield elite; alternate Tomb Guardian and Giant Rat variants are absent.",
+    "Enemy sheets do not include separate stun or telegraph/recovery animations; those are Guardian-only actions.",
+    "Guardian hit/death timing, layering, and independent art approval still need in-game review."
+  ]
+}

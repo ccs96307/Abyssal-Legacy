@@ -1,0 +1,122 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+
+namespace AbyssalLegacy;
+
+public partial class OverworldRegionVisual
+{
+    private readonly List<TrailSegment> _trail = [];
+    private readonly record struct TrailSegment(Vector2 A, Vector2 B);
+
+    private void PlanTrail(int seed, Vector2I? campCell)
+    {
+        (OverworldRegionExits Flag, Vector2I Step)[] sides = [
+            (OverworldRegionExits.North, Vector2I.Up),
+            (OverworldRegionExits.East, Vector2I.Right),
+            (OverworldRegionExits.South, Vector2I.Down),
+            (OverworldRegionExits.West, Vector2I.Left),
+        ];
+        var entrances = new List<(Vector2 Point, Vector2 Inward)>();
+        foreach (var (flag, step) in sides)
+        {
+            if (!HasLandExit(flag)) continue;
+            var edgeOwner = step.X + step.Y < 0 ? _coordinate + step : _coordinate;
+            bool horizontal = step.X != 0;
+            uint edge = VegetationHash(edgeOwner.X, edgeOwner.Y, seed, horizontal ? 0x2F12u : 0xAA10u);
+            float offset = Mathf.Lerp(.375f, .625f, UnitFloat(edge));
+            if (horizontal && edgeOwner == campCell) offset = 375f / RegionPixelSize.Y;
+            Vector2 point = horizontal
+                ? new Vector2(step.X > 0 ? RegionPixelSize.X : 0, RegionPixelSize.Y * offset)
+                : new Vector2(RegionPixelSize.X * offset, step.Y > 0 ? RegionPixelSize.Y : 0);
+            entrances.Add((point, -(Vector2)step));
+        }
+        if (entrances.Count == 0) return;
+
+        var rng = NewRandom(seed ^ 0x64CB1);
+        Vector2 hub = RegionPixelSize * .5f + new Vector2(rng.RandfRange(-123, 123), rng.RandfRange(-85, 85));
+        if (_kind == "camp") hub = new Vector2(456, 375);
+        if (_kind is "settlement" or "town" or "ruin") hub = new Vector2(484, 345);
+        if (_kind == "dragon_lair") hub = new Vector2(333, 297);
+
+        if (entrances.Count == 2)
+        {
+            var first = entrances[0];
+            var last = entrances[1];
+            // An off-axis midpoint steers the lane around banks and gives
+            // straight-through regions a gentle S rather than a tile stripe.
+            Vector2 tangent = (last.Point - first.Point).Normalized();
+            AddTrailCurve(first.Point, first.Point + first.Inward * 136f, hub - tangent * 112f, hub);
+            AddTrailCurve(hub, hub + tangent * 112f, last.Point + last.Inward * 136f, last.Point);
+            return;
+        }
+
+        foreach (var entry in entrances)
+        {
+            Vector2 toHub = hub - entry.Point;
+            Vector2 tangent = toHub.Normalized();
+            Vector2 turn = new Vector2(-tangent.Y, tangent.X) * rng.RandfRange(-76, 76);
+            AddTrailCurve(entry.Point, entry.Point + entry.Inward * 130, hub - tangent * 104 + turn, hub);
+        }
+    }
+
+    private void AddTrailCurve(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        Vector2 start = a;
+        const int sections = 14;
+        for (int i = 1; i <= sections; i++)
+        {
+            float t = i / (float)sections;
+            Vector2 end = a.BezierInterpolate(b, c, d, t);
+            _trail.Add(new TrailSegment(start, end));
+            start = end;
+        }
+    }
+
+    private static float DistanceToTrail(Vector2 point, TrailSegment segment)
+    {
+        Vector2 axis = segment.B - segment.A;
+        float portion = Mathf.Clamp((point - segment.A).Dot(axis) / Math.Max(1, axis.LengthSquared()), 0, 1);
+        return point.DistanceTo(segment.A + axis * portion);
+    }
+
+    private byte[] TrailMask(int width, int height)
+    {
+        var mask = new byte[width * height];
+        Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
+        const float reach = 40;
+        foreach (var strip in _trail)
+        {
+            int left = Math.Max(0, Mathf.FloorToInt((Math.Min(strip.A.X, strip.B.X) - reach) / MaskStep));
+            int right = Math.Min(width - 1, Mathf.CeilToInt((Math.Max(strip.A.X, strip.B.X) + reach) / MaskStep));
+            int top = Math.Max(0, Mathf.FloorToInt((Math.Min(strip.A.Y, strip.B.Y) - reach) / MaskStep));
+            int bottom = Math.Min(height - 1, Mathf.CeilToInt((Math.Max(strip.A.Y, strip.B.Y) + reach) / MaskStep));
+            for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++)
+            {
+                Vector2 at = new Vector2(x + .5f, y + .5f) * MaskStep;
+                Vector2 world = at + origin;
+                float halfWidth = 25 + 5 * Mathf.Sin(world.X * .013f + world.Y * .017f);
+                float strength = Mathf.Clamp(.5f + (halfWidth - DistanceToTrail(at, strip)) / 18f, 0, 1);
+                int index = y * width + x;
+                mask[index] = Math.Max(mask[index], (byte)(strength * 255));
+            }
+        }
+        return mask;
+    }
+
+    private bool IsConnector(int x, int y)
+    {
+        // Open land remains traversable outside the marked trail. Keep a
+        // small clear strip near the center of land-facing chunk boundaries.
+        bool horizontalEdge = (x < 3 && !_seaEdges.HasFlag(OverworldRegionExits.West))
+            || (x >= RegionSizeCells.X - 3 && !_seaEdges.HasFlag(OverworldRegionExits.East));
+        bool verticalEdge = (y < 3 && !_seaEdges.HasFlag(OverworldRegionExits.North))
+            || (y >= RegionSizeCells.Y - 3 && !_seaEdges.HasFlag(OverworldRegionExits.South));
+        if ((horizontalEdge && y is 9 or 10) || (verticalEdge && x is 14 or 15)) return true;
+        Vector2 center = new Vector2(x + .5f, y + .5f) * TileSize;
+        foreach (var strip in _trail)
+            if (DistanceToTrail(center, strip) < 46) return true;
+        return false;
+    }
+}

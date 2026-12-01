@@ -1,0 +1,45 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://Combat/PlayerCombatController.cs" id="1_player"]
+[ext_resource type="Script" path="res://Combat/HealthComponent.cs" id="2_health"]
+[ext_resource type="Script" path="res://Art/RpgMakerCharacterAnimator.cs" id="3_anim"]
+[ext_resource type="Script" path="res://Combat/MeleeSlashVfx.cs" id="4_vfx"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_player"]
+radius = 6.0
+
+[node name="Player" type="CharacterBody2D" groups=["player"]]
+collision_layer = 10
+collision_mask = 5
+motion_mode = 1
+platform_floor_layers = 0
+script = ExtResource("1_player")
+
+[node name="RpgMakerSprite" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -16)
+scale = Vector2(0.95, 0.95)
+texture_filter = 1
+
+[node name="RpgMakerCharacterAnimator" type="Node" parent="."]
+script = ExtResource("3_anim")
+StartingWeapon = "Rustbound Sword"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_player")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+MaxHealth = 65.0
+CurrentHealth = 65.0
+
+[node name="WeaponPivot" type="Node2D" parent="."]
+position = Vector2(9, 0)
+
+[node name="MeleeSlashVfx" type="Node2D" parent="."]
+script = ExtResource("4_vfx")
+z_index = 1
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+zoom = Vector2(2, 2)

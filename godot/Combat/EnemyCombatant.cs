@@ -1,0 +1,373 @@
+using Godot;
+using AbyssalLegacy.Art;
+
+namespace AbyssalLegacy.Combat;
+
+/// <summary>Readable approach/telegraph/strike/recovery loop for a basic enemy.</summary>
+public partial class EnemyCombatant : CharacterBody2D
+{
+    [Signal] public delegate void TelegraphStartedEventHandler(Vector2 targetPosition, float duration, string pattern);
+    [Signal] public delegate void AttackResolvedEventHandler(bool hit, Vector2 impactPosition, string pattern);
+    [Signal] public delegate void AttackCommittedEventHandler(Vector2 direction, string pattern);
+    [Signal] public delegate void StaggeredEventHandler(float duration);
+    [Signal] public delegate void EnemyDiedEventHandler(Node? killer);
+    [Signal] public delegate void AwarenessChangedEventHandler(bool alerted);
+
+    public enum CombatState { Idle, Chase, Telegraph, Recovery, Staggered, Dead }
+    public enum AttackArchetype { Melee, Ranged, Charger }
+
+    [Export] public NodePath HealthPath { get; set; } = new("Health");
+    [Export] public string TargetGroup { get; set; } = "player";
+    [Export] public float NoticeRange { get; set; } = 184f;
+    [Export] public float AttackRange { get; set; } = 20f;
+    [Export] public float MoveSpeed { get; set; } = 34f;
+    [Export] public float AttackDamage { get; set; } = 9f;
+    [Export] public float TelegraphDuration { get; set; } = 0.56f;
+    [Export] public float RecoveryDuration { get; set; } = 0.7f;
+    [Export] public float AttackRadius { get; set; } = 23f;
+    [Export] public float Cooldown { get; set; } = 0.3f;
+    [Export] public string AttackPattern { get; set; } = "lunge";
+    [Export] public AttackArchetype Archetype { get; set; } = AttackArchetype.Melee;
+    [Export] public bool CanBeKnockedBack { get; set; } = true;
+    [Export] public float KnockbackSpeed { get; set; } = 100f;
+    [Export] public float KnockbackDuration { get; set; } = 0.15f;
+    [Export] public float ChargeSpeed { get; set; } = 190f;
+    [Export] public float ProjectileSpeed { get; set; } = 145f;
+
+    protected HealthComponent? Health;
+    protected Node2D? Target;
+    protected Vector2 TelegraphTarget;
+    protected Vector2 AttackDirection = Vector2.Left;
+    protected float StateTimer;
+    protected float CooldownTimer;
+    protected float StaggerTimer;
+    protected Vector2 SpawnPosition;
+    public CombatState State { get; protected set; } = CombatState.Idle;
+    public bool IsAlerted { get; private set; }
+    public bool IsTelegraphing => State == CombatState.Telegraph;
+    public bool IsCharging => _chargeTimer > 0;
+    public float KnockbackRemaining => _knockbackTimer;
+    public string CurrentPattern => AttackPattern;
+    private float _contactHold;
+    private float _knockbackTimer;
+    private Vector2 _knockbackVelocity;
+    private float _chargeTimer;
+    private Vector2 _chargeDirection;
+    private bool _chargeHasHit;
+    private DungeonWorld? _dungeon;
+
+    public override void _Ready()
+    {
+        AddToGroup("damageable");
+        Health = GetNodeOrNull<HealthComponent>(HealthPath);
+        SpawnPosition = GlobalPosition;
+        _dungeon = GetParent()?.GetNodeOrNull<DungeonWorld>("DungeonWorld");
+        var animation = GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator");
+        if (animation is not null) ConfigureArchetype(animation.AssetId);
+        if (Health is not null)
+        {
+            Health.Died += OnDied;
+            Health.Damaged += OnDamaged;
+        }
+        FindTarget();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var dt = (float)delta;
+        if (State == CombatState.Dead) return;
+        CooldownTimer = Mathf.Max(0, CooldownTimer - dt);
+        if (_contactHold > 0) { _contactHold -= dt; Velocity = Vector2.Zero; return; }
+        if (_chargeTimer > 0)
+        {
+            ProcessCharge(dt);
+            return;
+        }
+        if (_knockbackTimer > 0)
+        {
+            _knockbackTimer = Mathf.Max(0, _knockbackTimer - dt);
+            Velocity = _knockbackVelocity;
+            _knockbackVelocity = _knockbackVelocity.MoveToward(Vector2.Zero, KnockbackSpeed * 8f * dt);
+            MoveAndSlide();
+            return;
+        }
+        if (StaggerTimer > 0)
+        {
+            StaggerTimer = Mathf.Max(0, StaggerTimer - dt);
+            Velocity = Vector2.Zero;
+            State = StaggerTimer > 0 ? CombatState.Staggered : CombatState.Idle;
+            MoveAndSlide();
+            return;
+        }
+        if (Target is null || !GodotObject.IsInstanceValid(Target)) FindTarget();
+        if (Target is null)
+        {
+            SetAlerted(false);
+            State = CombatState.Idle;
+            Velocity = Vector2.Zero;
+            MoveAndSlide();
+            return;
+        }
+
+        switch (State)
+        {
+            case CombatState.Telegraph:
+                StateTimer -= dt;
+                Velocity = Vector2.Zero;
+                if (StateTimer <= 0) ResolveAttack();
+                break;
+            case CombatState.Recovery:
+                StateTimer -= dt;
+                Velocity = Vector2.Zero;
+                if (StateTimer <= 0) State = CombatState.Chase;
+                break;
+            default:
+                var offset = Target.GlobalPosition - GlobalPosition;
+                var distance = offset.Length();
+                bool withinAwareness = distance <= NoticeRange * (IsAlerted ? 1.65f : 1f);
+                bool hasLineOfSight = withinAwareness && HasLineOfSight(Target.GlobalPosition);
+                bool alerted = withinAwareness && (IsAlerted || hasLineOfSight || distance <= 82);
+                SetAlerted(alerted);
+                if (!alerted)
+                {
+                    State = CombatState.Idle;
+                    Velocity = Vector2.Zero;
+                }
+                else if (hasLineOfSight && Archetype == AttackArchetype.Ranged && distance < AttackRange * 0.38f)
+                {
+                    State = CombatState.Chase;
+                    Velocity = distance > 0 ? -offset.Normalized() * MoveSpeed * 0.8f : Vector2.Zero;
+                }
+                else if (hasLineOfSight && distance <= AttackRange && CooldownTimer <= 0)
+                {
+                    BeginTelegraph();
+                }
+                else if (hasLineOfSight && Archetype == AttackArchetype.Melee
+                    && distance <= Mathf.Min(AttackRange, 28f) && !HasNode("ContactAura"))
+                {
+                    // Wait at striking distance during cooldown rather than pressing into the hero.
+                    State = CombatState.Chase;
+                    Velocity = Vector2.Zero;
+                }
+                else
+                {
+                    State = CombatState.Chase;
+                    var destination = hasLineOfSight ? Target.GlobalPosition
+                        : _dungeon?.PursuitWaypoint(GlobalPosition, Target.GlobalPosition) ?? Target.GlobalPosition;
+                    Velocity = (destination - GlobalPosition).Normalized() * MoveSpeed;
+                }
+                break;
+        }
+        MoveAndSlide();
+    }
+
+    protected virtual void BeginTelegraph()
+    {
+        if (Target is null) return;
+        State = CombatState.Telegraph;
+        StateTimer = TelegraphDuration;
+        TelegraphTarget = Target.GlobalPosition;
+        AttackDirection = (TelegraphTarget - GlobalPosition).Normalized();
+        if (AttackDirection.LengthSquared() < 0.01f) AttackDirection = Vector2.Left;
+        if (Archetype == AttackArchetype.Ranged) AttackPattern = "ranged_bolt";
+        else if (Archetype == AttackArchetype.Charger) AttackPattern = "charge_line";
+        EmitSignal(SignalName.TelegraphStarted, TelegraphTarget, TelegraphDuration, AttackPattern);
+    }
+
+    protected virtual void ResolveAttack()
+    {
+        if (Archetype == AttackArchetype.Charger)
+        {
+            _chargeDirection = (TelegraphTarget - GlobalPosition).Normalized();
+            if (_chargeDirection.LengthSquared() < 0.01f) _chargeDirection = Vector2.Right;
+            _chargeTimer = Mathf.Clamp((TelegraphTarget.DistanceTo(GlobalPosition) + 12f) / Mathf.Max(1, ChargeSpeed), .15f, .56f);
+            _chargeHasHit = false;
+            State = CombatState.Recovery;
+            EmitSignal(SignalName.AttackCommitted, _chargeDirection, AttackPattern);
+            return;
+        }
+
+        if (Archetype == AttackArchetype.Ranged)
+        {
+            if (Target is not null && GodotObject.IsInstanceValid(Target) && GetParent() is { } host)
+            {
+                var projectile = new EnemyProjectile
+                {
+                    Name = "EnemyBolt",
+                    Damage = AttackDamage,
+                    Speed = ProjectileSpeed,
+                    Source = this,
+                    Target = Target,
+                    AttackKind = "arcane_bolt",
+                };
+                host.AddChild(projectile);
+                projectile.GlobalPosition = GlobalPosition + AttackDirection * 10f;
+                projectile.Launch(TelegraphTarget);
+            }
+            EmitSignal(SignalName.AttackCommitted, AttackDirection, AttackPattern);
+            EmitSignal(SignalName.AttackResolved, false, TelegraphTarget, AttackPattern);
+            State = CombatState.Recovery;
+            StateTimer = RecoveryDuration;
+            CooldownTimer = Cooldown;
+            return;
+        }
+
+        EmitSignal(SignalName.AttackCommitted, AttackDirection, AttackPattern);
+        ApplyContactAttack();
+        State = CombatState.Recovery;
+        StateTimer = RecoveryDuration;
+        CooldownTimer = Cooldown;
+    }
+
+    private void ApplyContactAttack()
+    {
+        var hit = false;
+        if (Target is not null && GodotObject.IsInstanceValid(Target))
+        {
+            var playerCombat = Target as PlayerCombatController;
+            var delta = Target.GlobalPosition - GlobalPosition;
+            var forward = delta.Dot(AttackDirection);
+            var side = Mathf.Abs(delta.Cross(AttackDirection));
+            var wideSweep = AttackPattern == "sweeping_strike";
+            var inStrike = forward >= 0 && forward <= AttackRadius
+                && side <= AttackRadius * (wideSweep ? 0.88f : 0.52f);
+            if (inStrike && HasLineOfSight(Target.GlobalPosition) && playerCombat?.IsInvulnerable != true)
+            {
+                var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
+                if (health is not null)
+                {
+                    hit = health.ApplyDamage(new DamageInfo(this, AttackDamage)) > 0;
+                    if (hit) playerCombat?.ReceiveEnemyImpact(GlobalPosition, 72f, .12f);
+                }
+            }
+        }
+        EmitSignal(SignalName.AttackResolved, hit, TelegraphTarget, AttackPattern);
+    }
+
+    private void ProcessCharge(float delta)
+    {
+        var before = GlobalPosition;
+        _chargeTimer = Mathf.Max(0, _chargeTimer - delta);
+        Velocity = _chargeDirection * ChargeSpeed;
+        MoveAndSlide();
+        if (!_chargeHasHit && Target is not null && GodotObject.IsInstanceValid(Target)
+            && (Target as PlayerCombatController)?.IsInvulnerable != true)
+        {
+            var contact = Geometry2D.GetClosestPointToSegment(Target.GlobalPosition, before, GlobalPosition);
+            float radius = Target is PlayerCombatController ? 15f : 18f;
+            if (contact.DistanceTo(Target.GlobalPosition) <= radius && HasLineOfSight(Target.GlobalPosition))
+            {
+                var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
+                if (health?.ApplyDamage(new DamageInfo(this, AttackDamage, "charge", Origin: before)) > 0)
+                {
+                    _chargeHasHit = true;
+                    (Target as PlayerCombatController)?.ReceiveEnemyImpact(GlobalPosition, 90f, .14f);
+                }
+            }
+        }
+        if (_chargeTimer > 0 && !_chargeHasHit && GetSlideCollisionCount() == 0) return;
+
+        _chargeTimer = 0;
+        Velocity = Vector2.Zero;
+        EmitSignal(SignalName.AttackResolved, _chargeHasHit, GlobalPosition, AttackPattern);
+        State = CombatState.Recovery;
+        StateTimer = RecoveryDuration;
+        CooldownTimer = Cooldown;
+    }
+
+    protected bool HasLineOfSight(Vector2 destination)
+    {
+        using var ray = PhysicsRayQueryParameters2D.Create(GlobalPosition, destination, 1);
+        return GetWorld2D().DirectSpaceState.IntersectRay(ray).Count == 0;
+    }
+
+    private void SetAlerted(bool value)
+    {
+        if (IsAlerted == value) return;
+        IsAlerted = value;
+        EmitSignal(SignalName.AwarenessChanged, value);
+    }
+
+    private void ConfigureArchetype(string assetId)
+    {
+        switch (assetId)
+        {
+            case "skeleton_archer":
+            case "goblin_archer":
+                Archetype = AttackArchetype.Ranged; AttackPattern = "ranged_bolt"; AttackRange = 112f; AttackRadius = 13f; ProjectileSpeed = 140f; CanBeKnockedBack = true; KnockbackSpeed = 90f; break;
+            case "cave_spider":
+                Archetype = AttackArchetype.Charger; AttackPattern = "charge_line"; AttackRange = 76f; AttackRadius = 22f; ChargeSpeed = 205f; CanBeKnockedBack = true; KnockbackSpeed = 125f; break;
+            case "giant_rat":
+                Archetype = AttackArchetype.Melee; AttackPattern = "lunge"; AttackRange = 24f; AttackRadius = 26f; CanBeKnockedBack = true; KnockbackSpeed = 163f; break;
+            case "skeleton_warrior":
+                Archetype = AttackArchetype.Melee; AttackPattern = "sweeping_strike"; AttackRange = 35f; AttackRadius = 45f; AttackDamage *= 1.12f; CanBeKnockedBack = false; break;
+            case "goblin_captain":
+                Archetype = AttackArchetype.Melee; AttackPattern = "sweeping_strike"; AttackRange = 36f; AttackRadius = 46f; break;
+        }
+    }
+
+    public void ConfigureAttackArchetype(AttackArchetype archetype)
+    {
+        Archetype = archetype;
+        AttackPattern = archetype switch { AttackArchetype.Ranged => "ranged_bolt", AttackArchetype.Charger => "charge_line", _ => "lunge" };
+    }
+
+    protected virtual void FindTarget()
+    {
+        foreach (var node in GetTree().GetNodesInGroup(TargetGroup))
+        {
+            if (node is Node2D target && GodotObject.IsInstanceValid(target))
+            {
+                Target = target;
+                return;
+            }
+        }
+        Target = null;
+    }
+
+    protected virtual void OnDamaged(float amount, string kind, Node? source, float current)
+    {
+        if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
+        if (CanBeKnockedBack && source is PlayerCombatController player && amount > 0)
+        {
+            var away = (GlobalPosition - player.GlobalPosition).Normalized();
+            if (away.LengthSquared() < 0.01f) away = Vector2.Left;
+            _knockbackTimer = KnockbackDuration;
+            _knockbackVelocity = away * KnockbackSpeed;
+        }
+        // Small enemies are visibly interrupted by a player strike, including a short windup cancel.
+        if (CanBeKnockedBack && State == CombatState.Telegraph && (amount >= 10f || source is PlayerCombatController))
+        {
+            State = CombatState.Staggered;
+            StaggerTimer = source is PlayerCombatController ? 0.2f : 0.35f;
+            EmitSignal(SignalName.Staggered, StaggerTimer);
+        }
+    }
+
+    protected virtual void OnDied(Node? killer)
+    {
+        State = CombatState.Dead;
+        SetAlerted(false);
+        Velocity = Vector2.Zero;
+        CollisionLayer = 0;
+        CollisionMask = 0;
+        GetNodeOrNull<EnemyContactAura>("ContactAura")?.SetPhysicsProcess(false);
+        RemoveFromGroup("damageable");
+        EmitSignal(SignalName.EnemyDied, killer is null ? default(Variant) : killer);
+        if (GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator") is not { } animator ||
+            animator.Sprite?.SpriteFrames is not { } frames)
+        {
+            QueueFree();
+            return;
+        }
+        string action = $"death_{animator.CurrentDirection}";
+        if (!frames.HasAnimation(action))
+        {
+            QueueFree();
+            return;
+        }
+        var disposal = CreateTween();
+        disposal.TweenInterval(frames.GetFrameCount(action) / frames.GetAnimationSpeed(action) + .12f);
+        disposal.TweenCallback(Callable.From(QueueFree));
+    }
+}

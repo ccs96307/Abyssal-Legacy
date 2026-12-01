@@ -1,0 +1,87 @@
+{
+  "schema": "abyssal-room-backdrops-v1",
+  "source": "hand-authored Pillow pixel illustration; no external source imagery is embedded in runtime assets",
+  "canvas": [
+    960,
+    540
+  ],
+  "source_canvas": [
+    480,
+    270
+  ],
+  "scale": "2x nearest neighbor",
+  "files": [
+    {
+      "id": "00_entrance",
+      "label": "FLOOR 0 · Lantern Threshold",
+      "file": "environment/backgrounds/00_entrance_room.png",
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "96b2bfc11cadcda6810a79e3d690dc471423dc227a08af4f708555204584783b",
+      "mode": "RGBA",
+      "description": "Original layered room composition: rear architectural plane, open center lane, distinctive foreground/side props, material clusters and restrained light pools."
+    },
+    {
+      "id": "01_dungeon",
+      "label": "FLOOR 1 · Abandoned Cells",
+      "file": "environment/backgrounds/01_dungeon_room.png",
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "b419aab57d13482c912452bee935daeef5279c893e057f5a9a5dbafe018631cd",
+      "mode": "RGBA",
+      "description": "Original layered room composition: rear architectural plane, open center lane, distinctive foreground/side props, material clusters and restrained light pools."
+    },
+    {
+      "id": "02_goblin_hold",
+      "label": "FLOOR 2 · Goblin Occupation",
+      "file": "environment/backgrounds/02_goblin_hold_room.png",
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "fbee14236e802695c6915f240b5b24f9e4c20b400b5187ccd99d5e1c7271d4da",
+      "mode": "RGBA",
+      "description": "Original layered room composition: rear architectural plane, open center lane, distinctive foreground/side props, material clusters and restrained light pools."
+    },
+    {
+      "id": "03_gloom_cavern",
+      "label": "FLOOR 3 · Gloom Cavern",
+      "file": "environment/backgrounds/03_gloom_cavern_room.png",
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "6d3fbe4eb2c3bb4cbf4ef095529fbf7a10766d3ecca9daf37eaa0b96b7990070",
+      "mode": "RGBA",
+      "description": "Original layered room composition: rear architectural plane, open center lane, distinctive foreground/side props, material clusters and restrained light pools."
+    },
+    {
+      "id": "04_necropolis",
+      "label": "FLOOR 4 · Necropolis Reliquary",
+      "file": "environment/backgrounds/04_necropolis_room.png",
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "eefe51126a083542dcd1a122313175c1733d27074e61d9f0436b3110170301b2",
+      "mode": "RGBA",
+      "description": "Original layered room composition: rear architectural plane, open center lane, distinctive foreground/side props, material clusters and restrained light pools."
+    },
+    {
+      "id": "05_abyss",
+      "label": "FLOOR 5 · Abyssal Seal",
+      "file": "environment/backgrounds/05_abyss_room.png",
+      "size": [
+        960,
+        540
+      ],
+      "sha256": "74888dd889470aba13222d611422b7bf55a77ecb3b7962cf7b2b5d1ae2c2cca4",
+      "mode": "RGBA",
+      "description": "Original layered room composition: rear architectural plane, open center lane, distinctive foreground/side props, material clusters and restrained light pools."
+    }
+  ]
+}

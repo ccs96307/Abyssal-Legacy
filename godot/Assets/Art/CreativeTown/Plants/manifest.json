@@ -1,0 +1,10 @@
+{
+  "tile_size": 32,
+  "anchor": "bottom center",
+  "sprites": [
+    {"id":"sapling","file":"sapling.png","size":[32,40],"anchor_px":[16,40],"footprint_cells":[1,1]},
+    {"id":"young_tree","file":"young_tree.png","size":[64,64],"anchor_px":[32,64],"footprint_cells":[2,2]},
+    {"id":"mature_tree","file":"mature_tree.png","size":[96,96],"anchor_px":[48,96],"footprint_cells":[3,3]},
+    {"id":"stump","file":"stump.png","size":[32,24],"anchor_px":[16,24],"footprint_cells":[1,1]}
+  ]
+}

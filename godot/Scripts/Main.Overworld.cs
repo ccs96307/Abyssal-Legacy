@@ -1,0 +1,548 @@
+using AbyssalLegacy.Application;
+using AbyssalLegacy.Art;
+using AbyssalLegacy.Combat;
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AbyssalLegacy;
+
+public partial class Main
+{
+    private const float SurfaceDayLength = 45f;
+    private const int SurfaceNeighborhoodRadius = 1;
+    private static readonly Vector2 LegacySurfaceOffset = new(DungeonWorld.MapWidth * DungeonWorld.TileSize + 1024, 1024);
+
+    private sealed class SurfaceRegionRuntime
+    {
+        public required OverworldRegionVisual Visual { get; init; }
+        public List<Node> OwnedNodes { get; } = new();
+        public Node2D? Resident { get; set; }
+    }
+
+    private OverworldState? _overworld;
+    private OverworldMapPanel? _overworldMap;
+    private bool _overworldMapPriorPause;
+    private float _overworldSeconds;
+    private Vector2I? _surfaceCell;
+    private OverworldRegionVisual? _surfaceChunk;
+    private readonly Dictionary<Vector2I, SurfaceRegionRuntime> _surfaceChunks = new();
+    private readonly Dictionary<string, EnemyCombatant> _surfaceEnemies = new(StringComparer.Ordinal);
+    private Vector2I? _streamedAround;
+
+    private OverworldState SurfaceState => _overworld ??= OverworldState.Create(WorldSeed);
+
+    private bool OnSurface => _floor == 0 && _started && !InWorkshop;
+
+    private void OpenOverworldMap(bool developer)
+    {
+        if (_overworldMap is not null || (!developer && !OnSurface)) return;
+        _overworldMapPriorPause = GetTree().Paused;
+        _combat?.SuppressAttackUntilRelease();
+        GetTree().Paused = true;
+        _overworldMap = new OverworldMapPanel
+        {
+            Name = developer ? "DeveloperWorldMap" : "PlayerWorldMap",
+            ZIndex = 18,
+            ProcessMode = ProcessModeEnum.Always,
+            AnchorRight = 1,
+            AnchorBottom = 1,
+        };
+        _root.AddChild(_overworldMap);
+        _overworldMap.Build(SurfaceState, OnSurface ? _surfaceCell ?? SurfaceState.Camp : null,
+            developer, _traditionalChinese);
+        if (developer) _overworldMap.SetMeta("dragon_lair_cell", SurfaceState.DragonLairLocation);
+        _overworldMap.Name = developer ? "DeveloperWorldMap" : "PlayerWorldMap";
+        _overworldMap.CloseRequested += CloseOverworldMap;
+    }
+
+    private void CloseOverworldMap()
+    {
+        if (_overworldMap is not { } panel) return;
+        _overworldMap = null;
+        panel.Hide();
+        panel.QueueFree();
+        GetTree().Paused = _overworldMapPriorPause;
+    }
+
+    private void RestoreOverworld(Godot.Collections.Dictionary snapshot)
+    {
+        _overworld = OverworldState.TryFromJson(ReadValue(snapshot, "overworld_state", ""), out var restored)
+            && restored!.Seed == WorldSeed ? restored : null;
+        float carry = ReadValue(snapshot, "overworld_seconds", 0f);
+        _overworldSeconds = float.IsFinite(carry) ? Mathf.Clamp(carry, 0f, SurfaceDayLength) : 0f;
+    }
+
+    private void TickOverworld(float delta)
+    {
+        var state = SurfaceState;
+        _overworldSeconds += delta;
+        if (_overworldSeconds < SurfaceDayLength) return;
+        _overworldSeconds -= SurfaceDayLength;
+        var occupiedEncounter = OnSurface && _player is not null && _surfaceEnemies.Values.Any(enemy =>
+            GodotObject.IsInstanceValid(enemy) && !enemy.IsQueuedForDeletion()
+            && enemy.Position.DistanceSquaredTo(_player.Position) < 300f * 300f);
+        var events = state.AdvanceDay(occupiedEncounter ? _surfaceCell : null);
+        if (OnSurface && _surfaceCell is { } region)
+            RefreshSurfaceEnemies(region);
+        var report = events.LastOrDefault(entry => entry.Kind != OverworldEventKind.DayAdvanced && state.IsVisited(entry.Position));
+        if (report is not null && OnSurface)
+            ShowMessage(Bilingual(report.TextEn, report.TextZh));
+        RequestSnapshot();
+    }
+
+    private Vector2 CampRegionOrigin => (_dungeon?.GetSpawnPosition() ?? Vector2.Zero) + SunlitCamp.AtlasOrigin;
+
+    private Vector2 RegionOrigin(Vector2I region) => CampRegionOrigin
+        + (Vector2)(region - SurfaceState.Camp) * OverworldRegionVisual.RegionPixelSize;
+
+    private Vector2I? RemoteSurfaceRegion(Vector2 position)
+    {
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || _dungeon is null) return null;
+        var coordinate = (position - RegionOrigin(SurfaceState.Camp)) / OverworldRegionVisual.RegionPixelSize
+            + (Vector2)SurfaceState.Camp;
+        var cell = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
+        return SurfaceState.CellAt(cell) is { Passable: true } ? cell : null;
+    }
+
+    private bool TryConvertLegacySurfacePoint(Vector2 point, out Vector2 converted, out Vector2I region)
+    {
+        converted = point;
+        region = default;
+        if (!float.IsFinite(point.X) || !float.IsFinite(point.Y)
+            || point.X < LegacySurfaceOffset.X || point.Y < LegacySurfaceOffset.Y) return false;
+        var coordinate = (point - LegacySurfaceOffset) / OverworldRegionVisual.RegionPixelSize;
+        region = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
+        if (region == SurfaceState.Camp || SurfaceState.CellAt(region) is not { Passable: true }) return false;
+        Vector2 oldOrigin = LegacySurfaceOffset + (Vector2)region * OverworldRegionVisual.RegionPixelSize;
+        converted = RegionOrigin(region) + point - oldOrigin;
+        return true;
+    }
+
+    private Vector2 RehomeCampaignPoint(Vector2 position, int clearance = 0)
+    {
+        if (OnSurface)
+        {
+            if (TryConvertLegacySurfacePoint(position, out var converted, out _)) position = converted;
+            if (RemoteSurfaceRegion(position) is { } region)
+            {
+                return _surfaceChunks.TryGetValue(region, out var runtime)
+                    ? SafeSurfacePoint(position, runtime.Visual) : position;
+            }
+        }
+        return _dungeon?.Rehome(position, clearance) ?? position;
+    }
+
+    private void InitializeSurface(Vector2? restored)
+    {
+        if (!OnSurface) return;
+        Vector2 position = restored ?? _dungeon!.GetSpawnPosition();
+        if (restored.HasValue && TryConvertLegacySurfacePoint(position, out var converted, out _)) position = converted;
+        Vector2I? restoredRegion = RemoteSurfaceRegion(position);
+        Vector2I region = restoredRegion ?? SurfaceState.Camp;
+        if (restoredRegion is null) position = _dungeon!.GetSpawnPosition();
+        EnterSurfaceRegion(region, position);
+    }
+
+    private void ResetSurfaceProjection()
+    {
+        foreach (var runtime in _surfaceChunks.Values.ToArray()) UnloadSurfaceRegion(runtime);
+        _surfaceChunks.Clear();
+        ClearActiveSurfaceEnemies();
+        _surfaceChunk = null;
+        _surfaceCell = null;
+        _streamedAround = null;
+        _worldRoot?.SetMeta("overworld_loaded_regions", 0);
+        _worldRoot?.SetMeta("surface_active_chunks", 0);
+    }
+
+    private static void DetachSurfaceNode(Node node)
+    {
+        if (!GodotObject.IsInstanceValid(node)) return;
+        node.GetParent()?.RemoveChild(node);
+        node.QueueFree();
+    }
+
+    private void UnloadSurfaceRegion(SurfaceRegionRuntime runtime)
+    {
+        foreach (var node in runtime.OwnedNodes.ToArray())
+        {
+            DetachSurfaceNode(node);
+        }
+        runtime.Visual.DetachDepthSprites();
+        DetachSurfaceNode(runtime.Visual);
+    }
+
+    private void ClearActiveSurfaceEnemies()
+    {
+        var oldEnemies = _surfaceEnemies.Values.Where(enemy => GodotObject.IsInstanceValid(enemy)).Cast<Node>().ToHashSet();
+        if (_worldRoot is not null)
+            foreach (var projectile in _worldRoot.GetChildren().OfType<EnemyProjectile>().ToArray())
+                if (projectile.Source is { } source && oldEnemies.Contains(source)) DetachSurfaceNode(projectile);
+        foreach (var enemy in _surfaceEnemies.Values.ToArray()) DetachSurfaceNode(enemy);
+        _surfaceEnemies.Clear();
+    }
+
+    private void EnterSurfaceRegion(Vector2I region, Vector2 position)
+    {
+        if (_player is null || _worldRoot is null || SurfaceState.CellAt(region) is not { Passable: true }) return;
+        SurfaceState.EnterCell(region);
+        bool wasInitialized = _surfaceCell.HasValue;
+        _surfaceCell = region;
+        EnsureSurfaceNeighborhood(region);
+        _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
+            ? null : active.Visual;
+        if (!wasInitialized)
+            _player.Position = SafeSurfacePoint(position, _surfaceChunks.GetValueOrDefault(region)?.Visual);
+        _campMapOpen = false;
+        _minimap.SetSurfaceCell(region, resetOverview: true);
+        _minimap.Visible = !InWorkshop && !(_inventoryPanel?.Visible ?? false);
+        _campSign.Visible = region == SurfaceState.Camp;
+
+        if (_player.GetNodeOrNull<Camera2D>("Camera2D") is { } camera)
+            ConfigureSurfaceCamera(camera);
+        if (_activeCharacter is not null) _activeCharacter.Position = _player.Position;
+        _combat?.SuppressAttackUntilRelease();
+        _nearestMarker = null;
+        _refreshPrompt = true;
+        RefreshSurfaceEnemies(region);
+        if (wasInitialized) RequestSnapshot();
+        _worldRoot.SetMeta("surface_cell", region);
+        _worldRoot.SetMeta("overworld_cell", region);
+        _worldRoot.SetMeta("surface_active_chunks", _surfaceChunks.Count);
+    }
+
+    /// <summary>Called from Main._Process; physical sector crossings reveal only the entered cell.</summary>
+    private void UpdateSurfaceStreaming()
+    {
+        if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
+        OverworldRegionVisual.UpdateCanopyView(_player.GlobalPosition);
+        var entered = RemoteSurfaceRegion(_player.GlobalPosition);
+        if (entered is null) return; // terrain collision owns coast and world-edge boundaries.
+        Vector2I region = entered.Value;
+        if (_surfaceCell != region)
+        {
+            EnterSurfaceRegion(region, _player.Position);
+            return;
+        }
+
+        if (_streamedAround != region) EnsureSurfaceNeighborhood(region);
+        _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
+            ? null : active.Visual;
+    }
+
+    private void ConfigureSurfaceCamera(Camera2D camera)
+    {
+        var first = RegionOrigin(Vector2I.Zero);
+        var last = RegionOrigin(new Vector2I(OverworldState.Width, OverworldState.Height));
+        camera.Position = new Vector2(0, -48);
+        camera.Zoom = Vector2.One * 1.18f;
+        camera.LimitLeft = Mathf.RoundToInt(first.X);
+        camera.LimitTop = Mathf.RoundToInt(first.Y);
+        camera.LimitRight = Mathf.RoundToInt(last.X);
+        camera.LimitBottom = Mathf.RoundToInt(last.Y);
+        camera.ResetSmoothing();
+        camera.ForceUpdateScroll();
+    }
+
+    private string SurfaceVisualKind(Vector2I region)
+    {
+        if (SurfaceState.CellAt(region)?.Biome == OverworldBiome.Ocean) return "ocean";
+        if (region == SurfaceState.Camp) return "camp";
+        if (SurfaceState.Towns.FirstOrDefault(town => town.Position == region) is { } town)
+            return town.IsRuined ? "ruin" : "town";
+        // Keep encounter-site geometry stable across victories. Replacing a live
+        // chunk when its last guard dies can move its walls beneath the player;
+        // defeated state is represented by the absent guards and persisted model.
+        if (SurfaceState.BanditSiteAt(region) is not null) return "bandit";
+        if (SurfaceState.IsDragonLairAt(region)) return "dragon_lair";
+        // The beast is an actor over its biome, not a terrain state. Keep the
+        // ground identical after death and when loading a save made at the site.
+        var cell = SurfaceState.CellAt(region);
+        if (cell?.Biome == OverworldBiome.Marsh) return "marsh";
+        if (new[] { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left }
+            .Any(direction => SurfaceState.CellAt(region + direction)?.Biome == OverworldBiome.Ocean)) return "coast";
+        return cell?.Biome switch { OverworldBiome.Forest => "forest", OverworldBiome.Highland => "highland", _ => "plains" };
+    }
+
+    private void EnsureSurfaceNeighborhood(Vector2I region)
+    {
+        if (_worldRoot is null) return;
+        if (_streamedAround == region) return;
+
+        var wanted = new HashSet<Vector2I>();
+        for (int y = region.Y - SurfaceNeighborhoodRadius; y <= region.Y + SurfaceNeighborhoodRadius; y++)
+        for (int x = region.X - SurfaceNeighborhoodRadius; x <= region.X + SurfaceNeighborhoodRadius; x++)
+        {
+            var candidate = new Vector2I(x, y);
+            if (SurfaceState.CellAt(candidate) is { } cell && (cell.Passable || cell.Biome == OverworldBiome.Ocean)) wanted.Add(candidate);
+        }
+        foreach (var (loaded, runtime) in _surfaceChunks.ToArray())
+            if (!wanted.Contains(loaded)) UnloadSurfaceRegion(runtime);
+        foreach (var loaded in _surfaceChunks.Keys.Where(key => !wanted.Contains(key)).ToArray()) _surfaceChunks.Remove(loaded);
+        // Once loaded, terrain and collision remain stable until the chunk is
+        // outside the neighborhood. World changes show when it streams back in.
+        foreach (var candidate in wanted)
+            EnsureSurfaceRegion(candidate);
+        _streamedAround = region;
+        _worldRoot.SetMeta("overworld_loaded_regions", _surfaceChunks.Count);
+        _worldRoot.SetMeta("surface_active_chunks", _surfaceChunks.Count);
+    }
+
+    private void EnsureSurfaceRegion(Vector2I region)
+    {
+        if (_surfaceChunks.ContainsKey(region) || _worldRoot is null
+            || SurfaceState.CellAt(region) is not { } cell || (!cell.Passable && cell.Biome != OverworldBiome.Ocean)) return;
+        bool camp = region == SurfaceState.Camp;
+        string kind = camp ? "camp" : SurfaceVisualKind(region);
+        var openExits = cell.Biome == OverworldBiome.Ocean
+            ? OverworldRegionExits.None
+            : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
+        var banditSite = SurfaceState.BanditSiteAt(region);
+        var chunk = new OverworldRegionVisual(region, kind, WorldSeed, openExits, SurfaceSeaEdges(region),
+            campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale, seaRegions: SurfaceState.SeaRegions)
+        {
+            Name = $"OverworldRegion_{region.X}_{region.Y}",
+            Position = RegionOrigin(region),
+            ZIndex = camp ? -12 : 0,
+        };
+        _worldRoot.AddChild(chunk);
+        chunk.AttachDepthSprites(_worldRoot);
+        var runtime = new SurfaceRegionRuntime { Visual = chunk };
+        _surfaceChunks[region] = runtime;
+        BuildSurfaceCollision(chunk, region);
+
+        if (!camp && cell.Passable && SurfaceState.Towns.FirstOrDefault(town => town.Position == region) is { } town)
+        {
+            var marker = SpawnMarker(town.Id, "surface_town", Bilingual(town.NameEn, town.NameZh),
+                Bilingual("Read the settlement notice.", "查看聚落公告。"), SafeSurfacePoint(RegionOrigin(region) + new Vector2(480, 405), chunk), "");
+            runtime.OwnedNodes.Add(marker);
+            if (!town.IsRuined && _playerCreatureAnimator is not null)
+            {
+                var resident = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("survivor")!, _playerCreatureAnimator);
+                resident.Name = "SurfaceTownResident";
+                resident.Position = SafeSurfacePoint(RegionOrigin(region) + new Vector2(538, 375), chunk);
+                _worldRoot.AddChild(resident);
+                runtime.OwnedNodes.Add(resident);
+            }
+        }
+        if (!camp && cell.Passable && SurfaceState.IsDragonLairAt(region))
+        {
+            var marker = SpawnMarker(SurfaceState.DragonLair.Id, "surface_lair",
+                Bilingual(SurfaceState.DragonLair.NameEn, SurfaceState.DragonLair.NameZh),
+                Bilingual("An ancient lair opens into the stone. The entrance stands clear.", "古老巢穴敞開在石壁中，入口仍然暢通。"),
+                SafeSurfacePoint(RegionOrigin(region) + new Vector2(240, 272), chunk), "");
+            runtime.OwnedNodes.Add(marker);
+        }
+    }
+
+    private OverworldRegionExits SurfaceSeaEdges(Vector2I region)
+    {
+        OverworldRegionExits edges = (OverworldRegionExits)0;
+        if (SurfaceState.CellAt(region + Vector2I.Up)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.North;
+        if (SurfaceState.CellAt(region + Vector2I.Right)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.East;
+        if (SurfaceState.CellAt(region + Vector2I.Down)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.South;
+        if (SurfaceState.CellAt(region + Vector2I.Left)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.West;
+        return edges;
+    }
+
+    private void BuildSurfaceCollision(OverworldRegionVisual chunk, Vector2I region)
+    {
+        const int tile = OverworldRegionVisual.TileSize;
+        var body = new StaticBody2D { Name = "RegionCollision", CollisionLayer = 1, CollisionMask = 0 };
+        chunk.AddChild(body);
+        void Block(Vector2 center, Vector2 size) => body.AddChild(new CollisionShape2D
+        {
+            Position = center,
+            Shape = new RectangleShape2D { Size = size },
+        });
+        var extent = OverworldRegionVisual.RegionPixelSize;
+        if (SurfaceState.CellAt(region + Vector2I.Up) is not { Passable: true }) Block(new Vector2(extent.X / 2, -8), new Vector2(extent.X, 16));
+        if (SurfaceState.CellAt(region + Vector2I.Down) is not { Passable: true }) Block(new Vector2(extent.X / 2, extent.Y + 8), new Vector2(extent.X, 16));
+        if (SurfaceState.CellAt(region + Vector2I.Left) is not { Passable: true }) Block(new Vector2(-8, extent.Y / 2), new Vector2(16, extent.Y));
+        if (SurfaceState.CellAt(region + Vector2I.Right) is not { Passable: true }) Block(new Vector2(extent.X + 8, extent.Y / 2), new Vector2(16, extent.Y));
+        for (int y = 0; y < OverworldRegionVisual.RegionSizeCells.Y; y++)
+        {
+            int x = 0;
+            while (x < OverworldRegionVisual.RegionSizeCells.X)
+            {
+                if (chunk.IsWalkableCell(new Vector2I(x, y))) { x++; continue; }
+                int start = x++;
+                while (x < OverworldRegionVisual.RegionSizeCells.X && !chunk.IsWalkableCell(new Vector2I(x, y))) x++;
+                Block(new Vector2((start + x) * tile / 2f, (y + .5f) * tile), new Vector2((x - start) * tile, tile));
+            }
+        }
+    }
+
+    private Vector2 SafeSurfacePoint(Vector2 position, OverworldRegionVisual? explicitChunk = null)
+    {
+        var chunk = explicitChunk ?? _surfaceChunk;
+        if (chunk is null || chunk.IsWalkable(position)) return position;
+        const int tile = OverworldRegionVisual.TileSize;
+        var best = chunk.Position + OverworldRegionVisual.RegionPixelSize / 2f;
+        float nearest = float.PositiveInfinity;
+        for (int y = 0; y < OverworldRegionVisual.RegionSizeCells.Y; y++)
+        for (int x = 0; x < OverworldRegionVisual.RegionSizeCells.X; x++)
+        {
+            if (!chunk.IsWalkableCell(new Vector2I(x, y))) continue;
+            var point = chunk.Position + new Vector2(x + .5f, y + .5f) * tile;
+            float distance = point.DistanceSquaredTo(position);
+            if (distance >= nearest) continue;
+            nearest = distance;
+            best = point;
+        }
+        return best;
+    }
+
+    private void ShowSurfaceTown(WorldMarker marker)
+    {
+        var town = SurfaceState.Towns.FirstOrDefault(item => item.Id == marker.MarkerId);
+        if (town is null) return;
+        var faction = SurfaceState.Factions.FirstOrDefault(item => item.Id == town.FactionId);
+        var latest = SurfaceState.EventLog.LastOrDefault(item => item.Position == town.Position && item.Kind != OverworldEventKind.DayAdvanced);
+        string info = town.IsRuined
+            ? Bilingual("Abandoned ruins", "已荒廢的聚落")
+            : Bilingual($"Population {town.Population} · Supplies {town.Supplies} · Integrity {town.Integrity}%",
+                $"人口 {town.Population} · 補給 {town.Supplies} · 完整度 {town.Integrity}%");
+        var lines = new[] { faction is null ? "" : Bilingual(faction.NameEn, faction.NameZh), info,
+            latest is null ? "" : Bilingual(latest.TextEn, latest.TextZh) };
+        ShowOverlay(Bilingual(town.NameEn, town.NameZh), string.Join("\n", lines.Where(line => line.Length > 0)), Bilingual("Close", "關閉"));
+    }
+
+    private void RefreshSurfaceEnemies(Vector2I region)
+    {
+        if (_surfaceChunk is null) { ClearActiveSurfaceEnemies(); return; }
+        var desired = new Dictionary<string, (string Skin, float Current, float Max, int Offset, string Kind, Vector2? LocalPosition)>();
+        var model = SurfaceState;
+        if (model.Megabeast is { Alive: true } beast && beast.Position == region)
+            desired[beast.Id] = ("jade_colossus", beast.Health, beast.MaxHealth, 0, "beast", null);
+        if (model.BanditSiteAt(region) is { Defeated: false } site)
+            for (int i = 0; i < site.Headcount; i++)
+            {
+                string id = $"surface-{site.Id}-{i}";
+                var (skin, health) = BanditRoster(site, i);
+                if (!_deadEnemyIds.Contains(id))
+                    desired[id] = (skin, health, health, i + 1, "bandit", BanditSpawnOffset(site, i));
+            }
+        foreach (var pack in model.MonsterPacks.Where(pack => pack.Position == region && pack.Hostile))
+            for (int i = 0; i < pack.Count; i++)
+            {
+                string id = $"surface-{pack.Id}-{i}";
+                if (!_deadEnemyIds.Contains(id))
+                    desired[id] = (pack.Id switch
+                    {
+                        "pack-mire-goblins" => "goblin_archer",
+                        "pack-marsh-spiders" => "cave_spider",
+                        _ => "giant_rat",
+                    }, 29, 29, i + 5, "pack", null);
+            }
+
+        foreach (var entry in _surfaceEnemies.ToArray())
+        {
+            if (desired.ContainsKey(entry.Key) && GodotObject.IsInstanceValid(entry.Value)) continue;
+            DetachSurfaceNode(entry.Value);
+            _surfaceEnemies.Remove(entry.Key);
+        }
+        foreach (var entry in desired)
+        {
+            if (_surfaceEnemies.ContainsKey(entry.Key)) continue;
+            SpawnSurfaceEnemy(entry.Key, entry.Value.Skin, entry.Value.Current, entry.Value.Max,
+                entry.Value.Offset, entry.Value.Kind, entry.Value.LocalPosition);
+        }
+    }
+
+    private static (string Skin, float Health) BanditRoster(OverworldBanditSite site, int index) => (index % 4) switch
+    {
+        0 => ("goblin_captain", 54),
+        1 => ("goblin_archer", 34),
+        2 => ("skeleton_warrior", 48),
+        _ => ("goblin_captain", site.Scale == "large" ? 62 : 46),
+    };
+
+    private static Vector2 BanditSpawnOffset(OverworldBanditSite site, int index)
+    {
+        // Spread guards through a clearing with even spacing and a seeded
+        // rotation, keeping the perimeter and path entrances usable.
+        float phase = site.Position.X * .61f + site.Position.Y * .84f;
+        float angle = index * 2.39996f + phase;
+        float ring = Mathf.Sqrt((index + .5f) / site.Headcount);
+        return new Vector2(515, 302) + Vector2.FromAngle(angle) * new Vector2(169, 89) * ring;
+    }
+
+    private void SpawnSurfaceEnemy(string id, string skin, float current, float max, int offset, string kind,
+        Vector2? localPosition = null)
+    {
+        if (_surfaceChunk is null || GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn")?.Instantiate<EnemyCombatant>() is not { } enemy) return;
+        enemy.Name = id;
+        enemy.Position = SafeSurfacePoint(_surfaceChunk.Position + (localPosition
+            ?? new Vector2(475 + (offset % 4 - 1) * 63, 275 + (offset / 4) * 69)));
+        enemy.MoveSpeed = kind == "beast" ? 75 : 63;
+        enemy.NoticeRange = kind == "beast" ? 345 : 250;
+        enemy.AttackDamage = kind == "beast" ? 23 : 9;
+        AddCreatureVisual(enemy, skin, kind == "beast" ? 1.95f : 1.5f);
+        if (enemy.GetNodeOrNull<HealthComponent>("Health") is { } health)
+        {
+            health.MaxHealth = max;
+            health.CurrentHealth = current;
+            if (kind == "beast")
+                health.Damaged += (_, _, _, hp) =>
+                {
+                    int damage = SurfaceState.Megabeast.Health - Mathf.CeilToInt(hp);
+                    if (!SurfaceState.DamageMegabeast(damage)) return;
+                    if (!SurfaceState.Megabeast.Alive && _surfaceCell is { } currentRegion)
+                        RefreshSurfaceEnemies(currentRegion);
+                    RequestSnapshot();
+                };
+            health.Died += killer =>
+            {
+                if (kind != "beast") _deadEnemyIds.Add(id);
+                if (kind == "pack")
+                {
+                    var pack = SurfaceState.MonsterPacks.FirstOrDefault(item => id.StartsWith($"surface-{item.Id}-", StringComparison.Ordinal));
+                    if (pack is not null && Enumerable.Range(0, pack.Count)
+                        .All(index => _deadEnemyIds.Contains($"surface-{pack.Id}-{index}")))
+                        SurfaceState.ClearMonsterPack(pack.Id);
+                }
+                var banditSite = kind == "bandit"
+                    ? SurfaceState.BanditSites.FirstOrDefault(site => id.StartsWith($"surface-{site.Id}-", StringComparison.Ordinal))
+                    : null;
+                if (banditSite is not null && Enumerable.Range(0, banditSite.Headcount)
+                    .All(index => _deadEnemyIds.Contains($"surface-{banditSite.Id}-{index}")))
+                {
+                    SurfaceState.ClearBanditSite(banditSite.Id);
+                    if (_surfaceCell is { } currentRegion) RefreshSurfaceEnemies(currentRegion);
+                    ShowMessage(Bilingual($"{banditSite.NameEn} cleared.", $"{banditSite.NameZh}已清除。"));
+                }
+                if (_activeCharacter is { Alive: true } hero && killer == _player)
+                {
+                    hero.Coins += kind == "beast" ? 60 : 4;
+                    GainExperience(kind == "beast" ? 90 : 12);
+                }
+                RequestSnapshot();
+            };
+        }
+        _worldRoot!.AddChild(enemy);
+        if (kind == "beast") ConfigureEnemyVariant(enemy, enemy.GetNodeOrNull<HealthComponent>("Health"), "crypt_sweep");
+        _surfaceEnemies[id] = enemy;
+    }
+
+    // Runtime hooks used by the campaign smoke to exercise victory and migration
+    // while the player is standing in an active streamed region.
+    public void DefeatSurfaceEncounterForTesting(string encounter)
+    {
+        if (encounter == "bandit")
+        {
+            string prefix = $"surface-{SurfaceState.BanditCamp.Id}-";
+            foreach (var enemy in _surfaceEnemies.Where(entry => entry.Key.StartsWith(prefix, StringComparison.Ordinal))
+                .Select(entry => entry.Value).ToArray())
+                enemy.GetNodeOrNull<HealthComponent>("Health")?.ApplyDamage(new DamageInfo(null, 999, "test-surface"));
+        }
+        else if (encounter == "beast" && SurfaceState.Megabeast.Alive
+            && _surfaceEnemies.TryGetValue(SurfaceState.Megabeast.Id, out var beast))
+            beast.GetNodeOrNull<HealthComponent>("Health")?.ApplyDamage(new DamageInfo(null, 999, "test-surface"));
+    }
+
+    public void AdvanceSurfaceDayForTesting() => TickOverworld(SurfaceDayLength);
+    public int SurfaceRoadExitMaskForTesting(int x, int y) => (int)SurfaceState.RoadExitsAt(new Vector2I(x, y));
+}

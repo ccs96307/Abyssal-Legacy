@@ -1,0 +1,570 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace AbyssalLegacy;
+
+[Flags]
+public enum OverworldRegionExits
+{
+    None = 0,
+    North = 1,
+    East = 2,
+    South = 4,
+    West = 8,
+    All = North | East | South | West,
+}
+
+/// <summary>
+/// Deterministic, texture-backed visual chunk for the streamed overworld.
+/// Region coordinates are in chunks; world position is coordinate * RegionPixelSize.
+/// </summary>
+public partial class OverworldRegionVisual : Node2D
+{
+    public const int TileSize = 32;
+    public static readonly Vector2I RegionSizeCells = new(30, 20);
+    public static readonly Vector2 RegionPixelSize = new(RegionSizeCells.X * TileSize, RegionSizeCells.Y * TileSize);
+
+    private const string Art = "res://Assets/Art/CreativeTown/";
+    private const string RegionArt = "res://Assets/Art/Overworld/Regions/";
+    private enum Ground : byte { Meadow, Dirt, Sand, Stone, Tilled, Damp, Water, Ocean, Wood }
+    private readonly Vector2I _coordinate;
+    private readonly string _kind;
+    private readonly OverworldRegionExits _openExits;
+    private readonly OverworldRegionExits _seaEdges;
+    private readonly int _banditTier;
+    private readonly Ground[,] _ground = new Ground[RegionSizeCells.X, RegionSizeCells.Y];
+    private readonly bool[,] _bridge = new bool[RegionSizeCells.X, RegionSizeCells.Y];
+    private readonly bool[,] _walkable = new bool[RegionSizeCells.X, RegionSizeCells.Y];
+    private readonly List<(Texture2D Texture, Rect2I Rect)> _groundOverlays = [];
+    private readonly List<Sprite2D> _depthSprites = [];
+    public Node2D DepthLayer { get; }
+    private Node2D? _attachedDepthRoot;
+    private readonly Dictionary<string, Rect2I> _surfaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Rect2I> _wallRegions = new();
+    private readonly Dictionary<string, Rect2I> _gateRegions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Texture2D> _textures = new(StringComparer.Ordinal);
+    private readonly Texture2D _surfaceAtlas;
+    private readonly Texture2D _wallAtlas;
+    private readonly Texture2D _gateAtlas;
+
+    public Vector2I RegionCoordinate => _coordinate;
+    public string Kind => _kind;
+
+    public OverworldRegionVisual(Vector2I regionCoordinate, string kind, int seed = 0,
+        OverworldRegionExits openExits = OverworldRegionExits.All,
+        OverworldRegionExits seaEdges = OverworldRegionExits.None, Vector2I? campCell = null,
+        string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null)
+    {
+        _coordinate = regionCoordinate;
+        _kind = NormalizeKind(kind);
+        _openExits = openExits;
+        _seaEdges = seaEdges;
+        _banditTier = banditSiteScale switch { "small" => 1, "large" => 3, _ => 2 };
+        Position = new Vector2(regionCoordinate.X * RegionPixelSize.X, regionCoordinate.Y * RegionPixelSize.Y);
+        ZIndex = 0;
+        YSortEnabled = true;
+        TextureFilter = TextureFilterEnum.Nearest;
+        AddChild(new GroundVisual(this) { Name = "Ground", ZIndex = -1, TextureFilter = TextureFilterEnum.Nearest });
+        DepthLayer = new Node2D { Name = "DepthLayer", YSortEnabled = true };
+        AddChild(DepthLayer);
+
+        ReadAtlases();
+        _surfaceAtlas = Load(Art + "Building/surfaces.png");
+        _wallAtlas = Load(Art + "Building/timber_walls.png");
+        _gateAtlas = Load(Art + "Building/wood_gates.png");
+        ConfigureShore(seed, seaRegions);
+        PlanTrail(seed, campCell);
+        GenerateTerrain(seed);
+        GenerateFeatures(seed);
+        AddContinuousGround();
+    }
+
+    /// <summary>Local tile query for pathing, resident movement, and prop placement.</summary>
+    public bool IsWalkableCell(Vector2I localCell) =>
+        InBounds(localCell) && _walkable[localCell.X, localCell.Y];
+
+    /// <summary>World pixel query; passable paths and bridges return true, water/solid anchors false.</summary>
+    public bool IsWalkable(Vector2 worldPosition)
+    {
+        Vector2 local = ToLocal(worldPosition);
+        return IsWalkableCell(new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize)))
+            && !_banditFootings.Any(foot => foot.HasPoint(local));
+    }
+
+    public bool IsWaterCell(Vector2I localCell) => InBounds(localCell) && (_ground[localCell.X, localCell.Y] is Ground.Water or Ground.Ocean) && !_bridge[localCell.X, localCell.Y];
+
+    /// <summary>
+    /// Reparents props to the world's shared Y-sort root so actors can pass in front
+    /// of trunks and behind canopies. Call after this region is added to the world.
+    /// </summary>
+    public void AttachDepthSprites(Node2D worldYSortRoot)
+    {
+        if (_attachedDepthRoot == worldYSortRoot) return;
+        DetachDepthSprites();
+        foreach (var sprite in _depthSprites)
+            sprite.Reparent(worldYSortRoot, keepGlobalTransform: true);
+        _attachedDepthRoot = worldYSortRoot;
+    }
+
+    /// <summary>Restore prop sprites to this region before it is unloaded or reattached.</summary>
+    public void DetachDepthSprites()
+    {
+        if (_attachedDepthRoot is null) return;
+        foreach (var sprite in _depthSprites)
+            if (GodotObject.IsInstanceValid(sprite) && sprite.GetParent() == _attachedDepthRoot)
+                sprite.Reparent(DepthLayer, keepGlobalTransform: true);
+        _attachedDepthRoot = null;
+    }
+
+    public override void _ExitTree()
+    {
+        // Props moved to the shared world Y-sort root must not survive a streamed
+        // region unload. DetachDepthSprites can be called first when reusing a node.
+        if (_attachedDepthRoot is null) return;
+        foreach (var sprite in _depthSprites)
+            if (GodotObject.IsInstanceValid(sprite) && sprite.GetParent() == _attachedDepthRoot)
+                sprite.QueueFree();
+        _attachedDepthRoot = null;
+    }
+
+    private void ReadAtlases()
+    {
+        using var building = JsonDocument.Parse(Godot.FileAccess.GetFileAsString(Art + "Building/manifest.json"));
+        foreach (var item in building.RootElement.GetProperty("atlases").GetProperty("surfaces").EnumerateArray())
+            _surfaces[item.GetProperty("id").GetString()!] = ReadRect(item.GetProperty("region"));
+        foreach (var item in building.RootElement.GetProperty("atlases").GetProperty("timber_walls").EnumerateArray())
+        {
+            string id = item.GetProperty("id").GetString()!;
+            _wallRegions[Convert.ToInt32(id[5..], 16)] = ReadRect(item.GetProperty("region"));
+        }
+        foreach (var item in building.RootElement.GetProperty("atlases").GetProperty("wood_gates").EnumerateArray())
+            _gateRegions[item.GetProperty("id").GetString()!] = ReadRect(item.GetProperty("region"));
+
+    }
+
+    private void GenerateTerrain(int seed)
+    {
+        for (int y = 0; y < RegionSizeCells.Y; y++)
+        for (int x = 0; x < RegionSizeCells.X; x++)
+        {
+            _ground[x,y] = Ground.Meadow;
+            _walkable[x,y] = true;
+        }
+        var rng = NewRandom(seed);
+
+        switch (_kind)
+        {
+            case "forest":
+                ScatterGround(rng, Ground.Damp, 14, preserveRoads: true);
+                break;
+            case "marsh":
+                AddMarshPools(rng);
+                break;
+            case "plains":
+                break;
+            case "town":
+            case "settlement":
+                PaintRect(11, 5, 8, 8, "stone");
+                AddBuilding(2, 3, 6, 5, ruined: false, open: false);
+                AddBuilding(22, 3, 6, 5, ruined: false, open: false);
+                break;
+            case "ruin":
+                PaintRect(3, 3, 7, 5, "stone"); PaintRect(21, 11, 7, 6, "stone");
+                AddBuilding(2, 3, 7, 6, ruined: true, open: true);
+                break;
+            case "highland":
+                ScatterGround(rng, Ground.Damp, 22, preserveRoads: true);
+                break;
+            case "megabeast":
+                PaintRect(4, 4, 8, 5, "damp"); PaintRect(18, 11, 8, 5, "damp");
+                break;
+        }
+        AssignOceanCollision();
+    }
+
+    private void GenerateFeatures(int seed)
+    {
+        var rng = NewRandom(seed ^ 0x51A73);
+        switch (_kind)
+        {
+            case "ocean":
+                break;
+            case "coast":
+                var (rock, drift) = _seaEdges.HasFlag(OverworldRegionExits.East)
+                    ? (new Vector2I(5,5), new Vector2I(7,14))
+                    : _seaEdges.HasFlag(OverworldRegionExits.West)
+                        ? (new Vector2I(21,5), new Vector2I(20,14))
+                        : _seaEdges.HasFlag(OverworldRegionExits.North)
+                            ? (new Vector2I(5,13), new Vector2I(20,13))
+                            : _seaEdges.HasFlag(OverworldRegionExits.South)
+                                ? (new Vector2I(5,4), new Vector2I(20,4))
+                                : (new Vector2I(5,5), new Vector2I(7,14));
+                PlaceRegionFeature("coast_rock", rock, new Vector2I(2,2));
+                PlaceRegionFeature("coast_drift", drift, new Vector2I(3,2));
+                var lamp = new Vector2I(6,7);
+                if (IsWalkableCell(lamp) && !IsConnector(lamp.X, lamp.Y))
+                    PlaceTexture("Outdoor/Decor/streetlamp.png", lamp, Vector2I.One);
+                break;
+            case "forest":
+                PlaceRegionFeature("forest_boulder", new Vector2I(5,5), new Vector2I(3,2));
+                PlaceRegionFeature("forest_shrine", new Vector2I(22,4), new Vector2I(3,3));
+                ScatterTexture(rng, "Outdoor/Decor/berry_bush.png", 8, 2, 2, 27, 18);
+                break;
+            case "marsh":
+                PlaceRegionFeature("marsh_reeds", new Vector2I(10,14), new Vector2I(2,2));
+                ScatterRegionFeature(rng, "marsh_reeds", 7, 2, 2, 27, 18, new Vector2I(2,2));
+                break;
+            case "plains":
+                PlaceRegionFeature("meadow_stone", new Vector2I(9,12), new Vector2I(2,2));
+                PlaceRegionFeature("meadow_shrine", new Vector2I(22,4), new Vector2I(3,3));
+                break;
+            case "town":
+            case "settlement":
+                PlaceTexture("Outdoor/Decor/fountain.png", new Vector2I(17,4), new Vector2I(2,2));
+                PlaceTexture("Outdoor/Decor/streetlamp.png", new Vector2I(8,6), Vector2I.One);
+                PlaceTexture("Outdoor/Decor/streetlamp.png", new Vector2I(21,6), Vector2I.One);
+                PlaceTexture("Outdoor/Decor/house_sign.png", new Vector2I(5,8), Vector2I.One);
+                PlaceTexture("Outdoor/Decor/house_sign.png", new Vector2I(25,8), Vector2I.One);
+                PlaceTexture("Outdoor/Decor/house_sign.png", new Vector2I(5,17), Vector2I.One);
+                PlaceTownHall();
+                break;
+            case "ruin":
+                PlaceRuinGate();
+                break;
+            case "highland":
+                PlaceRegionFeature("highland_crag", new Vector2I(3,4), new Vector2I(4,3));
+                PlaceRegionFeature("highland_beacon", new Vector2I(22,4), new Vector2I(3,3));
+                break;
+            case "bandit":
+                DressBanditCamp(seed);
+                break;
+            case "megabeast":
+                PlaceTexture("Landmarks/Wyrdwood.png", new Vector2I(7,4), new Vector2I(5,5));
+                PlaceTexture("Landmarks/Mycelium.png", new Vector2I(22,13), new Vector2I(2,2));
+                break;
+            case "dragon_lair":
+                PlaceDragonMouth();
+                PlaceRegionFeature("dragon_eggs", new Vector2I(19,6), new Vector2I(3,2));
+                PlaceRegionFeature("dragon_hoard", new Vector2I(8,11), new Vector2I(3,3));
+                PlaceRegionFeature("dragon_bones", new Vector2I(21,11), new Vector2I(4,2));
+                PlaceRegionFeature("highland_crag", new Vector2I(11,4), new Vector2I(3,2), tint: new Color("#aba4b5"));
+                PlaceRegionFeature("highland_crag", new Vector2I(22,5), new Vector2I(3,2), tint: new Color("#aba4b5"));
+                break;
+            case "camp":
+                // The legacy SunlitCamp scene supplies the props and collision.
+                // This clean meadow underlay only contributes connected paths.
+                break;
+        }
+        DressTerrainVerge(rng);
+        PlantCanopies(seed);
+        if (_kind == "plains") ScatterMeadowFlowers(rng, 10);
+    }
+
+    private void DrawGround(CanvasItem canvas)
+    {
+        for (int y = 0; y < RegionSizeCells.Y; y++)
+        for (int x = 0; x < RegionSizeCells.X; x++)
+        {
+            Ground ground = _ground[x, y];
+            if (_bridge[x, y] || ground is not (Ground.Stone or Ground.Wood)) continue;
+            DrawCell(canvas, _surfaceAtlas, _surfaces[ground == Ground.Stone ? "limestone_paving" : "oak_boards_east_west"], x, y);
+        }
+        Rect2I horizontal = _surfaces["oak_boards_east_west"];
+        for (int y = 0; y < RegionSizeCells.Y; y++)
+        for (int x = 0; x < RegionSizeCells.X; x++)
+            if (_bridge[x,y]) DrawCell(canvas, _surfaceAtlas, horizontal, x, y);
+        foreach (var overlay in _groundOverlays)
+            canvas.DrawTexture(overlay.Texture, (Vector2)overlay.Rect.Position, Colors.White);
+    }
+
+    private void AddMarshPools(RandomNumberGenerator rng)
+    {
+        foreach (var pocket in new[] { new Vector2I(6,5), new Vector2I(23,4), new Vector2I(23,14), new Vector2I(6,15) })
+        {
+            var center = (Vector2)pocket + new Vector2(rng.RandfRange(-1f, 1f), rng.RandfRange(-.65f, .65f));
+            float width = rng.RandfRange(2.55f, 3.65f);
+            float height = rng.RandfRange(1.65f, 2.45f);
+            float slope = rng.RandfRange(-.43f, .43f);
+            for (int y = pocket.Y - 4; y <= pocket.Y + 4; y++)
+            for (int x = pocket.X - 5; x <= pocket.X + 5; x++)
+            {
+                if (x <= 0 || x >= RegionSizeCells.X - 1 || y <= 0 || y >= RegionSizeCells.Y - 1
+                    || IsConnector(x, y) || _ground[x, y] != Ground.Meadow) continue;
+                float dy = (y - center.Y) / height;
+                float dx = (x - center.X + dy * slope) / width;
+                float distance = dx * dx + dy * dy;
+                if (distance < .88f) SetGround(x, y, "water");
+                else if (distance < 1.55f) SetGround(x, y, "damp");
+            }
+        }
+    }
+
+    private void AddBuilding(int x, int y, int width, int height, bool ruined, bool open)
+    {
+        // Each footprint retains a traversable interior floor. Ruins use stone,
+        // while intact homes use matching oak boards beneath their timber shell.
+        string floor = ruined ? "stone" : "oak_boards_east_west";
+        for (int cy = y; cy < y + height; cy++)
+        for (int cx = x; cx < x + width; cx++) SetGround(cx, cy, floor);
+
+        int doorX = x + (width - 2) / 2;
+        int doorY = y + height - 1;
+        var wallCells = new HashSet<Vector2I>();
+        for (int cx = x; cx < x + width; cx++)
+        {
+            wallCells.Add(new Vector2I(cx,y));
+            if (cx < doorX || cx >= doorX + 2) wallCells.Add(new Vector2I(cx,doorY));
+        }
+        for (int cy = y + 1; cy < doorY; cy++)
+        {
+            wallCells.Add(new Vector2I(x,cy));
+            wallCells.Add(new Vector2I(x + width - 1,cy));
+        }
+
+        if (ruined)
+        {
+            // Missing lintel/side planks make this an old shell rather than a fresh home.
+            wallCells.Remove(new Vector2I(x + 1,y));
+            wallCells.Remove(new Vector2I(x + width - 2,y));
+            wallCells.Remove(new Vector2I(x, y + height / 2));
+            wallCells.Remove(new Vector2I(x + width - 1, y + height / 2));
+        }
+
+        foreach (var cell in wallCells)
+        {
+            int mask = 0;
+            if (wallCells.Contains(cell + Vector2I.Up)) mask |= 1;
+            if (wallCells.Contains(cell + Vector2I.Right)) mask |= 2;
+            if (wallCells.Contains(cell + Vector2I.Down)) mask |= 4;
+            if (wallCells.Contains(cell + Vector2I.Left)) mask |= 8;
+            var anchor = new Vector2((cell.X + .5f) * TileSize, (cell.Y + 1) * TileSize);
+            AddAtlasSprite(_wallAtlas, _wallRegions[mask], anchor, "TimberWall");
+            _walkable[cell.X,cell.Y] = false;
+        }
+
+        string gateId = open ? "east_west_wide_open" : "east_west_wide_closed";
+        var gateRegion = _gateRegions[gateId];
+        var gateAnchor = new Vector2((doorX + 1) * TileSize, (doorY + 1) * TileSize);
+        AddAtlasSprite(_gateAtlas, gateRegion, gateAnchor, "HouseGate");
+        _walkable[doorX,doorY] = open;
+        _walkable[doorX+1,doorY] = open;
+    }
+
+    private void AddAtlasSprite(Texture2D atlas, Rect2I region, Vector2 anchor, string name)
+    {
+        var texture = new AtlasTexture
+        {
+            Atlas = atlas,
+            Region = new Rect2(region.Position, region.Size),
+            FilterClip = true,
+        };
+        var sprite = new Sprite2D
+        {
+            Name = name,
+            Texture = texture,
+            Position = anchor,
+            Offset = new Vector2(0, -region.Size.Y / 2f),
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        DepthLayer.AddChild(sprite);
+        _depthSprites.Add(sprite);
+    }
+
+    private void ScatterTexture(RandomNumberGenerator rng, string path, int count, int minX, int minY, int maxX, int maxY)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var cell = new Vector2I(rng.RandiRange(minX,maxX), rng.RandiRange(minY,maxY));
+            if (IsWalkableCell(cell) && !IsConnector(cell.X,cell.Y)) PlaceTexture(path,cell,Vector2I.One);
+        }
+    }
+
+    private void PlaceTexture(string path, Vector2I cell, Vector2I footprint, bool blocks = true, Color? tint = null)
+    {
+        string directory = path.StartsWith("Outdoor/", StringComparison.Ordinal) || path.StartsWith("Plants/", StringComparison.Ordinal)
+            ? Art : "res://Assets/Art/";
+        var texture = Load(directory + path);
+        var anchorCell = cell + footprint - Vector2I.One;
+        var anchor = new Vector2((cell.X + footprint.X*.5f)*TileSize, (anchorCell.Y+1)*TileSize);
+        var sprite = new Sprite2D
+        {
+            Name = Path.GetFileNameWithoutExtension(path),
+            Texture = texture,
+            Position = anchor,
+            Offset = new Vector2(0, -texture.GetHeight() / 2f),
+            Modulate = tint ?? Colors.White,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        DepthLayer.AddChild(sprite);
+        _depthSprites.Add(sprite);
+        for (int y = cell.Y; y < cell.Y+footprint.Y; y++)
+        for (int x = cell.X; x < cell.X+footprint.X; x++)
+            if (blocks && InBounds(new Vector2I(x,y))) _walkable[x,y] = false;
+    }
+
+    private void PaintRect(int x, int y, int width, int height, string material)
+    {
+        for (int cy=y; cy<y+height; cy++)
+        for (int cx=x; cx<x+width; cx++)
+            if (InBounds(new Vector2I(cx,cy))) SetGround(cx,cy,material);
+    }
+
+    private void ScatterGround(RandomNumberGenerator rng, Ground surface, int amount, bool preserveRoads)
+    {
+        for (int i=0; i<amount; i++)
+        {
+            int x=rng.RandiRange(1,RegionSizeCells.X-2),y=rng.RandiRange(1,RegionSizeCells.Y-2);
+            if (preserveRoads && IsConnector(x,y)) continue;
+            if (_ground[x,y]==Ground.Meadow) _ground[x,y]=surface;
+        }
+    }
+
+    private void SetGround(int x, int y, string id)
+    {
+        if (x<0||y<0||x>=RegionSizeCells.X||y>=RegionSizeCells.Y) return;
+        _ground[x,y] = id switch
+        {
+            "dirt" or "dirt_path" => Ground.Dirt, "sand" => Ground.Sand,
+            "stone" or "limestone_paving" => Ground.Stone, "oak_boards_east_west" or "wood" => Ground.Wood,
+            "tilled" or "tilled_soil" => Ground.Tilled,
+            "damp" or "damp_earth" => Ground.Damp, "water" => Ground.Water, _ => Ground.Meadow
+        };
+        _walkable[x,y] = _ground[x,y] != Ground.Water;
+    }
+
+    private void SetBridge(int x, int y)
+    {
+        if (x<0||y<0||x>=RegionSizeCells.X||y>=RegionSizeCells.Y) return;
+        _ground[x,y] = Ground.Water; _bridge[x,y] = true; _walkable[x,y] = true;
+    }
+
+    private bool HasLandExit(OverworldRegionExits edge) =>
+        _openExits.HasFlag(edge) && !(_kind == "coast" && _seaEdges.HasFlag(edge));
+
+    private void PlaceTownHall()
+    {
+        var anchor = new Vector2I(2, 12);
+        var size = new Vector2I(6, 5);
+        if (!PlaceRegionFeature("settlement_hall", anchor, size, blocks: false)) return;
+        PaintRect(anchor.X, anchor.Y, size.X, size.Y, "oak");
+        BlockFootprint(anchor, size, new Vector2I(2, 4), new Vector2I(3, 4));
+    }
+
+    private void PlaceRuinGate()
+    {
+        var anchor = new Vector2I(21, 11);
+        var size = new Vector2I(5, 4);
+        if (PlaceRegionFeature("ruin_gate", anchor, size, blocks: false))
+            BlockFootprint(anchor, size, new Vector2I(1, 2), new Vector2I(2, 2),
+                new Vector2I(1, 3), new Vector2I(2, 3));
+    }
+
+    private void PlaceDragonMouth()
+    {
+        var anchor = new Vector2I(4, 4);
+        var size = new Vector2I(6, 5);
+        string path = RegionArt + "dragon_mouth.png";
+        if (ResourceLoader.Exists(path) && Load(path) is { } texture)
+        {
+            var bottomLeft = new Vector2I(anchor.X * TileSize,
+                anchor.Y * TileSize + size.Y * TileSize - texture.GetHeight());
+            _groundOverlays.Add((texture, new Rect2I(bottomLeft,
+                new Vector2I(texture.GetWidth(), texture.GetHeight()))));
+            // A two-cell-wide, three-cell-deep chamber joins the graphic opening
+            // directly to the open basalt plaza.
+            BlockFootprint(anchor, size,
+                new Vector2I(2, 2), new Vector2I(3, 2),
+                new Vector2I(2, 3), new Vector2I(3, 3),
+                new Vector2I(2, 4), new Vector2I(3, 4));
+        }
+    }
+
+    private void BlockFootprint(Vector2I anchor, Vector2I footprint, params Vector2I[] openings)
+    {
+        var open = openings.ToHashSet();
+        for (int y = 0; y < footprint.Y; y++)
+        for (int x = 0; x < footprint.X; x++)
+        {
+            var cell = anchor + new Vector2I(x, y);
+            if (InBounds(cell)) _walkable[cell.X, cell.Y] = open.Contains(new Vector2I(x, y));
+        }
+    }
+
+    private bool PlaceRegionFeature(string id, Vector2I cell, Vector2I footprint, bool blocks = true, Color? tint = null)
+    {
+        for (int y = cell.Y; y < cell.Y + footprint.Y; y++)
+        for (int x = cell.X; x < cell.X + footprint.X; x++)
+            if (!InBounds(new Vector2I(x, y))) return false;
+        if (blocks && !CanPlaceFeature(cell, footprint)) return false;
+        string path = RegionArt + id + ".png";
+        if (!ResourceLoader.Exists(path) || Load(path) is null) return false;
+        PlaceTexture("Overworld/Regions/" + id + ".png", cell, footprint, blocks, tint);
+        return true;
+    }
+
+    private void ScatterRegionFeature(RandomNumberGenerator rng, string id, int count,
+        int minX, int minY, int maxX, int maxY, Vector2I footprint)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var cell = new Vector2I(rng.RandiRange(minX, maxX), rng.RandiRange(minY, maxY));
+            PlaceRegionFeature(id, cell, footprint);
+        }
+    }
+
+    private bool CanPlaceFeature(Vector2I anchor, Vector2I footprint)
+    {
+        for (int y = anchor.Y; y < anchor.Y + footprint.Y; y++)
+        for (int x = anchor.X; x < anchor.X + footprint.X; x++)
+        {
+            var cell = new Vector2I(x,y);
+            if (!InBounds(cell) || !_walkable[x,y] || IsConnector(x,y)) return false;
+        }
+        return true;
+    }
+    private bool InBounds(Vector2I p) => p.X>=0&&p.Y>=0&&p.X<RegionSizeCells.X&&p.Y<RegionSizeCells.Y;
+    private static string NormalizeKind(string kind) => kind?.Trim().ToLowerInvariant() switch
+    {
+        "ocean" or "coast" or "forest" or "marsh" or "plains" or "town" or "settlement" or "ruin" or "bandit" or "megabeast" or "highland" or "dragon_lair" or "camp" => kind.Trim().ToLowerInvariant(),
+        "meadow" => "plains",
+        _ => "plains"
+    };
+
+    private RandomNumberGenerator NewRandom(int extraSeed)
+    {
+        unchecked
+        {
+            uint hash = 2166136261;
+            void Mix(uint value) { hash = (hash ^ value) * 16777619; }
+            foreach (char c in _kind) Mix(c);
+            Mix((uint)_coordinate.X); Mix((uint)_coordinate.Y); Mix((uint)extraSeed);
+            var rng = new RandomNumberGenerator { Seed = hash };
+            return rng;
+        }
+    }
+
+    private static void DrawCell(CanvasItem canvas, Texture2D texture, Rect2I region, int x, int y) =>
+        DrawCell(canvas, texture, region, x, y, Colors.White);
+
+    private static void DrawCell(CanvasItem canvas, Texture2D texture, Rect2I region, int x, int y, Color modulate) =>
+        canvas.DrawTextureRectRegion(texture, new Rect2(x*TileSize,y*TileSize,TileSize,TileSize), new Rect2(region.Position,region.Size), modulate);
+
+    private Texture2D Load(string path)
+    {
+        if (!_textures.TryGetValue(path,out var texture)) _textures[path] = texture = GD.Load<Texture2D>(path);
+        return texture;
+    }
+
+    private static Rect2I ReadRect(JsonElement e) => new(e[0].GetInt32(),e[1].GetInt32(),e[2].GetInt32(),e[3].GetInt32());
+
+    private partial class GroundVisual : Node2D
+    {
+        private readonly OverworldRegionVisual _owner;
+        public GroundVisual(OverworldRegionVisual owner) => _owner = owner;
+        public override void _Draw() => _owner.DrawGround(this);
+    }
+}

@@ -1,0 +1,94 @@
+using Godot;
+using System.Linq;
+using AbyssalLegacy.Application;
+using AbyssalLegacy.Combat;
+
+namespace AbyssalLegacy;
+
+public partial class Main
+{
+    // The choice belongs to the layer and survives regeneration and successive characters.
+    private string GiftKey => $"expedition-gift-{_floor}";
+
+    private void ApplyLoadoutAppearance()
+    {
+        if (_playerCreatureAnimator is null || _activeCharacter is null) return;
+        var gear = _activeCharacter.Equipment;
+        gear.TryGetValue("weapon", out var weapon);
+        gear.TryGetValue("chest", out var chest);
+        if (_combat is not null)
+        {
+            bool validShield = gear.TryGetValue("offhand", out var shield) && EquipmentSlotFor(shield) == "offhand";
+            _combat.HasShield = validShield && (weapon is null || WeaponAffixes.GetWeaponBase(BaseItemName(weapon))?.Hands != 2);
+        }
+        if (_playerHealth is not null)
+        {
+            float fixedArmor = gear.Values.Sum(item => GearArmorValue(item, EquipmentSlotFor(item))) / 100f;
+            float affixArmor = gear.Values.Sum(item => BaseGearBonuses(BaseItemName(item)).DamageReduction)
+                + gear.Values.Where(item => _rolledGear.ContainsKey(item)).Sum(item => GearAffixes.Evaluate(_rolledGear[item]).DamageReduction);
+            _playerHealth.DamageReduction = Mathf.Clamp(fixedArmor + affixArmor, 0, .9f);
+        }
+        _playerCreatureAnimator.SetEquipment(weapon is null ? "" : BaseItemName(weapon), chest is null ? "" : BaseItemName(chest));
+        _playerCreatureAnimator.SetBladeAccent(weapon is null ? Colors.White : ItemAccentColor(weapon));
+        _playerCreatureAnimator.SetWardrobe(gear.ToDictionary(pair => pair.Key, pair => BaseItemName(pair.Value)),
+            _combat?.HasShield == true);
+        if (_paperdoll?.FindChild("HeroPaperdoll", true, false) is TextureRect portrait)
+        {
+            portrait.Texture = _playerCreatureAnimator.WardrobePortrait ?? portrait.Texture;
+            portrait.Material = _playerCreatureAnimator.Sprite.Material;
+        }
+    }
+
+    private void SpawnExpeditionShrines()
+    {
+        if (_floor == 1 && !_collectedItemIds.Contains("mail-traveller"))
+            SpawnMarker("mail-traveller", "gear", "Wayfarer Mail", "A lined mantle. Equip it in the chest slot.",
+                _dungeon!.GetSpawnPosition() + new Vector2(-72, 58), InventoryArt.Icon("Wayfarer Mail")!.ResourcePath);
+        if (_floor is < 1 or > 4) return;
+        var origin = _dungeon!.GetSpawnPosition();
+        var ember = SpawnMarker($"ember-{_floor}", "expedition_ember", "Ember Reliquary",
+            "Offer 8 HP for an Echo Fang. The spring will close.", origin + new Vector2(114, -54), "res://Assets/Art/Camp/Altar.png");
+        var spring = SpawnMarker($"spring-{_floor}", "expedition_spring", "Pilgrim’s Spring",
+            "Recover 22 HP and take a draught. The reliquary will close.", origin + new Vector2(114, 54), PotionIcon);
+        if (_collectedItemIds.Contains(GiftKey))
+        {
+            ember.MarkUsed();
+            spring.MarkUsed();
+        }
+    }
+
+    private void ClaimExpeditionGift(WorldMarker marker, bool ember)
+    {
+        if (_activeCharacter is null || _playerHealth is null || _collectedItemIds.Contains(GiftKey)) return;
+        if (ember && _playerHealth.CurrentHealth <= 8) { ShowMessage(T("The offering requires more than 8 HP.")); return; }
+        string gift = ember ? CreateGearInstance("Echo Fang", GiftKey, _floor) : "Healing Draught";
+        if (!TryAddItemToBackpack(gift))
+        {
+            if (ember)
+            {
+                _rolledWeapons.Remove(gift);
+                _gearBaseNames.Remove(gift);
+            }
+            ShowMessage(Bilingual("Your pack is full. The offering remains available.", "背包已滿，這座聖壇仍可使用。"));
+            return;
+        }
+        _collectedItemIds.Add(GiftKey);
+        if (ember)
+        {
+            _playerHealth.Restore(_playerHealth.CurrentHealth - 8, _playerHealth.MaxHealth);
+        }
+        else
+        {
+            _playerHealth.Heal(22);
+            _potionCount++;
+        }
+        var message = ember ? "The reliquary grants an Echo Fang. Equip it in your pack." : "The spring restores you and leaves a healing draught.";
+        _chronicle.Add(new ChronicleEntry(_chronicle.Count, "ExpeditionGift", message));
+        foreach (var shrine in _worldRoot!.GetChildren().OfType<WorldMarker>().Where(x => x.Kind is "expedition_ember" or "expedition_spring"))
+        {
+            shrine.MarkUsed();
+        }
+        _audio.Sound("Relic");
+        ShowMessage(T(message));
+    }
+}

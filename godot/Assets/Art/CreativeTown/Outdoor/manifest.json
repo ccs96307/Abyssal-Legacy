@@ -1,0 +1,388 @@
+{
+  "tile_size": 32,
+  "anchor": "bottom center",
+  "sprites": [
+    {
+      "id": "wheat_0",
+      "file": "Crops/wheat_0.png",
+      "size_px": [
+        20,
+        11
+      ],
+      "anchor_px": [
+        10,
+        11
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "wheat_1",
+      "file": "Crops/wheat_1.png",
+      "size_px": [
+        26,
+        19
+      ],
+      "anchor_px": [
+        13,
+        19
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "wheat_2",
+      "file": "Crops/wheat_2.png",
+      "size_px": [
+        29,
+        28
+      ],
+      "anchor_px": [
+        14,
+        28
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "beans_0",
+      "file": "Crops/beans_0.png",
+      "size_px": [
+        20,
+        11
+      ],
+      "anchor_px": [
+        10,
+        11
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "beans_1",
+      "file": "Crops/beans_1.png",
+      "size_px": [
+        23,
+        19
+      ],
+      "anchor_px": [
+        11,
+        19
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "beans_2",
+      "file": "Crops/beans_2.png",
+      "size_px": [
+        29,
+        28
+      ],
+      "anchor_px": [
+        14,
+        28
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "flowerbed",
+      "file": "Decor/flowerbed.png",
+      "size_px": [
+        29,
+        10
+      ],
+      "anchor_px": [
+        14,
+        10
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "berry_bush",
+      "file": "Decor/berry_bush.png",
+      "size_px": [
+        31,
+        27
+      ],
+      "anchor_px": [
+        15,
+        27
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "streetlamp",
+      "file": "Decor/streetlamp.png",
+      "size_px": [
+        18,
+        51
+      ],
+      "anchor_px": [
+        9,
+        51
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ],
+      "features": {
+        "light_glass_center_px": [
+          13.71,
+          16.53
+        ]
+      }
+    },
+    {
+      "id": "fountain",
+      "file": "Decor/fountain.png",
+      "size_px": [
+        62,
+        57
+      ],
+      "anchor_px": [
+        31,
+        57
+      ],
+      "footprint_cells": [
+        2,
+        2
+      ],
+      "features": {
+        "water_spout_center_px": [
+          31,
+          7
+        ]
+      }
+    },
+    {
+      "id": "house_sign",
+      "file": "Decor/house_sign.png",
+      "size_px": [
+        21,
+        30
+      ],
+      "anchor_px": [
+        10,
+        30
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "stone_edge_east_west",
+      "file": "stone_edge_east_west.png",
+      "size_px": [
+        64,
+        16
+      ],
+      "anchor_px": [
+        32,
+        16
+      ],
+      "footprint_cells": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "stone_edge_north_south",
+      "file": "stone_edge_north_south.png",
+      "size_px": [
+        16,
+        64
+      ],
+      "anchor_px": [
+        8,
+        64
+      ],
+      "footprint_cells": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "stone_edge",
+      "file": "stone_edge_tiles.png",
+      "size_px": [
+        32,
+        32
+      ],
+      "anchor_px": [
+        16,
+        32
+      ],
+      "footprint_cells": [
+        1,
+        1
+      ]
+    }
+  ],
+  "stone_masks": [
+    {
+      "id": "mask_00",
+      "region": [
+        0,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_01",
+      "region": [
+        32,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_02",
+      "region": [
+        64,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_03",
+      "region": [
+        96,
+        0,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_04",
+      "region": [
+        0,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_05",
+      "region": [
+        32,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_06",
+      "region": [
+        64,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_07",
+      "region": [
+        96,
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_08",
+      "region": [
+        0,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_09",
+      "region": [
+        32,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_0a",
+      "region": [
+        64,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_0b",
+      "region": [
+        96,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_0c",
+      "region": [
+        0,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_0d",
+      "region": [
+        32,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_0e",
+      "region": [
+        64,
+        96,
+        32,
+        32
+      ]
+    },
+    {
+      "id": "mask_0f",
+      "region": [
+        96,
+        96,
+        32,
+        32
+      ]
+    }
+  ]
+}
