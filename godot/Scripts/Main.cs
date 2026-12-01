@@ -2239,8 +2239,7 @@ public partial class Main : Node2D
         float best = 55 * 55;
         foreach (var marker in _worldRoot.GetChildren().OfType<WorldMarker>())
         {
-            if (marker.IsUsed || marker.IsQueuedForDeletion()
-                || (marker.Kind == "house_door" && _player.GlobalPosition.Y < marker.GlobalPosition.Y - 24)) continue;
+            if (marker.IsUsed || marker.IsQueuedForDeletion() || !IsAvailableHouseDoor(marker)) continue;
             float distance = marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition);
             if (distance > best) continue;
             next = marker; best = distance;

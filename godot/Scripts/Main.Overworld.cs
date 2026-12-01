@@ -328,13 +328,20 @@ public partial class Main
             ? null : active.Visual;
     }
 
+    private bool IsAvailableHouseDoor(WorldMarker marker)
+    {
+        if (marker.Kind != "house_door") return true;
+        int index = marker.GetMeta("surface_house_index", -1).AsInt32();
+        return _surfaceChunk is { } village && index >= 0
+            && index < village.GeneratedHouseCount && !village.IsHouseDoorOpen(index);
+    }
+
     private void InteractSurfaceHouseDoor(WorldMarker marker)
     {
-        if (_surfaceCell is not { } region || !_surfaceChunks.TryGetValue(region, out var runtime)) return;
-        string token = marker.MarkerId.Split('-').Last();
-        if (!int.TryParse(token, out int index) || !runtime.Visual.SetHouseDoorOpen(index, true)) return;
-        ShowMessage(Bilingual("The cottage door swings open.", "木屋的門打開了。"));
-        _nearestMarker = null;
+        if (_surfaceChunk is not { } village || !IsAvailableHouseDoor(marker)) return;
+        int index = marker.GetMeta("surface_house_index", -1).AsInt32();
+        if (!village.SetHouseDoorOpen(index, true)) return;
+        ShowMessage(Bilingual("The door swings open.", "門打開了。"));
         _refreshPrompt = true;
     }
 
@@ -415,10 +422,14 @@ public partial class Main
             }
             for (int index = 0; index < chunk.GeneratedHouseCount; index++)
             {
+                bool hall = chunk.IsVillageHall(index);
+                string en = hall ? "Village Hall Door" : "Village House Door";
+                string zh = hall ? "村會堂大門" : "村屋木門";
                 var doorMarker = SpawnMarker($"house-door-{region.X}-{region.Y}-{index}", "house_door",
-                    Bilingual("Village House Door", "村屋木門"),
-                    Bilingual("Approach the timber door or press E to open it.", "走近木門或按 E 推開。"),
+                    Bilingual(en, zh), Bilingual("Press E to open the door.", "按 E 開門。"),
                     chunk.Position + chunk.HouseDoorInteractionPosition(index), "");
+                doorMarker.SetLocalizedText(chinese => chinese ? (zh, "按 E 開門。") : (en, "Press E to open the door."));
+                doorMarker.SetMeta("surface_house_index", index);
                 doorMarker.DrawRing = false;
                 runtime.OwnedNodes.Add(doorMarker);
             }

@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AbyssalLegacy;
 
@@ -7,34 +8,57 @@ public partial class OverworldRegionVisual
 {
     private sealed class GeneratedVillageHouse
     {
-        public required int Index { get; init; }
         public required int X { get; init; }
         public required int Y { get; init; }
         public required int Width { get; init; }
         public required int Height { get; init; }
         public required int DoorX { get; init; }
         public required int DoorY { get; init; }
+        public required int DoorWidth { get; init; }
+        public required bool Hall { get; init; }
         public required Sprite2D DoorSprite { get; init; }
         public required Sprite2D? RoofSprite { get; init; }
         public required List<Sprite2D> FrontWall { get; init; }
         public required CollisionShape2D DoorBlockerShape { get; init; }
         public required Area2D DoorSensor { get; init; }
-        public HashSet<ulong> NearbyBodies { get; } = new();
+        public required IReadOnlyList<Sprite2D> Interior { get; init; }
         public bool DoorOpen { get; set; }
         public bool PlayerInside { get; set; }
     }
 
     private readonly List<GeneratedVillageHouse> _generatedVillageHouses = new();
 
-    private void AddDryVillageHouse(int[] westernEdges)
+    private const float VillageFacadeHeightScale = 1.95f;
+
+    private bool AddDryVillageHouse(Vector2I preferred, Vector2I size, bool hall = false)
     {
-        for (int y = 3; y <= 7; y++)
-        foreach (int x in westernEdges)
+        var candidates = new List<Vector2I>();
+        for (int y = 2; y < RegionSizeCells.Y - size.Y - 1; y++)
+        for (int x = 1; x < RegionSizeCells.X - size.X - 1; x++)
         {
-            if (!IsDryBuildingFootprint(new Vector2I(x, y), new Vector2I(6, 5))) continue;
-            AddBuilding(x, y, 6, 5, ruined: false, open: false);
-            return;
+            if (!hall && (preferred.X < 15 ? x + size.X > 13 : x < 17)) continue;
+            var at = new Vector2I(x, y);
+            var footprint = new Rect2I(at, size);
+            if (_generatedVillageHouses.Any(house =>
+                new Rect2I(house.X, house.Y, house.Width, house.Height).Grow(1).Intersects(footprint))) continue;
+            candidates.Add(at);
         }
+        foreach (var at in candidates.OrderBy(at => at.DistanceSquaredTo(preferred)))
+        {
+            if (!IsDryBuildingFootprint(at, size)) continue;
+            bool overlapsTrail = false;
+            for (int y = at.Y; y < at.Y + size.Y && !overlapsTrail; y++)
+            for (int x = at.X; x < at.X + size.X; x++)
+            {
+                if (!IsConnector(x, y)) continue;
+                overlapsTrail = true;
+                break;
+            }
+            if (overlapsTrail) continue;
+            AddBuilding(at.X, at.Y, size.X, size.Y, ruined: false, open: false, hall);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Checks the building plus a one-cell bank margin against every projected water source.</summary>
@@ -56,6 +80,9 @@ public partial class OverworldRegionVisual
 
     public int GeneratedHouseCount => _generatedVillageHouses.Count;
 
+    public bool IsVillageHall(int index) =>
+        (uint)index < (uint)_generatedVillageHouses.Count && _generatedVillageHouses[index].Hall;
+
     public bool IsHouseRoofVisible(int index) =>
         (uint)index < (uint)_generatedVillageHouses.Count && _generatedVillageHouses[index].RoofSprite?.Visible == true;
 
@@ -64,7 +91,7 @@ public partial class OverworldRegionVisual
     {
         if ((uint)index >= (uint)_generatedVillageHouses.Count) return Vector2.Zero;
         var house = _generatedVillageHouses[index];
-        return new Vector2((house.DoorX + 1) * TileSize, (house.DoorY + 1.25f) * TileSize);
+        return new Vector2((house.DoorX + house.DoorWidth * .5f) * TileSize, (house.DoorY + .95f) * TileSize);
     }
 
     public bool IsHouseDoorOpen(int index) =>
@@ -93,6 +120,7 @@ public partial class OverworldRegionVisual
             if (inside == house.PlayerInside) continue;
             house.PlayerInside = inside;
             if (house.RoofSprite is not null) house.RoofSprite.Visible = !inside;
+            foreach (var item in house.Interior) item.Visible = inside;
             Color foreground = new(1, 1, 1, inside ? .23f : 1f);
             foreach (Sprite2D wall in house.FrontWall) wall.Modulate = foreground;
             house.DoorSprite.Modulate = foreground;
@@ -100,7 +128,8 @@ public partial class OverworldRegionVisual
     }
 
     private void AddGeneratedVillageHouse(int x, int y, int width, int height,
-        int doorX, int doorY, Sprite2D gateSprite, List<Sprite2D> frontWall)
+        int doorX, int doorY, int doorWidth, bool hall, Sprite2D gateSprite, List<Sprite2D> frontWall,
+        List<Sprite2D> innerWalls)
     {
         int index = _generatedVillageHouses.Count;
         var blocker = new StaticBody2D
@@ -108,12 +137,12 @@ public partial class OverworldRegionVisual
             Name = $"HouseDoorBlocker_{index}",
             CollisionLayer = 1,
             CollisionMask = 0,
-            Position = new Vector2((doorX + 1) * TileSize, (doorY + .5f) * TileSize),
+            Position = new Vector2((doorX + doorWidth * .5f) * TileSize, (doorY + .5f) * TileSize),
         };
         var blockerShape = new CollisionShape2D
         {
             Name = "ClosedGate",
-            Shape = new RectangleShape2D { Size = new Vector2(64, 20) },
+            Shape = new RectangleShape2D { Size = new Vector2(doorWidth * TileSize, TileSize) },
         };
         blocker.AddChild(blockerShape);
         AddChild(blocker);
@@ -122,7 +151,7 @@ public partial class OverworldRegionVisual
         {
             Name = $"HouseDoorSensor_{index}",
             CollisionLayer = 0,
-            CollisionMask = 10,
+            CollisionMask = 2,
             Position = blocker.Position,
             Monitoring = true,
             Monitorable = false,
@@ -130,7 +159,7 @@ public partial class OverworldRegionVisual
         sensor.AddChild(new CollisionShape2D
         {
             Name = "Approach",
-            Shape = new RectangleShape2D { Size = new Vector2(72, 96) },
+            Shape = new RectangleShape2D { Size = new Vector2(doorWidth * TileSize + 48, 160) },
         });
         AddChild(sensor);
 
@@ -138,14 +167,16 @@ public partial class OverworldRegionVisual
         Sprite2D? roof = null;
         if (roofTexture is not null)
         {
-            const float roofWidth = 232f;
-            const float roofHeight = 168f;
+            float roofWidth = width * TileSize + 20f;
+            float roofHeight = height * TileSize * .78f;
+            float eave = TileSize * (hall ? 2.95f : 2.68f);
             roof = new Sprite2D
             {
                 Name = $"HouseRoof_{index}",
                 Texture = roofTexture,
-                Position = new Vector2((x + width * .5f) * TileSize, (doorY + .25f) * TileSize),
-                Offset = new Vector2(0, -roofTexture.GetHeight() * .5f),
+                Position = new Vector2((x + width * .5f) * TileSize, (doorY + 1f) * TileSize + .15f),
+                Offset = new Vector2(0, -roofTexture.GetHeight() * (.5f + eave / roofHeight)),
+                Modulate = hall ? new Color("#b7d0d8") : Colors.White,
                 Scale = new Vector2(roofWidth / roofTexture.GetWidth(), roofHeight / roofTexture.GetHeight()),
                 TextureFilter = TextureFilterEnum.Nearest,
             };
@@ -153,15 +184,22 @@ public partial class OverworldRegionVisual
             _depthSprites.Add(roof);
         }
 
+        int interiorStart = _depthSprites.Count;
+        DressVillageInterior(x, y, width, height, hall);
+        var interior = innerWalls.Concat(_depthSprites.Skip(interiorStart)).ToArray();
+        foreach (var item in interior) item.Hide();
+
         var house = new GeneratedVillageHouse
         {
-            Index = index,
             X = x,
             Y = y,
             Width = width,
             Height = height,
             DoorX = doorX,
             DoorY = doorY,
+            DoorWidth = doorWidth,
+            Hall = hall,
+            Interior = interior,
             DoorSprite = gateSprite,
             RoofSprite = roof,
             FrontWall = frontWall,
@@ -170,15 +208,10 @@ public partial class OverworldRegionVisual
         };
         gateSprite.Name = $"HouseGate_{index}";
         _generatedVillageHouses.Add(house);
-        sensor.BodyEntered += body =>
-        {
-            house.NearbyBodies.Add(body.GetInstanceId());
-            SetHouseDoorOpen(house, true);
-        };
+        // Proximity can latch an opened door after the player leaves; it never opens it.
         sensor.BodyExited += body =>
         {
-            house.NearbyBodies.Remove(body.GetInstanceId());
-            if (house.NearbyBodies.Count == 0) SetHouseDoorOpen(house, false);
+            if (body.Name == "Player" && !house.PlayerInside) SetHouseDoorOpen(house, false);
         };
         gateSprite.SetMeta("house_index", index);
         blocker.SetMeta("house_index", index);

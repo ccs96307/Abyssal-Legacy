@@ -75,6 +75,7 @@ XDG_DATA_HOME="$TEST_XDG/climate-world" "$GODOT" --headless --fixed-fps 60 --pat
 ABYSSAL_AUTOSAVE_SMOKE=1 XDG_DATA_HOME="$TEST_XDG/surface-reroll" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/campaign_surface_reroll_smoke.gd
 mkdir -p "$TEST_XDG/overworld-houses"
 XDG_DATA_HOME="$TEST_XDG/overworld-houses" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/overworld_house_entry_smoke.gd
+XDG_DATA_HOME="$TEST_XDG/current-world-houses" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/overworld_house_entry_smoke.gd -- --test-current-village
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/wood_prop_collision_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/dungeon_entry_from_title_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/settled_floor_repopulation_smoke.gd

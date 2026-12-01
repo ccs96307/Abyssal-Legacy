@@ -412,6 +412,12 @@ PlayCampaign uses the usual autosave. Each Continue generates a new 257 × 257 s
 
 The separate launchers and their slot flags have been removed. Existing save files were kept. Verified three X11 launches of the Linux export against one autosave, producing three surface seeds with the same campaign identity and dungeon seed. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-campaign-autosave-surface-reroll)
 
+## 2026-12-02 — Village building scale and manual doors
+
+Generated villages now fit larger cottages and a walk-in hall on dry lots around the plaza and roads. Taller walls and doorways use the adventurer as their scale reference. The hall has a wider gate and an oak interior. Cottages have beds and hearths. Roofs conceal the interior from outside, and entering reveals furniture with the facing wall faded. Interior rugs draw below characters.
+
+Approaching the door with movement leaves it closed and solid. Press E within reach to open it. The roof stays visible at the threshold and returns after leaving. Door prompts describe the E interaction and update in both languages. Verified walking against a closed cottage door, opening with E, entering, blocked re-entry after exit, and entering the hall in Godot. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-village-building-scale-and-manual-doors)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

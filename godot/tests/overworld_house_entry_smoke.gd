@@ -1,6 +1,5 @@
 extends SceneTree
 
-const CAMP := Vector2i(4, 3)
 const REGION_PIXELS := Vector2(960, 640)
 var capture_dir := OS.get_environment("ABYSSAL_VILLAGE_CAPTURE")
 
@@ -30,6 +29,17 @@ func press_time_skip() -> void:
 	event.pressed = false
 	root.push_input(event, true)
 
+func press_e() -> void:
+	await process_frame
+	if OS.has_environment("ABYSSAL_VILLAGE_REAL_E") and DisplayServer.get_name() == "X11":
+		OS.execute("xdotool", ["key", "e"])
+		await tick(5)
+		return
+	Input.action_press("interact")
+	await tick(2)
+	Input.action_release("interact")
+	await tick(3)
+
 func _run() -> void:
 	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
 	main.WorldSeed = 19371
@@ -39,23 +49,38 @@ func _run() -> void:
 	bridge.SetSavePathOverride("/tmp/abyssal-village-footprints-%d/world.json" % OS.get_process_id())
 	root.add_child(main)
 	await tick(8)
-	main.call("StartRegionalSurfaceForTesting", "House tester")
+	if "--test-current-village" in OS.get_cmdline_user_args():
+		main.StartNewWorld("House tester")
+	else:
+		main.StartRegionalSurfaceForTesting("House tester")
 	await tick(8)
 	var world := main.get_node("World")
 	var state: Dictionary = JSON.parse_string(main.call("CaptureSnapshot")["overworld_state"])
 	var town: Dictionary = state["towns"][0]
 	var town_cell := Vector2i(int(town["x"]), int(town["y"]))
-	var camp_chunk := world.get_node("OverworldRegion_4_3") as Node2D
-	var town_origin := camp_chunk.position + Vector2(town_cell - CAMP) * REGION_PIXELS
+	var camp: Vector2i = world.get_meta("surface_cell")
+	var camp_chunk := world.get_node("OverworldRegion_%d_%d" % [camp.x, camp.y]) as Node2D
+	var town_origin := camp_chunk.position + Vector2(town_cell - camp) * REGION_PIXELS
 	var player := world.get_node("Player") as Node2D
 	player.position = town_origin + Vector2(480, 320)
 	await tick(8)
 	var chunk := world.get_node_or_null("OverworldRegion_%d_%d" % [town_cell.x, town_cell.y])
-	if not check(chunk != null and int(chunk.get("GeneratedHouseCount")) == 2,
-		"The generated village did not load two entry-ready cottages"): return
-	if not check(chunk.IsHouseRoofVisible(0) and chunk.IsHouseRoofVisible(1),
+	if not check(chunk != null and int(chunk.get("GeneratedHouseCount")) >= 2,
+		"The generated village did not load at least two entry-ready buildings"): return
+	var hall_index := -1
+	var cottage_index := -1
+	for index in int(chunk.get("GeneratedHouseCount")):
+		if chunk.IsVillageHall(index): hall_index = index
+		elif cottage_index == -1: cottage_index = index
+	if not check(hall_index >= 0 and cottage_index >= 0 and chunk.HouseDoorBlocksPassage(hall_index),
+		"This generated village is missing a walk-in hall with a closed gate"): return
+	var hall_gate := world.find_child("HouseGate_%d" % hall_index, true, false) as Sprite2D
+	if not check(hall_gate != null and hall_gate.texture.get_width() * hall_gate.scale.x >= 96
+		and hall_gate.texture.get_height() * hall_gate.scale.y >= 110,
+		"The hall gate is out of scale with the adventurer"): return
+	if not check(chunk.IsHouseRoofVisible(cottage_index) and chunk.IsHouseRoofVisible(hall_index),
 		"Cottage roofs were missing or hidden before physical entry"): return
-	if not check(chunk.HouseDoorBlocksPassage(0) and not chunk.IsHouseDoorOpen(0),
+	if not check(chunk.HouseDoorBlocksPassage(cottage_index) and not chunk.IsHouseDoorOpen(cottage_index),
 		"A generated house door did not begin closed and physically blocked"): return
 	var signs := world.find_children("VillageSign", "Sprite2D", true, false)
 	var sign: Sprite2D
@@ -96,30 +121,58 @@ func _run() -> void:
 			nearby_light = fixture
 			break
 	if not check(nearby_light != null and not nearby_light.visible, "No local lantern or its daytime glow was still on"): return
-	var door_marker := world.get_node_or_null("Marker_house_door_%d_%d_0" % [town_cell.x, town_cell.y]) as Node2D
+	var door_marker := world.get_node_or_null("Marker_house_door_%d_%d_%d" % [town_cell.x, town_cell.y, cottage_index]) as Node2D
 	if not check(door_marker != null, "A village door has no E interaction prompt"): return
-	player.global_position = door_marker.global_position + Vector2(0, 38)
+	# Walk up from the south using the real movement action. The approach sensor
+	# must not open the gate or reveal the roof; the solid body must stop movement.
+	player.global_position = door_marker.global_position + Vector2(0, 112)
 	await tick(6)
-	await capture("village-daylight")
-	main.call("InteractNearest")
+	var approach_start_y := player.global_position.y
+	Input.action_press("move_up")
+	await tick(35)
+	Input.action_release("move_up")
 	await tick(3)
-	if not check(chunk.IsHouseDoorOpen(0) and not chunk.HouseDoorBlocksPassage(0)
-		and chunk.IsHouseRoofVisible(0), "Opening the door must leave the roof visible outside"): return
+	if not check(player.global_position.y < approach_start_y - 20,
+		"Walking did not reach the generated cottage doorway"): return
+	if not check(player.global_position.y > door_marker.global_position.y - 8,
+		"The closed door let the player walk through its doorway"): return
+	if not check(not chunk.IsHouseDoorOpen(cottage_index) and chunk.HouseDoorBlocksPassage(cottage_index)
+		and chunk.IsHouseRoofVisible(cottage_index),
+		"Walking into a closed door opened it or revealed the cottage interior"): return
+	await capture("village-daylight")
+	await press_e()
+	if not check(chunk.IsHouseDoorOpen(cottage_index) and not chunk.HouseDoorBlocksPassage(cottage_index)
+		and chunk.IsHouseRoofVisible(cottage_index), "Opening the door must leave the roof visible outside (distance %.1f, open %s, blocked %s)" % [player.global_position.distance_to(door_marker.global_position), chunk.IsHouseDoorOpen(cottage_index), chunk.HouseDoorBlocksPassage(cottage_index)]): return
 	Input.action_press("move_up")
 	for i in range(40):
 		await process_frame
-		if not chunk.IsHouseRoofVisible(0): break
+		if not chunk.IsHouseRoofVisible(cottage_index): break
 	Input.action_release("move_up")
-	if not check(not chunk.IsHouseRoofVisible(0) and chunk.IsHouseRoofVisible(1),
+	if not check(not chunk.IsHouseRoofVisible(cottage_index) and chunk.IsHouseRoofVisible(hall_index),
 		"Walking through the door did not reveal only the entered cottage"): return
 	await capture("village-cutaway")
 	Input.action_press("move_down")
-	for i in range(40):
+	for i in range(70):
 		await process_frame
-		if chunk.IsHouseRoofVisible(0): break
+		if chunk.IsHouseRoofVisible(cottage_index) and not chunk.IsHouseDoorOpen(cottage_index): break
 	Input.action_release("move_down")
-	if not check(chunk.IsHouseRoofVisible(0) and chunk.IsHouseRoofVisible(1),
+	if not check(chunk.IsHouseRoofVisible(cottage_index) and chunk.IsHouseRoofVisible(hall_index),
 		"Cottage roofs failed to return after exiting"): return
+	await tick(4)
+	if not check(not chunk.IsHouseDoorOpen(cottage_index) and chunk.HouseDoorBlocksPassage(cottage_index),
+		"The cottage door did not shut after the player exited"): return
+	player.global_position = door_marker.global_position + Vector2(0, 112)
+	await tick(4)
+	var reentry_start_y := player.global_position.y
+	Input.action_press("move_up")
+	await tick(35)
+	Input.action_release("move_up")
+	await tick(3)
+	if not check(player.global_position.y < reentry_start_y - 20
+		and player.global_position.y > door_marker.global_position.y - 8
+		and not chunk.IsHouseDoorOpen(cottage_index) and chunk.HouseDoorBlocksPassage(cottage_index)
+		and chunk.IsHouseRoofVisible(cottage_index),
+		"Re-entry walked through the shut cottage door instead of stopping outside"): return
 	player.global_position = door_marker.global_position + Vector2(0, 38)
 	var before: Dictionary = main.call("CaptureSnapshot")
 	await tick(4)
@@ -141,6 +194,30 @@ func _run() -> void:
 		and next_day["overworld_seconds"] < 5.0 and ("第 %d 天" % next_state["day"]) in objective.text,
 		"Midnight did not advance the day counter, keep the remaining time, and update the HUD"): return
 
+	# A shared gate implementation also makes the larger hall physically enterable.
+	press_time_skip()
+	await tick(42)
+	var hall_marker := world.get_node("Marker_house_door_%d_%d_%d" % [town_cell.x, town_cell.y, hall_index]) as Node2D
+	player.global_position = hall_marker.global_position + Vector2(0, 37)
+	await tick(6)
+	var camera := player.get_node("Camera2D") as Camera2D
+	var normal_zoom := camera.zoom
+	camera.zoom *= .79
+	camera.force_update_scroll()
+	await tick(4)
+	await capture("village-hall")
+	camera.zoom = normal_zoom
+	camera.force_update_scroll()
+	await press_e()
+	if not check(chunk.IsHouseDoorOpen(hall_index) and not chunk.HouseDoorBlocksPassage(hall_index),
+		"Pressing E did not unlock the hall gate"): return
+	Input.action_press("move_up")
+	for i in range(48):
+		await process_frame
+		if not chunk.IsHouseRoofVisible(hall_index): break
+	Input.action_release("move_up")
+	if not check(not chunk.IsHouseRoofVisible(hall_index), "The hall gate did not lead to its furnished interior"): return
+	await capture("village-hall-interior")
 	main.queue_free()
 	await tick(2)
 	print("PASS: generated village doors, roof cutaways, natural time, six-hour skips, midnight and night lighting.")

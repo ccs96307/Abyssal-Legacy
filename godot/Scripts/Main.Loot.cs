@@ -247,7 +247,8 @@ public partial class Main
         const float reach = 55f;
         var target = _worldRoot.GetChildren().OfType<WorldMarker>()
             .Where(marker => !marker.IsUsed && !marker.IsQueuedForDeletion() && marker.Kind != "grave"
-                && !IsTouchLoot(marker.Kind) && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach)
+                && !IsTouchLoot(marker.Kind) && IsAvailableHouseDoor(marker)
+                && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach)
             .MinBy(marker => marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition));
         if (target is not null) InteractMarker(target);
     }

@@ -605,3 +605,14 @@ The final Linux export launched through PlayClimateWorld.sh in X11. Pointer inpu
 | `/root` | Primary | Moved surface regeneration to the normal Continue path, preserved campaign identity and seed, rehomed durable surface records to camp, retired alternate launchers, and displayed the seed in the developer atlas. Built and exported Linux. Independent X11 process launches used actual mouse input on the title screen three times and wrote one autosave with three distinct surface seeds, the same character and campaign identity, and the same dungeon seed. |
 
 The focused headless checks passed for the revised Continue path, persistence bridge, completed and unfinished underground floors, v3 surface atlas and ferry save reload, and camp preview isolation. The packaged run used an isolated user-data directory.
+
+## 2026-12-02 village building scale and manual doors
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/village_door_qa` | GPT-6 Luna | Added movement probes against closed doors, action-driven opening, roof transition checks, and blocked re-entry. Root adapted the test to verify the full hall and ran the suite. |
+| `/root/village_interiors` | GPT-6 Luna | Dressed hall and cottage interiors with the existing CreativeTown furniture and tile-relative solid footprints. Root corrected rug and wall depth ordering after rendering. |
+| `/root/village_scale_visual_qa` | GPT-6 Luna | Reviewed native screenshots from both iterations. Final daylight captures show both complete roofs, a cottage door approximately character height or taller, a wider hall doorway, and no protruding back wall. Reported unrelated HUD overlap and trails near the river in the hall scene. |
+| `/root` | Primary | Enlarged the timber facades and floor plans, replaced the display-only hall with an enterable hall, removed the proximity opening callback, and integrated localized E prompts and collision. Rebuilt and started the Linux export successfully in a clean X11 profile. |
+
+The native test used movement and an X11 E key event to open the closed cottage and hall. It verified collision before opening, the roof transition after crossing the threshold, closure and blocked re-entry, and night lighting. Headless village tests passed for regional and current geography. Surface geography and legacy campaign smoke also passed. One intermediate headless run reported dummy renderer texture cleanup warnings on exit, and the final current-geography run and native window exited cleanly.

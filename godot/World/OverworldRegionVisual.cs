@@ -101,7 +101,7 @@ public partial class OverworldRegionVisual : Node2D
         Vector2 local = ToLocal(worldPosition);
         var cell = new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize));
         bool closedHouseGate = _generatedVillageHouses.Any(house => !house.DoorOpen
-            && cell.Y == house.DoorY && cell.X >= house.DoorX && cell.X < house.DoorX + 2);
+            && cell.Y == house.DoorY && cell.X >= house.DoorX && cell.X < house.DoorX + house.DoorWidth);
         return IsWalkableCell(cell) && !closedHouseGate
             && !_banditFootings.Any(foot => foot.HasPoint(local));
     }
@@ -182,9 +182,17 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "town":
             case "settlement":
-                PaintRect(11, 5, 8, 8, "stone");
-                AddDryVillageHouse([2, 3, 4, 5, 6]);
-                AddDryVillageHouse([22, 21, 20, 19]);
+                PaintRect(12, 5, 6, 8, "stone");
+                PaintRect(11, 6, 8, 6, "stone");
+                var hallSite = new Vector2I(2, 11);
+                if (!AddDryVillageHouse(hallSite, new Vector2I(11, 7), hall: true))
+                    AddDryVillageHouse(hallSite, new Vector2I(10, 6), hall: true);
+                var westernHouse = new Vector2I(2, 3);
+                var easternHouse = new Vector2I(20, 2);
+                if (!AddDryVillageHouse(westernHouse, new Vector2I(8, 6)))
+                    AddDryVillageHouse(westernHouse, new Vector2I(7, 5));
+                if (!AddDryVillageHouse(easternHouse, new Vector2I(8, 6)))
+                    AddDryVillageHouse(easternHouse, new Vector2I(7, 5));
                 break;
             case "ruin":
                 PaintRect(3, 3, 7, 5, "stone"); PaintRect(21, 11, 7, 6, "stone");
@@ -238,9 +246,9 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "town":
             case "settlement":
-                PlaceTexture("Outdoor/Decor/fountain.png", new Vector2I(17,4), new Vector2I(2,2));
+                if (CanPlaceFeature(new Vector2I(17, 4), new Vector2I(2, 2)))
+                    PlaceTexture("Outdoor/Decor/fountain.png", new Vector2I(17, 4), new Vector2I(2, 2));
                 PlaceVillageProps(seed);
-                PlaceTownHall();
                 break;
             case "ruin":
                 PlaceRuinGate();
@@ -305,7 +313,7 @@ public partial class OverworldRegionVisual : Node2D
             canvas.DrawTexture(overlay.Texture, (Vector2)overlay.Rect.Position, Colors.White);
     }
 
-    private void AddBuilding(int x, int y, int width, int height, bool ruined, bool open)
+    private void AddBuilding(int x, int y, int width, int height, bool ruined, bool open, bool hall = false)
     {
         // Each footprint retains a traversable interior floor. Ruins use stone,
         // while intact homes use matching oak boards beneath their timber shell.
@@ -313,14 +321,16 @@ public partial class OverworldRegionVisual : Node2D
         for (int cy = y; cy < y + height; cy++)
         for (int cx = x; cx < x + width; cx++) SetGround(cx, cy, floor);
 
-        int doorX = x + (width - 2) / 2;
+        int doorWidth = hall ? 3 : 2;
+        int doorX = x + (width - doorWidth) / 2;
         int doorY = y + height - 1;
         var wallCells = new HashSet<Vector2I>();
         var frontWall = new List<Sprite2D>();
+        var innerWalls = new List<Sprite2D>();
         for (int cx = x; cx < x + width; cx++)
         {
             wallCells.Add(new Vector2I(cx,y));
-            if (cx < doorX || cx >= doorX + 2) wallCells.Add(new Vector2I(cx,doorY));
+            if (cx < doorX || cx >= doorX + doorWidth) wallCells.Add(new Vector2I(cx,doorY));
         }
         for (int cy = y + 1; cy < doorY; cy++)
         {
@@ -346,22 +356,28 @@ public partial class OverworldRegionVisual : Node2D
             if (wallCells.Contains(cell + Vector2I.Left)) mask |= 8;
             var anchor = new Vector2((cell.X + .5f) * TileSize, (cell.Y + 1) * TileSize);
             Sprite2D wall = AddAtlasSprite(_wallAtlas, _wallRegions[mask], anchor, "TimberWall");
+            if (!ruined) wall.Scale = new Vector2(1, VillageFacadeHeightScale);
             if (cell.Y == doorY) frontWall.Add(wall);
+            else innerWalls.Add(wall);
             _walkable[cell.X,cell.Y] = false;
         }
 
         string gateId = open ? "east_west_wide_open" : "east_west_wide_closed";
         var gateRegion = _gateRegions[gateId];
-        var gateAnchor = new Vector2((doorX + 1) * TileSize, (doorY + 1) * TileSize);
+        var gateAnchor = new Vector2((doorX + doorWidth * .5f) * TileSize, (doorY + 1) * TileSize);
         var gate = AddAtlasSprite(_gateAtlas, gateRegion, gateAnchor, "HouseGate");
         if (!ruined)
         {
             // Main builds the fixed wall map from this walkability grid. Keep the
             // doorway tile available there and let the home's own live blocker
             // control the actual gate collision.
-            _walkable[doorX,doorY] = true;
-            _walkable[doorX+1,doorY] = true;
-            AddGeneratedVillageHouse(x, y, width, height, doorX, doorY, gate, frontWall);
+            gate.Scale = new Vector2(doorWidth * TileSize / (float)gateRegion.Size.X, VillageFacadeHeightScale);
+            for (int i = 0; i < doorWidth; i++)
+            {
+                _walkable[doorX + i, doorY] = true;
+                SetGround(doorX + i, doorY + 1, "stone");
+            }
+            AddGeneratedVillageHouse(x, y, width, height, doorX, doorY, doorWidth, hall, gate, frontWall, innerWalls);
         }
         else
         {
@@ -461,16 +477,6 @@ public partial class OverworldRegionVisual : Node2D
 
     private bool HasLandExit(OverworldRegionExits edge) =>
         _openExits.HasFlag(edge) && !(_kind == "coast" && _seaEdges.HasFlag(edge));
-
-    private void PlaceTownHall()
-    {
-        var anchor = new Vector2I(2, 12);
-        var size = new Vector2I(6, 5);
-        if (!IsDryBuildingFootprint(anchor, size)) return;
-        if (!PlaceRegionFeature("settlement_hall", anchor, size, blocks: false)) return;
-        PaintRect(anchor.X, anchor.Y, size.X, size.Y, "oak");
-        BlockFootprint(anchor, size, new Vector2I(2, 4), new Vector2I(3, 4));
-    }
 
     private void PlaceRuinGate()
     {
