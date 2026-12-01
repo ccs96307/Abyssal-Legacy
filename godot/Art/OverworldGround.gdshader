@@ -58,12 +58,21 @@ void fragment() {
     float turf = smoothstep(.44, .56, noise_at(p * .009 + vec2(8.4, 21.7)) + fine * .13);
     vec3 tuft = texture(grass, p / vec2(textureSize(grass, 0))).rgb;
     vec3 clover = texture(grass_variant, (p + vec2(29, 51)) / vec2(textureSize(grass_variant, 0))).rgb;
-    vec3 meadow = mix(tuft, clover, turf) * (1.0 + light * .085 + (height - .5) * .10 + slope * .20);
+    float swale = noise_at(p * vec2(.0068, .0156) + vec2(31.2, 11.7));
+    float clusters = noise_at(p * .048 + vec2(7.3, 24.1));
+    float shade = smoothstep(.36, .70, swale * .76 + clusters * .24);
+    vec3 grass_value = mix(tuft, clover, turf);
+    vec3 meadow = grass_value * mix(vec3(1.055, 1.016, .92), vec3(.86, .96, .93), shade);
+    meadow *= 1.0 + light * .085 + (height - .5) * .10 + slope * .25;
     vec3 path = texture(earth, p / 144.0).rgb;
     vec3 mud = mix(texture(loam, p / 144.0).rgb, meadow * vec3(.76,.79,.70), .58);
     float trail = smoothstep(.41, .59, terrain.r + fine * .065);
-    float wet = smoothstep(.29, .77, terrain.g * (1.0 - terrain.b) + fine * .22);
-    vec3 ground = mix(mix(meadow, mud, wet), path, trail);
+    float ocean = smoothstep(.48, .65, terrain.g);
+    float moisture = min(1.0, terrain.g / .38) * (1.0 - ocean);
+    float wet = smoothstep(.29, .77, moisture * (1.0 - terrain.b) + fine * .22);
+    float verge = smoothstep(.10, .34, terrain.r + fine * .04) * (1.0 - trail);
+    vec3 shoulder = mix(meadow, path * vec3(.79, .86, .78), verge * .26);
+    vec3 ground = mix(mix(shoulder, mud, wet), path, trail);
     if (volcanic) {
         float burnt = smoothstep(.18, .60, terrain.a + fine * .31);
         float rock_edge = smoothstep(.41, .70, terrain.a + fine * .33);
@@ -77,7 +86,6 @@ void fragment() {
     }
     float reach = terrain.b + fine * .19;
     float surface = smoothstep(.47, .55, reach);
-    float ocean = smoothstep(.32, .49, terrain.g);
     float bank = smoothstep(.30, .46, reach) * (1.0 - surface);
     ground = mix(ground, mix(path, mud, wet * .52 + .28), bank * .74);
     if (surface > 0.0) {

@@ -248,10 +248,14 @@ func pixels_keep_fog(panel: Control) -> bool:
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	var scale := Vector2(img.get_size()) / root.get_visible_rect().size
-	var origin := map.get_global_rect().position + (map.size - Vector2(9, 7) * 48.0) * 0.5
-	var hidden := img.get_pixelv(Vector2i((origin + Vector2(12, 12)) * scale))
-	var camp := img.get_pixelv(Vector2i((origin + Vector2(4, 3) * 48.0 + Vector2(4, 39)) * scale))
-	return check(hidden.v < .14 and camp.v > .27, "Player map revealed an unvisited sector or hid the starting camp")
+	var chart: Rect2 = map.call("GetAtlasRect")
+	var origin := map.get_global_rect().position + chart.position
+	var sector_size := chart.size / Vector2(9, 7)
+	var hidden := img.get_pixelv(Vector2i((origin + Vector2(.25, .25) * sector_size) * scale))
+	var camp := img.get_pixelv(Vector2i((origin + Vector2(4.33, 3.73) * sector_size) * scale))
+	var edge := img.get_pixelv(Vector2i((origin + Vector2(4.02, 3.73) * sector_size) * scale))
+	return check(hidden.v < .16 and camp.v > .27 and edge.v < .19,
+		"Player map revealed an unvisited sector, hid the starting camp or drew a hard fog edge")
 
 func has_icon(panel: Node, key: String) -> bool:
 	var icon := panel.find_child("Icon_" + key, true, false) as TextureRect
@@ -506,6 +510,18 @@ func _run() -> void:
 	await tick(3)
 	var school := beast_chunk.get_node_or_null("LakeSchool")
 	if not check(school != null and school.get_child_count() == 3, "Freshwater lake did not have all three fish sizes"): return
+	var fresh_cells := 0
+	for y in range(20):
+		for x in range(30):
+			var sample := beast_chunk.global_position + (Vector2(x, y) + Vector2.ONE * .5) * 32
+			if beast_chunk.LakeCoverageAt(sample) < .5: continue
+			fresh_cells += 1
+			if not check(beast_chunk.IsWaterCell(Vector2i(x, y))
+				and not beast_chunk.IsWalkable(sample), "A rendered freshwater cell was not solid water"): return
+			for angle in range(8):
+				if not check(beast_chunk.OceanCoverageAt(sample + Vector2.from_angle(angle * TAU / 8) * 64) < .01,
+					"Freshwater does not have a dry land buffer from the sea"): return
+	if not check(fresh_cells > 5, "The separated freshwater basin no longer exists"): return
 	var fish_positions: Array[Vector2] = []
 	var fish_widths: Array[int] = []
 	for fish in school.get_children():

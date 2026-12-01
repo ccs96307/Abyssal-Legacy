@@ -1,9 +1,120 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 
 namespace AbyssalLegacy;
 
 public partial class OverworldRegionVisual
 {
+    internal readonly record struct LakeBasin(Vector2 Center, Vector2 Radius, float Skew)
+    {
+        public float Coverage(Vector2 point)
+        {
+            Vector2 offset = (point - Center) / Radius;
+            offset.X += offset.Y * Skew;
+            float angle = offset.Angle();
+            float rim = .98f + .061f * Mathf.Sin(angle * 3f + Center.X * .016f)
+                + .035f * Mathf.Sin(angle * 5f - Center.Y * .019f)
+                + .015f * Mathf.Sin(point.X * .047f + point.Y * .019f);
+            return Mathf.Clamp((rim - offset.Length()) * 8f, 0, 1);
+        }
+    }
+
+    private static readonly Vector2I[] LakePockets = [new(6, 5), new(23, 5), new(23, 14), new(6, 15)];
+    private IReadOnlyList<LakeBasin> _lakeBasins = Array.Empty<LakeBasin>();
+
+    internal static IReadOnlyList<LakeBasin> PlanLakeBasins(Vector2I coordinate, int seed,
+        IReadOnlyList<Vector2> seaCenters, IReadOnlyList<TrailSegment> trail)
+    {
+        var result = new List<LakeBasin>();
+        using var rng = NewRandom(coordinate, "marsh", seed);
+        Vector2 origin = (Vector2)coordinate * RegionPixelSize;
+        foreach (var pocket in LakePockets)
+        {
+            var center = ((Vector2)pocket + new Vector2(.5f + rng.RandfRange(-1f, 1f), .5f + rng.RandfRange(-.65f, .65f))) * TileSize;
+            bool mainLake = pocket == new Vector2I(23, 14);
+            var radius = mainLake ? new Vector2(4.6f, 3.6f) : new Vector2(rng.RandfRange(2.55f, 3.65f), rng.RandfRange(1.65f, 2.45f));
+            float slope = rng.RandfRange(-.43f, .43f);
+            radius *= TileSize;
+            var basin = new LakeBasin(center, radius, slope * TileSize / radius.X);
+            var extent = new Vector2(radius.X * (1f + Mathf.Abs(basin.Skew)), radius.Y) * 1.10f;
+            var footprint = new Rect2(center - extent, extent * 2f);
+            // Check the full conservative ellipse bound, including the ocean's furthest
+            // crest/feather (187 px), one tile of dry bank and a cell of collision margin.
+            const float drySeaSetback = 251f;
+            bool inland = true;
+            foreach (var seaCenter in seaCenters)
+            {
+                Vector2 separation = ((seaCenter - origin - center).Abs() - extent - RegionPixelSize * .5f).Max(Vector2.Zero);
+                if (separation.LengthSquared() >= drySeaSetback * drySeaSetback) continue;
+                inland = false;
+                break;
+            }
+            if (!inland || !(new Rect2(Vector2.One * 24, RegionPixelSize - Vector2.One * 48)).Encloses(footprint)) continue;
+
+            // Keep the lake out of the road ribbon without introducing a bridge or a discontinuity.
+            bool obstructsRoad = false;
+            var shoulder = basin with { Radius = basin.Radius + Vector2.One * 65f };
+            foreach (var segment in trail)
+            {
+                if (shoulder.Coverage(segment.A) <= 0 && shoulder.Coverage(segment.B) <= 0
+                    && shoulder.Coverage((segment.A + segment.B) * .5f) <= 0) continue;
+                obstructsRoad = true;
+                break;
+            }
+            if (!obstructsRoad) result.Add(basin);
+        }
+        return result;
+    }
+
+    private void AddMarshPools(int seed)
+    {
+        _lakeBasins = PlanLakeBasins(_coordinate, seed, _seaCenters, _trail);
+        for (int y = 1; y < RegionSizeCells.Y - 1; y++)
+        for (int x = 1; x < RegionSizeCells.X - 1; x++)
+        {
+            if (IsConnector(x, y)) continue;
+            float coverage = LakeCoverage((new Vector2(x, y) + Vector2.One * .5f) * TileSize);
+            if (coverage >= .5f) SetGround(x, y, "water");
+            else if (coverage > .04f) SetGround(x, y, "damp");
+        }
+    }
+
+    public float LakeCoverageAt(Vector2 worldPosition) => LakeCoverage(ToLocal(worldPosition));
+
+    internal static float LakeCoverage(Vector2 local, IReadOnlyList<LakeBasin> basins)
+    {
+        float coverage = 0;
+        foreach (var lake in basins) coverage = Math.Max(coverage, lake.Coverage(local));
+        return coverage;
+    }
+
+    private float LakeCoverage(Vector2 local) => LakeCoverage(local, _lakeBasins);
+
+    private void DressFreshwaterBanks(int seed)
+    {
+        if (_lakeBasins.Count == 0) return;
+        using var rng = NewRandom(seed ^ 0x4A710);
+        var occupied = new HashSet<Vector2I>();
+        foreach (var basin in _lakeBasins)
+        {
+            float rotation = rng.RandfRange(0, Mathf.Tau);
+            for (int cluster = 0; cluster < 4; cluster++)
+            {
+                var direction = Vector2.FromAngle(rotation + cluster * Mathf.Tau / 4f + rng.RandfRange(-.30f, .30f));
+                var shore = basin.Center + direction * (basin.Radius + Vector2.One * 16);
+                var cell = (Vector2I)(shore / TileSize).Floor();
+                if (!CanPlaceFeature(cell, Vector2I.One) || occupied.Contains(cell)) continue;
+                float bankWater = LakeCoverage((cell + Vector2.One * .5f) * TileSize);
+                if (bankWater >= .24f) continue;
+                string asset = cluster == 2 ? "ridge_stones.png" : "marsh_reeds.png";
+                PlaceNativeProp("Overworld/Regions/" + asset, cell, Vector2I.One, flip: cluster % 2 == 0);
+                _depthSprites[^1].Scale *= rng.RandfRange(.63f, .83f);
+                occupied.Add(cell);
+            }
+        }
+    }
+
     private void AddLakeFish(int seed)
     {
         if (_kind != "marsh") return;
@@ -49,7 +160,7 @@ public partial class OverworldRegionVisual
         for (int angle = 0; angle < spokes; angle++)
         {
             Vector2 point = position + Vector2.FromAngle(angle * (Mathf.Tau / spokes)) * radius;
-            if (SampleTerrain(point).B < .8f) return radius - 8;
+            if (LakeCoverage(point) < .5f) return radius - 8;
         }
         return 112;
     }

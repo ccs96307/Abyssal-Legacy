@@ -7,11 +7,11 @@ namespace AbyssalLegacy;
 public partial class OverworldRegionVisual
 {
     private readonly List<Vector2> _seaCenters = [];
-    private float _shorePhase;
+    private int _shoreSeed;
 
     private void ConfigureShore(int seed, IReadOnlyList<Vector2I>? seaRegions)
     {
-        _shorePhase = (seed & 1023) * .017f;
+        _shoreSeed = seed;
         if (seaRegions is null)
         {
             if (_kind == "ocean") AddSeaCenter(_coordinate);
@@ -29,28 +29,33 @@ public partial class OverworldRegionVisual
         }
     }
 
-    private void AddSeaCenter(Vector2I cell) =>
-        _seaCenters.Add(((Vector2)cell + Vector2.One * .5f) * RegionPixelSize);
+    internal static Vector2 SeaCenter(Vector2I cell) => ((Vector2)cell + Vector2.One * .5f) * RegionPixelSize;
 
-    private float SeaCoverage(Vector2 point)
+    private void AddSeaCenter(Vector2I cell) => _seaCenters.Add(SeaCenter(cell));
+
+    private float SeaCoverage(Vector2 point) => OceanCoverage(point, _shoreSeed, OceanDistance(point, _seaCenters));
+
+    internal static float OceanDistance(Vector2 point, IReadOnlyList<Vector2> centers)
     {
-        if (_seaCenters.Count == 0) return 0;
         Vector2 half = RegionPixelSize * .5f;
         float distanceSquared = float.PositiveInfinity;
-        foreach (var center in _seaCenters)
+        foreach (var center in centers)
         {
-            Vector2 d = (point - center).Abs() - half;
-            var outside = new Vector2(Mathf.Max(d.X, 0), Mathf.Max(d.Y, 0));
+            Vector2 outside = ((point - center).Abs() - half).Max(Vector2.Zero);
             distanceSquared = Math.Min(distanceSquared, outside.LengthSquared());
         }
+        return Mathf.Sqrt(distanceSquared);
+    }
 
-        // A single field wraps the union of sea cells, including diagonals.
-        // World-space bends and rounded corners are identical in both chunks.
+    internal static float OceanCoverage(Vector2 point, int seed, float distance)
+    {
+        // A single field wraps the union of sea cells. World-space bends stay identical across seams.
+        float phase = (seed & 1023) * .017f;
         float shore = 109f
-            + 21f * Mathf.Sin(point.X * .0107f + point.Y * .0121f + _shorePhase)
-            + 9f * Mathf.Sin(point.Y * .026f - point.X * .023f + _shorePhase * .71f)
+            + 21f * Mathf.Sin(point.X * .0107f + point.Y * .0121f + phase)
+            + 9f * Mathf.Sin(point.Y * .026f - point.X * .023f + phase * .71f)
             + 6f * Mathf.Sin(point.X * .043f + point.Y * .029f);
-        return Mathf.Clamp(.5f + (shore - Mathf.Sqrt(distanceSquared)) / 84f, 0, 1);
+        return Mathf.Clamp(.5f + (shore - distance) / 84f, 0, 1);
     }
 
     // Also used by smoke probes to test the exact shared border sample.

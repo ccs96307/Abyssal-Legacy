@@ -17,16 +17,12 @@ public sealed record OverworldMapAreaView(
 public sealed record OverworldMapMarkerView(
     string Id, string NameEn, string NameZh, string Kind, Vector2I Position, string FactionId = "");
 
-/// <summary>Road cells in drawing order. Segments are clipped where either endpoint is fogged.</summary>
-public sealed record OverworldMapRoadView(IReadOnlyList<Vector2I> Cells);
-
 /// <summary>Snapshot-style, read-only view data assembled by the overworld model.</summary>
 public sealed record OverworldMapPanelData(
     Vector2I GridSize,
     IReadOnlyList<OverworldMapCellView> Cells,
     IReadOnlyList<OverworldMapAreaView> Areas,
-    IReadOnlyList<OverworldMapMarkerView> Markers,
-    IReadOnlyList<OverworldMapRoadView> Roads);
+    IReadOnlyList<OverworldMapMarkerView> Markers);
 
 /// <summary>
 /// Pixel-styled, read-only world map overlay. Main owns input routing and decides whether
@@ -50,7 +46,6 @@ public partial class OverworldMapPanel : Control
     };
     private static Texture2D? _iconAtlas;
     private static Texture2D? _dragonIcon;
-    private const float CellPixels = 48f;
 
     private readonly Dictionary<Vector2I, OverworldMapCellView> _cellByPosition = new();
     private OverworldMapPanelData? _data;
@@ -70,7 +65,7 @@ public partial class OverworldMapPanel : Control
     public event Action? CloseRequested;
 
     /// <summary>Convenience adapter for the persistent region model; this only reads its snapshot.</summary>
-    public void Build(OverworldState state, Vector2I? playerLocation, bool developerMode, bool chinese)
+    public void Build(OverworldState state, Vector2I? playerLocation, bool developerMode, bool chinese, Vector2? chartPosition)
     {
         _factionByMarkerId.Clear();
         _factionNames.Clear();
@@ -99,13 +94,12 @@ public partial class OverworldMapPanel : Control
             cells.Select(cell => new OverworldMapCellView(cell.Position, cell.Biome.ToString(), cell.Passable, cell.Visited)).ToArray(),
             areaViews,
             state.Markers.Select(marker => new OverworldMapMarkerView(marker.Id, marker.NameEn, marker.NameZh, marker.Kind, marker.Position,
-                _factionByMarkerId.GetValueOrDefault(marker.Id, ""))).ToArray(),
-            state.Roads.Select(road => new OverworldMapRoadView(road.Points)).ToArray());
-        Build(data, playerLocation, developerMode, chinese);
+                _factionByMarkerId.GetValueOrDefault(marker.Id, ""))).ToArray());
+        Build(data, SurfaceChart.For(state), playerLocation, developerMode, chinese, chartPosition);
     }
 
     /// <summary>Build or replace this map view from a world snapshot.</summary>
-    public void Build(OverworldMapPanelData data, Vector2I? playerLocation, bool developerMode, bool chinese)
+    private void Build(OverworldMapPanelData data, SurfaceChart chart, Vector2I? playerLocation, bool developerMode, bool chinese, Vector2? chartPosition)
     {
         _data = data;
         _playerLocation = playerLocation;
@@ -223,7 +217,10 @@ public partial class OverworldMapPanel : Control
             Data = data,
             CellVisible = IsCellVisible,
             PlayerLocation = playerLocation,
-            CellPixels = CellPixels,
+            ChartPosition = chartPosition,
+            Terrain = chart.Terrain,
+            Fog = developerMode ? null : chart.GetFog(),
+            TextureFilter = TextureFilterEnum.Nearest,
             IconAtlas = _iconAtlas,
             DragonIcon = _dragonIcon,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -268,6 +265,10 @@ public partial class OverworldMapPanel : Control
             label.CustomMinimumSize = new Vector2(60, 0);
             footer.AddChild(label);
         }
+        footer.AddChild(MakeIcon("ocean", 17, 17, new Color("#a4d79c")));
+        var lakeLabel = MakeLabel(_chinese ? "淡水" : "Freshwater", 9, new Color("#abb2aa"));
+        lakeLabel.CustomMinimumSize = new Vector2(61, 0);
+        footer.AddChild(lakeLabel);
         footer.AddChild(MakeIcon("road", 19, 19, Brass));
         var roadLabel = MakeLabel(_chinese ? "道路" : "Roads", 9, new Color("#abb2aa"));
         roadLabel.CustomMinimumSize = new Vector2(47, 0);
@@ -280,17 +281,6 @@ public partial class OverworldMapPanel : Control
 
         UpdateTextAndIndexes();
         _mapCanvas.QueueRedraw();
-    }
-
-    public void SetPlayerLocation(Vector2I? cell)
-    {
-        _playerLocation = cell;
-        if (_mapCanvas is not null)
-        {
-            _mapCanvas.PlayerLocation = cell;
-            _mapCanvas.QueueRedraw();
-        }
-        UpdateTextAndIndexes();
     }
 
     private void BuildIndexPanel(VBoxContainer side)
@@ -561,7 +551,7 @@ public partial class OverworldMapPanel : Control
     }
 }
 
-/// <summary>Drawing-only grid canvas used by OverworldMapPanel.</summary>
+/// <summary>Draws the shared terrain chart with discovery fog and landmarks.</summary>
 internal partial class OverworldMapCanvas : Control
 {
     public OverworldMapPanelData? Data { get; set; }
@@ -569,78 +559,47 @@ internal partial class OverworldMapCanvas : Control
     public Texture2D? DragonIcon { get; set; }
     public Func<Vector2I, bool>? CellVisible { get; set; }
     public Vector2I? PlayerLocation { get; set; }
-    public float CellPixels { get; set; } = 48f;
+    public Vector2? ChartPosition { get; set; }
+    public Texture2D? Terrain { get; set; }
+    public Texture2D? Fog { get; set; }
+
+    public Rect2 GetAtlasRect()
+    {
+        if (Data is null) return default;
+        Vector2 dimensions = (Vector2)Data.GridSize;
+        Vector2 available = (Size - Vector2.One * 18).Max(Vector2.One);
+        float sectorSize = Math.Min(available.X / dimensions.X, available.Y / dimensions.Y);
+        var size = (dimensions * sectorSize).Floor();
+        return new Rect2(((Size - size) * .5f).Floor(), size);
+    }
 
     public override void _Draw()
     {
-        if (Data is null) return;
-        int width = Data.GridSize.X;
-        int height = Data.GridSize.Y;
-        float cellSize = CellPixels;
-        var gridSize = new Vector2(width * cellSize, height * cellSize);
-        var origin = (Size - gridSize) * .5f;
+        if (Data is null || Terrain is null) return;
+        Rect2 chartRect = GetAtlasRect();
+        Vector2 sector = chartRect.Size / (Vector2)Data.GridSize;
+        Vector2 Project(Vector2 position) => (chartRect.Position + position * sector).Round();
 
-        DrawRect(new Rect2(origin - Vector2.One * 9, gridSize + Vector2.One * 18), new Color("#070c0f"));
-        DrawRect(new Rect2(origin - Vector2.One * 7, gridSize + Vector2.One * 14), new Color("#283333"), false, 2);
+        DrawRect(chartRect.Grow(4), new Color("#080d11"));
+        DrawRect(chartRect.Grow(2), new Color("#9c8b5c"), false, 1);
+        DrawTextureRect(Terrain, chartRect, false);
+        if (Fog is not null) DrawTextureRect(Fog, chartRect, false);
 
-        var visibleCells = Data.Cells
-            .Where(cell => CellVisible?.Invoke(cell.Position) == true)
-            .ToDictionary(cell => cell.Position);
-        foreach (var (position, cell) in visibleCells.OrderBy(pair => pair.Key.Y).ThenBy(pair => pair.Key.X))
-        {
-            var rect = new Rect2(origin + (Vector2)position * cellSize, Vector2.One * cellSize);
-            DrawRect(rect, ColorForBiome(cell.Biome));
-            DrawRect(new Rect2(rect.Position + new Vector2(3, 3), rect.Size - Vector2.One * 6), ColorForBiome(cell.Biome).Lightened(.035f));
-            // A top-left bevel and lower-right shade give the tile a raised atlas-board relief.
-            DrawLine(rect.Position + new Vector2(2, 2), rect.Position + new Vector2(cellSize - 3, 2), new Color("#c0ae7740"), 1, true);
-            DrawLine(rect.Position + new Vector2(2, 2), rect.Position + new Vector2(2, cellSize - 3), new Color("#c0ae7740"), 1, true);
-            DrawLine(rect.Position + new Vector2(2, cellSize - 2), rect.End - new Vector2(2, 2), new Color("#080d0d90"), 2, true);
-            DrawCellTexture(rect, position, cell.Biome);
-            DrawRect(rect, new Color("#19241f"), false, 1);
-            if (!cell.Passable)
-                DrawRect(new Rect2(rect.Position + Vector2.One * 4, rect.Size - Vector2.One * 8), new Color("#1a1c1b44"));
-        }
-
-        var markerGroups = Data.Markers.Where(marker => visibleCells.ContainsKey(marker.Position))
+        var markerGroups = Data.Markers.Where(marker => CellVisible?.Invoke(marker.Position) == true)
             .GroupBy(marker => marker.Position).ToDictionary(group => group.Key, group => group.ToArray());
-        foreach (var road in Data.Roads)
-        {
-            for (int index = 0; index + 1 < road.Cells.Count; index++)
-            {
-                var from = road.Cells[index];
-                var to = road.Cells[index + 1];
-                if (CellVisible?.Invoke(from) != true || CellVisible?.Invoke(to) != true) continue;
-                Vector2 start = origin + ((Vector2)from + Vector2.One * .5f) * cellSize;
-                Vector2 end = origin + ((Vector2)to + Vector2.One * .5f) * cellSize;
-                var direction = (end - start).Normalized();
-                if (markerGroups.ContainsKey(from)) start += direction * 13;
-                if (markerGroups.ContainsKey(to)) end -= direction * 13;
-                DrawLine(start, end, new Color("#171915"), 10);
-                DrawLine(start, end, new Color("#68553b"), 7);
-                DrawLine(start, end, new Color("#bc9a61"), 3);
-            }
-        }
-
-        foreach (var area in Data.Areas)
-        {
-            if (CellVisible?.Invoke(area.Anchor) != true) continue;
-            var center = origin + ((Vector2)area.Anchor + Vector2.One * .5f) * cellSize;
-            DrawIcon("section", new Rect2(center + new Vector2(12, -18), new Vector2(11, 11)), new Color("#f0ce8b80"));
-        }
-
         foreach (var (position, markers) in markerGroups)
         {
-            var center = origin + ((Vector2)position + Vector2.One * .5f) * cellSize;
+            var center = Project((Vector2)position + Vector2.One * .5f);
             DrawLandmarks(center, markers, PlayerLocation == position);
         }
 
-        if (PlayerLocation is { } player && visibleCells.ContainsKey(player))
+        if (PlayerLocation is { } player && CellVisible?.Invoke(player) == true)
         {
-            var center = origin + ((Vector2)player + Vector2.One * .5f) * cellSize;
-            bool sharesTile = markerGroups.ContainsKey(player);
-            var pin = sharesTile ? center + new Vector2(-14, -14) : center;
-            float half = sharesTile ? 10 : 12;
-            DrawIcon("player", new Rect2(pin - Vector2.One * half, Vector2.One * (half * 2)), Colors.White);
+            var pin = Project(ChartPosition ?? (Vector2)player + Vector2.One * .5f);
+            if (markerGroups.ContainsKey(player)
+                && pin.DistanceSquaredTo(Project((Vector2)player + Vector2.One * .5f)) < 10 * 10)
+                pin -= new Vector2(8, 10);
+            DrawIcon("player", new Rect2(pin - Vector2.One * 8, Vector2.One * 16), Colors.White);
         }
     }
 
@@ -649,13 +608,13 @@ internal partial class OverworldMapCanvas : Control
         if (markers.Length == 1)
         {
             var landmark = center + (showPlayer ? new Vector2(4, 5) : Vector2.Zero);
-            DrawLandmark(landmark, 28, markers[0]);
+            DrawLandmark(landmark, 20, markers[0]);
             return;
         }
 
         int columns = markers.Length > 4 ? 3 : 2;
         int rows = (markers.Length + columns - 1) / columns;
-        float spacing = columns == 3 ? 15 : 21;
+        float spacing = columns == 3 ? 12 : 15;
         for (int index = 0; index < markers.Length; index++)
         {
             int row = index / columns;
@@ -668,28 +627,15 @@ internal partial class OverworldMapCanvas : Control
     private void DrawLandmark(Vector2 center, float size, OverworldMapMarkerView marker)
     {
         Vector2 top = (center - Vector2.One * (size * .5f)).Round();
-        var plate = new Color("#0b1314db");
-        DrawRect(new Rect2(top + new Vector2(3, -1), new Vector2(size - 6, size + 2)), plate);
-        DrawRect(new Rect2(top + new Vector2(0, 2), new Vector2(size, size - 4)), plate);
-        DrawIcon(OverworldMapPanel.MarkerIcon(marker.Kind), new Rect2(top, Vector2.One * size), Colors.White);
+        string icon = OverworldMapPanel.MarkerIcon(marker.Kind);
+        DrawIcon(icon, new Rect2(top + new Vector2(1, 2), Vector2.One * size), new Color("#090f13d3"));
+        DrawIcon(icon, new Rect2(top, Vector2.One * size), Colors.White);
         string banner = OverworldMapPanel.FactionIcon(marker.FactionId);
         if (banner.Length > 0)
         {
-            var offset = new Vector2(size - 9, -4);
-            DrawIcon(banner, new Rect2(top + offset, new Vector2(14, 14)), Colors.White);
+            var offset = new Vector2(size - 7, -3);
+            DrawIcon(banner, new Rect2(top + offset, new Vector2(11, 11)), Colors.White);
         }
-    }
-
-    private void DrawCellTexture(Rect2 rect, Vector2I position, string biome)
-    {
-        uint seed = unchecked((uint)(position.X * 73856093 ^ position.Y * 19349663)) ^ StableHash(biome);
-        float x = rect.Position.X + 7 + seed % 13;
-        float y = rect.Position.Y + 9 + (seed >> 4) % 17;
-        var speck = ColorForBiome(biome).Lightened(.1f);
-        DrawRect(new Rect2(x, y, 3, 2), speck);
-        DrawRect(new Rect2(rect.End.X - 11 - (seed >> 9) % 9, rect.Position.Y + 26 + (seed >> 13) % 12, 2, 3), speck.Darkened(.18f));
-        string key = OverworldMapPanel.BiomeIcon(biome);
-        DrawIcon(key, new Rect2(rect.Position + new Vector2(11, 10), new Vector2(26, 26)), new Color("#edf0e49c"));
     }
 
     private void DrawIcon(string key, Rect2 destination, Color tint)
@@ -703,24 +649,5 @@ internal partial class OverworldMapCanvas : Control
         if (IconAtlas is null || !OverworldMapPanel.IconCells.TryGetValue(key, out var cell)) return;
         DrawTextureRectRegion(IconAtlas, destination, new Rect2((Vector2)(cell * 24), new Vector2(24, 24)), tint, false, true);
     }
-
-    private static uint StableHash(string value)
-    {
-        uint hash = 2166136261;
-        foreach (char character in value)
-            hash = (hash ^ character) * 16777619;
-        return hash;
-    }
-
-    private static Color ColorForBiome(string biome) => biome.ToLowerInvariant() switch
-    {
-        var b when b.Contains("forest") || b.Contains("wood") => new Color("#355844"),
-        var b when b.Contains("mountain") || b.Contains("highland") => new Color("#827d68"),
-        var b when b.Contains("water") || b.Contains("lake") || b.Contains("coast") || b.Contains("ocean") => new Color("#326875"),
-        var b when b.Contains("swamp") || b.Contains("wet") => new Color("#506649"),
-        var b when b.Contains("desert") || b.Contains("sand") => new Color("#947e55"),
-        var b when b.Contains("snow") || b.Contains("ice") => new Color("#89989b"),
-        _ => new Color("#66774d"),
-    };
 
 }

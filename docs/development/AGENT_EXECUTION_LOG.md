@@ -551,3 +551,13 @@ The primary session examined the original Universal LPC slash and Eliza Wyatt's 
 | `/root/human_cast_art` | GPT-6 Luna | Added solid human feet and generated-village sign footprints, and attached cuttable camp grass to streamed surface depth sorting. In-world capture reviewed against the camp vegetation and actor scale. |
 | `/root` | GPT-6 primary | Implemented the campaign clock, surface lighting, and Creative Town day count and resident collision. Verified rollover, N, lighting, playfield transitions, and preview save isolation. Reproduced the existing Mono teardown abort after the hero-attributes PASS on both this build and a clean `ed8e7e9` checkout. |
 | `/root/field_controls_review` | GPT-6 Luna | Independently reviewed the field grass and village night captures and the 1280×720 Linux release sequence. The single Q slot, day rollover, and zoom control were readable. Still captures do not establish motion or collision behavior. |
+
+## 2026-12-02 cartography and freshwater
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/pixel_atlas` | GPT-6 Luna | Original terrain raster, coastal dashes, forest stamps, and lit mountain facets in `SurfaceAtlasArt.cs`. Root integrated shared road, ocean, and freshwater geometry and refined the palette after an in-game capture. |
+| `/root/freshwater_boundary` | GPT-6 Luna | Prototyped deterministic basins and ocean exclusion. Root integrated the conservative dry buffer, trail reserve, shared runtime/cartography basin mask, separate water animation selection, and bank dressing. |
+| `/root/field_polish` | GPT-6 Luna | Added terrain-dependent, world-space clusters for meadow flowers and verge dressing. Extracted the existing trail curve generator for reuse by the atlas and basin planner. |
+| `/root/cartography_visual_review` | GPT-6 Luna | Independently inspected the native atlas, discovered map, minimap, coastline and lake. Confirmed readable water separation and fog. Existing world geography remains sparser than the supplied atlas reference. |
+| `/root` | GPT-6 primary | Integrated atlas, save-backed exploration mask, local player tracking, dungeon minimap rims, ground shading, and lake collision validation. Native X11 and headless overworld campaigns passed. Camp preview, cottage entry/night lighting and 60-seed dungeon fog checks passed. Exported the Linux build and used M in its game window to open the atlas. |

@@ -21,16 +21,18 @@ public partial class OverworldRegionVisual
             Vector2 local = new Vector2(x + .5f, y + .5f) * MaskStep;
             Color surface = SampleTerrain(local);
             float sea = SeaCoverage(regionOrigin + local);
+            float lake = LakeCoverage(local);
             if (_kind == "bandit")
             {
                 Vector2 radius = new Vector2(139 + _banditTier * 54, 108 + _banditTier * 35);
                 float outskirts = ((local - RegionPixelSize * .5f) / radius).Length();
                 surface.G = Mathf.Max(surface.G, .61f * (1f - Mathf.SmoothStep(.28f, 1.23f, outskirts)));
             }
-            surface.B = Mathf.Max(surface.B, sea);
-            // Green carries land moisture when dry and the saltwater mask
-            // under water, so lakes and sea can share the same streamed chunk.
-            surface.G = Mathf.Max(surface.G * (1f - surface.B), sea);
+            surface.B = Mathf.Max(lake, sea);
+            // The low green range is land moisture. The high range encodes saltwater.
+            // Damp freshwater banks must never select the sea animation.
+            float moisture = Mathf.Max(surface.G, Mathf.SmoothStep(.01f, .35f, lake));
+            surface.G = sea > .001f ? .44f + sea * .56f : moisture * .38f;
             surface.A = _kind == "dragon_lair" ? LairCoverage(local)
                 : Mathf.Max(surface.A, Mathf.SmoothStep(.012f, .22f, sea));
             surface.R = trail[y * width + x] / 255f * (1f - surface.B);
@@ -79,7 +81,6 @@ public partial class OverworldRegionVisual
         return _ground[cell.X, cell.Y] switch
         {
             Ground.Damp or Ground.Tilled => new Color(0, 1, 0, 0),
-            Ground.Water => new Color(0, 0, 1, 0),
             Ground.Sand => new Color(0, 0, 0, 1),
             _ => new Color(0, 0, 0, 0)
         };

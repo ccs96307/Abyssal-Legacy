@@ -1323,7 +1323,8 @@ public partial class Main : Node2D
         InitializeSurface(restoredPosition);
         if (OnSurface)
         {
-            _minimap.ConfigureSurface(SurfaceState, _surfaceCell ?? SurfaceState.Camp);
+            _minimap.ConfigureSurface(SurfaceState, _surfaceCell ?? SurfaceState.Camp,
+                SurfaceChartPosition(_player.GlobalPosition));
             _minimap.Visible = !InWorkshop && !(_inventoryPanel?.Visible ?? false);
         }
         foreach (var grave in _graves.Where(x => x.Floor == _floor)) grave.Position = RehomeCampaignPoint(grave.Position);

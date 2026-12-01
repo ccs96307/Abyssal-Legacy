@@ -12,6 +12,11 @@ public partial class FogMinimap : Control
     public DungeonWorld? Dungeon { get; private set; }
     public Node2D? Player { get; private set; }
     private static readonly Vector2I[] Steps = { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left };
+    private const int DungeonMapPixels = 3;
+    private static readonly Color DungeonFloor = new("#779487");
+    private static readonly Color DungeonWall = new("#354d49");
+    private static readonly Color DungeonRim = new("#57706a");
+    private static readonly Color DungeonDoor = new("#cba677");
     private const string OverworldIconPath = "res://Assets/Art/Overworld/world_map_icons.png";
     private const string DragonIconPath = "res://Assets/Art/Overworld/Regions/dragon_map_icon.png";
     private static readonly Dictionary<string, Vector2I> SurfaceIconCells = new()
@@ -32,6 +37,9 @@ public partial class FogMinimap : Control
     private bool _overview, _chinese = true;
     private OverworldState? _surfaceState;
     private Vector2I _surfaceCell;
+    private Vector2 _surfacePosition;
+    private SurfaceChart? _surfaceChart;
+    private Texture2D? _surfaceFog;
     private Texture2D? _surfaceIcons;
     private Texture2D? _dragonIcon;
 
@@ -52,6 +60,8 @@ public partial class FogMinimap : Control
     {
         _font ??= PixelUi.Font;
         _surfaceState = null;
+        _surfaceChart = null;
+        _surfaceFog = null;
         _overview = false;
         Dungeon = dungeon;
         Player = player;
@@ -61,14 +71,17 @@ public partial class FogMinimap : Control
         SetDestination(dungeon.FloorIndex == 5 ? dungeon.GetGuardianPosition() : dungeon.GetDescentPosition());
     }
 
-    public void ConfigureSurface(OverworldState state, Vector2I cell)
+    public void ConfigureSurface(OverworldState state, Vector2I cell, Vector2 position)
     {
         _font ??= PixelUi.Font;
         _surfaceIcons ??= GD.Load<Texture2D>(OverworldIconPath);
         if (_dragonIcon is null && ResourceLoader.Exists(DragonIconPath))
             _dragonIcon = GD.Load<Texture2D>(DragonIconPath);
         _surfaceState = state;
+        _surfaceChart = SurfaceChart.For(state);
+        _surfaceFog = _surfaceChart.GetFog();
         _surfaceCell = cell;
+        _surfacePosition = position;
         Dungeon = null;
         Player = null;
         _overview = false;
@@ -78,7 +91,18 @@ public partial class FogMinimap : Control
     public void SetSurfaceCell(Vector2I cell, bool resetOverview = false)
     {
         _surfaceCell = cell;
+        _surfaceFog = _surfaceChart?.GetFog();
         if (resetOverview) _overview = false;
+        QueueRedraw();
+    }
+
+    public void SetSurfacePosition(Vector2 position)
+    {
+        if (_surfaceChart is null) return;
+        var pixels = _surfaceChart.PixelsPerSector;
+        Vector2 snapped = (position * pixels).Round() / pixels;
+        if (_surfacePosition == snapped) return;
+        _surfacePosition = snapped;
         QueueRedraw();
     }
 
@@ -110,7 +134,8 @@ public partial class FogMinimap : Control
         _cell = cell;
         if (Dungeon!.RevealAtWorldPosition(Player.GlobalPosition, RevealRadiusTiles))
         {
-            PaintCells(cell - Vector2I.One * RevealRadiusTiles, cell + Vector2I.One * RevealRadiusTiles);
+            var rim = Vector2I.One * (RevealRadiusTiles + 1);
+            PaintCells(cell - rim, cell + rim);
             _texture!.Update(_map!);
         }
         QueueRedraw();
@@ -119,7 +144,8 @@ public partial class FogMinimap : Control
     public void RefreshExploredTexture()
     {
         if (Dungeon is null) return;
-        _map = Image.CreateEmpty(DungeonWorld.MapWidth, DungeonWorld.MapHeight, false, Image.Format.Rgba8);
+        _map = Image.CreateEmpty(DungeonWorld.MapWidth * DungeonMapPixels,
+            DungeonWorld.MapHeight * DungeonMapPixels, false, Image.Format.Rgba8);
         _map.Fill(Colors.Transparent);
         PaintCells(Vector2I.Zero, new Vector2I(DungeonWorld.MapWidth - 1, DungeonWorld.MapHeight - 1));
         _texture = ImageTexture.CreateFromImage(_map);
@@ -133,13 +159,31 @@ public partial class FogMinimap : Control
         {
             var cell = new Vector2I(x,y);
             if (!Dungeon!.IsExplored(cell)) continue;
-            var color = Dungeon.GetTileKind(cell) switch {
-                (int)DungeonTileKind.Wall => new Color("#374e52"),
-                (int)DungeonTileKind.Door => new Color("#c8a15c"),
-                (int)DungeonTileKind.Floor => new Color("#678984"),
-                _ => Colors.Transparent
+            int kind = Dungeon.GetTileKind(cell);
+            var origin = cell * DungeonMapPixels;
+            Color shade = kind switch
+            {
+                (int)DungeonTileKind.Wall => DungeonWall,
+                (int)DungeonTileKind.Door => DungeonDoor,
+                (int)DungeonTileKind.Floor => ((x + 2 * y) % 5 == 0) ? DungeonFloor.Darkened(.055f) : DungeonFloor,
+                _ => Colors.Transparent,
             };
-            _map!.SetPixel(x, y, color);
+            _map!.FillRect(new Rect2I(origin, Vector2I.One * DungeonMapPixels), shade);
+            if (kind != (int)DungeonTileKind.Wall) continue;
+            int side = 0;
+            foreach (var direction in Steps)
+            {
+                var facing = cell + direction;
+                if (Dungeon.IsExplored(facing) && Dungeon.IsWalkable(facing))
+                {
+                    bool horizontal = direction.X == 0;
+                    var edge = origin + new Vector2I(side == 1 ? DungeonMapPixels - 1 : 0,
+                        side == 2 ? DungeonMapPixels - 1 : 0);
+                    var length = horizontal ? new Vector2I(DungeonMapPixels, 1) : new Vector2I(1, DungeonMapPixels);
+                    _map.FillRect(new Rect2I(edge, length), DungeonRim);
+                }
+                side++;
+            }
         }
     }
 
@@ -159,7 +203,7 @@ public partial class FogMinimap : Control
         var frame = new Rect2(new Vector2(Mathf.Round((Size.X - mapSize.X) / 2), 5), mapSize);
         var origin = (((Vector2)_cell + Vector2.One * .5f) - extent * .5f).Floor().Clamp(Vector2.Zero,
             new Vector2(DungeonWorld.MapWidth, DungeonWorld.MapHeight) - extent);
-        DrawTextureRectRegion(_texture, frame, new Rect2(origin, extent));
+        DrawTextureRectRegion(_texture, frame, new Rect2(origin * DungeonMapPixels, extent * DungeonMapPixels));
         Vector2 Project(Vector2I cell) => frame.Position + ((Vector2)cell + Vector2.One * .5f - origin) * scale;
         var player = Project(_cell).Round();
         if (_towardsGoal.ContainsKey(_cell))
@@ -194,94 +238,42 @@ public partial class FogMinimap : Control
 
     private void DrawSurfaceMap(OverworldState state)
     {
-        var available = Size - new Vector2(12, 42);
-        var extent = _overview ? new Vector2(OverworldState.Width, OverworldState.Height) : new Vector2(5, 3);
-        float cellSize = Mathf.Min(available.X / extent.X, available.Y / extent.Y);
-        var mapSize = extent * cellSize;
-        var frame = new Rect2(new Vector2(Mathf.Round((Size.X - mapSize.X) * .5f), 20), mapSize);
-        var topLeft = _overview
-            ? Vector2I.Zero
-            : new Vector2I(Mathf.Clamp(_surfaceCell.X - 2, 0, Math.Max(0, OverworldState.Width - 5)),
-                Mathf.Clamp(_surfaceCell.Y - 1, 0, Math.Max(0, OverworldState.Height - 3)));
-        Vector2 Center(Vector2I cell) => frame.Position + ((Vector2)(cell - topLeft) + Vector2.One * .5f) * cellSize;
-        bool InView(Vector2I cell) => cell.X >= topLeft.X && cell.Y >= topLeft.Y
-            && cell.X < topLeft.X + extent.X && cell.Y < topLeft.Y + extent.Y;
+        if (_surfaceChart is not { } chart) return;
+        var available = Size - new Vector2(16, 43);
+        var world = new Vector2(OverworldState.Width, OverworldState.Height);
+        var extent = _overview ? world : new Vector2(3f, 1.73f);
+        float scale = Mathf.Min(available.X / extent.X, available.Y / extent.Y);
+        var mapSize = (extent * scale).Floor();
+        var frame = new Rect2(new Vector2(Mathf.Floor((Size.X - mapSize.X) * .5f), 21), mapSize);
+        var pixels = chart.PixelsPerSector;
+        var focus = _surfacePosition;
+        var origin = ((focus - extent * .5f).Clamp(Vector2.Zero, world - extent) * pixels).Floor() / pixels;
+        var source = new Rect2(origin * pixels, extent * pixels);
+        Vector2 Project(Vector2 position) => (frame.Position + (position - origin) * frame.Size / extent).Round();
 
-        DrawRect(new Rect2(frame.Position - Vector2.One * 3, frame.Size + Vector2.One * 6), new Color("#090e10"));
-        DrawRect(new Rect2(frame.Position - Vector2.One * 2, frame.Size + Vector2.One * 4), new Color("#586252"));
-        DrawRect(new Rect2(frame.Position - Vector2.One, frame.Size + Vector2.One * 2), new Color("#111719"));
-        DrawRect(frame, new Color("#171f20"));
+        DrawRect(frame.Grow(3), new Color("#0a1114"));
+        DrawRect(frame.Grow(2), new Color("#83724c"), false, 1);
+        DrawTextureRectRegion(chart.Terrain, frame, source, Colors.White, false, true);
+        if (_surfaceFog is not null)
+            DrawTextureRectRegion(_surfaceFog, frame, source, Colors.White, false, true);
 
-        for (int y = 0; y < (int)extent.Y; y++)
-        for (int x = 0; x < (int)extent.X; x++)
-        {
-            var position = topLeft + new Vector2I(x, y);
-            var rect = new Rect2(frame.Position + new Vector2(x, y) * cellSize, Vector2.One * cellSize);
-            var cell = state.CellAt(position);
-            if (cell is not { Visited: true })
-            {
-                DrawUnknownRelief(rect, position, cellSize);
-                continue;
-            }
-
-            Color terrain = cell.Biome switch
-            {
-                OverworldBiome.Ocean => new Color("#28545c"),
-                OverworldBiome.Meadow => new Color("#627846"),
-                OverworldBiome.Forest => new Color("#34543e"),
-                OverworldBiome.Marsh => new Color("#50644c"),
-                OverworldBiome.Highland => new Color("#77725d"),
-                _ => new Color("#4f6250"),
-            };
-            DrawRect(rect, terrain.Darkened(.28f));
-            DrawRect(new Rect2(rect.Position + Vector2.One, rect.Size - Vector2.One * 2), terrain);
-            DrawTerrainRelief(rect, position, cell.Biome, cellSize);
-            var iconSize = Mathf.Min(24f, cellSize * (_overview ? .78f : .72f));
-            DrawSurfaceIcon(SurfaceBiomeIcon(cell.Biome), new Rect2(Center(position) - Vector2.One * iconSize * .5f,
-                Vector2.One * iconSize), new Color("#f3efdc"));
-        }
-
-        foreach (var road in state.Roads)
-        {
-            for (int i = 0; i + 1 < road.Points.Count; i++)
-            {
-                var from = road.Points[i];
-                var to = road.Points[i + 1];
-                if (!InView(from) || !InView(to) || !state.IsVisited(from) || !state.IsVisited(to)) continue;
-                DrawLine(Center(from), Center(to), new Color("#101514"), Mathf.Max(4, cellSize * .24f), true);
-                DrawLine(Center(from), Center(to), new Color("#bc9b64"), Mathf.Max(2, cellSize * .12f), true);
-            }
-        }
-
+        const float markerSize = 13;
         foreach (var marker in state.Markers)
         {
-            if (!InView(marker.Position) || !state.IsVisited(marker.Position)) continue;
-            bool sharesPlayerCell = marker.Position == _surfaceCell;
-            Vector2 center = Center(marker.Position);
-            if (sharesPlayerCell) center -= Vector2.One * cellSize * .20f;
-            string icon = SurfaceMarkerIcon(marker.Kind);
-            Color color = marker.Kind switch
-            {
-                "camp" => new Color("#f0d58e"),
-                "dragon_lair" => new Color("#d2a9c6"),
-                "town" or "ruin" => new Color("#dfbd78"),
-                "bandit" => new Color("#d66d68"),
-                "megabeast" => new Color("#cf786d"),
-                _ => new Color("#c2c9b6"),
-            };
-            float size = Mathf.Min(_dragonIcon is not null && marker.Kind == "dragon_lair" ? 23f : 20f,
-                cellSize * (sharesPlayerCell ? .54f : .7f));
-            DrawRect(new Rect2(center - Vector2.One * size * .5f - Vector2.One, Vector2.One * (size + 2)), new Color("#101719"));
-            DrawSurfaceIcon(icon, new Rect2(center - Vector2.One * size * .5f, Vector2.One * size), color);
+            if (!state.IsVisited(marker.Position)) continue;
+            Vector2 markerCenter = Project((Vector2)marker.Position + Vector2.One * .5f);
+            if (!frame.Grow(-9).HasPoint(markerCenter)) continue;
+            if (marker.Position == _surfaceCell && markerCenter.DistanceSquaredTo(Project(focus)) < 11 * 11)
+                markerCenter -= new Vector2(7, 8);
+            if (!frame.Grow(-7).HasPoint(markerCenter)) continue;
+            DrawRect(new Rect2(markerCenter - Vector2.One * 6, Vector2.One * 12), new Color("#131c1cbb"));
+            DrawSurfaceIcon(SurfaceMarkerIcon(marker.Kind),
+                new Rect2(markerCenter - Vector2.One * (markerSize * .5f), Vector2.One * markerSize), Colors.White);
         }
 
-        if (state.IsVisited(_surfaceCell) && InView(_surfaceCell))
-        {
-            var center = Center(_surfaceCell) + Vector2.One * cellSize * .20f;
-            float size = Mathf.Min(19f, cellSize * .54f);
-            DrawRect(new Rect2(center - Vector2.One * size * .5f - Vector2.One, Vector2.One * (size + 2)), new Color("#101719"));
-            DrawSurfaceIcon("player", new Rect2(center - Vector2.One * size * .5f, Vector2.One * size), new Color("#fff4ca"));
-        }
+        Vector2 pin = Project(focus).Clamp(frame.Position + Vector2.One * 7, frame.End - Vector2.One * 7);
+        if (state.IsVisited(_surfaceCell))
+            DrawSurfaceIcon("player", new Rect2(pin - Vector2.One * 7, Vector2.One * 14), new Color("#fff4ca"));
 
         var font = _font ?? ThemeDB.FallbackFont;
         DrawSurfaceLegend(font);
@@ -291,52 +283,6 @@ public partial class FogMinimap : Control
         string hint = _chinese ? "M 世界圖" : "M ATLAS";
         DrawString(font, new Vector2(8, Size.Y - 6), label, HorizontalAlignment.Left, -1, 9, new Color("#cdbf9e"));
         DrawString(font, new Vector2(Size.X - 52, Size.Y - 6), hint, HorizontalAlignment.Left, -1, 9, new Color("#90a5a0"));
-    }
-
-    private void DrawUnknownRelief(Rect2 rect, Vector2I position, float cellSize)
-    {
-        // Fog is a continuous, unclassified field. Avoid tile outlines that imply a revealed grid.
-        DrawRect(rect, new Color("#202a2b"));
-        uint hash = unchecked((uint)(position.X * 73856093 ^ position.Y * 19349663));
-        var fleck = new Color("#78807a24");
-        for (int i = 0; i < 7; i++)
-        {
-            hash = hash * 1664525u + 1013904223u;
-            float x = rect.Position.X + 4 + hash % (uint)Math.Max(1, (int)cellSize - 8);
-            hash = hash * 1664525u + 1013904223u;
-            float y = rect.Position.Y + 4 + hash % (uint)Math.Max(1, (int)cellSize - 8);
-            DrawRect(new Rect2(x, y, i % 3 == 0 ? 3 : 2, 1), fleck);
-        }
-    }
-
-    private void DrawTerrainRelief(Rect2 rect, Vector2I position, OverworldBiome biome, float cellSize)
-    {
-        if (cellSize < 16) return;
-        var tint = new Color("#eee6c044");
-        switch (biome)
-        {
-            case OverworldBiome.Forest:
-                DrawRect(new Rect2(rect.Position + new Vector2(cellSize * .18f, cellSize * .22f), Vector2.One * 2), tint);
-                DrawRect(new Rect2(rect.Position + new Vector2(cellSize * .72f, cellSize * .68f), Vector2.One * 2), tint);
-                break;
-            case OverworldBiome.Highland:
-                DrawLine(rect.Position + new Vector2(cellSize * .16f, cellSize * .78f), rect.Position + new Vector2(cellSize * .42f, cellSize * .42f), tint, 1, true);
-                DrawLine(rect.Position + new Vector2(cellSize * .42f, cellSize * .42f), rect.Position + new Vector2(cellSize * .68f, cellSize * .78f), tint, 1, true);
-                break;
-            case OverworldBiome.Marsh:
-                DrawLine(rect.Position + new Vector2(cellSize * .16f, cellSize * .78f), rect.Position + new Vector2(cellSize * .34f, cellSize * .70f), tint, 1, true);
-                DrawLine(rect.Position + new Vector2(cellSize * .65f, cellSize * .30f), rect.Position + new Vector2(cellSize * .84f, cellSize * .24f), tint, 1, true);
-                break;
-            case OverworldBiome.Ocean:
-                DrawLine(rect.Position + new Vector2(cellSize * .15f, cellSize * .30f), rect.Position + new Vector2(cellSize * .34f, cellSize * .34f), tint, 1, true);
-                DrawLine(rect.Position + new Vector2(cellSize * .66f, cellSize * .64f), rect.Position + new Vector2(cellSize * .85f, cellSize * .68f), tint, 1, true);
-                break;
-            default:
-                uint seed = unchecked((uint)(position.X * 1664525 + position.Y * 1013904223));
-                float x = rect.Position.X + 5 + seed % (uint)Math.Max(1, (int)cellSize - 10);
-                DrawRect(new Rect2(x, rect.Position.Y + cellSize * .72f, 2, 2), tint);
-                break;
-        }
     }
 
     private void DrawSurfaceLegend(Font font)
@@ -359,15 +305,6 @@ public partial class FogMinimap : Control
         DrawTextureRectRegion(_surfaceIcons, destination,
             new Rect2((Vector2)(cell * 24), new Vector2(24, 24)), tint, false, true);
     }
-
-    private static string SurfaceBiomeIcon(OverworldBiome biome) => biome switch
-    {
-        OverworldBiome.Ocean => "ocean",
-        OverworldBiome.Forest => "forest",
-        OverworldBiome.Marsh => "marsh",
-        OverworldBiome.Highland => "highland",
-        _ => "meadow",
-    };
 
     private static string SurfaceMarkerIcon(string kind) => kind switch
     {

@@ -374,6 +374,14 @@ New campaigns start at 08:00. Eight minutes of unpaused play advance one campaig
 
 Focused gameplay tests covered stationary rolls, collision, camera framing and persistence, save-backed ground drops, potion use, sword contact, and the day counter. The Linux export was launched for keyboard and settings checks. [Test details](AGENT_EXECUTION_LOG.md#2026-12-01-field-controls-and-world-clock)
 
+## 2026-12-02 — Continuous pixel maps and separated freshwater
+
+The world atlas and surface minimap share a continuous pixel terrain chart with forest crowns, mountain facets, coastal shelves, and curves traced from the playable roads. The local chart tracks the player's position within a sector. Exploration remains saved by sector, while a rounded and stippled mask hides unexplored terrain and landmarks. The dungeon minimap shades explored wall edges.
+
+Surface terrain uses world-space lighting and trail shoulders, with wildflowers, ferns, and stones gathered into biome-specific patches. Informed by multi-scale noise and biome mapping. [Red Blob Games](https://www.redblobgames.com/maps/terrain-from-noise/)
+
+Freshwater basins have a dry margin from the sea and stay outside the playable trail. The atlas and the field share the lake outlines. Lakes have green ripples, fish, and reed banks, while the ocean has blue swells and foam. Native map captures and gameplay checks covered map fog, streamed seams, water collision, the dry separation, and fish animation.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

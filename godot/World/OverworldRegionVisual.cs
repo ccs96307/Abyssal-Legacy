@@ -169,7 +169,7 @@ public partial class OverworldRegionVisual : Node2D
                 ScatterGround(rng, Ground.Damp, 14, preserveRoads: true);
                 break;
             case "marsh":
-                AddMarshPools(rng);
+                AddMarshPools(seed);
                 break;
             case "plains":
                 break;
@@ -262,9 +262,10 @@ public partial class OverworldRegionVisual : Node2D
                 // This clean meadow underlay only contributes connected paths.
                 break;
         }
-        DressTerrainVerge(rng);
+        DressTerrainVerge(rng, seed);
         PlantCanopies(seed);
-        if (_kind == "plains") ScatterMeadowFlowers(rng, 10);
+        DressFreshwaterBanks(seed);
+        if (_kind == "plains") ScatterMeadowFlowers(seed);
     }
 
     private void DrawGround(CanvasItem canvas)
@@ -282,29 +283,6 @@ public partial class OverworldRegionVisual : Node2D
             if (_bridge[x,y]) DrawCell(canvas, _surfaceAtlas, horizontal, x, y);
         foreach (var overlay in _groundOverlays)
             canvas.DrawTexture(overlay.Texture, (Vector2)overlay.Rect.Position, Colors.White);
-    }
-
-    private void AddMarshPools(RandomNumberGenerator rng)
-    {
-        foreach (var pocket in new[] { new Vector2I(6,5), new Vector2I(23,5), new Vector2I(23,14), new Vector2I(6,15) })
-        {
-            var center = (Vector2)pocket + new Vector2(rng.RandfRange(-1f, 1f), rng.RandfRange(-.65f, .65f));
-            bool mainLake = pocket == new Vector2I(23, 14);
-            float width = mainLake ? 4.6f : rng.RandfRange(2.55f, 3.65f);
-            float height = mainLake ? 3.6f : rng.RandfRange(1.65f, 2.45f);
-            float slope = rng.RandfRange(-.43f, .43f);
-            for (int y = pocket.Y - 5; y <= pocket.Y + 5; y++)
-            for (int x = pocket.X - 6; x <= pocket.X + 6; x++)
-            {
-                if (x <= 0 || x >= RegionSizeCells.X - 1 || y <= 0 || y >= RegionSizeCells.Y - 1
-                    || IsConnector(x, y) || _ground[x, y] != Ground.Meadow) continue;
-                float dy = (y - center.Y) / height;
-                float dx = (x - center.X + dy * slope) / width;
-                float distance = dx * dx + dy * dy;
-                if (distance < .88f) SetGround(x, y, "water");
-                else if (distance < 1.55f) SetGround(x, y, "damp");
-            }
-        }
     }
 
     private void AddBuilding(int x, int y, int width, int height, bool ruined, bool open)
@@ -553,14 +531,16 @@ public partial class OverworldRegionVisual : Node2D
         _ => "plains"
     };
 
-    private RandomNumberGenerator NewRandom(int extraSeed)
+    private RandomNumberGenerator NewRandom(int extraSeed) => NewRandom(_coordinate, _kind, extraSeed);
+
+    private static RandomNumberGenerator NewRandom(Vector2I coordinate, string kind, int extraSeed)
     {
         unchecked
         {
             uint hash = 2166136261;
             void Mix(uint value) { hash = (hash ^ value) * 16777619; }
-            foreach (char c in _kind) Mix(c);
-            Mix((uint)_coordinate.X); Mix((uint)_coordinate.Y); Mix((uint)extraSeed);
+            foreach (char c in kind) Mix(c);
+            Mix((uint)coordinate.X); Mix((uint)coordinate.Y); Mix((uint)extraSeed);
             var rng = new RandomNumberGenerator { Seed = hash };
             return rng;
         }

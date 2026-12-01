@@ -7,7 +7,7 @@ namespace AbyssalLegacy;
 public partial class OverworldRegionVisual
 {
     private readonly List<TrailSegment> _trail = [];
-    private readonly record struct TrailSegment(Vector2 A, Vector2 B);
+    internal readonly record struct TrailSegment(Vector2 A, Vector2 B);
     private Vector2 _trailHub;
     private bool _neckMultiwayJunction;
 
@@ -19,6 +19,22 @@ public partial class OverworldRegionVisual
 
     private void PlanTrail(int seed, Vector2I? campCell)
     {
+        var plan = PlanTrail(_coordinate, _kind, seed, _openExits, _seaEdges, campCell);
+        _trail.Clear();
+        _trail.AddRange(plan.Segments);
+        _trailHub = plan.Hub;
+        _neckMultiwayJunction = plan.IsJunction;
+    }
+
+    /// <summary>
+    /// Plans the canonical local trail geometry for a region. World map and
+    /// terrain systems should use this method instead of reproducing the curves.
+    /// Coordinates in the returned segments are region-local pixels.
+    /// </summary>
+    internal static (List<TrailSegment> Segments, Vector2 Hub, bool IsJunction) PlanTrail(
+        Vector2I coordinate, string kind, int seed, OverworldRegionExits openExits,
+        OverworldRegionExits seaEdges, Vector2I? campCell)
+    {
         (OverworldRegionExits Flag, Vector2I Step)[] sides = [
             (OverworldRegionExits.North, Vector2I.Up),
             (OverworldRegionExits.East, Vector2I.Right),
@@ -28,8 +44,8 @@ public partial class OverworldRegionVisual
         var entrances = new List<(Vector2 Point, Vector2 Inward)>();
         foreach (var (flag, step) in sides)
         {
-            if (!HasLandExit(flag)) continue;
-            var edgeOwner = step.X + step.Y < 0 ? _coordinate + step : _coordinate;
+            if (!openExits.HasFlag(flag) || (kind == "coast" && seaEdges.HasFlag(flag))) continue;
+            var edgeOwner = step.X + step.Y < 0 ? coordinate + step : coordinate;
             bool horizontal = step.X != 0;
             uint edge = VegetationHash(edgeOwner.X, edgeOwner.Y, seed, horizontal ? 0x2F12u : 0xAA10u);
             float offset = Mathf.Lerp(.375f, .625f, UnitFloat(edge));
@@ -39,15 +55,15 @@ public partial class OverworldRegionVisual
                 : new Vector2(RegionPixelSize.X * offset, step.Y > 0 ? RegionPixelSize.Y : 0);
             entrances.Add((point, -(Vector2)step));
         }
-        if (entrances.Count == 0) return;
+        if (entrances.Count == 0) return ([], Vector2.Zero, false);
 
-        var rng = NewRandom(seed ^ 0x64CB1);
+        var segments = new List<TrailSegment>();
+        using var rng = NewRandom(coordinate, kind, seed ^ 0x64CB1);
         Vector2 hub = RegionPixelSize * .5f + new Vector2(rng.RandfRange(-123, 123), rng.RandfRange(-85, 85));
-        if (_kind == "camp") hub = new Vector2(456, 375);
-        if (_kind is "settlement" or "town" or "ruin") hub = new Vector2(484, 345);
-        if (_kind == "dragon_lair") hub = new Vector2(333, 297);
-        _trailHub = hub;
-        _neckMultiwayJunction = entrances.Count >= 3;
+        if (kind == "camp") hub = new Vector2(456, 375);
+        if (kind is "settlement" or "town" or "ruin") hub = new Vector2(484, 345);
+        if (kind == "dragon_lair") hub = new Vector2(333, 297);
+        bool isJunction = entrances.Count >= 3;
 
         if (entrances.Count == 2)
         {
@@ -56,9 +72,9 @@ public partial class OverworldRegionVisual
             // An off-axis midpoint steers the lane around banks and gives
             // straight-through regions a gentle S rather than a tile stripe.
             Vector2 tangent = (last.Point - first.Point).Normalized();
-            AddTrailCurve(first.Point, first.Point + first.Inward * 136f, hub - tangent * 112f, hub);
-            AddTrailCurve(hub, hub + tangent * 112f, last.Point + last.Inward * 136f, last.Point);
-            return;
+            AddTrailCurve(segments, first.Point, first.Point + first.Inward * 136f, hub - tangent * 112f, hub);
+            AddTrailCurve(segments, hub, hub + tangent * 112f, last.Point + last.Inward * 136f, last.Point);
+            return (segments, hub, isJunction);
         }
 
         foreach (var entry in entrances)
@@ -66,11 +82,12 @@ public partial class OverworldRegionVisual
             Vector2 toHub = hub - entry.Point;
             Vector2 tangent = toHub.Normalized();
             Vector2 turn = new Vector2(-tangent.Y, tangent.X) * rng.RandfRange(-76, 76);
-            AddTrailCurve(entry.Point, entry.Point + entry.Inward * 130, hub - tangent * 104 + turn, hub);
+            AddTrailCurve(segments, entry.Point, entry.Point + entry.Inward * 130, hub - tangent * 104 + turn, hub);
         }
+        return (segments, hub, isJunction);
     }
 
-    private void AddTrailCurve(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    private static void AddTrailCurve(List<TrailSegment> segments, Vector2 a, Vector2 b, Vector2 c, Vector2 d)
     {
         Vector2 start = a;
         const int sections = 14;
@@ -78,12 +95,12 @@ public partial class OverworldRegionVisual
         {
             float t = i / (float)sections;
             Vector2 end = a.BezierInterpolate(b, c, d, t);
-            _trail.Add(new TrailSegment(start, end));
+            segments.Add(new TrailSegment(start, end));
             start = end;
         }
     }
 
-    private static float DistanceToTrail(Vector2 point, TrailSegment segment)
+    internal static float DistanceToTrail(Vector2 point, TrailSegment segment)
     {
         Vector2 axis = segment.B - segment.A;
         float portion = Mathf.Clamp((point - segment.A).Dot(axis) / Math.Max(1, axis.LengthSquared()), 0, 1);

@@ -53,8 +53,10 @@ public partial class Main
             AnchorBottom = 1,
         };
         _root.AddChild(_overworldMap);
+        Vector2? chartPosition = OnSurface && _player is not null
+            ? SurfaceChartPosition(_player.GlobalPosition) : null;
         _overworldMap.Build(SurfaceState, OnSurface ? _surfaceCell ?? SurfaceState.Camp : null,
-            developer, _traditionalChinese);
+            developer, _traditionalChinese, chartPosition);
         if (developer) _overworldMap.SetMeta("dragon_lair_cell", SurfaceState.DragonLairLocation);
         _overworldMap.Name = developer ? "DeveloperWorldMap" : "PlayerWorldMap";
         _overworldMap.CloseRequested += CloseOverworldMap;
@@ -110,11 +112,13 @@ public partial class Main
     private Vector2 RegionOrigin(Vector2I region) => CampRegionOrigin
         + (Vector2)(region - SurfaceState.Camp) * OverworldRegionVisual.RegionPixelSize;
 
+    private Vector2 SurfaceChartPosition(Vector2 position) =>
+        (position - RegionOrigin(Vector2I.Zero)) / OverworldRegionVisual.RegionPixelSize;
+
     private Vector2I? RemoteSurfaceRegion(Vector2 position)
     {
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || _dungeon is null) return null;
-        var coordinate = (position - RegionOrigin(SurfaceState.Camp)) / OverworldRegionVisual.RegionPixelSize
-            + (Vector2)SurfaceState.Camp;
+        var coordinate = SurfaceChartPosition(position);
         var cell = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
         return SurfaceState.CellAt(cell) is { Passable: true } ? cell : null;
     }
@@ -230,6 +234,7 @@ public partial class Main
     private void UpdateSurfaceStreaming()
     {
         if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
+        _minimap.SetSurfacePosition(SurfaceChartPosition(_player.GlobalPosition));
         OverworldRegionVisual.UpdateCanopyView(_player.GlobalPosition);
         float night = 0f;
         if (_worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting") is { } lighting)
@@ -281,26 +286,6 @@ public partial class Main
         ApplyCampaignCameraZoom(camera, 1.18f, new Rect2(first, last - first));
     }
 
-    private string SurfaceVisualKind(Vector2I region)
-    {
-        if (SurfaceState.CellAt(region)?.Biome == OverworldBiome.Ocean) return "ocean";
-        if (region == SurfaceState.Camp) return "camp";
-        if (SurfaceState.Towns.FirstOrDefault(town => town.Position == region) is { } town)
-            return town.IsRuined ? "ruin" : "town";
-        // Keep encounter-site geometry stable across victories. Replacing a live
-        // chunk when its last guard dies can move its walls beneath the player;
-        // defeated state is represented by the absent guards and persisted model.
-        if (SurfaceState.BanditSiteAt(region) is not null) return "bandit";
-        if (SurfaceState.IsDragonLairAt(region)) return "dragon_lair";
-        // The beast is an actor over its biome, not a terrain state. Keep the
-        // ground identical after death and when loading a save made at the site.
-        var cell = SurfaceState.CellAt(region);
-        if (cell?.Biome == OverworldBiome.Marsh) return "marsh";
-        if (new[] { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left }
-            .Any(direction => SurfaceState.CellAt(region + direction)?.Biome == OverworldBiome.Ocean)) return "coast";
-        return cell?.Biome switch { OverworldBiome.Forest => "forest", OverworldBiome.Highland => "highland", _ => "plains" };
-    }
-
     private void EnsureSurfaceNeighborhood(Vector2I region)
     {
         if (_worldRoot is null) return;
@@ -330,12 +315,12 @@ public partial class Main
         if (_surfaceChunks.ContainsKey(region) || _worldRoot is null
             || SurfaceState.CellAt(region) is not { } cell || (!cell.Passable && cell.Biome != OverworldBiome.Ocean)) return;
         bool camp = region == SurfaceState.Camp;
-        string kind = camp ? "camp" : SurfaceVisualKind(region);
+        string kind = SurfaceRegionPlan.Kind(SurfaceState, region);
         var openExits = cell.Biome == OverworldBiome.Ocean
             ? OverworldRegionExits.None
             : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
         var banditSite = SurfaceState.BanditSiteAt(region);
-        var chunk = new OverworldRegionVisual(region, kind, WorldSeed, openExits, SurfaceSeaEdges(region),
+        var chunk = new OverworldRegionVisual(region, kind, WorldSeed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
             campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale, seaRegions: SurfaceState.SeaRegions)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
@@ -379,16 +364,6 @@ public partial class Main
                 SafeSurfacePoint(RegionOrigin(region) + new Vector2(240, 272), chunk), "");
             runtime.OwnedNodes.Add(marker);
         }
-    }
-
-    private OverworldRegionExits SurfaceSeaEdges(Vector2I region)
-    {
-        OverworldRegionExits edges = (OverworldRegionExits)0;
-        if (SurfaceState.CellAt(region + Vector2I.Up)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.North;
-        if (SurfaceState.CellAt(region + Vector2I.Right)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.East;
-        if (SurfaceState.CellAt(region + Vector2I.Down)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.South;
-        if (SurfaceState.CellAt(region + Vector2I.Left)?.Biome == OverworldBiome.Ocean) edges |= OverworldRegionExits.West;
-        return edges;
     }
 
     private void BuildSurfaceCollision(OverworldRegionVisual chunk, Vector2I region)
