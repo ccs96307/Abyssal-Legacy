@@ -1202,11 +1202,15 @@ public partial class Main : Node2D
     }
 
     /// <summary>Normal menu entry and deterministic smoke-test entry share this game start path.</summary>
-    public void StartNewWorld(string requestedName)
+    public void StartNewWorld(string requestedName) => StartWorld(requestedName, null);
+
+    public void StartLegacySurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateLegacy(WorldSeed));
+
+    private void StartWorld(string requestedName, OverworldState? world)
     {
         string name = string.IsNullOrWhiteSpace(requestedName) ? "Wanderer" : requestedName.Trim();
         _worldId = Guid.NewGuid().ToString("N");
-        _overworld = null;
+        _overworld = world;
         _overworldSeconds = SurfaceMorning;
         _characters.Clear(); _chronicle.Clear(); _floorProgress.Clear(); _graves.Clear(); _persistentMarkers.Clear(); _collectedItemIds.Clear(); _deadEnemyIds.Clear();
         _rolledWeapons.Clear();
@@ -1784,6 +1788,8 @@ public partial class Main : Node2D
         switch (m.Kind)
         {
             case "surface_town": ShowSurfaceTown(m); return;
+            case "surface_ferry": CrossSurfaceFerry(m); return;
+            case "surface_landmark": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "surface_lair": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "house_door": InteractSurfaceHouseDoor(m); break;
             case "guide": ShowMessage(Bilingual("Ilyra: Follow the east trail into the wilds. The stair sits north of the trail.",

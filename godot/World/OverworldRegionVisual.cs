@@ -36,6 +36,8 @@ public partial class OverworldRegionVisual : Node2D
     private readonly OverworldRegionExits _openExits;
     private readonly OverworldRegionExits _seaEdges;
     private readonly int _banditTier;
+    private readonly SurfaceGeography? _geography;
+    private readonly SurfaceRivers? _rivers;
     private readonly Ground[,] _ground = new Ground[RegionSizeCells.X, RegionSizeCells.Y];
     private readonly bool[,] _bridge = new bool[RegionSizeCells.X, RegionSizeCells.Y];
     private readonly bool[,] _walkable = new bool[RegionSizeCells.X, RegionSizeCells.Y];
@@ -57,12 +59,15 @@ public partial class OverworldRegionVisual : Node2D
     public OverworldRegionVisual(Vector2I regionCoordinate, string kind, int seed = 0,
         OverworldRegionExits openExits = OverworldRegionExits.All,
         OverworldRegionExits seaEdges = OverworldRegionExits.None, Vector2I? campCell = null,
-        string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null)
+        string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
+        SurfaceGeography? geography = null, SurfaceRivers? rivers = null)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
         _openExits = openExits;
         _seaEdges = seaEdges;
+        _geography = geography;
+        _rivers = rivers;
         _banditTier = banditSiteScale switch { "small" => 1, "large" => 3, _ => 2 };
         Position = new Vector2(regionCoordinate.X * RegionPixelSize.X, regionCoordinate.Y * RegionPixelSize.Y);
         ZIndex = 0;
@@ -79,6 +84,8 @@ public partial class OverworldRegionVisual : Node2D
         ConfigureShore(seed, seaRegions);
         PlanTrail(seed, campCell);
         GenerateTerrain(seed);
+        ProjectRivers();
+        ProjectMountainRidges(seed);
         GenerateFeatures(seed);
         AddContinuousGround();
         AddLakeFish(seed);
@@ -280,7 +287,13 @@ public partial class OverworldRegionVisual : Node2D
         Rect2I horizontal = _surfaces["oak_boards_east_west"];
         for (int y = 0; y < RegionSizeCells.Y; y++)
         for (int x = 0; x < RegionSizeCells.X; x++)
-            if (_bridge[x,y]) DrawCell(canvas, _surfaceAtlas, horizontal, x, y);
+        {
+            if (!_bridge[x,y]) continue;
+            Vector2 center = new Vector2(x + .5f, y + .5f) * TileSize;
+            if (!_riverDecks.Any(deck => deck.Covers(center, 29)))
+                DrawCell(canvas, _surfaceAtlas, horizontal, x, y);
+        }
+        DrawRiverDecks(canvas, horizontal);
         foreach (var overlay in _groundOverlays)
             canvas.DrawTexture(overlay.Texture, (Vector2)overlay.Rect.Position, Colors.White);
     }
@@ -446,6 +459,7 @@ public partial class OverworldRegionVisual : Node2D
     {
         var anchor = new Vector2I(2, 12);
         var size = new Vector2I(6, 5);
+        if (!IsDryBuildingFootprint(anchor, size)) return;
         if (!PlaceRegionFeature("settlement_hall", anchor, size, blocks: false)) return;
         PaintRect(anchor.X, anchor.Y, size.X, size.Y, "oak");
         BlockFootprint(anchor, size, new Vector2I(2, 4), new Vector2I(3, 4));

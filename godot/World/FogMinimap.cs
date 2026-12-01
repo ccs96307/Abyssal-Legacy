@@ -261,7 +261,7 @@ public partial class FogMinimap : Control
         foreach (var marker in state.Markers)
         {
             if (!state.IsVisited(marker.Position)) continue;
-            Vector2 markerCenter = Project((Vector2)marker.Position + Vector2.One * .5f);
+            Vector2 markerCenter = Project((Vector2)marker.Position + state.MarkerOffset(marker.Id));
             if (!frame.Grow(-9).HasPoint(markerCenter)) continue;
             if (marker.Position == _surfaceCell && markerCenter.DistanceSquaredTo(Project(focus)) < 11 * 11)
                 markerCenter -= new Vector2(7, 8);
@@ -311,6 +311,7 @@ public partial class FogMinimap : Control
         "camp" => "camp",
         "dragon_lair" => "dragon_lair",
         "town" => "town",
+        "ferry" => "compass", "landmark" => "section",
         "ruin" => "ruin",
         "bandit" => "bandit",
         "megabeast" => "megabeast",

@@ -382,6 +382,14 @@ Surface terrain uses world-space lighting and trail shoulders, with wildflowers,
 
 Freshwater basins have a dry margin from the sea and stay outside the playable trail. The atlas and the field share the lake outlines. Lakes have green ripples, fish, and reed banks, while the ocean has blue swells and foam. Native map captures and gameplay checks covered map fog, streamed seams, water collision, the dry separation, and fish animation.
 
+## 2026-12-02 — Seeded continent, rivers, and island travel
+
+New campaigns generate a continuous coastline with inlets and capes, elevation ridges, and an offshore island. The two ferry landings provide travel in both directions. The world atlas, minimap, and streamed terrain all sample the same coast and river paths. Rivers follow low-cost downhill routes, bend toward the sea, and have bank-to-bank crossings. Cottages keep a dry margin from water.
+
+The mainland has seven settlements and four additional roadside landmarks. Trails link the settlements across dry sector boundaries, and both maps show the same terrain and crossing locations. Saves created with the original geography retain their original layout. The independent Visit Camp option opens the new geography for preview.
+
+Checked 39 seeds for settlement routes, river mouths, crossings, and saved geography. The native campaign test exercised river collision, both ferry directions, and reloading a save on the island. [Test details](AGENT_EXECUTION_LOG.md#2026-12-02-seeded-world-geography)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

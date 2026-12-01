@@ -24,7 +24,8 @@ public partial class OverworldRegionVisual
     private IReadOnlyList<LakeBasin> _lakeBasins = Array.Empty<LakeBasin>();
 
     internal static IReadOnlyList<LakeBasin> PlanLakeBasins(Vector2I coordinate, int seed,
-        IReadOnlyList<Vector2> seaCenters, IReadOnlyList<TrailSegment> trail)
+        IReadOnlyList<Vector2> seaCenters, IReadOnlyList<TrailSegment> trail,
+        SurfaceGeography? geography = null, SurfaceRivers? rivers = null)
     {
         var result = new List<LakeBasin>();
         using var rng = NewRandom(coordinate, "marsh", seed);
@@ -43,12 +44,23 @@ public partial class OverworldRegionVisual
             // crest/feather (187 px), one tile of dry bank and a cell of collision margin.
             const float drySeaSetback = 251f;
             bool inland = true;
+            if (geography is null)
             foreach (var seaCenter in seaCenters)
             {
                 Vector2 separation = ((seaCenter - origin - center).Abs() - extent - RegionPixelSize * .5f).Max(Vector2.Zero);
                 if (separation.LengthSquared() >= drySeaSetback * drySeaSetback) continue;
                 inland = false;
                 break;
+            }
+            if (geography is not null)
+            {
+                Rect2 reserve = footprint.Grow(72);
+                for (float y = reserve.Position.Y; inland && y <= reserve.End.Y + 24; y += 24)
+                for (float x = reserve.Position.X; inland && x <= reserve.End.X + 24; x += 24)
+                {
+                    var point = origin + new Vector2(Math.Min(x, reserve.End.X), Math.Min(y, reserve.End.Y));
+                    inland = geography.OceanCoverage(point) < .01f && (rivers?.Sample(point).Coverage ?? 0) < .15f;
+                }
             }
             if (!inland || !(new Rect2(Vector2.One * 24, RegionPixelSize - Vector2.One * 48)).Encloses(footprint)) continue;
 
@@ -69,7 +81,7 @@ public partial class OverworldRegionVisual
 
     private void AddMarshPools(int seed)
     {
-        _lakeBasins = PlanLakeBasins(_coordinate, seed, _seaCenters, _trail);
+        _lakeBasins = PlanLakeBasins(_coordinate, seed, _seaCenters, _trail, _geography, _rivers);
         for (int y = 1; y < RegionSizeCells.Y - 1; y++)
         for (int x = 1; x < RegionSizeCells.X - 1; x++)
         {

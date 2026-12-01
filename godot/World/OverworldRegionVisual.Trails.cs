@@ -7,7 +7,7 @@ namespace AbyssalLegacy;
 public partial class OverworldRegionVisual
 {
     private readonly List<TrailSegment> _trail = [];
-    internal readonly record struct TrailSegment(Vector2 A, Vector2 B);
+    internal readonly record struct TrailSegment(Vector2 A, Vector2 B, bool BridgeApproach = false);
     private Vector2 _trailHub;
     private bool _neckMultiwayJunction;
 
@@ -19,7 +19,7 @@ public partial class OverworldRegionVisual
 
     private void PlanTrail(int seed, Vector2I? campCell)
     {
-        var plan = PlanTrail(_coordinate, _kind, seed, _openExits, _seaEdges, campCell);
+        var plan = PlanTrail(_coordinate, _kind, seed, _openExits, _seaEdges, campCell, _geography, _rivers);
         _trail.Clear();
         _trail.AddRange(plan.Segments);
         _trailHub = plan.Hub;
@@ -33,7 +33,7 @@ public partial class OverworldRegionVisual
     /// </summary>
     internal static (List<TrailSegment> Segments, Vector2 Hub, bool IsJunction) PlanTrail(
         Vector2I coordinate, string kind, int seed, OverworldRegionExits openExits,
-        OverworldRegionExits seaEdges, Vector2I? campCell)
+        OverworldRegionExits seaEdges, Vector2I? campCell, SurfaceGeography? geography = null, SurfaceRivers? rivers = null)
     {
         (OverworldRegionExits Flag, Vector2I Step)[] sides = [
             (OverworldRegionExits.North, Vector2I.Up),
@@ -50,19 +50,33 @@ public partial class OverworldRegionVisual
             uint edge = VegetationHash(edgeOwner.X, edgeOwner.Y, seed, horizontal ? 0x2F12u : 0xAA10u);
             float offset = Mathf.Lerp(.375f, .625f, UnitFloat(edge));
             if (horizontal && edgeOwner == campCell) offset = 375f / RegionPixelSize.Y;
+            if (geography is not null) offset = geography.TrailCrossing(edgeOwner, horizontal, offset);
+            if (!float.IsFinite(offset)) continue;
             Vector2 point = horizontal
                 ? new Vector2(step.X > 0 ? RegionPixelSize.X : 0, RegionPixelSize.Y * offset)
                 : new Vector2(RegionPixelSize.X * offset, step.Y > 0 ? RegionPixelSize.Y : 0);
             entrances.Add((point, -(Vector2)step));
         }
-        if (entrances.Count == 0) return ([], Vector2.Zero, false);
-
         var segments = new List<TrailSegment>();
         using var rng = NewRandom(coordinate, kind, seed ^ 0x64CB1);
         Vector2 hub = RegionPixelSize * .5f + new Vector2(rng.RandfRange(-123, 123), rng.RandfRange(-85, 85));
         if (kind == "camp") hub = new Vector2(456, 375);
         if (kind is "settlement" or "town" or "ruin") hub = new Vector2(484, 345);
         if (kind == "dragon_lair") hub = new Vector2(333, 297);
+        Vector2 origin = (Vector2)coordinate * RegionPixelSize;
+        if (geography is not null && geography.OceanCoverage(origin + hub) >= .12f)
+            hub = RegionPixelSize * .5f;
+        if (rivers is not null)
+        foreach (var crossing in rivers.Crossings)
+        {
+            if (crossing.Sector != coordinate) continue;
+            Vector2 first = crossing.FirstBank - origin, second = crossing.SecondBank - origin;
+            segments.Add(new TrailSegment(first, second, BridgeApproach: true));
+            if (entrances.Count == 0) continue;
+            Vector2 approach = first.DistanceSquaredTo(hub) < second.DistanceSquaredTo(hub) ? first : second;
+            Vector2 mid = approach.Lerp(hub, .5f);
+            AddTrailCurve(segments, approach, mid, mid, hub);
+        }
         bool isJunction = entrances.Count >= 3;
 
         if (entrances.Count == 2)
@@ -121,8 +135,8 @@ public partial class OverworldRegionVisual
             for (int x = left; x <= right; x++)
             {
                 Vector2 at = new Vector2(x + .5f, y + .5f) * MaskStep;
-                float halfWidth = TrailHalfWidth;
-                if (_neckMultiwayJunction)
+                float halfWidth = strip.BridgeApproach ? 16f : TrailHalfWidth;
+                if (_neckMultiwayJunction && !strip.BridgeApproach)
                 {
                     float hubDistance = at.DistanceTo(_trailHub);
                     float neck = 1f - Mathf.SmoothStep(JunctionNeckRadius, JunctionBlendRadius, hubDistance);
@@ -132,6 +146,11 @@ public partial class OverworldRegionVisual
                 // A narrow feather keeps curves and streamed seams smooth without
                 // letting material noise swell the path into a broad lane.
                 float strength = Mathf.Clamp(.5f + (halfWidth - DistanceToTrail(at, strip)) / TrailEdgeFeather, 0, 1);
+                if (strip.BridgeApproach)
+                {
+                    float bankFade = Math.Min(at.DistanceTo(strip.A), at.DistanceTo(strip.B));
+                    strength *= Mathf.SmoothStep(7f, 59f, bankFade);
+                }
                 int index = y * width + x;
                 mask[index] = Math.Max(mask[index], (byte)(strength * 255));
             }

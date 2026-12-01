@@ -74,7 +74,7 @@ public partial class Main
     private void RestoreOverworld(Godot.Collections.Dictionary snapshot)
     {
         _overworld = OverworldState.TryFromJson(ReadValue(snapshot, "overworld_state", ""), out var restored)
-            && restored!.Seed == WorldSeed ? restored : null;
+            && restored!.Seed == WorldSeed ? restored : OverworldState.CreateLegacy(WorldSeed);
         float carry = ReadValue(snapshot, "overworld_seconds", 0f);
         _overworldSeconds = float.IsFinite(carry) ? Mathf.Clamp(carry, 0f, SurfaceDayLength) : 0f;
     }
@@ -120,6 +120,9 @@ public partial class Main
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || _dungeon is null) return null;
         var coordinate = SurfaceChartPosition(position);
         var cell = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
+        if (!SurfaceState.IsInBounds(cell)) return null;
+        if (SurfaceState.Geography is not null)
+            return SurfaceState.Geography.OceanCoverage(coordinate * OverworldRegionVisual.RegionPixelSize) < .67f ? cell : null;
         return SurfaceState.CellAt(cell) is { Passable: true } ? cell : null;
     }
 
@@ -201,16 +204,17 @@ public partial class Main
         _surfaceEnemies.Clear();
     }
 
-    private void EnterSurfaceRegion(Vector2I region, Vector2 position)
+    private void EnterSurfaceRegion(Vector2I region, Vector2 position, bool arrivingByFerry = false)
     {
-        if (_player is null || _worldRoot is null || SurfaceState.CellAt(region) is not { Passable: true }) return;
+        if (_player is null || _worldRoot is null || !SurfaceState.IsInBounds(region)
+            || (SurfaceState.Geography is null && SurfaceState.CellAt(region) is not { Passable: true })) return;
         SurfaceState.EnterCell(region);
         bool wasInitialized = _surfaceCell.HasValue;
         _surfaceCell = region;
         EnsureSurfaceNeighborhood(region);
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
             ? null : active.Visual;
-        if (!wasInitialized)
+        if (!wasInitialized || arrivingByFerry)
             _player.Position = SafeSurfacePoint(position, _surfaceChunks.GetValueOrDefault(region)?.Visual);
         _campMapOpen = false;
         _minimap.SetSurfaceCell(region, resetOverview: true);
@@ -321,7 +325,8 @@ public partial class Main
             : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
         var banditSite = SurfaceState.BanditSiteAt(region);
         var chunk = new OverworldRegionVisual(region, kind, WorldSeed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
-            campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale, seaRegions: SurfaceState.SeaRegions)
+            campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale, seaRegions: SurfaceState.SeaRegions,
+            geography: SurfaceState.Geography, rivers: SurfaceState.Rivers)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),
@@ -332,6 +337,7 @@ public partial class Main
         var runtime = new SurfaceRegionRuntime { Visual = chunk };
         _surfaceChunks[region] = runtime;
         BuildSurfaceCollision(chunk, region);
+        BuildGeographicSites(runtime, region);
 
         if (!camp && cell.Passable && SurfaceState.Towns.FirstOrDefault(town => town.Position == region) is { } town)
         {
@@ -366,6 +372,60 @@ public partial class Main
         }
     }
 
+    private void BuildGeographicSites(SurfaceRegionRuntime runtime, Vector2I region)
+    {
+        foreach (var site in SurfaceState.GeographicSites.Where(item => item.Position == region))
+        {
+            Vector2 anchor = RegionOrigin(region) + site.Offset * OverworldRegionVisual.RegionPixelSize;
+            anchor = SafeSurfacePoint(anchor, runtime.Visual);
+            string path = $"res://Assets/Art/Overworld/Regions/{site.Asset}.png";
+            var art = GD.Load<Texture2D>(path);
+            var footing = new StaticBody2D
+            {
+                Name = $"Site_{site.Id}", Position = anchor + Vector2.Up * 27f,
+                CollisionLayer = 1, CollisionMask = 0,
+            };
+            var prop = new Sprite2D
+            {
+                Texture = art,
+                Offset = Vector2.Up * art.GetHeight() * .5f,
+                Scale = Vector2.One * SunlitCamp.PixelScale,
+                TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            };
+            footing.AddChild(prop);
+            footing.AddChild(new CollisionShape2D
+            {
+                Position = Vector2.Up * 5,
+                Shape = new RectangleShape2D { Size = new Vector2(Math.Min(80, art.GetWidth() * .7f), 10) },
+            });
+            _worldRoot!.AddChild(footing);
+            runtime.OwnedNodes.Add(footing);
+            string detail = site.FerryDestination.HasValue
+                ? Bilingual("Take the ferry across the channel.", "搭渡船穿越海峽。")
+                : Bilingual("A landmark recorded on the expedition chart.", "遠征地圖上標記的地標。");
+            var marker = SpawnMarker(site.Id, site.FerryDestination.HasValue ? "surface_ferry" : "surface_landmark",
+                Bilingual(site.NameEn, site.NameZh), detail, anchor, "");
+            marker.SetLocalizedText(zh => (zh ? site.NameZh : site.NameEn,
+                site.FerryDestination.HasValue
+                    ? (zh ? "搭渡船穿越海峽。" : "Take the ferry across the channel.")
+                    : (zh ? "遠征地圖上標記的地標。" : "A landmark recorded on the expedition chart.")));
+            marker.DrawRing = false;
+            runtime.OwnedNodes.Add(marker);
+        }
+    }
+
+    private void CrossSurfaceFerry(WorldMarker marker)
+    {
+        if (!OnSurface || _player is null) return;
+        var departure = SurfaceState.GeographicSites.FirstOrDefault(site => site.Id == marker.MarkerId);
+        if (departure?.FerryDestination is not { } region) return;
+        var arrival = SurfaceState.GeographicSites.First(site => site.Position == region && site.FerryDestination.HasValue);
+        var local = arrival.Offset * OverworldRegionVisual.RegionPixelSize;
+        var inland = local.DirectionTo(OverworldRegionVisual.RegionPixelSize * .5f);
+        EnterSurfaceRegion(region, RegionOrigin(region) + local + inland * 38f, arrivingByFerry: true);
+        ShowMessage(Bilingual($"The ferry reaches {arrival.NameEn}.", $"渡船抵達{arrival.NameZh}。"));
+    }
+
     private void BuildSurfaceCollision(OverworldRegionVisual chunk, Vector2I region)
     {
         const int tile = OverworldRegionVisual.TileSize;
@@ -377,10 +437,12 @@ public partial class Main
             Shape = new RectangleShape2D { Size = size },
         });
         var extent = OverworldRegionVisual.RegionPixelSize;
-        if (SurfaceState.CellAt(region + Vector2I.Up) is not { Passable: true }) Block(new Vector2(extent.X / 2, -8), new Vector2(extent.X, 16));
-        if (SurfaceState.CellAt(region + Vector2I.Down) is not { Passable: true }) Block(new Vector2(extent.X / 2, extent.Y + 8), new Vector2(extent.X, 16));
-        if (SurfaceState.CellAt(region + Vector2I.Left) is not { Passable: true }) Block(new Vector2(-8, extent.Y / 2), new Vector2(16, extent.Y));
-        if (SurfaceState.CellAt(region + Vector2I.Right) is not { Passable: true }) Block(new Vector2(extent.X + 8, extent.Y / 2), new Vector2(16, extent.Y));
+        bool BlocksEdge(Vector2I neighbor) => SurfaceState.Geography is null
+            ? SurfaceState.CellAt(neighbor) is not { Passable: true } : !SurfaceState.IsInBounds(neighbor);
+        if (BlocksEdge(region + Vector2I.Up)) Block(new Vector2(extent.X / 2, -8), new Vector2(extent.X, 16));
+        if (BlocksEdge(region + Vector2I.Down)) Block(new Vector2(extent.X / 2, extent.Y + 8), new Vector2(extent.X, 16));
+        if (BlocksEdge(region + Vector2I.Left)) Block(new Vector2(-8, extent.Y / 2), new Vector2(16, extent.Y));
+        if (BlocksEdge(region + Vector2I.Right)) Block(new Vector2(extent.X + 8, extent.Y / 2), new Vector2(16, extent.Y));
         for (int y = 0; y < OverworldRegionVisual.RegionSizeCells.Y; y++)
         {
             int x = 0;
@@ -564,4 +626,11 @@ public partial class Main
 
     public void AdvanceSurfaceDayForTesting() => AdvanceSurfaceClock(SurfaceDayLength);
     public int SurfaceRoadExitMaskForTesting(int x, int y) => (int)SurfaceState.RoadExitsAt(new Vector2I(x, y));
+    public Godot.Collections.Array<Vector2> SurfaceRiverPathForTesting(int index)
+    {
+        var paths = SurfaceState.Rivers?.Paths;
+        if (paths is null || index < 0 || index >= paths.Count) return [];
+        Vector2 origin = RegionOrigin(Vector2I.Zero);
+        return new Godot.Collections.Array<Vector2>(paths[index].Select(point => origin + point));
+    }
 }

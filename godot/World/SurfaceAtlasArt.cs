@@ -46,7 +46,7 @@ public static class SurfaceAtlasArt
         int seed = geometry.Seed;
         Color biome = SampleBiome(geometry, worldX / WorldPixelsPerSectorX - .5f, worldY / WorldPixelsPerSectorY - .5f);
         Vector2 point = new(worldX, worldY);
-        var (ocean, lake, roadDistance) = geometry.SampleWaterAndRoad(point);
+        var (ocean, lake, river, roadDistance) = geometry.SampleWaterAndRoad(point);
         float broad = ValueNoise(worldX, worldY, 212f, seed, 0x1234);
         float fine = ValueNoise(worldX, worldY, 39f, seed, 0x9876);
         float grain = Hash01(Mathf.FloorToInt(worldX / 8), Mathf.FloorToInt(worldY / 8), seed, 0x7711) - .5f;
@@ -56,6 +56,13 @@ public static class SurfaceAtlasArt
             worldY / WorldPixelsPerSectorY - .5f, OverworldBiome.Forest);
         float highlandWeight = SampleBiomeWeight(geometry, worldX / WorldPixelsPerSectorX - .5f,
             worldY / WorldPixelsPerSectorY - .5f, OverworldBiome.Highland);
+        if (geometry.Geography is { } geography)
+        {
+            float elevation = geography.Elevation(point);
+            highlandWeight = Smooth(.58f, .77f, elevation);
+            biome = biome.Lerp(Highland, highlandWeight * .78f);
+            slope += (elevation - geography.Elevation(point - new Vector2(55, 42))) * .48f;
+        }
         float relief = (broad - .5f) * .09f + slope * .6f + grain * .022f;
         Color land = biome.Lightened(Mathf.Max(0, relief)).Darkened(Mathf.Max(0, -relief));
         float meadowShade = Smooth(.35f, .73f, sweep + (broad - .5f) * .22f);
@@ -103,10 +110,20 @@ public static class SurfaceAtlasArt
             result = result.Lerp(fresh, Smooth(.16f, .68f, lake));
         }
 
+        if (river.Coverage > 0 && ocean < .55f)
+        {
+            Color channel = new Color("#9eac79").Lerp(new Color("#286e80"), Smooth(.13f, .72f, river.Coverage));
+            result = result.Lerp(channel, Smooth(.06f, .62f, river.Coverage) * (1f - ocean));
+        }
+
         // Paint the playable trails, including their exact shared seam entrances.
         float pixelWidth = WorldPixelsPerSectorX / (float)pixelsPerSector;
         float road = 1f - Smooth(13f, 19f + pixelWidth * .5f, roadDistance);
-        if (road > 0) result = result.Lerp(new Color("#dcc48f"), road * (1f - Math.Max(ocean, lake)));
+        if (road > 0)
+        {
+            Color roadInk = river.Coverage > .28f ? new Color("#b68853") : new Color("#dcc48f");
+            result = result.Lerp(roadInk, road * (1f - Math.Max(ocean, lake)));
+        }
         return result;
     }
 
@@ -204,6 +221,8 @@ public static class SurfaceAtlasArt
 
     private static float SampleBiomeWeight(ChartGeometry geometry, float cellX, float cellY, OverworldBiome wanted)
     {
+        cellX = Mathf.Clamp(cellX, 0f, OverworldState.Width - 1f);
+        cellY = Mathf.Clamp(cellY, 0f, OverworldState.Height - 1f);
         int x0 = Mathf.Clamp(Mathf.FloorToInt(cellX), 0, OverworldState.Width - 1);
         int y0 = Mathf.Clamp(Mathf.FloorToInt(cellY), 0, OverworldState.Height - 1);
         int x1 = Mathf.Min(x0 + 1, OverworldState.Width - 1), y1 = Mathf.Min(y0 + 1, OverworldState.Height - 1);
@@ -218,6 +237,8 @@ public static class SurfaceAtlasArt
 
     private static Color SampleBiome(ChartGeometry geometry, float cellX, float cellY)
     {
+        cellX = Mathf.Clamp(cellX, 0f, OverworldState.Width - 1f);
+        cellY = Mathf.Clamp(cellY, 0f, OverworldState.Height - 1f);
         int x0 = Mathf.Clamp(Mathf.FloorToInt(cellX), 0, OverworldState.Width - 1);
         int y0 = Mathf.Clamp(Mathf.FloorToInt(cellY), 0, OverworldState.Height - 1);
         int x1 = Mathf.Min(x0 + 1, OverworldState.Width - 1);
@@ -247,11 +268,15 @@ public static class SurfaceAtlasArt
             new IReadOnlyList<OverworldRegionVisual.LakeBasin>?[OverworldState.Width, OverworldState.Height];
 
         public int Seed { get; }
+        public SurfaceGeography? Geography { get; }
+        private readonly SurfaceRivers? _rivers;
         public OverworldBiome[,] Biomes { get; } = new OverworldBiome[OverworldState.Width, OverworldState.Height];
 
         public ChartGeometry(OverworldState state)
         {
             Seed = state.Seed;
+            Geography = state.Geography;
+            _rivers = state.Rivers;
             _seaCenters = state.SeaRegions.Select(OverworldRegionVisual.SeaCenter).ToArray();
             foreach (var cell in state.Cells)
             {
@@ -259,25 +284,25 @@ public static class SurfaceAtlasArt
                 Biomes[at.X, at.Y] = cell.Biome;
                 var kind = SurfaceRegionPlan.Kind(state, at);
                 var trace = OverworldRegionVisual.PlanTrail(at, kind, Seed,
-                    (OverworldRegionExits)state.RoadExitsAt(at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp).Segments;
+                    (OverworldRegionExits)state.RoadExitsAt(at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp, Geography, _rivers).Segments;
                 _trails[at.X, at.Y] = trace;
                 if (kind == "marsh")
-                    _lakes[at.X, at.Y] = OverworldRegionVisual.PlanLakeBasins(at, Seed, _seaCenters, trace);
+                    _lakes[at.X, at.Y] = OverworldRegionVisual.PlanLakeBasins(at, Seed, _seaCenters, trace, Geography, _rivers);
             }
         }
 
-        public (float Ocean, float Lake, float RoadDistance) SampleWaterAndRoad(Vector2 point)
+        public (float Ocean, float Lake, SurfaceRiverSample River, float RoadDistance) SampleWaterAndRoad(Vector2 point)
         {
             Vector2 regionSize = OverworldRegionVisual.RegionPixelSize;
             Vector2I cell = (Vector2I)(point / regionSize).Floor();
             Vector2 local = point - (Vector2)cell * regionSize;
-            float ocean = OverworldRegionVisual.OceanCoverage(point, Seed,
+            float ocean = Geography?.OceanCoverage(point) ?? OverworldRegionVisual.OceanCoverage(point, Seed,
                 OverworldRegionVisual.OceanDistance(point, _seaCenters));
             float lake = _lakes[cell.X, cell.Y] is { } basins ? OverworldRegionVisual.LakeCoverage(local, basins) : 0f;
             float road = float.PositiveInfinity;
             foreach (var segment in _trails[cell.X, cell.Y])
                 road = Math.Min(road, OverworldRegionVisual.DistanceToTrail(local, segment));
-            return (ocean, lake, road);
+            return (ocean, lake, _rivers?.Sample(point) ?? default, road);
         }
     }
 

@@ -269,7 +269,7 @@ func _run() -> void:
 	bridge.SaveOnExit = false
 	root.add_child(main)
 	await tick(8)
-	main.call("StartNewWorld", "Map tester")
+	main.call("StartLegacySurfaceForTesting", "Map tester")
 	await tick(8)
 	var main_world := main.get_node("World")
 	var dungeon := main_world.get_node("DungeonWorld")

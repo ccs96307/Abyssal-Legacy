@@ -561,3 +561,13 @@ The primary session examined the original Universal LPC slash and Eliza Wyatt's 
 | `/root/field_polish` | GPT-6 Luna | Added terrain-dependent, world-space clusters for meadow flowers and verge dressing. Extracted the existing trail curve generator for reuse by the atlas and basin planner. |
 | `/root/cartography_visual_review` | GPT-6 Luna | Independently inspected the native atlas, discovered map, minimap, coastline and lake. Confirmed readable water separation and fog. Existing world geography remains sparser than the supplied atlas reference. |
 | `/root` | GPT-6 primary | Integrated atlas, save-backed exploration mask, local player tracking, dungeon minimap rims, ground shading, and lake collision validation. Native X11 and headless overworld campaigns passed. Camp preview, cottage entry/night lighting and 60-seed dungeon fog checks passed. Exported the Linux build and used M in its game window to open the atlas. |
+
+## 2026-12-02 seeded world geography
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/geography_synthesis` | GPT-6 Luna | Implemented the continuous coastline, elevation, and moisture fields, identified coastal spill across sector borders, and sampled mainland/island separation and the camp seam across seven seeds. |
+| `/root/river_routes` | GPT-6 Luna | Implemented slope-weighted drainage, widened downstream channels, and indexed river segments for streaming. Independently swept five terrain seeds for two ocean-reaching paths. |
+| `/root/terrain_projection` | GPT-6 Luna | Implemented scene-side water and mountain projection, bridge collision, and dry cottage/town hall foundations. Root integrated explicit bank crossings and oriented bridge decks. |
+| `/root/geography_visual_qa` | GPT-6 Luna | Independently reviewed the atlas, river crossing, and island shore. Reported that the initial abrupt dirt approaches visually competed with the bridge, so the approaches were tapered. |
+| `/root` | GPT-6 primary | Integrated versioned saves, seven settlements, four roadside sites, ferry travel, road access across dry seams, and atlas/runtime geometry. A 39-seed sweep checked road access, two sea-reaching rivers, crossings, and JSON roundtrips. Native geography smoke covered bridge passability, both ferry directions, and reloading an island save from disk. Legacy campaign and modern village/camp checks passed. Rebuilt the Linux export and opened the new atlas in the exported game with native keyboard input. |

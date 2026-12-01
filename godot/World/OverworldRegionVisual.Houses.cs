@@ -28,21 +28,30 @@ public partial class OverworldRegionVisual
 
     private void AddDryVillageHouse(int[] westernEdges)
     {
-        var origin = (Vector2)_coordinate * RegionPixelSize;
         for (int y = 3; y <= 7; y++)
         foreach (int x in westernEdges)
         {
-            bool dry = true;
-            for (int row = y; row <= y + 5 && dry; row++)
-            for (int column = x; column < x + 6 && dry; column++)
-            {
-                var at = origin + new Vector2(column + .5f, row + .5f) * TileSize;
-                dry = SeaCoverage(at) < .42f;
-            }
-            if (!dry) continue;
+            if (!IsDryBuildingFootprint(new Vector2I(x, y), new Vector2I(6, 5))) continue;
             AddBuilding(x, y, 6, 5, ruined: false, open: false);
             return;
         }
+    }
+
+    /// <summary>Checks the building plus a one-cell bank margin against every projected water source.</summary>
+    private bool IsDryBuildingFootprint(Vector2I anchor, Vector2I size)
+    {
+        Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
+        for (int y = anchor.Y - 1; y <= anchor.Y + size.Y; y++)
+        for (int x = anchor.X - 1; x <= anchor.X + size.X; x++)
+        {
+            if (!InBounds(new Vector2I(x, y))) return false;
+            Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
+            Vector2 world = origin + local;
+            if (SeaCoverage(world) >= .42f || _ground[x, y] is Ground.Water or Ground.Ocean) return false;
+            if (_rivers is not null && _rivers.Sample(world).Coverage > .02f) return false;
+            if (LakeCoverage(local) > .02f) return false;
+        }
+        return true;
     }
 
     public int GeneratedHouseCount => _generatedVillageHouses.Count;

@@ -6,6 +6,7 @@ uniform sampler2D earth : filter_nearest, repeat_enable;
 uniform sampler2D water : filter_nearest, repeat_enable;
 uniform sampler2D loam : filter_nearest, repeat_enable;
 uniform sampler2D basalt : filter_nearest, repeat_enable;
+uniform sampler2D river_mask : filter_linear, repeat_disable;
 uniform bool volcanic = false;
 uniform vec2 region_origin;
 uniform vec2 region_extent;
@@ -95,6 +96,15 @@ void fragment() {
         else if (ocean <= .001) water_value = lake_color(p, reach, wind);
         else water_value = mix(lake_color(p, reach, wind), ocean_color(p, reach, wind, fine), ocean);
         ground = mix(ground, water_value, surface);
+    }
+    float river = texture(river_mask, UV).r * (1.0 - surface);
+    if (river > 0.001) {
+        vec2 current = vec2(sin(p.y * .018 + TIME * .8) * 2.0, -TIME * 7.0);
+        vec3 stream = texture(water, (p + current) / 155.0).rgb * vec3(.70, .96, .84);
+        float glint = smoothstep(.82, .98, sin(p.x * .047 + p.y * .091 - TIME * 2.1));
+        stream += vec3(.34, .48, .35) * glint * .16;
+        float bank = smoothstep(.18, .82, river);
+        ground = mix(ground, mix(vec3(.31,.38,.27), stream, bank), river * .96);
     }
     COLOR = vec4(ground, 1.0);
 }

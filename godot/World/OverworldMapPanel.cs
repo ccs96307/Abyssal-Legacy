@@ -15,7 +15,7 @@ public sealed record OverworldMapAreaView(
 
 /// <summary>Visible marker metadata; the panel still applies anchor-based fog filtering.</summary>
 public sealed record OverworldMapMarkerView(
-    string Id, string NameEn, string NameZh, string Kind, Vector2I Position, string FactionId = "");
+    string Id, string NameEn, string NameZh, string Kind, Vector2I Position, Vector2 Offset, string FactionId = "");
 
 /// <summary>Snapshot-style, read-only view data assembled by the overworld model.</summary>
 public sealed record OverworldMapPanelData(
@@ -94,7 +94,7 @@ public partial class OverworldMapPanel : Control
             cells.Select(cell => new OverworldMapCellView(cell.Position, cell.Biome.ToString(), cell.Passable, cell.Visited)).ToArray(),
             areaViews,
             state.Markers.Select(marker => new OverworldMapMarkerView(marker.Id, marker.NameEn, marker.NameZh, marker.Kind, marker.Position,
-                _factionByMarkerId.GetValueOrDefault(marker.Id, ""))).ToArray());
+                state.MarkerOffset(marker.Id), _factionByMarkerId.GetValueOrDefault(marker.Id, ""))).ToArray());
         Build(data, SurfaceChart.For(state), playerLocation, developerMode, chinese, chartPosition);
     }
 
@@ -447,6 +447,7 @@ public partial class OverworldMapPanel : Control
         var k when k.Contains("ruin") => "ruins",
         var k when k.Contains("town") => "town",
         var k when k.Contains("bandit") => "bandit",
+        "ferry" => "compass", "landmark" => "section",
         var k when k.Contains("beast") || k.Contains("boss") => "megabeast",
         _ => "monster",
     };
@@ -505,6 +506,7 @@ public partial class OverworldMapPanel : Control
     private string MarkerKind(string kind) => _chinese ? kind.ToLowerInvariant() switch
     {
         "town" => "聚落",
+        "ferry" => "渡口",
         "ruin" or "ruins" => "廢墟",
         "camp" => "營地",
         "bandit" => "盜匪",
@@ -515,6 +517,7 @@ public partial class OverworldMapPanel : Control
     } : kind.ToLowerInvariant() switch
     {
         "town" => "Settlement",
+        "ferry" => "Ferry landing",
         "camp" => "Camp",
         "bandit" => "Bandit camp",
         "dragon_lair" => "Dragon lair",
@@ -587,9 +590,21 @@ internal partial class OverworldMapCanvas : Control
 
         var markerGroups = Data.Markers.Where(marker => CellVisible?.Invoke(marker.Position) == true)
             .GroupBy(marker => marker.Position).ToDictionary(group => group.Key, group => group.ToArray());
+        var ports = Data.Markers.Where(marker => marker.Kind == "ferry" && CellVisible?.Invoke(marker.Position) == true).ToArray();
+        if (ports.Length == 2)
+        {
+            Vector2 a = Project((Vector2)ports[0].Position + ports[0].Offset);
+            Vector2 b = Project((Vector2)ports[1].Position + ports[1].Offset);
+            float distance = a.DistanceTo(b);
+            for (float step = 7; step < distance - 7; step += 5)
+            {
+                Vector2 dot = a.Lerp(b, step / distance).Round();
+                DrawRect(new Rect2(dot, new Vector2(2, 2)), new Color("#f4d996"));
+            }
+        }
         foreach (var (position, markers) in markerGroups)
         {
-            var center = Project((Vector2)position + Vector2.One * .5f);
+            var center = Project((Vector2)position + markers[0].Offset);
             DrawLandmarks(center, markers, PlayerLocation == position);
         }
 

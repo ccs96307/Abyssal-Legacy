@@ -33,7 +33,9 @@ public partial class OverworldRegionVisual
 
     private void AddSeaCenter(Vector2I cell) => _seaCenters.Add(SeaCenter(cell));
 
-    private float SeaCoverage(Vector2 point) => OceanCoverage(point, _shoreSeed, OceanDistance(point, _seaCenters));
+    private float SeaCoverage(Vector2 point) => _geography is not null
+        ? _geography.OceanCoverage(point)
+        : OceanCoverage(point, _shoreSeed, OceanDistance(point, _seaCenters));
 
     internal static float OceanDistance(Vector2 point, IReadOnlyList<Vector2> centers)
     {
@@ -64,7 +66,7 @@ public partial class OverworldRegionVisual
 
     private void AssignOceanCollision()
     {
-        if (_seaCenters.Count == 0) return;
+        if (_seaCenters.Count == 0 && _geography is null) return;
         Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
         for (int y = 0; y < RegionSizeCells.Y; y++)
         for (int x = 0; x < RegionSizeCells.X; x++)
