@@ -450,6 +450,12 @@ Standard houses have an 8×7-cell building footprint and a 6×5-cell interior fl
 
 Three world seeds exercised varied town sizes, connected seams and actual traversal. Native input checks exercised E opening, room entry, cutaway floor visibility, and gate closure. [Screenshots and generation rules](../art/town-districts/README.md) · [Integration record](AGENT_EXECUTION_LOG.md#2026-12-02-multi-district-settlements-and-fitted-interiors)
 
+## 2026-12-02 — Procedural Town Laboratory, phase 1
+
+The Test Workshop gained a seed-driven town planning laboratory. Terrain-aware roads form a planar network with arterials, secondary streets and lanes. Closed street faces define blocks, then parcels define the footprints, street-facing entrances, shared walls, room layouts and profession assignments. The same 32-pixel grid supports civic circuits and linked courtyard towns. The lab has nine geometric views, seed input and a full-size PNG export.
+
+The comparison gallery contains 24 consecutive seeds with 5–13 blocks and 9–25 buildings each. These and 24 additional signed seeds passed topology, parcel, collision, access and deterministic generation checks. Native tests covered the workshop station, layer switching, keyboard seed entry and repeatable full-size export. A standalone Linux launcher opens the lab before campaign startup. The campaign save was unchanged in the workshop round trip. Streetscape art and Creative Town building assembly await layout review. [Gallery and launch instructions](../art/procedural-town-phase1/README.md) · [Research](PROCEDURAL_TOWN_REDESIGN.zh-TW.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -186,6 +186,7 @@ public partial class Main
         exhibits.Text = Bilingual("Interactive exhibits", "互動物件展區");
         CreateWorkshopPlayer(WorkshopArrival, WorkshopHall);
         BuildWorkshopArmoryStation();
+        BuildWorkshopTownLaboratoryStation();
         BuildWorkshopObjects(_worldRoot, new Rect2(92, 1010, 1736, 1254));
         BuildWorkshopProfessionGallery();
     }

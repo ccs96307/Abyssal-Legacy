@@ -1,0 +1,120 @@
+extends SceneTree
+
+const LAYERS := ["Terrain", "RoadGraph", "Blocks", "Parcels", "Footprints",
+	"Districts", "Entrances", "Collision", "FinalRender"]
+var capture_dir := OS.get_environment("ABYSSAL_TOWN_LAB_CAPTURE")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func check(condition: bool, detail: String) -> bool:
+	if condition: return true
+	push_error(detail)
+	quit(1)
+	return false
+
+func tick(frames: int = 3) -> void:
+	for _frame in frames: await process_frame
+
+func photograph(name: String) -> void:
+	if capture_dir.is_empty() or DisplayServer.get_name() == "headless": return
+	DirAccess.make_dir_recursive_absolute(capture_dir)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(capture_dir.path_join(name + ".png"))
+
+func use_setting(session: Node, id: String) -> bool:
+	var ui := session.get_node("GameUI/UIRoot")
+	(ui.get_node("SettingsGear") as Button).pressed.emit()
+	await tick()
+	var button := ui.find_child(id, true, false) as Button
+	if not check(button != null and button.is_visible_in_tree(), "Settings missing " + id): return false
+	button.pressed.emit()
+	await tick(7)
+	return true
+
+func _run() -> void:
+	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
+	main.WorldSeed = 19371
+	var bridge := main.get_node("PersistenceBridge")
+	bridge.RestoreOnReady = false
+	bridge.SaveOnExit = false
+	var save_path := "/tmp/abyssal-town-lab-%d/world.json" % OS.get_process_id()
+	bridge.SetSavePathOverride(save_path)
+	root.add_child(main)
+	await tick()
+	main.StartNewWorld("Surveyor")
+	await tick(6)
+	if not check(bridge.SaveSnapshot(main.CaptureSnapshot()), "Could not prepare an ordinary campaign save"): return
+	var save_before := FileAccess.get_sha256(save_path)
+	if not await use_setting(main, "EnterWorkshop"): return
+	var workshop := main.get_node("WorkshopSession")
+	var world := workshop.get_node("World")
+	var station := world.get_node_or_null("TownLaboratoryStation") as Node2D
+	if not check(station != null, "Missing physical workshop station"): return
+	var player := world.get_node("Player") as Node2D
+	player.global_position = station.global_position + Vector2(0, 32)
+	await tick(7)
+	Input.action_press("interact")
+	await tick(2)
+	Input.action_release("interact")
+	await tick(3)
+
+	var ui := workshop.get_node("GameUI/UIRoot")
+	var lab := ui.get_node_or_null("ProceduralTownLaboratory") as Control
+	if not check(lab != null and paused, "E did not open a modal town laboratory"): return
+	var map := lab.find_child("TownMap", true, false) as TextureRect
+	var textures := []
+	for layer in LAYERS:
+		var button := lab.find_child("TownLayer" + layer, true, false) as Button
+		if not check(button != null and button.is_visible_in_tree(), "Missing lab layer " + layer): return
+		button.pressed.emit()
+		await tick()
+		if not check(map.texture != null and not map.texture in textures, "Layer didn't render independently: " + layer): return
+		textures.append(map.texture)
+		if layer == "RoadGraph": await photograph("road-layer")
+
+	var field := lab.find_child("TownSeed", true, false) as LineEdit
+	field.text = "1024"
+	field.grab_focus()
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	root.push_input(enter, true)
+	await tick(4)
+	if not check(field.text == "1024" and not map.texture in textures, "Explicit seed did not regenerate"): return
+	(lab.find_child("PreviousTownSeed", true, false) as Button).pressed.emit()
+	await tick()
+	(lab.find_child("NextTownSeed", true, false) as Button).pressed.emit()
+	await tick()
+	if not check(field.text == "1024", "Seed browsing did not return to the same seed"): return
+	await photograph("town-lab")
+	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()
+	await tick()
+	var exported := str(lab.get("ExportLastPath"))
+	var image := Image.load_from_file(exported)
+	if not check(exported.ends_with("town-1024-full.png") and image != null and image.get_size() == Vector2i(2560, 2048),
+		"The complete PNG was not exported at 32 px per grid cell"): return
+	var first_hash := FileAccess.get_sha256(exported)
+	(lab.find_child("GenerateTown", true, false) as Button).pressed.emit()
+	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()
+	await tick()
+	if not check(first_hash != "" and first_hash == FileAccess.get_sha256(exported), "Same seed exported different pixels"): return
+
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	await tick()
+	if not check(ui.get_node_or_null("ProceduralTownLaboratory") == null and not paused,
+		"Escape did not return to the workshop"): return
+	if not await use_setting(workshop, "OpenTownLaboratory"): return
+	lab = ui.get_node("ProceduralTownLaboratory") as Control
+	(lab.find_child("LeaveTownLab", true, false) as Button).pressed.emit()
+	await tick()
+	if not await use_setting(workshop, "LeaveWorkshop"): return
+	if not check(main.get_node_or_null("WorkshopSession") == null and FileAccess.get_sha256(save_path) == save_before,
+		"Workshop lab changed the campaign autosave"): return
+	main.queue_free()
+	await tick()
+	print("PASS: physical lab station, nine layers, seed input and browsing, full PNG determinism, workshop return, unchanged campaign save")
+	quit(0)

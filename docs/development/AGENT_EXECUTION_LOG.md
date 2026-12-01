@@ -719,3 +719,18 @@ Three district surveys passed for seeds 19371, 48177, and 71429, including match
 The final Firford native test used X11 E input, checked the door size and collision, enumerated every tile for exposed indoor wood, and checked re-latching, night lights and the furnishings cutaway. The follow-up independent review confirmed a matching back wall and no ghost façade or exterior wood. The city review noted some narrow grass wedges at road junctions and repeated rectangular houses. See the [native captures and seed results](../art/town-districts/README.md).
 
 The terrain packer matched its runtime textures. The final Linux PlayCampaign.sh export launched using title-screen mouse input and successfully published a fresh campaign autosave under an isolated profile.
+
+## 2026-12-02 procedural town laboratory phase 1
+
+| Agent | Requested model | Work and evidence |
+| --- | --- | --- |
+| `/root/town_roads_phase1` | GPT-6 Luna | Terrain-aware arterial, secondary and lane routing, intersections, half-edge face traversal and the paired courts variant. Tested graph connectivity, repeatability and impassable terrain. |
+| `/root/town_parcels_phase1` | GPT-6 Luna | Street frontage, irregular connected parcels, four footprint families, door approaches, room/use metadata, shared walls and fringe lots. Tested the integrated 24-seed batch before the final combined revision. |
+| `/root/town_research_phase1` | GPT-6 Luna | Compared the requested methods against the Godot grid. Independently reviewed the final 24 diagrams and native UI. The courtyard family has more road faces and fewer buildings. It still reads as two small connected quarters with substantial open land. |
+| `/root` | Primary | Integrated terrain, variant selection, independent audit, nine rendering views, workshop entry and standalone Linux startup. Produced the 24-seed gallery and verified the combined release. |
+
+The 1001–1024 survey yielded 14 civic circuits and 10 linked courts, with 5–13 street blocks, 14–29 parcels and 9–25 buildings per seed. The survey and a second batch of 24 signed seeds (-11 through 12) passed structural checks. The second batch flagged seed 0 for limited footprint variety. The gallery's 82 lots marked `shared_courtyard_or_unbuildable_lot` combine residual buildable-looking land and courtyard candidates. These need a more precise distinction in the next design iteration.
+
+Native X11 workshop smoke exercised the E station, Settings, all views, Enter to regenerate, a pixel-identical 2560×2048 export, and an unchanged campaign autosave hash. Workshop and campaign-continue regression scripts passed. The Linux export accepted actual X11 input in standalone English mode, exported the requested seed and closed with Escape without creating a campaign save. The release launcher uses the game's `--town-lab` argument because the export template disables engine scene-path overrides.
+
+[Research and phase boundaries](PROCEDURAL_TOWN_REDESIGN.zh-TW.md) · [Seed gallery and results](../art/procedural-town-phase1/README.md)

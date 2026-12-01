@@ -136,6 +136,14 @@ public partial class Main : Node2D
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        var launchArgs = OS.GetCmdlineUserArgs();
+        if (launchArgs.Contains("--town-lab"))
+        {
+            _townLaboratory = GD.Load<PackedScene>("res://Scenes/ProceduralTownLaboratory.tscn")
+                .Instantiate<ProceduralTownLaboratory>();
+            AddChild(_townLaboratory);
+            return;
+        }
         if (InWorkshop) InheritWorkshopPreferences();
         else LoadSettings();
         if (SwordReferenceCamp.Requested)
@@ -149,7 +157,7 @@ public partial class Main : Node2D
         BuildInterface();
         if (InWorkshop) { StartWorkshop(); return; }
         ShowTitle();
-        if (OS.GetCmdlineUserArgs().Contains("--camp")) StartCampVisit();
+        if (launchArgs.Contains("--camp")) StartCampVisit();
     }
 
     public override void _Process(double delta)
@@ -224,7 +232,7 @@ public partial class Main : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_workshopSession is not null) return;
+        if (_workshopSession is not null || _townLaboratory is not null) return;
         if (e is InputEventMouseButton mouse && mouse.Pressed && mouse.ButtonIndex == MouseButton.Left && _started && !GetTree().Paused)
         {
             var point = GetCanvasTransform().AffineInverse() * mouse.Position;

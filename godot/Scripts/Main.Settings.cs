@@ -230,6 +230,9 @@ public partial class Main
         }
         else
         {
+            var town = SettingsControl("OpenTownLaboratory", Bilingual("Open Procedural Town Laboratory", "開啟程序化城鎮實驗室"),
+                OpenWorkshopTownLaboratory);
+            _settingsContent.AddChild(SettingRow(Bilingual("Town planning", "城鎮規劃"), town));
             var leave = SettingsControl("LeaveWorkshop", Bilingual("Return to campaign", "返回原本的位置"), LeaveWorkshopFromLab);
             _settingsContent.AddChild(SettingRow(Bilingual("Test workshop", "測試工坊"), leave));
             if (_workshopFight is { } fight)
