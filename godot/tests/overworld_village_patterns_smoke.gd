@@ -52,8 +52,8 @@ func _run() -> void:
 		player.global_position = site + Vector2(492, 352)
 		await tick(8)
 		var chunk := world.get_node_or_null("OverworldRegion_%d_%d" % [cell.x, cell.y]) as Node2D
-		if not check(chunk != null and int(chunk.get("GeneratedHouseCount")) >= 2,
-			"Generated settlement did not fit two buildings: " + town.id): return
+		if not check(chunk != null and int(chunk.get("GeneratedHouseCount")) >= 1,
+			"Generated settlement did not fit a civic building: " + town.id): return
 		var pattern: String = chunk.get("VillageStyleName")
 		settlements[pattern] = settlements.get(pattern, 0) + 1
 		var house_count: int = chunk.get("GeneratedHouseCount")

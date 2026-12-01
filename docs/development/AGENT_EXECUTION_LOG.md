@@ -688,3 +688,34 @@ The built-in ImageGen tool produced three masters under [art-v3/overworld/source
 `/root/village_survey_qa` (GPT-6 Luna) reviewed all seven selected native captures. The follow-up compared both hall images at the same camera position and confirmed closely matching pixel extents. The ridge silhouette still reads shallower than the rectangular cutaway. QA also confirmed the prominent dark grass-to-sand line disappeared after the salinity and land moisture masks were separated. Stonecross and Riverside streets retain more defined edges than Wayfarer paths.
 
 Native and headless tests passed for the seven seed-19371 settlements, matched roof bounds, entrance interaction and cutaway, a complete bridge landing-to-landing body probe, nearby non-bridge water collision, two river paths, and the ferry save round-trip. The large-world smoke checked atlas fog and streaming. The campaign reroll and stockade smoke tests passed. The asset packer reproduced the runtime textures. The final Linux export started via PlayCampaign.sh and published its campaign autosave in a fresh X11 profile.
+
+## 2026-12-02 multi-district settlements and fitted interiors
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/district_plan` | GPT-6 Luna | Implemented role-based dry lots at larger minimum dimensions, local street circuits, and door approaches with A*. The seeded district smoke passed. |
+| `/root/home_cutaway` | GPT-6 Luna | Matched cutaway visibility to the inner floor rectangle, furnished each building role, and verified the project build. Root wired the actual paint loop, wall trim, and doorway latching. |
+| `/root/town_story` | GPT-6 Luna | Integrated streamed town districts, bilingual notices and door labels based on generated roles, and a profession-matched resident in the market. Root ran the project-native build and smoke suite. |
+| `/root/city_final_qa` | GPT-6 Luna | Reviewed cutaway, exterior, and town screenshots. Confirmed the exterior wood leak was gone; identified repeated silhouettes and a visual mismatch with the older back wall. Root added role-specific roof and material choices, a matching interior wall, and more clear space in the inn. |
+| `/root` | Primary | Implemented terrain-scored growth across sectors, shared links with the atlas, boundary bridges, the exterior art and markets, and input and capture regression fixtures. |
+
+The original façade and market masters were generated with built-in ImageGen and packed by [the region packer](../../art-v3/overworld/pack_region_art.py). Originals are [village-facades-generated.png](../../art-v3/overworld/source/village-facades-generated.png) and [village-market-generated.png](../../art-v3/overworld/source/village-market-generated.png).
+
+<details>
+<summary>ImageGen prompts</summary>
+
+**Facades**
+
+> Create an original production sprite atlas of exactly three separate medieval RPG building FRONT FACADE panels in one horizontal row, evenly spaced in three equal-width image columns, isolated on genuine transparent background. Asset format 3:1 or wider. Each panel is a smooth-edged straight horizontal rectangle horizontally proportional around 2.7:1, facing directly south to the camera, modelled pixel art 16-bit 3/4 top-down RPG, orthographic fixed camera with no diagonal perspective. These tiles are the vertical ground floor facade sections to be mounted UNDER existing ornate red clay, dark stone and moss roofs, so no roof visible and no overhang outside the rectangle. Exactly three materials in order: LEFT weathered golden oak framing with light wheat plaster infill panels, carved brackets and a grounded dark timber sill; CENTER cream limestone masonry with many subtly shaded small block faces, dark brown frames on two ends, layered stone foundation and carved horizontal wood and lintel detail; RIGHT deep reddish brown warm wood and plaster with inset carved beams and blue-grey stone foundations. All are solid rectangular architectural walls with a simple thin shadowed top beam and wood/stone footing. Keep each segment useful when cut into 3 vertical pieces, brick/timber rhythms uniform and detailed enough at 148 by 60 sprite pixels. No door, window, portal, illustration vignette, shingles, chimney, signage, ground, plants, floor, lighting aura, reflections, large black outlines, text, labels, bevel outside the panel, or background. Visible crisp individual pixel clusters, cohesive earthy tonal ramps. All art must remain inside its own image column with transparent padding.
+
+**Market stalls**
+
+> Original game pixel art transparent sprite sheet of three separate small medieval market stalls, arranged in exactly one evenly distributed horizontal row, equal-width columns and broad empty gutters. Each is viewed directly from front in north-up 3/4 top-down 16-bit RPG camera, roofs viewed from a slightly raised fixed camera and support legs firmly visible at the base. Left: green and ecru awning over a low rustic vegetable stand with baskets of greens. Middle: burgundy and warm oatmeal cloth canopy, wooden covered counter with folded textiles and cloth bolts. Right: open amber timber baker display with stacked bread and warm beige sunshade. The counters are all approximately 60 to 75 native pixels wide and 48 to 55 tall, with close gable faces and wood palette matching a handcrafted woodland fantasy village. No people, no floor planes, no graphic logos or written text, no fog, no backdrop or other objects. Actual transparent background. Visible square pixel clusters with shadows built into the props, warm detailed rendering, individual props clear enough for real game use. Keep all legs, awning tips, produce and baskets inside the corresponding third.
+
+</details>
+
+Three district surveys passed for seeds 19371, 48177, and 71429, including matching seam coordinates and crossing a district street using movement input. They produced 11–14, 11–15, and 4–16 buildings respectively across the sampled towns. In seed 71429 Firford retained one core sector because its neighboring lots were constrained. The all-town survey passed for seven cores and the three settlement styles. The regional geography, maximum active surface chunks, camp autosave reroll, and stockade regression tests passed.
+
+The final Firford native test used X11 E input, checked the door size and collision, enumerated every tile for exposed indoor wood, and checked re-latching, night lights and the furnishings cutaway. The follow-up independent review confirmed a matching back wall and no ghost façade or exterior wood. The city review noted some narrow grass wedges at road junctions and repeated rectangular houses. See the [native captures and seed results](../art/town-districts/README.md).
+
+The terrain packer matched its runtime textures. The final Linux PlayCampaign.sh export launched using title-screen mouse input and successfully published a fresh campaign autosave under an isolated profile.

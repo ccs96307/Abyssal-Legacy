@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AbyssalLegacy;
 
@@ -9,6 +10,8 @@ public partial class OverworldRegionVisual
     private static Texture2D? _villageGlowTexture;
     private readonly List<(PointLight2D Light, float Energy)> _villageLights = [];
     private float _villageNightAmount;
+    private Vector2I? _firstVillageSign;
+    public int VillageStallCount { get; private set; }
 
     /// <summary>Places the village name boards and locally lit street lamps.</summary>
     private void PlaceVillageProps(int seed)
@@ -23,12 +26,23 @@ public partial class OverworldRegionVisual
                 PlaceVillageLamp(new Vector2I(house.DoorX - side * 3, house.DoorY + 2), strength);
         }
         PlaceVillageSign(new Vector2I(8, 16));
+        if (_firstVillageSign is null)
+        {
+            for (int y = 1; y < RegionSizeCells.Y - 1 && _firstVillageSign is null; y++)
+            for (int x = 1; x < RegionSizeCells.X - 1 && _firstVillageSign is null; x++)
+            {
+                Vector2I cell = new(x, y);
+                if (IsVillageGreenClear(cell, Vector2I.One)) PlaceVillageSign(cell);
+            }
+        }
 
         if (_villageGarden is { } garden)
             for (int y = garden.Position.Y; y < garden.End.Y; y += 2)
             for (int x = garden.Position.X; x < garden.End.X; x++)
                 PlaceVillageSprite(Art + $"Outdoor/Crops/{(x % 2 == 0 ? "wheat_2" : "beans_2")}.png",
                     new Vector2I(x, y), "VillageGardenCrop", blocks: false);
+
+        DressDistrictCourt();
 
         var fountain = new Vector2I(17, 5);
         if (_villageStyle == VillageStyle.Stonecross && IsVillageGreenClear(fountain, new Vector2I(2, 2)))
@@ -40,6 +54,48 @@ public partial class OverworldRegionVisual
         var flowers = new Vector2I(11, 7);
         if (_villageStyle != VillageStyle.Wayfarer && IsVillageGreenClear(flowers, Vector2I.One))
             PlaceVillageSprite(Art + "Outdoor/Decor/flowerbed.png", flowers, "VillageFlowers", blocks: false);
+    }
+
+    private void DressDistrictCourt()
+    {
+        var hub = (Vector2I)(_villagePlazaCenter / TileSize).Floor();
+        if (_villageDistrict == SettlementDistrict.Trade)
+        {
+            if (_villageMarketCenter != Vector2.Zero)
+                hub = (Vector2I)(_villageMarketCenter / TileSize).Floor();
+            string[] vendors = ["produce", "textiles", "bread"];
+            for (int i = 0; i < vendors.Length; i++)
+            {
+                var preferred = hub + new Vector2I(i * 4 - 5, -3);
+                if (PlaceCourtFeature(RegionArt + $"village_stall_{vendors[i]}.png", preferred,
+                        new Vector2I(3, 2), "VillageMarketStall")) VillageStallCount++;
+            }
+            return;
+        }
+        if (_villageDistrict == SettlementDistrict.Commons)
+            PlaceCourtFeature(Art + "Outdoor/Decor/fountain.png", hub + new Vector2I(-2, -3),
+                new Vector2I(2, 2), "VillageCommonsFountain");
+        if (_villageDistrict is SettlementDistrict.Commons or SettlementDistrict.Residential)
+        {
+            PlaceCourtFeature(Art + "Furniture/bench.png", hub + new Vector2I(3, -2),
+                new Vector2I(2, 1), "VillageCourtBench");
+            PlaceCourtFeature(Art + "Outdoor/Decor/flowerbed.png", hub + new Vector2I(-4, 0),
+                new Vector2I(2, 1), "VillageCourtPlanter");
+        }
+    }
+
+    private bool PlaceCourtFeature(string path, Vector2I preferred, Vector2I footprint, string name)
+    {
+        if (!ResourceLoader.Exists(path)) return false;
+        var nearby = from y in Enumerable.Range(-4, 9)
+                     from x in Enumerable.Range(-5, 11)
+                     let offset = new Vector2I(x, y)
+                     orderby offset.LengthSquared()
+                     select preferred + offset;
+        foreach (var cell in nearby)
+            if (IsVillageGreenClear(cell, footprint)
+                && PlaceVillageSprite(path, cell, name, blocks: true, size: footprint) is not null) return true;
+        return false;
     }
 
     private bool IsVillageGreenClear(Vector2I cell, Vector2I footprint)
@@ -70,8 +126,12 @@ public partial class OverworldRegionVisual
     private void PlaceVillageSign(Vector2I cell)
     {
         string path = ResolveVillageArt("village_sign", Art + "Outdoor/Decor/house_sign.png");
-        PlaceVillageSprite(path, cell, "VillageSign", blocks: true);
+        if (PlaceVillageSprite(path, cell, "VillageSign", blocks: true) is not null)
+            _firstVillageSign ??= cell;
     }
+
+    public Vector2 VillageSignFootPosition() =>
+        _firstVillageSign is { } cell ? ToGlobal(VillageCellCenter(cell)) : Vector2.Inf;
 
     private bool PlaceVillageLamp(Vector2I cell, float strength)
     {
@@ -97,9 +157,9 @@ public partial class OverworldRegionVisual
         return true;
     }
 
-    private Sprite2D? PlaceVillageSprite(string path, Vector2I cell, string nodeName, bool blocks)
+    private Sprite2D? PlaceVillageSprite(string path, Vector2I cell, string nodeName, bool blocks, Vector2I? size = null)
     {
-        var footprint = Vector2I.One;
+        Vector2I footprint = size ?? Vector2I.One;
         if (!CanPlaceVillageProp(cell, footprint)) return null;
         var texture = Load(path);
         if (texture is null) return null;
@@ -107,14 +167,17 @@ public partial class OverworldRegionVisual
         {
             Name = nodeName,
             Texture = texture,
-            Position = new Vector2((cell.X + .5f) * TileSize, (cell.Y + 1f) * TileSize),
+            Position = new Vector2((cell.X + footprint.X * .5f) * TileSize, (cell.Y + footprint.Y) * TileSize),
             Offset = new Vector2(0, -texture.GetHeight() / 2f),
             Scale = Vector2.One * SunlitCamp.PixelScale,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
         };
         DepthLayer.AddChild(sprite);
         _depthSprites.Add(sprite);
-        if (blocks) _walkable[cell.X, cell.Y] = false;
+        if (blocks)
+            for (int y = cell.Y; y < cell.Y + footprint.Y; y++)
+            for (int x = cell.X; x < cell.X + footprint.X; x++)
+                _walkable[x, y] = false;
         return sprite;
     }
 

@@ -55,12 +55,35 @@ public partial class OverworldRegionVisual : Node2D
 
     public Vector2I RegionCoordinate => _coordinate;
     public string Kind => _kind;
+    private readonly SettlementDistrict _villageDistrict;
+    private readonly OverworldRegionExits _districtExits;
+    public string VillageDistrictName => _villageDistrict.ToString();
+    public string VillageTownId => _villageId ?? string.Empty;
+
+    public Vector2 TrailGateAt(Vector2I direction)
+    {
+        foreach (var segment in _trail)
+        foreach (var point in new[] { segment.A, segment.B })
+        {
+            bool isGate = direction.X switch
+            {
+                -1 => Mathf.IsZeroApprox(point.X),
+                1 => Mathf.IsEqualApprox(point.X, RegionPixelSize.X),
+                _ => direction.Y < 0 ? Mathf.IsZeroApprox(point.Y)
+                    : Mathf.IsEqualApprox(point.Y, RegionPixelSize.Y),
+            };
+            if (isGate) return point;
+        }
+        return new Vector2(-1, -1);
+    }
+
 
     public OverworldRegionVisual(Vector2I regionCoordinate, string kind, int seed = 0,
         OverworldRegionExits openExits = OverworldRegionExits.All,
         OverworldRegionExits seaEdges = OverworldRegionExits.None, Vector2I? campCell = null,
         string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
-        SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null)
+        SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null,
+        SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
@@ -69,6 +92,8 @@ public partial class OverworldRegionVisual : Node2D
         _geography = geography;
         _rivers = rivers;
         _villageId = villageId;
+        _villageDistrict = district;
+        _districtExits = districtExits;
         _banditTier = banditSiteScale switch { "small" => 1, "large" => 3, _ => 2 };
         Position = new Vector2(regionCoordinate.X * RegionPixelSize.X, regionCoordinate.Y * RegionPixelSize.Y);
         ZIndex = 0;
@@ -296,13 +321,14 @@ public partial class OverworldRegionVisual : Node2D
             canvas.DrawTexture(overlay.Texture, (Vector2)overlay.Rect.Position, Colors.White);
     }
 
-    private void AddBuilding(int x, int y, int width, int height, bool ruined, bool open, bool hall = false)
+    private void AddBuilding(int x, int y, int width, int height, bool ruined, bool open, bool hall = false,
+        string role = "home")
     {
-        // Each footprint retains a traversable interior floor. Ruins use stone,
-        // while intact homes use matching oak boards beneath their timber shell.
+        int wallRing = ruined ? 0 : 1;
         string floor = ruined ? "stone" : "oak_boards_east_west";
-        for (int cy = y; cy < y + height; cy++)
-        for (int cx = x; cx < x + width; cx++) SetGround(cx, cy, floor);
+        for (int cy = y + wallRing; cy < y + height - wallRing; cy++)
+        for (int cx = x + wallRing; cx < x + width - wallRing; cx++)
+            SetGround(cx, cy, floor);
 
         int doorWidth = hall ? 3 : 2;
         int doorX = x + (width - doorWidth) / 2;
@@ -310,6 +336,7 @@ public partial class OverworldRegionVisual : Node2D
         var wallCells = new HashSet<Vector2I>();
         var frontWall = new List<Sprite2D>();
         var innerWalls = new List<Sprite2D>();
+        var facade = ruined ? null : VillageFacade(hall, role);
         for (int cx = x; cx < x + width; cx++)
         {
             wallCells.Add(new Vector2I(cx,y));
@@ -337,12 +364,21 @@ public partial class OverworldRegionVisual : Node2D
             if (wallCells.Contains(cell + Vector2I.Right)) mask |= 2;
             if (wallCells.Contains(cell + Vector2I.Down)) mask |= 4;
             if (wallCells.Contains(cell + Vector2I.Left)) mask |= 8;
+            _walkable[cell.X,cell.Y] = false;
+            if (facade is not null && (cell.Y == y || cell.Y == doorY)) continue;
             var anchor = new Vector2((cell.X + .5f) * TileSize, (cell.Y + 1) * TileSize);
+            if (!ruined && cell.Y > y && cell.Y < doorY)
+                anchor.X += cell.X == x ? 9f : -9f;
             Sprite2D wall = AddAtlasSprite(_wallAtlas, _wallRegions[mask], anchor, "TimberWall");
             if (!ruined) wall.Scale = new Vector2(1, VillageFacadeHeightScale);
             if (cell.Y == doorY) frontWall.Add(wall);
             else innerWalls.Add(wall);
-            _walkable[cell.X,cell.Y] = false;
+        }
+
+        if (facade is not null)
+        {
+            AddVillageFacade(facade, x, width, doorX, doorY, doorWidth, frontWall);
+            innerWalls.Add(AddVillageBackWall(facade, x, y, width));
         }
 
         string gateId = open ? "east_west_wide_open" : "east_west_wide_closed";
@@ -359,7 +395,7 @@ public partial class OverworldRegionVisual : Node2D
             {
                 _walkable[doorX + i, doorY] = true;
             }
-            AddGeneratedVillageHouse(x, y, width, height, doorX, doorY, doorWidth, hall, gate, frontWall, innerWalls);
+            AddGeneratedVillageHouse(x, y, width, height, doorX, doorY, doorWidth, hall, gate, frontWall, innerWalls, role);
         }
         else
         {

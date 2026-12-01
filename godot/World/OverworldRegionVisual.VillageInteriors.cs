@@ -4,34 +4,94 @@ namespace AbyssalLegacy;
 
 public partial class OverworldRegionVisual
 {
-    /// <summary>Furnishes an intact, roofed village interior while preserving the central route from its door.</summary>
-    private void DressVillageInterior(int x, int y, int width, int height, bool hall)
+    /// <summary>Furnishes a large village interior by room role, always leaving a clear route from the door.</summary>
+    private void DressVillageInterior(int x, int y, int width, int height, bool hall, string role = "home")
     {
         int doorY = y + height - 1;
         int interiorTop = y + 1;
         int interiorBottom = doorY - 1;
-        int centerLeft = x + width / 2 - 1;
-        if (width < 5 || interiorBottom < interiorTop) return;
+        int interiorWidth = width - 2;
+        int interiorHeight = interiorBottom - interiorTop + 1;
+        if (interiorWidth < 4 || interiorHeight < 3) return;
 
+        // The middle two columns form the walk-in aisle. All solid furnishings stay in
+        // side bays so the doorway never opens onto an unwalkable pile of props.
+        int aisleLeft = x + width / 2 - 1;
+        int leftBay = x + 1;
+        int rightBay = x + width - 3;
         float artScale = SunlitCamp.PixelScale * (TileSize / (float)CreativeTownCatalog.Cell);
-        PlaceInteriorFurniture("rug", centerLeft, interiorBottom, 2, 1, artScale, blocks: false);
 
-        if (hall)
+        string normalizedRole = hall ? "hall" : (role ?? "home").Trim().ToLowerInvariant();
+        if (interiorWidth < 6)
         {
-            PlaceInteriorFurniture("chest", x + 1, interiorTop, 1, 1, artScale, blocks: true);
-            PlaceInteriorFurniture("table", x + width - 3, interiorTop, 2, 1, artScale, blocks: true);
-            PlaceInteriorFurniture("chest", x + 1, interiorBottom, 1, 1, artScale, blocks: true);
-            PlaceInteriorFurniture("cabinet", x + width - 2, interiorBottom, 1, 1, artScale, blocks: true);
-            PlaceInteriorFurniture("lantern", x + width - 2, interiorTop + 1, 1, 1, artScale, blocks: true);
+            // Emergency narrow lots are kept sparse rather than blocking their only aisle.
+            PlaceInteriorFurniture("chest", leftBay, interiorTop, 1, 1, artScale, blocks: true);
+            PlaceInteriorFurniture("lantern", rightBay + 1, interiorTop, 1, 1, artScale, blocks: true);
+            PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+            return;
+        }
+        if (normalizedRole is "hall" or "town_hall")
+        {
+            PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+            PlaceInteriorFurniture("table", leftBay + 1, interiorTop, 2, 1, artScale, blocks: true);
+            PlaceInteriorFurniture("cabinet", rightBay + 1, interiorTop, 1, 1, artScale, blocks: true);
+            PlaceInteriorFurniture("chest", leftBay, interiorBottom - 1, 1, 1, artScale, blocks: true);
+            PlaceInteriorFurniture("lantern", rightBay + 1, interiorBottom - 1, 1, 1, artScale, blocks: true);
             return;
         }
 
-        // Back wall furnishings keep the center two columns open as a clear walk-in lane.
-        PlaceInteriorFurniture("bed", x + 1, interiorTop, 1, 2, artScale, blocks: true);
-        PlaceInteriorFurniture("hearth", x + width - 3, interiorTop, 2, 1, artScale, blocks: true);
-        PlaceInteriorFurniture("chest", x + width - 2, interiorTop + 1, 1, 1, artScale, blocks: true);
-        PlaceInteriorFurniture("potted_plant", x + 1, interiorBottom, 1, 1, artScale, blocks: true);
-        PlaceInteriorFurniture("cabinet", x + width - 2, interiorBottom, 1, 1, artScale, blocks: true);
+        switch (normalizedRole)
+        {
+            case "inn":
+                PlaceInteriorFurniture("bed", leftBay, interiorTop, 2, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("bed", rightBay, interiorTop, 2, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("hearth", leftBay, interiorBottom - 1, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+                break;
+
+            case "shop":
+                PlaceInteriorFurniture("cabinet", leftBay, interiorTop, 1, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("cabinet", rightBay + 1, interiorTop, 1, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("table", leftBay, interiorBottom - 1, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("chest", rightBay, interiorBottom - 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+                break;
+
+            case "workshop":
+                PlaceInteriorFurniture("workbench", leftBay, interiorTop, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("chest", rightBay, interiorTop, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("hearth", rightBay, interiorTop + 1, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("cabinet", leftBay, interiorBottom - 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+                break;
+
+            case "storehouse":
+                PlaceInteriorFurniture("chest", leftBay, interiorTop, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("cabinet", leftBay + 1, interiorTop, 1, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("chest", rightBay + 1, interiorTop, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("cabinet", rightBay, interiorTop + 1, 1, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("chest", leftBay, interiorBottom - 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+                break;
+
+            case "shrine":
+                PlaceInteriorFurniture("cabinet", leftBay, interiorTop, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("cabinet", rightBay + 1, interiorTop, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("table", leftBay, interiorBottom - 1, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("table", rightBay, interiorBottom - 1, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("rug", aisleLeft, interiorTop + 1, 2, 1, artScale, blocks: false);
+                break;
+
+            default: // home
+                PlaceInteriorFurniture("bed", leftBay, interiorTop, 2, 2, artScale, blocks: true);
+                PlaceInteriorFurniture("hearth", rightBay, interiorTop, 2, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("chest", rightBay, interiorTop + 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("potted_plant", leftBay, interiorBottom - 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("cabinet", rightBay + 1, interiorBottom - 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("table", leftBay + 1, interiorBottom - 1, 1, 1, artScale, blocks: true);
+                PlaceInteriorFurniture("rug", aisleLeft, interiorBottom, 2, 1, artScale, blocks: false);
+                break;
+        }
     }
 
     private void PlaceInteriorFurniture(string id, int cellX, int cellY, int footprintWidth,
@@ -57,7 +117,7 @@ public partial class OverworldRegionVisual
         _depthSprites.Add(sprite);
 
         if (!blocks) return;
-        // Only the actual floor cells under a blocking fixture become non-walkable.
+        // Only the fixture's real floor footprint becomes non-walkable.
         for (int cy = cellY; cy < cellY + footprintHeight; cy++)
         for (int cx = cellX; cx < cellX + footprintWidth; cx++)
             if (InBounds(new Vector2I(cx, cy))) _walkable[cx, cy] = false;

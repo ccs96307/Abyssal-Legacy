@@ -191,6 +191,16 @@ def build() -> dict[str, Image.Image]:
             source.crop((midpoint, 0, source.width, source.height)), (140, 75))
     with Image.open(HERE / "source/village-cedar-gable-generated.png") as source:
         sprites["village_roof_cedar_gable"] = fit(source.convert("RGBA"), (120, 150))
+    for sheet, assets, size in (
+        ("village-facades-generated.png", ("facade_oak", "facade_limestone", "facade_walnut"), (160, 74)),
+        ("village-market-generated.png", ("stall_produce", "stall_textiles", "stall_bread"), (75, 64)),
+    ):
+        with Image.open(HERE / "source" / sheet) as source:
+            alpha = source.convert("RGBA")
+            for index, name in enumerate(assets):
+                left = source.width * index // 3
+                right = source.width * (index + 1) // 3
+                sprites[f"village_{name}"] = fit(alpha.crop((left, 0, right, source.height)), size)
     with Image.open(HERE / "source/lake-fish-sheet.png") as source:
         for kind, left, right, size in (
             ("small", 0, 270, (16, 9)),

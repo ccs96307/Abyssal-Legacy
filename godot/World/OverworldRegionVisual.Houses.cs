@@ -16,6 +16,7 @@ public partial class OverworldRegionVisual
         public required int DoorY { get; init; }
         public required int DoorWidth { get; init; }
         public required bool Hall { get; init; }
+        public required string Role { get; init; }
         public required Sprite2D DoorSprite { get; init; }
         public required Sprite2D? RoofSprite { get; init; }
         public required List<Sprite2D> FrontWall { get; init; }
@@ -24,16 +25,17 @@ public partial class OverworldRegionVisual
         public required IReadOnlyList<Sprite2D> Interior { get; init; }
         public bool DoorOpen { get; set; }
         public bool PlayerInside { get; set; }
+        public bool EnteredSinceOpening { get; set; }
     }
 
     private readonly List<GeneratedVillageHouse> _generatedVillageHouses = new();
 
     private const float VillageFacadeHeightScale = 1.95f;
 
-    private bool AddDryVillageHouse(Vector2I preferred, Vector2I size, bool hall = false, bool tightSite = false)
+    private bool AddDryVillageHouse(Vector2I preferred, Vector2I size, bool hall = false, bool tightSite = false, string role = "home")
     {
         var candidates = new List<Vector2I>();
-        for (int y = 2; y < RegionSizeCells.Y - size.Y - 1; y++)
+        for (int y = 1; y < RegionSizeCells.Y - size.Y - 1; y++)
         for (int x = 1; x < RegionSizeCells.X - size.X - 1; x++)
         {
             if (!hall && !tightSite && (preferred.X < 15 ? x + size.X > 13 : x < 17)) continue;
@@ -56,7 +58,7 @@ public partial class OverworldRegionVisual
                 break;
             }
             if (overlapsTrail) continue;
-            AddBuilding(at.X, at.Y, size.X, size.Y, ruined: false, open: false, hall);
+            AddBuilding(at.X, at.Y, size.X, size.Y, ruined: false, open: false, hall: hall, role: role);
             return true;
         }
         return false;
@@ -84,6 +86,9 @@ public partial class OverworldRegionVisual
     public bool IsVillageHall(int index) =>
         (uint)index < (uint)_generatedVillageHouses.Count && _generatedVillageHouses[index].Hall;
 
+    public string GeneratedHouseRole(int index) =>
+        (uint)index < (uint)_generatedVillageHouses.Count ? _generatedVillageHouses[index].Role : "home";
+
     public bool IsHouseRoofVisible(int index) =>
         (uint)index < (uint)_generatedVillageHouses.Count && _generatedVillageHouses[index].RoofSprite?.Visible == true;
 
@@ -93,6 +98,12 @@ public partial class OverworldRegionVisual
         if ((uint)index >= (uint)_generatedVillageHouses.Count) return Vector2.Zero;
         var house = _generatedVillageHouses[index];
         return new Vector2((house.DoorX + house.DoorWidth * .5f) * TileSize, (house.DoorY + .95f) * TileSize);
+    }
+
+    public Vector2 HouseGateVisualSize(int index)
+    {
+        var gate = _generatedVillageHouses[index].DoorSprite;
+        return gate.Texture.GetSize() * gate.Scale;
     }
 
     public bool IsHouseDoorOpen(int index) =>
@@ -116,30 +127,49 @@ public partial class OverworldRegionVisual
         var cell = new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize));
         foreach (var house in _generatedVillageHouses)
         {
-            bool inside = cell.X >= house.X + 1 && cell.X < house.X + house.Width - 1
-                && cell.Y >= house.Y + 1 && cell.Y < house.DoorY;
+            bool inside = HouseContainsInteriorCell(house, cell.X, cell.Y);
+            if (inside) house.EnteredSinceOpening = true;
+            if (!inside && house.DoorOpen && house.EnteredSinceOpening
+                && local.Y >= (house.DoorY + 1) * TileSize + 14f)
+                SetHouseDoorOpen(house, false);
             if (inside == house.PlayerInside) continue;
             house.PlayerInside = inside;
             if (house.RoofSprite is not null) house.RoofSprite.Visible = !inside;
             foreach (var item in house.Interior) item.Visible = inside;
             GetNode<GroundVisual>("Ground").QueueRedraw();
-            Color foreground = new(1, 1, 1, inside ? .23f : 1f);
-            foreach (Sprite2D wall in house.FrontWall) wall.Modulate = foreground;
-            house.DoorSprite.Modulate = foreground;
+            foreach (Sprite2D wall in house.FrontWall) wall.Visible = !inside;
+            house.DoorSprite.Visible = !inside;
         }
     }
 
-    private bool IsHouseFloorHidden(int x, int y) => _generatedVillageHouses.Any(house =>
-        !house.PlayerInside && x >= house.X && x < house.X + house.Width
-        && y >= house.Y && y < house.Y + house.Height);
+    private static bool HouseContainsInteriorCell(GeneratedVillageHouse house, int x, int y) =>
+        x >= house.X + 1 && x < house.X + house.Width - 1
+        && y >= house.Y + 1 && y < house.DoorY;
 
-    private Sprite2D AddVillageRoof(int x, int y, int width, int height, bool hall, int index)
+    private bool IsHouseFloorHidden(int x, int y) => _generatedVillageHouses.Any(house =>
+        !house.PlayerInside && HouseContainsInteriorCell(house, x, y));
+
+    /// <summary>Exact walkable floor area inside the wall ring; excludes the entrance threshold.</summary>
+    public Rect2 HouseInteriorFloorBounds(int index)
     {
-        string asset = (hall, _villageStyle, width) switch
+        if ((uint)index >= (uint)_generatedVillageHouses.Count) return default;
+        var house = _generatedVillageHouses[index];
+        return new Rect2((house.X + 1) * TileSize, (house.Y + 1) * TileSize,
+            (house.Width - 2) * TileSize, (house.Height - 2) * TileSize);
+    }
+
+    /// <summary>Used by visual regression checks to verify wood appears only in the exposed interior.</summary>
+    public bool IsWoodFloorVisible(Vector2I cell) =>
+        InBounds(cell) && !_bridge[cell.X, cell.Y] && _ground[cell.X, cell.Y] == Ground.Wood
+        && !IsHouseFloorHidden(cell.X, cell.Y);
+
+    private Sprite2D AddVillageRoof(int x, int y, int width, int height, bool hall, int index, string role)
+    {
+        string asset = (hall, _villageStyle, role) switch
         {
             (true, _, _) => "village_roof_hall_repaired",
-            (false, VillageStyle.Wayfarer, _) => "village_roof",
-            (false, VillageStyle.Riverside, <= 6) => "village_roof_cedar_gable",
+            (_, _, "workshop" or "shrine") => "village_roof_cedar_gable",
+            (_, VillageStyle.Wayfarer, _) or (_, VillageStyle.Stonecross, "inn") => "village_roof",
             _ => "village_roof_cottage_repaired",
         };
         var texture = Load(RegionArt + asset + ".png");
@@ -206,7 +236,7 @@ public partial class OverworldRegionVisual
 
     private void AddGeneratedVillageHouse(int x, int y, int width, int height,
         int doorX, int doorY, int doorWidth, bool hall, Sprite2D gateSprite, List<Sprite2D> frontWall,
-        List<Sprite2D> innerWalls)
+        List<Sprite2D> innerWalls, string role = "home")
     {
         int index = _generatedVillageHouses.Count;
         var blocker = new StaticBody2D
@@ -240,12 +270,12 @@ public partial class OverworldRegionVisual
         });
         AddChild(sensor);
 
-        var roof = AddVillageRoof(x, y, width, height, hall, index);
+        var roof = AddVillageRoof(x, y, width, height, hall, index, role);
 
         AddVillageWindows(x, width, doorX, doorY, doorWidth, frontWall);
 
         int interiorStart = _depthSprites.Count;
-        DressVillageInterior(x, y, width, height, hall);
+        DressVillageInterior(x, y, width, height, hall, role);
         var interior = innerWalls.Concat(_depthSprites.Skip(interiorStart)).ToArray();
         foreach (var item in interior) item.Hide();
 
@@ -259,6 +289,7 @@ public partial class OverworldRegionVisual
             DoorY = doorY,
             DoorWidth = doorWidth,
             Hall = hall,
+            Role = hall ? "hall" : (string.IsNullOrWhiteSpace(role) ? "home" : role.Trim().ToLowerInvariant()),
             Interior = interior,
             DoorSprite = gateSprite,
             RoofSprite = roof,
@@ -282,6 +313,7 @@ public partial class OverworldRegionVisual
     {
         if (house.DoorOpen == open) return;
         house.DoorOpen = open;
+        if (!open) house.EnteredSinceOpening = false;
         string gateId = open ? "east_west_wide_open" : "east_west_wide_closed";
         var region = _gateRegions[gateId];
         house.DoorSprite.Texture = new AtlasTexture

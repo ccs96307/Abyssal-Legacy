@@ -402,15 +402,18 @@ public partial class Main
             || SurfaceState.CellAt(region) is not { } cell || (!cell.Passable && cell.Biome != OverworldBiome.Ocean)) return;
         bool camp = region == SurfaceState.Camp;
         string kind = SurfaceRegionPlan.Kind(SurfaceState, region);
+        var settlement = SurfaceRegionPlan.SettlementAt(SurfaceState, region);
         var openExits = cell.Biome == OverworldBiome.Ocean
             ? OverworldRegionExits.None
-            : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
+            : SurfaceRegionPlan.RoadExits(SurfaceState, region);
         var banditSite = SurfaceState.BanditSiteAt(region);
-        var town = SurfaceState.Towns.FirstOrDefault(town => town.Position == region);
+        var town = settlement?.Town;
         var chunk = new OverworldRegionVisual(region, kind, camp ? WorldSeed : SurfaceState.Seed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
             campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale,
             seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
-            geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id)
+            geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id,
+            district: settlement?.District ?? SettlementDistrict.Core,
+            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region))
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),
@@ -423,24 +426,57 @@ public partial class Main
         BuildSurfaceCollision(chunk, region);
         BuildGeographicSites(runtime, region);
 
-        if (!camp && cell.Passable && town is not null)
+        if (!camp && cell.Passable && town is not null && settlement is not null)
         {
-            var marker = SpawnMarker(town.Id, "surface_town", Bilingual(town.NameEn, town.NameZh),
-                Bilingual("Read the settlement notice.", "查看聚落公告。"), SafeSurfacePoint(RegionOrigin(region) + new Vector2(480, 405), chunk), "");
-            runtime.OwnedNodes.Add(marker);
-            if (!town.IsRuined && _playerCreatureAnimator is not null)
+            var profile = SettlementStoryProfile.ForTown(town.Id);
+            if (settlement.District == SettlementDistrict.Core)
             {
-                var resident = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("survivor")!, _playerCreatureAnimator);
-                resident.Name = "SurfaceTownResident";
-                resident.Position = SafeSurfacePoint(RegionOrigin(region) + new Vector2(538, 375), chunk);
-                _worldRoot.AddChild(resident);
-                runtime.OwnedNodes.Add(resident);
+                var marker = SpawnMarker(town.Id, "surface_town", Bilingual(town.NameEn, town.NameZh),
+                    Bilingual("Read the settlement notice.", "查看聚落公告。"), SafeSurfacePoint(RegionOrigin(region) + new Vector2(480, 405), chunk), "");
+                marker.SetLocalizedText(zh => zh ? (town.NameZh, "查看聚落公告。")
+                    : (town.NameEn, "Read the settlement notice."));
+                runtime.OwnedNodes.Add(marker);
+                if (!town.IsRuined && _playerCreatureAnimator is not null)
+                {
+                    var resident = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("survivor")!, _playerCreatureAnimator);
+                    resident.Name = "SurfaceTownResident";
+                    resident.Position = SafeSurfacePoint(RegionOrigin(region) + new Vector2(538, 375), chunk);
+                    _worldRoot.AddChild(resident);
+                    runtime.OwnedNodes.Add(resident);
+                }
+            }
+            else
+            {
+                var districtName = SettlementStoryProfile.DistrictName(settlement.District, profile);
+                string rolesEn = SettlementStoryProfile.LocalizeRoles(chunk.VillageRoleSummary, chinese: false);
+                string rolesZh = SettlementStoryProfile.LocalizeRoles(chunk.VillageRoleSummary, chinese: true);
+                if (string.IsNullOrEmpty(rolesEn)) rolesEn = "public space";
+                if (string.IsNullOrEmpty(rolesZh)) rolesZh = "公共空間";
+                string noticeEn = $"{profile.EnglishTheme}. {districtName.English}: {rolesEn}. {profile.EnglishTrade} connects this quarter to the town road.";
+                string noticeZh = $"{profile.ChineseTheme}。{districtName.Chinese}：{rolesZh}。{profile.ChineseTrade}沿著道路與鎮內各區相連。";
+                var marker = SpawnMarker($"district-{town.Id}-{region.X}-{region.Y}", "surface_district",
+                    Bilingual(districtName.English, districtName.Chinese), Bilingual(noticeEn, noticeZh),
+                    SafeSurfacePoint(RegionOrigin(region) + new Vector2(480, 405), chunk), "");
+                marker.SetLocalizedText(zh => zh ? (districtName.Chinese, noticeZh) : (districtName.English, noticeEn));
+                marker.SetMeta("settlement_town_id", town.Id);
+                marker.SetMeta("settlement_district", (int)settlement.District);
+                runtime.OwnedNodes.Add(marker);
+                // The trade quarter gets a recognizable human presence using
+                // the same approved merchant sprite sheet as the camp trader.
+                if (!town.IsRuined && settlement.District == SettlementDistrict.Trade && _playerCreatureAnimator is not null)
+                {
+                    var merchant = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("merchant")!, _playerCreatureAnimator);
+                    merchant.Name = "SurfaceMarketKeeper";
+                    merchant.Position = SafeSurfacePoint(RegionOrigin(region) + new Vector2(538, 375), chunk);
+                    _worldRoot.AddChild(merchant);
+                    runtime.OwnedNodes.Add(merchant);
+                }
             }
             for (int index = 0; index < chunk.GeneratedHouseCount; index++)
             {
-                bool hall = chunk.IsVillageHall(index);
-                string en = hall ? "Village Hall Door" : "Village House Door";
-                string zh = hall ? "村會堂大門" : "村屋木門";
+                var buildingName = SettlementStoryProfile.BuildingName(chunk.GeneratedHouseRole(index), profile);
+                string en = buildingName.English;
+                string zh = buildingName.Chinese;
                 var doorMarker = SpawnMarker($"house-door-{region.X}-{region.Y}-{index}", "house_door",
                     Bilingual(en, zh), Bilingual("Press E to open the door.", "按 E 開門。"),
                     chunk.Position + chunk.HouseDoorInteractionPosition(index), "");
@@ -571,11 +607,14 @@ public partial class Main
         if (town is null) return;
         var faction = SurfaceState.Factions.FirstOrDefault(item => item.Id == town.FactionId);
         var latest = SurfaceState.EventLog.LastOrDefault(item => item.Position == town.Position && item.Kind != OverworldEventKind.DayAdvanced);
+        var story = SettlementStoryProfile.ForTown(town.Id);
         string info = town.IsRuined
             ? Bilingual("Abandoned ruins", "已荒廢的聚落")
             : Bilingual($"Population {town.Population} · Supplies {town.Supplies} · Integrity {town.Integrity}%",
                 $"人口 {town.Population} · 補給 {town.Supplies} · 完整度 {town.Integrity}%");
-        var lines = new[] { faction is null ? "" : Bilingual(faction.NameEn, faction.NameZh), info,
+        var lines = new[] { Bilingual(story.EnglishTheme, story.ChineseTheme),
+            Bilingual(story.EnglishNotice, story.ChineseNotice),
+            faction is null ? "" : Bilingual(faction.NameEn, faction.NameZh), info,
             latest is null ? "" : Bilingual(latest.TextEn, latest.TextZh) };
         ShowOverlay(Bilingual(town.NameEn, town.NameZh), string.Join("\n", lines.Where(line => line.Length > 0)), Bilingual("Close", "關閉"));
     }

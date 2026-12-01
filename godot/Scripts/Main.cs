@@ -1804,6 +1804,7 @@ public partial class Main : Node2D
         switch (m.Kind)
         {
             case "surface_town": ShowSurfaceTown(m); return;
+            case "surface_district": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "surface_ferry": CrossSurfaceFerry(m); return;
             case "surface_landmark": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "surface_lair": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
@@ -2258,6 +2259,9 @@ public partial class Main : Node2D
         _promptPanel.Visible = next is not null;
     }
 
+    public Godot.Collections.Array<Vector2I> SurfaceSettlementSectorsForTesting(string townId) =>
+        new(SurfaceRegionPlan.SettlementSectors(SurfaceState, townId));
+
     private void UpdateHud()
     {
         if (!_started || _activeCharacter is null) return;
@@ -2268,7 +2272,8 @@ public partial class Main : Node2D
         if (_floor > 0 && !InWorkshop) _objectiveLabel.Text = $"{SurfaceTimeText()}  ·  {_objectiveLabel.Text}";
         if (OnSurface && _surfaceCell is { } region)
         {
-            var town = SurfaceState.Towns.FirstOrDefault(item => item.Position == region);
+            var settlement = SurfaceRegionPlan.SettlementAt(SurfaceState, region);
+            var town = settlement?.Town;
             string place = town is not null
                 ? (town.IsRuined ? Bilingual($"{town.NameEn} Ruins", $"{town.NameZh}廢墟") : Bilingual(town.NameEn, town.NameZh))
                 : _surfaceChunk?.Kind switch
@@ -2284,6 +2289,11 @@ public partial class Main : Node2D
                     "ruin" => Bilingual("Abandoned Ruins", "荒廢遺址"),
                     _ => Bilingual("Wayfarer's Camp", "旅人營地"),
                 };
+            if (settlement is { District: not SettlementDistrict.Core })
+            {
+                var district = SettlementStoryProfile.DistrictName(settlement.District, SettlementStoryProfile.ForTown(settlement.Town.Id));
+                place += " · " + Bilingual(district.English, district.Chinese);
+            }
             _floorLabel.Text = Bilingual($"SURFACE · {place}", $"地表 · {place}");
             _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual("M  Explored world", "M　探索地圖");
             _campSign.Hide();

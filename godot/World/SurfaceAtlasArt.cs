@@ -363,7 +363,7 @@ public static class SurfaceAtlasArt
                 Biomes[at.X, at.Y] = cell.Biome;
                 var kind = SurfaceRegionPlan.Kind(state, at);
                 var trace = OverworldRegionVisual.PlanTrail(at, kind, Seed,
-                    (OverworldRegionExits)state.RoadExitsAt(at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp, Geography, _rivers).Segments;
+                    SurfaceRegionPlan.RoadExits(state, at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp, Geography, _rivers).Segments;
                 _trails[at.X, at.Y] = trace;
                 if (kind == "marsh")
                     _lakes[at.X, at.Y] = OverworldRegionVisual.PlanLakeBasins(at, Seed, _seaCenters, trace, Geography, _rivers);
@@ -375,7 +375,7 @@ public static class SurfaceAtlasArt
             if (_trails[at.X, at.Y] is not null) return;
             var kind = SurfaceRegionPlan.Kind(state, at);
             var trace = OverworldRegionVisual.PlanTrail(at, kind, Seed,
-                (OverworldRegionExits)state.RoadExitsAt(at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp, Geography, _rivers).Segments;
+                SurfaceRegionPlan.RoadExits(state, at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp, Geography, _rivers).Segments;
             _trails[at.X, at.Y] = trace;
             if (kind == "marsh")
                 _lakes[at.X, at.Y] = OverworldRegionVisual.PlanLakeBasins(at, Seed, _seaCenters, trace, Geography, _rivers);

@@ -442,6 +442,14 @@ Exterior roofs and interior floors share the same projected building outline. Mo
 
 Verified all seven settlements across the three types in a seeded world, compared the actual exterior and interior bounds, and tested E entry and cross-river body collision. [Native captures](../art/village-generation/README.md) and [verification record](AGENT_EXECUTION_LOG.md#2026-12-02-settlement-patterns-and-connected-terrain)
 
+## 2026-12-02 — Multi-district settlements and fitted interiors
+
+Settlements can grow beyond their center into a market quarter, residential streets, and commons. The generator ranks adjacent dry sites by land and road access, then links district streets, courtyards, and role-based building lots. Roads remain paved across a town seam, and districts share a bridge where their seam crosses a channel. Town stories, notices, and actual building roles are visible in both languages.
+
+Standard houses have an 8×7-cell building footprint and a 6×5-cell interior floor. Constrained homes retain at least a 5×4-cell interior. Floors only draw inside the wall ring of the entered building. New masonry and timber façades use roof- and role-specific art and matching interior back walls. The market quarter uses original produce, textile, and bread stalls.
+
+Three world seeds exercised varied town sizes, connected seams and actual traversal. Native input checks exercised E opening, room entry, cutaway floor visibility, and gate closure. [Screenshots and generation rules](../art/town-districts/README.md) · [Integration record](AGENT_EXECUTION_LOG.md#2026-12-02-multi-district-settlements-and-fitted-interiors)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

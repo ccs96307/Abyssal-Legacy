@@ -49,6 +49,7 @@ public partial class OverworldRegionVisual
     private void PlanRiverDecks(Vector2 origin)
     {
         if (_rivers is null) return;
+        PlanBoundaryRiverDecks(origin);
         foreach (var crossing in _rivers.Crossings)
         {
             if (crossing.Sector != _coordinate) continue;
@@ -71,7 +72,25 @@ public partial class OverworldRegionVisual
         }
     }
 
-    private bool TryPlanRiverDeck(Vector2 point, Vector2 axis, Vector2 origin)
+    private void PlanBoundaryRiverDecks(Vector2 origin)
+    {
+        // The two sides of a street seam share the same projected trail gate.
+        // Sample a short span on either side so a river on the seam gets a
+        // single deck geometry and walkable cells in both streamed sectors.
+        foreach (var step in new[] { Vector2I.Right, Vector2I.Down, Vector2I.Left, Vector2I.Up })
+        {
+            Vector2 gate = TrailGateAt(step);
+            if (gate.X < 0f) continue;
+            Vector2 axis = step.X != 0 ? Vector2.Right : Vector2.Down;
+            for (int offset = 0; offset <= 84; offset += 4)
+            {
+                if (TryPlanRiverDeck(gate + axis * offset, axis, origin, boundaryGate: gate)) break;
+                if (offset > 0 && TryPlanRiverDeck(gate - axis * offset, axis, origin, boundaryGate: gate)) break;
+            }
+        }
+    }
+
+    private bool TryPlanRiverDeck(Vector2 point, Vector2 axis, Vector2 origin, Vector2? boundaryGate = null)
     {
         if (_rivers!.Sample(origin + point).Coverage < .72f || SeaCoverage(origin + point) > .32f
             || _riverDecks.Exists(deck => deck.Covers(point, 26f))) return false;
@@ -83,7 +102,9 @@ public partial class OverworldRegionVisual
         Vector2 start = point - axis * (west + 8f), end = point + axis * (east + 8f);
         var bounds = new Rect2(Vector2.Zero, RegionPixelSize);
         if (west >= search || east >= search || west + east > 148f
-            || !bounds.HasPoint(start) || !bounds.HasPoint(end)
+            || (boundaryGate is null && (!bounds.HasPoint(start) || !bounds.HasPoint(end)))
+            || (boundaryGate is Vector2 gate
+                && ((gate - start).Dot(axis) < -10f || (end - gate).Dot(axis) < -10f))
             || SeaCoverage(origin + start) > .25f || SeaCoverage(origin + end) > .25f
             || LakeCoverage(start) > .25f || LakeCoverage(end) > .25f) return false;
 

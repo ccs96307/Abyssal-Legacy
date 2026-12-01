@@ -80,24 +80,16 @@ func _run() -> void:
 		elif cottage_index == -1: cottage_index = index
 	if not check(hall_index >= 0 and cottage_index >= 0 and chunk.HouseDoorBlocksPassage(hall_index),
 		"This generated village is missing a walk-in hall with a closed gate"): return
-	var hall_gate := world.find_child("HouseGate_%d" % hall_index, true, false) as Sprite2D
-	if not check(hall_gate != null and hall_gate.texture.get_width() * hall_gate.scale.x >= 96
-		and hall_gate.texture.get_height() * hall_gate.scale.y >= 110,
+	var hall_gate: Vector2 = chunk.HouseGateVisualSize(hall_index)
+	if not check(hall_gate.x >= 96 and hall_gate.y >= 110,
 		"The hall gate is out of scale with the adventurer"): return
 	if not check(chunk.IsHouseRoofVisible(cottage_index) and chunk.IsHouseRoofVisible(hall_index),
 		"Cottage roofs were missing or hidden before physical entry"): return
 	if not check(chunk.HouseDoorBlocksPassage(cottage_index) and not chunk.IsHouseDoorOpen(cottage_index),
 		"A generated house door did not begin closed and physically blocked"): return
-	var signs := world.find_children("VillageSign", "Sprite2D", true, false)
-	var sign: Sprite2D
-	for candidate in signs:
-		var sprite := candidate as Sprite2D
-		if Rect2(town_origin, REGION_PIXELS).has_point(sprite.global_position):
-			sign = sprite
-			break
-	if not check(sign != null, "The generated town did not place a village sign"): return
-	var sign_foot := sign.global_position + Vector2(0, -16)
-	if not check(not chunk.IsWalkable(sign_foot), "The sign's physical foot cell remained walkable"): return
+	var sign_foot: Vector2 = chunk.VillageSignFootPosition()
+	if not check(sign_foot.is_finite() and not chunk.IsWalkable(sign_foot),
+		"The village sign was missing or its foot cell remained walkable"): return
 	var resident: Node2D
 	for candidate in world.find_children("SurfaceTownResident*", "Node2D", false, false):
 		var actor := candidate as Node2D
@@ -150,7 +142,7 @@ func _run() -> void:
 	if not check(door_marker != null, "A village door has no E interaction prompt"): return
 	# Walk up from the south using the real movement action. The approach sensor
 	# must not open the gate or reveal the roof; the solid body must stop movement.
-	player.global_position = door_marker.global_position + Vector2(0, 112)
+	player.global_position = door_marker.global_position + Vector2(0, 64)
 	await tick(6)
 	var approach_start_y := player.global_position.y
 	Input.action_press("move_up")
@@ -175,6 +167,15 @@ func _run() -> void:
 	Input.action_release("move_up")
 	if not check(not chunk.IsHouseRoofVisible(cottage_index) and chunk.IsHouseRoofVisible(hall_index),
 		"Walking through the door did not reveal only the entered cottage"): return
+	var floor_bounds: Rect2 = chunk.HouseInteriorFloorBounds(cottage_index)
+	if not check(floor_bounds.size.x >= 5 * 32 and floor_bounds.size.y >= 4 * 32,
+		"The generated cottage still uses a shallow room: " + str(floor_bounds)): return
+	for y in range(20):
+		for x in range(30):
+			var cell := Vector2i(x, y)
+			var is_interior := floor_bounds.has_point((Vector2(cell) + Vector2.ONE * .5) * 32)
+			if not check(chunk.IsWoodFloorVisible(cell) == is_interior,
+				"Wood floor visible outside the cutaway wall ring at " + str(cell)): return
 	await capture("village-cutaway")
 	Input.action_press("move_down")
 	for i in range(70):
@@ -186,7 +187,7 @@ func _run() -> void:
 	await tick(4)
 	if not check(not chunk.IsHouseDoorOpen(cottage_index) and chunk.HouseDoorBlocksPassage(cottage_index),
 		"The cottage door did not shut after the player exited"): return
-	player.global_position = door_marker.global_position + Vector2(0, 112)
+	player.global_position = door_marker.global_position + Vector2(0, 64)
 	await tick(4)
 	var reentry_start_y := player.global_position.y
 	Input.action_press("move_up")
