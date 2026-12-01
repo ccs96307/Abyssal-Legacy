@@ -23,6 +23,31 @@ public partial class OverworldRegionVisual
                 PlaceVillageLamp(new Vector2I(house.DoorX - side * 3, house.DoorY + 2), strength);
         }
         PlaceVillageSign(new Vector2I(8, 16));
+
+        if (_villageGarden is { } garden)
+            for (int y = garden.Position.Y; y < garden.End.Y; y += 2)
+            for (int x = garden.Position.X; x < garden.End.X; x++)
+                PlaceVillageSprite(Art + $"Outdoor/Crops/{(x % 2 == 0 ? "wheat_2" : "beans_2")}.png",
+                    new Vector2I(x, y), "VillageGardenCrop", blocks: false);
+
+        var fountain = new Vector2I(17, 5);
+        if (IsVillageGreenClear(fountain, new Vector2I(2, 2)))
+            PlaceTexture("Outdoor/Decor/fountain.png", fountain, new Vector2I(2, 2));
+
+        var bench = new Vector2I(11, 6);
+        if (IsVillageGreenClear(bench, Vector2I.One))
+            PlaceVillageSprite(Art + "Furniture/bench.png", bench, "VillageBench", blocks: true);
+        var flowers = new Vector2I(11, 7);
+        if (IsVillageGreenClear(flowers, Vector2I.One))
+            PlaceVillageSprite(Art + "Outdoor/Decor/flowerbed.png", flowers, "VillageFlowers", blocks: false);
+    }
+
+    private bool IsVillageGreenClear(Vector2I cell, Vector2I footprint)
+    {
+        var area = new Rect2I(cell, footprint);
+        return CanPlaceVillageProp(cell, footprint) && IsDryBuildingFootprint(cell, footprint)
+            && !_generatedVillageHouses.Exists(house =>
+                new Rect2I(house.X, house.Y, house.Width, house.Height + 2).Intersects(area));
     }
 
     /// <summary>

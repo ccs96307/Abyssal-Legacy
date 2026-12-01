@@ -182,17 +182,7 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "town":
             case "settlement":
-                PaintRect(12, 5, 6, 8, "stone");
-                PaintRect(11, 6, 8, 6, "stone");
-                var hallSite = new Vector2I(2, 11);
-                if (!AddDryVillageHouse(hallSite, new Vector2I(11, 7), hall: true))
-                    AddDryVillageHouse(hallSite, new Vector2I(10, 6), hall: true);
-                var westernHouse = new Vector2I(2, 3);
-                var easternHouse = new Vector2I(20, 2);
-                if (!AddDryVillageHouse(westernHouse, new Vector2I(8, 6)))
-                    AddDryVillageHouse(westernHouse, new Vector2I(7, 5));
-                if (!AddDryVillageHouse(easternHouse, new Vector2I(8, 6)))
-                    AddDryVillageHouse(easternHouse, new Vector2I(7, 5));
+                PlanVillageLayout();
                 break;
             case "ruin":
                 PaintRect(3, 3, 7, 5, "stone"); PaintRect(21, 11, 7, 6, "stone");
@@ -246,8 +236,6 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "town":
             case "settlement":
-                if (CanPlaceFeature(new Vector2I(17, 4), new Vector2I(2, 2)))
-                    PlaceTexture("Outdoor/Decor/fountain.png", new Vector2I(17, 4), new Vector2I(2, 2));
                 PlaceVillageProps(seed);
                 break;
             case "ruin":

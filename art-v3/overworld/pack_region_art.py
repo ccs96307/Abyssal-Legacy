@@ -163,6 +163,12 @@ def build() -> dict[str, Image.Image]:
             ("village_lamp", 850, 1086, (27, 57)),
         ):
             sprites[name] = fit(source.crop((left, 0, right, 362)), size)
+    with Image.open(HERE / "source/village-repaired-roofs-generated.png") as source:
+        midpoint = source.width // 2
+        sprites["village_roof_hall_repaired"] = fit(
+            source.crop((0, 0, midpoint, source.height)), (176, 94))
+        sprites["village_roof_cottage_repaired"] = fit(
+            source.crop((midpoint, 0, source.width, source.height)), (140, 75))
     with Image.open(HERE / "source/lake-fish-sheet.png") as source:
         for kind, left, right, size in (
             ("small", 0, 270, (16, 9)),

@@ -44,6 +44,15 @@ public partial class FogMinimap : Control
     private Texture2D? _dragonIcon;
     private ImageTexture? _surfaceLocalDetail;
     private Vector2I _surfaceDetailCell = new(int.MinValue, int.MinValue);
+    private OverworldState? _surfaceTrailState;
+    private readonly Queue<Vector2> _surfaceTrailOrder = new();
+    private readonly HashSet<long> _surfaceTrailBins = new();
+    private const int SurfaceTrailLimit = 24000;
+    private const int LocalDetailPixels = 22;
+    private const int LocalDetailRadius = 10;
+    private Image? _localFogImage;
+    private ImageTexture? _localFogTexture;
+    private Vector2 _localFogOrigin;
 
     public bool IsOverview => _overview;
 
@@ -85,6 +94,15 @@ public partial class FogMinimap : Control
         _surfaceFog = _surfaceChart.GetFog();
         _surfaceCell = cell;
         _surfaceLocalDetail = null;
+        if (_surfaceTrailState != state)
+        {
+            _surfaceTrailState = state;
+            _surfaceTrailOrder.Clear();
+            _surfaceTrailBins.Clear();
+            _localFogImage = null;
+            _localFogTexture = null;
+        }
+        AddSurfaceTrail(position);
         _surfacePosition = position;
         Dungeon = null;
         Player = null;
@@ -95,7 +113,6 @@ public partial class FogMinimap : Control
     public void SetSurfaceCell(Vector2I cell, bool resetOverview = false)
     {
         _surfaceCell = cell;
-        if (cell != _surfaceDetailCell) _surfaceLocalDetail = null;
         _surfaceFog = _surfaceChart?.GetFog();
         if (resetOverview) _overview = false;
         QueueRedraw();
@@ -108,7 +125,69 @@ public partial class FogMinimap : Control
         Vector2 snapped = (position * pixels).Round() / pixels;
         if (_surfacePosition == snapped) return;
         _surfacePosition = snapped;
+        AddSurfaceTrail(snapped);
         QueueRedraw();
+    }
+
+    private Vector2 LocalFogOriginFor(Vector2 position) =>
+        (position.Floor() - new Vector2(2, 2)).Clamp(Vector2.Zero, (Vector2)_surfaceState!.GridSize - new Vector2(5, 4));
+
+    private void ResetLocalFog(Vector2 position)
+    {
+        _localFogOrigin = LocalFogOriginFor(position);
+        _localFogImage = Image.CreateEmpty(5 * LocalDetailPixels, 4 * LocalDetailPixels, false, Image.Format.Rgba8);
+        _localFogImage.Fill(new Color("#101a1eff"));
+        _localFogTexture = ImageTexture.CreateFromImage(_localFogImage);
+    }
+
+    private void AddSurfaceTrail(Vector2 position)
+    {
+        if (_surfaceState?.IsLargeWorld != true) return;
+        var nextOrigin = LocalFogOriginFor(position);
+        if (_localFogImage is null || nextOrigin != _localFogOrigin)
+        {
+            ResetLocalFog(position);
+            foreach (var point in _surfaceTrailOrder) StampLocalFog(point);
+            _localFogTexture!.Update(_localFogImage!);
+        }
+        int bx = Mathf.FloorToInt(position.X * 64f), by = Mathf.FloorToInt(position.Y * 64f);
+        long key = ((long)bx << 32) ^ (uint)by;
+        if (!_surfaceTrailBins.Add(key)) return;
+        _surfaceTrailOrder.Enqueue(position);
+        while (_surfaceTrailOrder.Count > SurfaceTrailLimit)
+        {
+            var oldest = _surfaceTrailOrder.Dequeue();
+            int ox = Mathf.FloorToInt(oldest.X * 64f), oy = Mathf.FloorToInt(oldest.Y * 64f);
+            _surfaceTrailBins.Remove(((long)ox << 32) ^ (uint)oy);
+        }
+        StampLocalFog(position);
+        _localFogTexture!.Update(_localFogImage!);
+    }
+
+    private void StampLocalFog(Vector2 position)
+    {
+        if (_localFogImage is null) return;
+        float px = (position.X - _localFogOrigin.X) * LocalDetailPixels;
+        float py = (position.Y - _localFogOrigin.Y) * LocalDetailPixels;
+        if (px < -LocalDetailRadius || py < -LocalDetailRadius
+            || px >= _localFogImage.GetWidth() + LocalDetailRadius
+            || py >= _localFogImage.GetHeight() + LocalDetailRadius) return;
+        for (int y = Mathf.Max(0, Mathf.FloorToInt(py) - LocalDetailRadius); y <= Mathf.Min(_localFogImage.GetHeight() - 1, Mathf.CeilToInt(py) + LocalDetailRadius); y++)
+        for (int x = Mathf.Max(0, Mathf.FloorToInt(px) - LocalDetailRadius); x <= Mathf.Min(_localFogImage.GetWidth() - 1, Mathf.CeilToInt(px) + LocalDetailRadius); x++)
+        {
+            float dx = (x + .5f - px) / LocalDetailRadius, dy = (y + .5f - py) / LocalDetailRadius;
+            float radius = Mathf.Sqrt(dx * dx + dy * dy);
+            if (radius >= 1f) continue;
+            // A gently ragged, feathered footprint reads as ink spreading over explored ground.
+            float worldX = x + _localFogOrigin.X * LocalDetailPixels;
+            float worldY = y + _localFogOrigin.Y * LocalDetailPixels;
+            float ripple = .07f * Mathf.Sin(worldX * .77f + worldY * .29f)
+                + .05f * Mathf.Sin(worldY * .91f - worldX * .23f);
+            float reveal = Mathf.SmoothStep(0f, 1f, (1f - radius + ripple) * 4.2f);
+            Color prior = _localFogImage.GetPixel(x, y);
+            float remaining = prior.A * (1f - reveal * .72f);
+            _localFogImage.SetPixel(x, y, new Color(prior.R, prior.G, prior.B, remaining));
+        }
     }
 
     public void SetDestination(Vector2 point)
@@ -246,38 +325,50 @@ public partial class FogMinimap : Control
         if (_surfaceChart is not { } chart) return;
         var available = Size - new Vector2(16, 43);
         var world = (Vector2)state.GridSize;
-        var extent = _overview ? (state.IsLargeWorld ? new Vector2(11, 7) : world) : new Vector2(3, 2);
+        bool detailed = state.IsLargeWorld && !_overview;
+        var extent = _overview ? (state.IsLargeWorld ? new Vector2(11, 7) : world)
+            : detailed ? new Vector2(2.4f, 1.6f) : new Vector2(3, 2);
         float scale = Mathf.Min(available.X / extent.X, available.Y / extent.Y);
         var mapSize = (extent * scale).Floor();
         var frame = new Rect2(new Vector2(Mathf.Floor((Size.X - mapSize.X) * .5f), 21), mapSize);
         var pixels = chart.PixelsPerSector;
         var focus = _surfacePosition;
-        var origin = state.IsLargeWorld
-            ? ((Vector2)_surfaceCell - (extent * .5f).Floor()).Clamp(Vector2.Zero, world - extent)
+        var origin = state.IsLargeWorld && _overview
+            ? (new Vector2(Mathf.Floor(focus.X) - Mathf.Floor(extent.X * .5f), Mathf.Floor(focus.Y) - Mathf.Floor(extent.Y * .5f))).Clamp(Vector2.Zero, world - extent)
+            : detailed ? (focus - extent * .5f).Clamp(Vector2.Zero, world - extent)
             : ((focus - extent * .5f).Clamp(Vector2.Zero, world - extent) * pixels).Floor() / pixels;
         var source = new Rect2(origin * pixels, extent * pixels);
         Vector2 Project(Vector2 position) => (frame.Position + (position - origin) * frame.Size / extent).Round();
 
         DrawRect(frame.Grow(3), new Color("#0a1114"));
         DrawRect(frame.Grow(2), new Color("#83724c"), false, 1);
-        if (state.IsLargeWorld)
+        if (detailed)
         {
-            if (_surfaceLocalDetail is null || _surfaceDetailCell != _surfaceCell)
+            var detailOrigin = _localFogOrigin;
+            if (_surfaceLocalDetail is null || _surfaceDetailCell != (Vector2I)detailOrigin)
             {
-                _surfaceLocalDetail = SurfaceAtlasArt.CreateTerrainRegion(state, origin, extent, _overview ? 10 : 22);
-                _surfaceDetailCell = _surfaceCell;
+                _surfaceLocalDetail = SurfaceAtlasArt.CreateTerrainRegion(state, detailOrigin, new Vector2(5, 4), LocalDetailPixels);
+                _surfaceDetailCell = (Vector2I)detailOrigin;
             }
-            DrawTextureRect(_surfaceLocalDetail, frame, false);
+            var detailSource = new Rect2((origin - detailOrigin) * LocalDetailPixels, extent * LocalDetailPixels);
+            DrawTextureRectRegion(_surfaceLocalDetail, frame, detailSource, Colors.White, false, false);
         }
         else DrawTextureRectRegion(chart.Terrain, frame, source, Colors.White, false, !state.IsLargeWorld);
-        if (_surfaceFog is not null)
+        if (detailed && _localFogTexture is not null)
+        {
+            var localFogSource = new Rect2((origin - _localFogOrigin) * LocalDetailPixels, extent * LocalDetailPixels);
+            DrawTextureRectRegion(_localFogTexture, frame, localFogSource, Colors.White, false, false);
+        }
+        else if (_surfaceFog is not null)
             DrawTextureRectRegion(_surfaceFog, frame, source, Colors.White, false, !state.IsLargeWorld);
 
         const float markerSize = 13;
         foreach (var marker in state.Markers)
         {
             if (!state.IsVisited(marker.Position)) continue;
-            Vector2 markerCenter = Project((Vector2)marker.Position + state.MarkerOffset(marker.Id));
+            Vector2 markerPosition = (Vector2)marker.Position + state.MarkerOffset(marker.Id);
+            if (detailed && !IsLocalMarkerVisible(markerPosition)) continue;
+            Vector2 markerCenter = Project(markerPosition);
             if (!frame.Grow(-9).HasPoint(markerCenter)) continue;
             if (marker.Position == _surfaceCell && markerCenter.DistanceSquaredTo(Project(focus)) < 11 * 11)
                 markerCenter -= new Vector2(7, 8);
@@ -299,6 +390,14 @@ public partial class FogMinimap : Control
         string hint = _chinese ? "M 世界圖" : "M ATLAS";
         DrawString(font, new Vector2(8, Size.Y - 6), label, HorizontalAlignment.Left, -1, 9, new Color("#cdbf9e"));
         DrawString(font, new Vector2(Size.X - 52, Size.Y - 6), hint, HorizontalAlignment.Left, -1, 9, new Color("#90a5a0"));
+    }
+
+    private bool IsLocalMarkerVisible(Vector2 position)
+    {
+        if (_localFogImage is null) return false;
+        var pixel = (Vector2I)((position - _localFogOrigin) * LocalDetailPixels).Floor();
+        return new Rect2I(Vector2I.Zero, _localFogImage.GetSize()).HasPoint(pixel)
+            && _localFogImage.GetPixelv(pixel).A < .5f;
     }
 
     private void DrawSurfaceLegend(Font font)

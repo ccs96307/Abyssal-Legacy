@@ -57,6 +57,12 @@ func _run() -> void:
 	var world := main.get_node("World")
 	var state: Dictionary = JSON.parse_string(main.call("CaptureSnapshot")["overworld_state"])
 	var town: Dictionary = state["towns"][0]
+	if "--test-firford" in OS.get_cmdline_user_args():
+		for candidate in state["towns"]:
+			if candidate.get("id") == "town-firford":
+				town = candidate
+				break
+		if not check(town.get("id") == "town-firford", "Firford was missing from the generated world"): return
 	var town_cell := Vector2i(int(town["x"]), int(town["y"]))
 	var camp: Vector2i = world.get_meta("surface_cell")
 	var camp_chunk := world.get_node("OverworldRegion_%d_%d" % [camp.x, camp.y]) as Node2D
@@ -121,6 +127,25 @@ func _run() -> void:
 			nearby_light = fixture
 			break
 	if not check(nearby_light != null and not nearby_light.visible, "No local lantern or its daytime glow was still on"): return
+	if not capture_dir.is_empty() and DisplayServer.get_name() != "headless":
+		# Reveal a stretch of the road at walking speed before capturing the local map.
+		Input.action_press("move_down")
+		await tick(40)
+		Input.action_release("move_down")
+		Input.action_press("move_right")
+		await tick(44)
+		Input.action_release("move_right")
+		var wide_camera := player.get_node("Camera2D") as Camera2D
+		var initial_zoom := wide_camera.zoom
+		var initial_offset := wide_camera.offset
+		wide_camera.zoom *= .67
+		wide_camera.offset += Vector2(-205, -135)
+		wide_camera.force_update_scroll()
+		await tick(12)
+		await capture("village-overview")
+		wide_camera.zoom = initial_zoom
+		wide_camera.offset = initial_offset
+		wide_camera.force_update_scroll()
 	var door_marker := world.get_node_or_null("Marker_house_door_%d_%d_%d" % [town_cell.x, town_cell.y, cottage_index]) as Node2D
 	if not check(door_marker != null, "A village door has no E interaction prompt"): return
 	# Walk up from the south using the real movement action. The approach sensor

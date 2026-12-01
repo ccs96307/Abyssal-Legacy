@@ -426,6 +426,14 @@ Version 5 chooses dry wilderness lots with at least four cardinal sector steps f
 
 Verified the three camp sizes and physical gates in Godot, a live movement crossing with a wounded enemy, and ten generated seeds for separation and round-trip saves. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-continuous-surface-encounters-and-stockades)
 
+## 2026-12-02 — Village greens and local exploration map
+
+Generated villages leave more space between buildings and reserve a compact courtyard beside the road. Terracotta marks the public hall, slate marks the cottages, and warm timber-framed windows break up the facades. Dry sites can accommodate a fountain, seating, flowers, and a kitchen garden. E still opens doors and stepping inside reveals the fitted interior.
+
+The lower-left surface map follows the character. A textured fog edge reveals ground along the route, and map icons appear when the character approaches their actual position. The separate M world atlas retains its campaign exploration behavior.
+
+Verified Firford and the default generated town in native Godot with movement, E interaction, roof cutaways, and night lighting. Headless runs also checked legacy village entry, atlas fog, and continuous surface encounters. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-village-greens-and-local-exploration-map)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

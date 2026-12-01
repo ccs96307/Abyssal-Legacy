@@ -630,3 +630,27 @@ The native test used movement and an X11 E key event to open the closed cottage 
 The stockade smoke passed in headless and rendered native Godot. It checked the three stockade sizes, solid perimeter with an open gate, a wounded enemy's identity and HP across repeated movement over a sector seam, bounded terrain streaming, and HP after re-streaming. The ten-seed v5 model sweep measured a minimum of six to fourteen cardinal sector steps from the nearest town in each sample, verified site dryness probes, and round-tripped v5 saves. The coupled atlas/ferry/lake, campaign reroll, legacy surface campaign, and native village E/roof smoke tests passed.
 
 The current code loaded and reserialized the exact v4 surface from a previous packaged campaign save. The new PlayCampaign.sh export launched and wrote a v5 campaign using actual title-screen input in a fresh X11 profile.
+
+## 2026-12-02 village greens and local exploration map
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/town_layout` | GPT-6 Luna | Planned a staggered village around the green and integrated the two new roof paths with existing house geometry. Root increased plot separation, reserved the courtyard, and added windows and furnishings. |
+| `/root/town_minimap` | GPT-6 Luna | Implemented the terrain apron and a bounded fine-grained exploration trail. Root aligned the continuous map and fog coordinates, retained the trail when rebinding the same surface, and tied landmark visibility to the revealed area. |
+| `/root/town_final_visual_qa` | GPT-6 Luna | Reviewed rendered native screenshots and identified the weak crop silhouettes and soft fog perimeter. Root switched to mature crop art, tightened the fog edge, and checked a separate Firford capture. |
+| `/root` | Primary | Examined official town references, produced and packed original roof assets, integrated the town layout and local map, and ran the native and headless checks. |
+
+The layout references were the fountain and planting in the [Fields of Mistria official press kit](https://www.fieldsofmistria.com/presskit) and the building silhouettes and pedestrian paths in [Stardew Valley official media](https://www.stardewvalley.net/media/).
+
+ImageGen used the previous village roof as a perspective reference in an image-guided generation with transparent background. The source is [village-repaired-roofs-generated.png](../../art-v3/overworld/source/village-repaired-roofs-generated.png). The packer extracts the [hall roof](../../godot/Assets/Art/Overworld/Regions/village_roof_hall_repaired.png) and [cottage roof](../../godot/Assets/Art/Overworld/Regions/village_roof_cottage_repaired.png).
+
+<details>
+<summary>ImageGen prompt</summary>
+
+> Create a production-ready original pixel art game sprite sheet of two isolated repaired roof sprites on actual transparent background. Reference image: the project's existing roof, use only its fixed RPG overhead orthographic perspective, warm timber material, roof-only composition and broad trapezoid profile, for compatibility. Draw two different roof-only assets side by side, with a broad transparent gutter at exact center and generous transparent margins. Left is the handsome well-maintained public hall roof, red clay barrel tiles shaded in warm oxblood/terracotta, restrained brass finials, rich brown clean eaves, subtle ceramic variations. Right is the modest well-maintained cottage roof, blue-gray ceramic/ slate shingles with walnut eaves and simple small timber endcaps. Both roofs are front-facing from the asset's compass orientation, with ridge level horizontally, front roof slope viewed from above at about 55 degrees, side trimmed slightly wider at the bottom, similar width/height aspect around 2.15:1 and smooth flat horizontal eave at bottom to mount on house. Each roof shape fills its half horizontally. Roofs have good volume and appealing material but firm deliberately clustered square visible pixel artwork as if by a professional pixel artist for a 16-bit RPG. Keep rendered details legible when resampled to about 154 by 74 native sprite pixels. Tight earthy palette and warm light from upper left, clean grout under 10-12 rows of shingles. No moss, ivy, missing tiles, grass, background, walls, windows, ground, floor, transparent holes inside the roofs, world shadows, letters, perspective recession, isometric diagonal, glossy blur, or outlines outside the clean silhouettes.
+
+</details>
+
+The roof packer reproduced both textures byte-for-byte. Headless village entry, camp visit and atlas fog, and continuous encounter tests passed. Native runs exercised blocked doors, X11 E input, changing roof and furniture visibility, and lanterns at night in Brightwatch and Firford.
+
+The final Linux export started through PlayCampaign.sh with actual title-screen input and created a campaign autosave in a clean X11 profile.
