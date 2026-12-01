@@ -22,6 +22,31 @@ float noise_at(vec2 p) {
                mix(hash(c + vec2(0, 1)), hash(c + vec2(1, 1)), f.x), f.y);
 }
 
+vec3 ocean_color(vec2 p, float reach, float wind, float fine) {
+    float swell = sin(p.x * .024 + p.y * .142 - TIME * 2.2);
+    float drift = sin(p.x * .043 - p.y * .071 + TIME * 1.18);
+    vec2 flow = floor(vec2(swell * 3.8 + drift * 2.4, swell * 1.85) + .5);
+    vec3 water_value = texture(water, (p + flow + floor(vec2(TIME * 2.4, -TIME * .64))) / 144.0).rgb;
+    float crest = smoothstep(.72, .99, swell * .5 + .5) * smoothstep(.47, .86, wind);
+    water_value += vec3(.23,.34,.31) * crest;
+    water_value = mix(water_value, vec3(.31,.53,.48), (1.0 - smoothstep(.49, .78, reach)) * .48);
+    float ripple = abs(reach - (0.57 + .053 * sin(TIME * 2.6 + p.x * .087 + p.y * .053)));
+    float foam = (1.0 - smoothstep(.027, .079, ripple)) * smoothstep(.34, .83, wind + fine * .26);
+    water_value = mix(water_value, vec3(.64,.79,.73), foam * .68);
+
+    return water_value;
+}
+
+vec3 lake_color(vec2 p, float reach, float wind) {
+    vec3 lake_texture = texture(water, (p + vec2(floor(sin(p.y * .085 + TIME * .73)), 0.0)) / 183.0).rgb;
+    vec3 lake = mix(vec3(.102,.285,.235), lake_texture * vec3(.80, .98, .74), .63);
+    float circles = sin(p.x * .032 + p.y * .123 + wind * 5.4 - TIME * .95);
+    float gleam = smoothstep(.87, .99, circles) * smoothstep(.48, .79, wind) * .093;
+    lake += vec3(.55, .79, .50) * gleam;
+    lake = mix(vec3(.27,.44,.29), lake, smoothstep(.49, .77, reach));
+    return lake;
+}
+
 void fragment() {
     vec4 terrain = texture(TEXTURE, UV);
     vec2 p = floor((region_origin + UV * region_extent) / pixel_pitch);
@@ -33,7 +58,7 @@ void fragment() {
     vec3 path = texture(earth, p / 144.0).rgb;
     vec3 mud = mix(texture(loam, p / 144.0).rgb, meadow, .27);
     float trail = smoothstep(.39, .58, terrain.r + fine * .31);
-    float wet = smoothstep(.38, .65, terrain.g + fine * .29);
+    float wet = smoothstep(.38, .65, terrain.g * (1.0 - terrain.b) + fine * .29);
     vec3 ground = mix(mix(meadow, mud, wet), path, trail);
     if (volcanic) {
         float burnt = smoothstep(.18, .60, terrain.a + fine * .31);
@@ -48,18 +73,16 @@ void fragment() {
     }
     float reach = terrain.b + fine * .19;
     float surface = smoothstep(.47, .55, reach);
+    float ocean = smoothstep(.32, .49, terrain.g);
     float bank = smoothstep(.30, .46, reach) * (1.0 - surface);
-    float swell = sin(p.x * .024 + p.y * .142 - TIME * 2.2);
-    float drift = sin(p.x * .043 - p.y * .071 + TIME * 1.18);
-    vec2 flow = floor(vec2(swell * 3.8 + drift * 2.4, swell * 1.85) + .5);
-    vec3 water_value = texture(water, (p + flow + floor(vec2(TIME * 2.4, -TIME * .64))) / 144.0).rgb;
-    float wind = noise_at(p * vec2(.023, .058) - vec2(TIME * .056, 0));
-    float crest = smoothstep(.72, .99, swell * .5 + .5) * smoothstep(.47, .86, wind);
-    water_value += vec3(.23,.34,.31) * crest;
-    water_value = mix(water_value, vec3(.31,.53,.48), (1.0 - smoothstep(.49, .78, reach)) * .48);
     ground = mix(ground, mix(path, mud, wet * .52 + .28), bank * .74);
-    float ripple = abs(reach - (0.57 + .053 * sin(TIME * 2.6 + p.x * .087 + p.y * .053)));
-    float foam = (1.0 - smoothstep(.027, .079, ripple)) * smoothstep(.34, .83, wind + fine * .26);
-    water_value = mix(water_value, vec3(.64,.79,.73), foam * .68);
-    COLOR = vec4(mix(ground, water_value, surface), 1.0);
+    if (surface > 0.0) {
+        float wind = noise_at(p * vec2(.023, .058) - vec2(TIME * .056, 0));
+        vec3 water_value;
+        if (ocean >= .999) water_value = ocean_color(p, reach, wind, fine);
+        else if (ocean <= .001) water_value = lake_color(p, reach, wind);
+        else water_value = mix(lake_color(p, reach, wind), ocean_color(p, reach, wind, fine), ocean);
+        ground = mix(ground, water_value, surface);
+    }
+    COLOR = vec4(ground, 1.0);
 }

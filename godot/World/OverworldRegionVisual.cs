@@ -81,6 +81,7 @@ public partial class OverworldRegionVisual : Node2D
         GenerateTerrain(seed);
         GenerateFeatures(seed);
         AddContinuousGround();
+        AddLakeFish(seed);
     }
 
     /// <summary>Local tile query for pathing, resident movement, and prop placement.</summary>
@@ -91,7 +92,10 @@ public partial class OverworldRegionVisual : Node2D
     public bool IsWalkable(Vector2 worldPosition)
     {
         Vector2 local = ToLocal(worldPosition);
-        return IsWalkableCell(new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize)))
+        var cell = new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize));
+        bool closedHouseGate = _generatedVillageHouses.Any(house => !house.DoorOpen
+            && cell.Y == house.DoorY && cell.X >= house.DoorX && cell.X < house.DoorX + 2);
+        return IsWalkableCell(cell) && !closedHouseGate
             && !_banditFootings.Any(foot => foot.HasPoint(local));
     }
 
@@ -169,8 +173,8 @@ public partial class OverworldRegionVisual : Node2D
             case "town":
             case "settlement":
                 PaintRect(11, 5, 8, 8, "stone");
-                AddBuilding(2, 3, 6, 5, ruined: false, open: false);
-                AddBuilding(22, 3, 6, 5, ruined: false, open: false);
+                AddDryVillageHouse([2, 3, 4, 5, 6]);
+                AddDryVillageHouse([22, 21, 20, 19]);
                 break;
             case "ruin":
                 PaintRect(3, 3, 7, 5, "stone"); PaintRect(21, 11, 7, 6, "stone");
@@ -207,7 +211,7 @@ public partial class OverworldRegionVisual : Node2D
                 PlaceRegionFeature("coast_drift", drift, new Vector2I(3,2));
                 var lamp = new Vector2I(6,7);
                 if (IsWalkableCell(lamp) && !IsConnector(lamp.X, lamp.Y))
-                    PlaceTexture("Outdoor/Decor/streetlamp.png", lamp, Vector2I.One);
+                    PlaceVillageLamp(lamp, .80f);
                 break;
             case "forest":
                 PlaceRegionFeature("forest_boulder", new Vector2I(5,5), new Vector2I(3,2));
@@ -225,11 +229,7 @@ public partial class OverworldRegionVisual : Node2D
             case "town":
             case "settlement":
                 PlaceTexture("Outdoor/Decor/fountain.png", new Vector2I(17,4), new Vector2I(2,2));
-                PlaceTexture("Outdoor/Decor/streetlamp.png", new Vector2I(8,6), Vector2I.One);
-                PlaceTexture("Outdoor/Decor/streetlamp.png", new Vector2I(21,6), Vector2I.One);
-                PlaceTexture("Outdoor/Decor/house_sign.png", new Vector2I(5,8), Vector2I.One);
-                PlaceTexture("Outdoor/Decor/house_sign.png", new Vector2I(25,8), Vector2I.One);
-                PlaceTexture("Outdoor/Decor/house_sign.png", new Vector2I(5,17), Vector2I.One);
+                PlaceVillageProps(seed);
                 PlaceTownHall();
                 break;
             case "ruin":
@@ -283,14 +283,15 @@ public partial class OverworldRegionVisual : Node2D
 
     private void AddMarshPools(RandomNumberGenerator rng)
     {
-        foreach (var pocket in new[] { new Vector2I(6,5), new Vector2I(23,4), new Vector2I(23,14), new Vector2I(6,15) })
+        foreach (var pocket in new[] { new Vector2I(6,5), new Vector2I(23,5), new Vector2I(23,14), new Vector2I(6,15) })
         {
             var center = (Vector2)pocket + new Vector2(rng.RandfRange(-1f, 1f), rng.RandfRange(-.65f, .65f));
-            float width = rng.RandfRange(2.55f, 3.65f);
-            float height = rng.RandfRange(1.65f, 2.45f);
+            bool mainLake = pocket == new Vector2I(23, 14);
+            float width = mainLake ? 4.6f : rng.RandfRange(2.55f, 3.65f);
+            float height = mainLake ? 3.6f : rng.RandfRange(1.65f, 2.45f);
             float slope = rng.RandfRange(-.43f, .43f);
-            for (int y = pocket.Y - 4; y <= pocket.Y + 4; y++)
-            for (int x = pocket.X - 5; x <= pocket.X + 5; x++)
+            for (int y = pocket.Y - 5; y <= pocket.Y + 5; y++)
+            for (int x = pocket.X - 6; x <= pocket.X + 6; x++)
             {
                 if (x <= 0 || x >= RegionSizeCells.X - 1 || y <= 0 || y >= RegionSizeCells.Y - 1
                     || IsConnector(x, y) || _ground[x, y] != Ground.Meadow) continue;
@@ -314,6 +315,7 @@ public partial class OverworldRegionVisual : Node2D
         int doorX = x + (width - 2) / 2;
         int doorY = y + height - 1;
         var wallCells = new HashSet<Vector2I>();
+        var frontWall = new List<Sprite2D>();
         for (int cx = x; cx < x + width; cx++)
         {
             wallCells.Add(new Vector2I(cx,y));
@@ -342,19 +344,32 @@ public partial class OverworldRegionVisual : Node2D
             if (wallCells.Contains(cell + Vector2I.Down)) mask |= 4;
             if (wallCells.Contains(cell + Vector2I.Left)) mask |= 8;
             var anchor = new Vector2((cell.X + .5f) * TileSize, (cell.Y + 1) * TileSize);
-            AddAtlasSprite(_wallAtlas, _wallRegions[mask], anchor, "TimberWall");
+            Sprite2D wall = AddAtlasSprite(_wallAtlas, _wallRegions[mask], anchor, "TimberWall");
+            if (cell.Y == doorY) frontWall.Add(wall);
             _walkable[cell.X,cell.Y] = false;
         }
 
         string gateId = open ? "east_west_wide_open" : "east_west_wide_closed";
         var gateRegion = _gateRegions[gateId];
         var gateAnchor = new Vector2((doorX + 1) * TileSize, (doorY + 1) * TileSize);
-        AddAtlasSprite(_gateAtlas, gateRegion, gateAnchor, "HouseGate");
-        _walkable[doorX,doorY] = open;
-        _walkable[doorX+1,doorY] = open;
+        var gate = AddAtlasSprite(_gateAtlas, gateRegion, gateAnchor, "HouseGate");
+        if (!ruined)
+        {
+            // Main builds the fixed wall map from this walkability grid. Keep the
+            // doorway tile available there and let the home's own live blocker
+            // control the actual gate collision.
+            _walkable[doorX,doorY] = true;
+            _walkable[doorX+1,doorY] = true;
+            AddGeneratedVillageHouse(x, y, width, height, doorX, doorY, gate, frontWall);
+        }
+        else
+        {
+            _walkable[doorX,doorY] = open;
+            _walkable[doorX+1,doorY] = open;
+        }
     }
 
-    private void AddAtlasSprite(Texture2D atlas, Rect2I region, Vector2 anchor, string name)
+    private Sprite2D AddAtlasSprite(Texture2D atlas, Rect2I region, Vector2 anchor, string name)
     {
         var texture = new AtlasTexture
         {
@@ -372,6 +387,7 @@ public partial class OverworldRegionVisual : Node2D
         };
         DepthLayer.AddChild(sprite);
         _depthSprites.Add(sprite);
+        return sprite;
     }
 
     private void ScatterTexture(RandomNumberGenerator rng, string path, int count, int minX, int minY, int maxX, int maxY)

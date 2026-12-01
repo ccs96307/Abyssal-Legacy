@@ -28,6 +28,9 @@ public partial class OverworldRegionVisual
                 surface.G = Mathf.Max(surface.G, Mathf.Clamp(1.0f - (outskirts - .60f) / .65f, 0, .88f));
             }
             surface.B = Mathf.Max(surface.B, sea);
+            // Green carries land moisture when dry and the saltwater mask
+            // under water, so lakes and sea can share the same streamed chunk.
+            surface.G = Mathf.Max(surface.G * (1f - surface.B), sea);
             surface.A = _kind == "dragon_lair" ? LairCoverage(local)
                 : Mathf.Max(surface.A, Mathf.SmoothStep(.012f, .22f, sea));
             surface.R = trail[y * width + x] / 255f * (1f - surface.B);

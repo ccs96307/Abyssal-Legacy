@@ -1735,6 +1735,7 @@ public partial class Main : Node2D
         {
             case "surface_town": ShowSurfaceTown(m); return;
             case "surface_lair": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
+            case "house_door": InteractSurfaceHouseDoor(m); break;
             case "guide": ShowMessage(Bilingual("Ilyra: Follow the east trail into the wilds. The stair sits north of the trail.",
                 "伊萊拉：沿著東側小徑就能走到野外。地城階梯在小徑北側。")); break;
             case "exit" or "portal": Descend(); return;
@@ -2167,7 +2168,8 @@ public partial class Main : Node2D
         float best = 55 * 55;
         foreach (var marker in _worldRoot.GetChildren().OfType<WorldMarker>())
         {
-            if (marker.IsUsed || marker.IsQueuedForDeletion()) continue;
+            if (marker.IsUsed || marker.IsQueuedForDeletion()
+                || (marker.Kind == "house_door" && _player.GlobalPosition.Y < marker.GlobalPosition.Y - 24)) continue;
             float distance = marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition);
             if (distance > best) continue;
             next = marker; best = distance;

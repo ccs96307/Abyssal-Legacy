@@ -7,9 +7,12 @@ public partial class CampFireLighting : Node2D
 {
     [Export] public Vector2 HintPosition { get; set; } = new(16, 48);
     [Export] public bool AnchorHintRight { get; set; } = true;
+    public bool UseWorldAmbient { get; init; }
+    public float NightAmount => _nightAmount;
     private PointLight2D _firelight = null!;
     private Label _hint = null!;
-    private ShaderMaterial _nightOverlay = null!;
+    private ShaderMaterial? _nightOverlay;
+    private CanvasModulate? _worldAmbient;
     private Node? _atmosphere;
     private bool _night;
     private float _nightAmount;
@@ -27,16 +30,24 @@ public partial class CampFireLighting : Node2D
         // CampFireLighting is installed beside CampAtmosphere in both camp scenes.
         // Reading its public clock keeps the glow phase-locked with the animated fire.
         _atmosphere = GetParent()?.GetNodeOrNull<Node>("CampAtmosphere");
-        var overlayLayer = new CanvasLayer { Name = "NightAmbient", Layer = 2 };
-        var overlay = new ColorRect
+        if (UseWorldAmbient)
         {
-            Name = "BlueHourOverlay", AnchorRight = 1f, AnchorBottom = 1f,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _nightOverlay = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/CampNightOverlay.gdshader") };
-        overlay.Material = _nightOverlay;
-        overlayLayer.AddChild(overlay);
-        AddChild(overlayLayer);
+            _worldAmbient = new CanvasModulate { Name = "SurfaceAmbient", Color = Colors.White };
+            AddChild(_worldAmbient);
+        }
+        else
+        {
+            var overlayLayer = new CanvasLayer { Name = "NightAmbient", Layer = 2 };
+            var overlay = new ColorRect
+            {
+                Name = "BlueHourOverlay", AnchorRight = 1f, AnchorBottom = 1f,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            _nightOverlay = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/CampNightOverlay.gdshader") };
+            overlay.Material = _nightOverlay;
+            overlayLayer.AddChild(overlay);
+            AddChild(overlayLayer);
+        }
 
         var gradient = new Gradient
         {
@@ -100,7 +111,10 @@ public partial class CampFireLighting : Node2D
     {
         float fireTime = (float)CampVisualBeat.ReadFire(_atmosphere);
         _nightAmount = Mathf.MoveToward(_nightAmount, _night ? 1f : 0f, (float)delta * 1.8f);
-        _nightOverlay.SetShaderParameter("night_amount", Mathf.SmoothStep(0f, 1f, _nightAmount));
+        float night = Mathf.SmoothStep(0f, 1f, _nightAmount);
+        if (_worldAmbient is not null)
+            _worldAmbient.Color = Colors.White.Lerp(new Color("#586987"), night);
+        _nightOverlay?.SetShaderParameter("night_amount", night);
         // Match the flame's fundamental and second harmonic without pulsing the entire scene.
         float phase = fireTime * Mathf.Tau / (float)CampVisualBeat.IdleCycle;
         float breath = .91f + .065f * Mathf.Sin(phase)
@@ -108,7 +122,7 @@ public partial class CampFireLighting : Node2D
         _firelight.Energy = Mathf.Lerp(.72f, 1.22f, _nightAmount) * breath;
         _firelight.TextureScale = 2.38f + .06f * Mathf.Sin(fireTime * Mathf.Tau * .5f + .4f);
         var viewportSize = GetViewportRect().Size;
-        if (viewportSize.X > 0 && viewportSize.Y > 0)
+        if (_nightOverlay is not null && viewportSize.X > 0 && viewportSize.Y > 0)
         {
             _nightOverlay.SetShaderParameter("viewport_size", viewportSize);
             _nightOverlay.SetShaderParameter("fire_screen_uv", _firelight.GetGlobalTransformWithCanvas().Origin / viewportSize);

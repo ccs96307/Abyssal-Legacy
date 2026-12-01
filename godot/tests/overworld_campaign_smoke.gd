@@ -488,7 +488,29 @@ func _run() -> void:
 	var beast_player := main.get_node("World/Player") as Node2D
 	beast_player.position = grid_origin + Vector2(beast_cell) * SECTOR + Vector2(120, 320)
 	await tick(3)
-	await capture("marsh")
+	var school := beast_chunk.get_node_or_null("LakeSchool")
+	if not check(school != null and school.get_child_count() == 3, "Freshwater lake did not have all three fish sizes"): return
+	var fish_positions: Array[Vector2] = []
+	var fish_widths: Array[int] = []
+	for fish in school.get_children():
+		fish_positions.append(fish.position)
+		fish_widths.append(fish.texture.get_width())
+	if not capture_dir.is_empty():
+		var large_fish := school.get_node("LakeFish_large") as Node2D
+		for candidate in [Vector2(-128, 0), Vector2(0, -128), Vector2(0, 124), Vector2(128, 0)]:
+			var bank: Vector2 = large_fish.global_position + candidate
+			if not beast_chunk.IsWalkable(bank): continue
+			beast_player.position = bank
+			break
+		await tick(3)
+		await capture("lake-fish")
+	await tick(28)
+	if not check(fish_widths[0] < fish_widths[1] and fish_widths[1] < fish_widths[2],
+		"Freshwater silhouettes did not preserve the three size classes"): return
+	for index in range(school.get_child_count()):
+		var fish := school.get_child(index) as Node2D
+		if not check(fish_positions[index].distance_to(fish.position) > 1.0
+			and beast_chunk.IsWaterCell(Vector2i((fish.position / 32.0).floor())), "A fish did not swim within freshwater"): return
 	beast_player.position = grid_origin + Vector2(beast_cell) * SECTOR + Vector2(56, 320)
 	await tick(3)
 	var beast_position := beast_player.position

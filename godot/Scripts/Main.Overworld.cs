@@ -218,6 +218,12 @@ public partial class Main
     {
         if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
         OverworldRegionVisual.UpdateCanopyView(_player.GlobalPosition);
+        float night = _worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting")?.NightAmount ?? 0f;
+        foreach (var runtime in _surfaceChunks.Values)
+        {
+            runtime.Visual.UpdateHouseRoofVisibility(_player.GlobalPosition);
+            runtime.Visual.SetVillageNightAmount(night);
+        }
         var entered = RemoteSurfaceRegion(_player.GlobalPosition);
         if (entered is null) return; // terrain collision owns coast and world-edge boundaries.
         Vector2I region = entered.Value;
@@ -230,6 +236,16 @@ public partial class Main
         if (_streamedAround != region) EnsureSurfaceNeighborhood(region);
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
             ? null : active.Visual;
+    }
+
+    private void InteractSurfaceHouseDoor(WorldMarker marker)
+    {
+        if (_surfaceCell is not { } region || !_surfaceChunks.TryGetValue(region, out var runtime)) return;
+        string token = marker.MarkerId.Split('-').Last();
+        if (!int.TryParse(token, out int index) || !runtime.Visual.SetHouseDoorOpen(index, true)) return;
+        ShowMessage(Bilingual("The cottage door swings open.", "木屋的門打開了。"));
+        _nearestMarker = null;
+        _refreshPrompt = true;
     }
 
     private void ConfigureSurfaceCamera(Camera2D camera)
@@ -326,6 +342,15 @@ public partial class Main
                 _worldRoot.AddChild(resident);
                 runtime.OwnedNodes.Add(resident);
             }
+            for (int index = 0; index < chunk.GeneratedHouseCount; index++)
+            {
+                var doorMarker = SpawnMarker($"house-door-{region.X}-{region.Y}-{index}", "house_door",
+                    Bilingual("Village House Door", "村屋木門"),
+                    Bilingual("Approach the timber door or press E to open it.", "走近木門或按 E 推開。"),
+                    chunk.Position + chunk.HouseDoorInteractionPosition(index), "");
+                doorMarker.DrawRing = false;
+                runtime.OwnedNodes.Add(doorMarker);
+            }
         }
         if (!camp && cell.Passable && SurfaceState.IsDragonLairAt(region))
         {
@@ -385,8 +410,8 @@ public partial class Main
         for (int y = 0; y < OverworldRegionVisual.RegionSizeCells.Y; y++)
         for (int x = 0; x < OverworldRegionVisual.RegionSizeCells.X; x++)
         {
-            if (!chunk.IsWalkableCell(new Vector2I(x, y))) continue;
             var point = chunk.Position + new Vector2(x + .5f, y + .5f) * tile;
+            if (!chunk.IsWalkable(point)) continue;
             float distance = point.DistanceSquaredTo(position);
             if (distance >= nearest) continue;
             nearest = distance;

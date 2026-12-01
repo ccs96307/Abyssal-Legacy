@@ -29,7 +29,7 @@ def mask(alpha: Image.Image, minimum: int) -> Image.Image:
     return alpha.point(lambda value: 255 if value >= minimum else 0)
 
 
-def fit(sprite: Image.Image, size: tuple[int, int]) -> Image.Image:
+def fit(sprite: Image.Image, size: tuple[int, int], min_area: int = 90) -> Image.Image:
     bounds = mask(sprite.getchannel("A"), 170).getbbox()
     if not bounds:
         raise ValueError("Empty cell in the surface master")
@@ -37,7 +37,7 @@ def fit(sprite: Image.Image, size: tuple[int, int]) -> Image.Image:
     cropped.thumbnail(size, Image.Resampling.BOX)
     alpha = mask(cropped.getchannel("A"), 144)
     bounds = alpha.getbbox()
-    if not bounds or alpha.histogram()[255] < 90:
+    if not bounds or alpha.histogram()[255] < min_area:
         raise ValueError("Insufficient solid area in the surface sprite")
     output = Image.new("RGBA", cropped.size)
     output.paste(cropped.convert("RGB"), mask=alpha)
@@ -116,6 +116,25 @@ def build() -> dict[str, Image.Image]:
         ):
             sprites[name] = fit(source.crop(crop), size)
         sprites["bandit_side_stakes"] = fit(source.crop((545, 301, 643, 652)), (18, 44))
+    with Image.open(HERE / "source/village-props-sheet.png") as source:
+        for name, left, right, size in (
+            ("village_roof", 0, 556, (136, 94)),
+            ("village_sign", 556, 850, (26, 38)),
+            ("village_lamp", 850, 1086, (27, 57)),
+        ):
+            sprites[name] = fit(source.crop((left, 0, right, 362)), size)
+    with Image.open(HERE / "source/lake-fish-sheet.png") as source:
+        for kind, left, right, size in (
+            ("small", 0, 270, (16, 9)),
+            ("medium", 270, 619, (26, 14)),
+            ("large", 619, 1086, (38, 19)),
+        ):
+            sprite = source.crop((left, 0, right, 362))
+            # ImageGen included a pale translucent halo around the fish.
+            # Keep the dark underwater silhouettes and clear that matte.
+            dark = sprite.getchannel("R").point(lambda red: 255 if red < 120 else 0)
+            sprite.putalpha(ImageChops.multiply(dark, mask(sprite.getchannel("A"), 114)))
+            sprites[f"lake_fish_{kind}"] = fit(sprite, size, min_area=28)
     return sprites
 
 

@@ -354,6 +354,12 @@ Established the first Git revision for the game sources, playable assets, asset 
 
 Updated the bilingual README and build guide with the current Linux setup, launch commands, surface and dungeon controls, and links to both logs. Each verified change includes both log updates in the same Git commit.
 
+## 2026-12-01 — Village interiors, lanterns, and freshwater fish
+
+Generated cottages have slate roofs, real timber gates, and walkable interiors. The roof cutaway and translucent front wall activate on interior entry and restore on exit. Coastal cottages choose dry footprints. Larger village signs and lanterns use the camp pixel scale, and lanterns cast local warm light at night.
+
+Freshwater now ripples gently in a green palette. The sea retains its traveling crests and shore foam. Small, medium, and large fish swim beneath the surface of the larger marsh lakes. [Art sources and prompts](../../art-v3/overworld/source/village-lake-prompts.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
