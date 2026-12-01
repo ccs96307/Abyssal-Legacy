@@ -596,3 +596,12 @@ The eight-seed model sweep found 36–43 rivers, two long-distance ferry pairs p
 The final ten-seed managed sweep compared the land masks, sampled mean windward and lee rainfall on slopes, found dry access from camp to land more than 45 sectors away, checked freshwater lake centers against saltwater, and verified deterministic saves and drainage route counts after reload. Native and headless v4 smoke covered fog, zoom and panning, climate hover data, streaming bounds, distant ferry travel, save reload, and a generated non-walkable freshwater bank. The older v1, v2, and v3 surface smoke paths, camp preview, and camera bounds also passed. Tests establish terrain and water behavior at generation and in streamed scenes. Long-running geological and civilization history is outside this feature.
 
 The final Linux export launched through PlayClimateWorld.sh in X11. Pointer input started a new campaign, M opened the player atlas, and the isolated test profile contained the climate-world save with no ordinary autosave.
+
+## 2026-12-02 campaign autosave surface reroll
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/surface_reroll_qa` | GPT-6 Luna | Wrote the title-to-save integration fixture. Root adapted it to exercise the preceding geography version and the normal autosave path, and verified distinct seeds, exploration reset, dungeon progression, enemy records, and exact internal disk rehydration. |
+| `/root` | Primary | Moved surface regeneration to the normal Continue path, preserved campaign identity and seed, rehomed durable surface records to camp, retired alternate launchers, and displayed the seed in the developer atlas. Built and exported Linux. Independent X11 process launches used actual mouse input on the title screen three times and wrote one autosave with three distinct surface seeds, the same character and campaign identity, and the same dungeon seed. |
+
+The focused headless checks passed for the revised Continue path, persistence bridge, completed and unfinished underground floors, v3 surface atlas and ferry save reload, and camp preview isolation. The packaged run used an isolated user-data directory.

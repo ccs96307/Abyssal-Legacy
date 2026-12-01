@@ -57,6 +57,7 @@ public partial class OverworldMapPanel : Control
     private VBoxContainer? _markerCatalog;
     private VBoxContainer? _factionCatalog;
     private bool _developerMode;
+    private int _surveySeed;
     private bool _chinese;
     private Vector2I? _playerLocation;
     private readonly Dictionary<string, string> _factionByMarkerId = new(StringComparer.Ordinal);
@@ -108,6 +109,7 @@ public partial class OverworldMapPanel : Control
         _data = data;
         _playerLocation = playerLocation;
         _developerMode = developerMode;
+        _surveySeed = state.Seed;
         _chinese = chinese;
         _iconAtlas ??= GD.Load<Texture2D>(IconAtlasPath);
         if (_dragonIcon is null && ResourceLoader.Exists(DragonIconPath))
@@ -358,7 +360,8 @@ public partial class OverworldMapPanel : Control
         if (_data is null) return;
         if (_modeLabel is not null)
             _modeLabel.Text = _developerMode
-                ? (_chinese ? $"全區測繪 · {_data.GridSize.X} × {_data.GridSize.Y}" : $"SURVEY MODE · {_data.GridSize.X} × {_data.GridSize.Y}")
+                ? (_chinese ? $"全區測繪 · {_data.GridSize.X} × {_data.GridSize.Y} · 種子 {_surveySeed}"
+                    : $"SURVEY MODE · {_data.GridSize.X} × {_data.GridSize.Y} · SEED {_surveySeed}")
                 : (_chinese ? "探索紀錄 · 未探索區域隱藏" : "EXPLORER'S MAP · UNEXPLORED AREAS HIDDEN");
 
         if (_locationLabel is not null)

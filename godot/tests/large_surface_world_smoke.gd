@@ -3,7 +3,7 @@ extends SceneTree
 const CAMP := Vector2i(128, 128)
 const SECTOR := Vector2(960, 640)
 var capture_dir := OS.get_environment("ABYSSAL_LARGE_WORLD_CAPTURE")
-var coupled := "--climate-world" in OS.get_cmdline_user_args()
+var coupled := "--test-coupled-surface" in OS.get_cmdline_user_args()
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -131,11 +131,8 @@ func _run() -> void:
 		and bridge.SaveSnapshot(snapshot) and bridge.RestoreFromDisk(),
 		"Large terrain was persisted eagerly or exploration failed to save"): return
 	await tick(10)
-	if coupled or "--large-world" in OS.get_cmdline_user_args():
-		var slot := "climate-world" if coupled else "large-world"
-		if not check(FileAccess.file_exists("user://saves/abyssal-legacy/%s/world.json" % slot)
-			and not FileAccess.file_exists("user://saves/abyssal-legacy/autosave/world.json"),
-			"Large-world launcher wrote the normal campaign slot"): return
+	if not check(FileAccess.file_exists("user://saves/abyssal-legacy/autosave/world.json"),
+		"Game did not use the normal campaign slot"): return
 	if not check(main.get_node("World").get_meta("surface_cell") == outer_port
 		and main.CaptureSnapshot()["overworld_state"] == snapshot["overworld_state"]
 		and (main.get_node("World/Player") as Node2D).global_position.distance_to(snapshot["player_position"]) < 40.0,

@@ -5,6 +5,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 
 namespace AbyssalLegacy;
 
@@ -71,12 +72,67 @@ public partial class Main
         GetTree().Paused = _overworldMapPriorPause;
     }
 
-    private void RestoreOverworld(Godot.Collections.Dictionary snapshot)
+    private void RestoreOverworld(Godot.Collections.Dictionary snapshot, bool reroll)
     {
-        _overworld = OverworldState.TryFromJson(ReadValue(snapshot, "overworld_state", ""), out var restored)
-            && restored!.Seed == WorldSeed ? restored : OverworldState.CreateLegacy(WorldSeed);
+        string savedState = ReadValue(snapshot, "overworld_state", "");
+        if (reroll)
+        {
+            int previous = SavedSurfaceSeed(savedState);
+            int seed;
+            do seed = Random.Shared.Next(1, int.MaxValue);
+            while (seed == previous || seed == WorldSeed);
+            _overworld = OverworldState.Create(seed);
+            _overworldSeconds = SurfaceMorning;
+            return;
+        }
+
+        _overworld = OverworldState.TryFromJson(savedState, out var restored)
+            ? restored : OverworldState.CreateLegacy(WorldSeed);
         float carry = ReadValue(snapshot, "overworld_seconds", 0f);
         _overworldSeconds = float.IsFinite(carry) ? Mathf.Clamp(carry, 0f, SurfaceDayLength) : 0f;
+    }
+
+    private static int SavedSurfaceSeed(string savedState)
+    {
+        if (string.IsNullOrWhiteSpace(savedState)) return 0;
+        try
+        {
+            using var document = JsonDocument.Parse(savedState);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("seed", out var value)
+                && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int seed) ? seed : 0;
+        }
+        catch (JsonException) { return 0; }
+    }
+
+    private void RelocateSurfaceRecordsFromBelow()
+    {
+        if (!_graves.Any(record => record.Floor == 0) && !_persistentMarkers.Any(record => record.Floor == 0)
+            && !_bases.Any(record => record.Floor == 0)) return;
+        var progress = _floorProgress.GetValueOrDefault(0) ?? new FloorProgress();
+        var camp = new DungeonWorld { InitialGenerationScheme = progress.GenerationScheme, UseOverworldSurface = true };
+        try
+        {
+            camp.Generate(ResolveFloorSeed(0, progress), 0);
+            RelocateSurfaceRecords(camp.GetSpawnPosition());
+        }
+        finally { camp.Free(); }
+    }
+
+    private void RelocateSurfaceRecords(Vector2 campSpawn)
+    {
+        var camp = new Rect2(campSpawn + SunlitCamp.AtlasOrigin, OverworldRegionVisual.RegionPixelSize);
+        int moved = 0;
+        Vector2 Rehome(Vector2 old)
+        {
+            if (camp.HasPoint(old)) return old;
+            int index = moved++;
+            return campSpawn + new Vector2(-72 + (index % 7) * 24, 72 + (index / 7 % 4) * 24);
+        }
+
+        foreach (var record in _graves.Where(record => record.Floor == 0)) record.Position = Rehome(record.Position);
+        foreach (var record in _persistentMarkers.Where(record => record.Floor == 0)) record.Position = Rehome(record.Position);
+        foreach (var record in _bases.Where(record => record.Floor == 0)) record.Position = Rehome(record.Position);
     }
 
     private void TickOverworld(float delta) =>
@@ -328,7 +384,7 @@ public partial class Main
             ? OverworldRegionExits.None
             : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
         var banditSite = SurfaceState.BanditSiteAt(region);
-        var chunk = new OverworldRegionVisual(region, kind, WorldSeed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
+        var chunk = new OverworldRegionVisual(region, kind, camp ? WorldSeed : SurfaceState.Seed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
             campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale,
             seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
             geography: SurfaceState.Geography, rivers: SurfaceState.Rivers)

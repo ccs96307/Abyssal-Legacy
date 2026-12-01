@@ -1161,20 +1161,29 @@ public partial class Main : Node2D
 
     private void ContinueFromTitle()
     {
-        var persistence = GetNodeOrNull<WorldPersistenceBridge>("PersistenceBridge");
-        if (persistence is null || !persistence.RestoreFromDisk())
+        var snapshot = GetNodeOrNull<WorldPersistenceBridge>("PersistenceBridge")?.LoadSnapshot();
+        if (snapshot is null)
         {
             ShowMessage(T("No usable save was found."));
             ConfigureTitleActions();
             return;
         }
-        _titleScreen.Visible = false;
-        SetGameplayUiVisible(true);
-        if (_deathHandled || _floor == 0) return;
+
+        ApplySnapshot(snapshot, rerollSurface: true);
+        if (_deathHandled || _floor == 0)
+        {
+            RequestSnapshot();
+            return;
+        }
+
         bool upgraded = UpgradeLegacyFirstFloor(_floor);
         if (!upgraded)
         {
-            if (!_floorProgress.TryGetValue(_floor, out var progress) || progress.Stable) return;
+            if (!_floorProgress.TryGetValue(_floor, out var progress) || progress.Stable)
+            {
+                RequestSnapshot();
+                return;
+            }
             LeaveCurrentFloor();
         }
         BuildFloor(_floor, true);
@@ -1237,7 +1246,8 @@ public partial class Main : Node2D
             Inventory = { "Healing Draught", "Healing Draught", "Healing Draught", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Stone", "Stone", "Stone", "Stone" } };
     }
 
-    private void BuildFloor(int floor, bool preserveFloorRecord, Vector2? restoredPosition = null)
+    private void BuildFloor(int floor, bool preserveFloorRecord, Vector2? restoredPosition = null,
+        bool relocateSurfaceRecords = false)
     {
         _floor = Mathf.Clamp(floor, 0, MaxFloor);
         _campMapOpen = false;
@@ -1260,6 +1270,7 @@ public partial class Main : Node2D
         };
         _worldRoot.AddChild(_dungeon);
         Vector2 playerStart = _dungeon.GetSpawnPosition();
+        if (relocateSurfaceRecords && OnSurface) RelocateSurfaceRecords(playerStart);
         if (restoredPosition is { } savedPosition && !OnSurface)
             playerStart = _dungeon.Rehome(savedPosition);
         BuildPlayer(playerStart, campArt: _floor == 0, OnPlayerDied);
@@ -2496,14 +2507,16 @@ public partial class Main : Node2D
     }
 
     /// <summary>Rehydrate every field written by CaptureSnapshot and rebuild its live scene projection.</summary>
-    public void RestoreSnapshot(Godot.Collections.Dictionary snapshot)
+    public void RestoreSnapshot(Godot.Collections.Dictionary snapshot) => ApplySnapshot(snapshot, rerollSurface: false);
+
+    private void ApplySnapshot(Godot.Collections.Dictionary snapshot, bool rerollSurface)
     {
         if (!snapshot.ContainsKey("world_seed")) throw new ArgumentException("Snapshot has no world_seed.", nameof(snapshot));
         _overlay.Visible = false; _overlayList.Visible = false; GetTree().Paused = false;
         _characters.Clear(); _chronicle.Clear(); _floorProgress.Clear(); _graves.Clear(); _persistentMarkers.Clear(); _bases.Clear(); _activeRaidEnemyIds.Clear(); _collectedItemIds.Clear(); _deadEnemyIds.Clear();
         RestoreWeaponRolls(snapshot);
         WorldSeed = (int)snapshot["world_seed"];
-        RestoreOverworld(snapshot);
+        RestoreOverworld(snapshot, rerollSurface);
         _worldId = snapshot.ContainsKey("world_id") ? (string)snapshot["world_id"] : Guid.NewGuid().ToString("N");
         _floor = Mathf.Clamp(snapshot.ContainsKey("floor") ? (int)snapshot["floor"] : 0, 0, MaxFloor);
         _highestFloor = Mathf.Clamp(snapshot.ContainsKey("highest_floor") ? (int)snapshot["highest_floor"] : 1, 1, MaxFloor);
@@ -2609,8 +2622,15 @@ public partial class Main : Node2D
             b.Stock = ReadValue(d, "stock", 0);
             _bases.Add(b);
         }
+        if (rerollSurface)
+        {
+            _deadEnemyIds.RemoveWhere(id => id.StartsWith("surface-", StringComparison.Ordinal));
+            if (_floorProgress.TryGetValue(0, out var surfaceProgress)) surfaceProgress.ExploredCells.Clear();
+            if (_floor > 0) RelocateSurfaceRecordsFromBelow();
+        }
         _deathHandled = !_activeCharacter.Alive; _started = true; _titleScreen.Visible = false; SetGameplayUiVisible(true);
-        BuildFloor(_floor, true, snapshot.ContainsKey("player_position") ? (Vector2)snapshot["player_position"] : _activeCharacter.Position);
+        Vector2? restoredPosition = rerollSurface && _floor == 0 ? null : ReadValue(snapshot, "player_position", _activeCharacter.Position);
+        BuildFloor(_floor, true, restoredPosition, relocateSurfaceRecords: rerollSurface);
         if (_playerHealth is not null) _playerHealth.Restore(_activeCharacter.Alive ? Mathf.Clamp(_activeCharacter.Hp, 1, _activeCharacter.EffectiveMaxHp) : _activeCharacter.EffectiveMaxHp, _activeCharacter.EffectiveMaxHp);
         _activeCharacter.Position = _player?.GlobalPosition ?? _activeCharacter.Position;
         ResumeRaidIfNeeded();

@@ -406,6 +406,12 @@ Rainfall and drainage feed an acyclic watershed network. Channels join downstrea
 
 Existing campaigns keep their saved geography version. PlayClimateWorld.sh starts or resumes a separate slot. A ten-seed sweep checked land shape variation, windward and lee rainfall, freshwater separation, dry access beyond the camp, and deterministic saves. Native and headless tests covered fog, developer climate inspection, remote ferry travel, lake collision, and reloading across geography versions. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-climate-shaped-continents-and-drainage)
 
+## 2026-12-02 — Reroll the surface in the campaign autosave
+
+PlayCampaign uses the usual autosave. Each Continue generates a new 257 × 257 surface from a fresh seed in the same campaign. Surface exploration, encounters, and the surface clock restart. A character saved on the surface resumes at camp. Surface graves, camps, and durable markers from outside the starting region relocate to the starting camp. Character identity, carried items, equipment, and dungeon seed and settled-floor progress are retained. The developer atlas shows the current surface seed.
+
+The separate launchers and their slot flags have been removed. Existing save files were kept. Verified three X11 launches of the Linux export against one autosave, producing three surface seeds with the same campaign identity and dungeon seed. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-campaign-autosave-surface-reroll)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
