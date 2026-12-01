@@ -25,7 +25,11 @@ public partial class OverworldRegionVisual
             "coast" => .021f,
             _ => 0f,
         };
-        if (density <= 0f) return;
+        if (density <= 0f)
+        {
+            PlantWildernessGrass(seed, new HashSet<Vector2I>());
+            return;
+        }
 
         var candidates = new List<(Vector2I Cell, float Priority, uint Variant)>();
         for (int y = 0; y < RegionSizeCells.Y; y++)
@@ -67,6 +71,46 @@ public partial class OverworldRegionVisual
             for (int y = 0; y < footprint.Y; y++)
             for (int x = 0; x < footprint.X; x++)
                 occupied.Add(candidate.Cell + new Vector2I(x, y));
+        }
+        PlantWildernessGrass(seed, occupied);
+    }
+
+    private void PlantWildernessGrass(int seed, HashSet<Vector2I> canopyFootprint)
+    {
+        int desired = _kind switch
+        {
+            "forest" => 13,
+            "marsh" => 7,
+            "plains" => 12,
+            "highland" => 9,
+            "coast" => 6,
+            "megabeast" => 6,
+            _ => 0,
+        };
+        if (desired == 0) return;
+
+        var rng = NewRandom(unchecked(seed ^ 0xC477A));
+        var placed = new List<Vector2I>(desired);
+        int attempts = desired * 12;
+        while (placed.Count < desired && attempts-- > 0)
+        {
+            var cell = new Vector2I(rng.RandiRange(1, RegionSizeCells.X - 2),
+                rng.RandiRange(1, RegionSizeCells.Y - 2));
+            if (!InBounds(cell) || !_walkable[cell.X, cell.Y] || IsConnector(cell.X, cell.Y)
+                || canopyFootprint.Contains(cell)
+                || _ground[cell.X, cell.Y] is not (Ground.Meadow or Ground.Damp)) continue;
+            bool crowded = false;
+            foreach (var other in placed)
+                if (other.DistanceSquaredTo(cell) < 5) { crowded = true; break; }
+            if (crowded) continue;
+
+            var tuft = new BladeCuttableGrass
+            {
+                Name = $"CuttableGrass_{cell.X}_{cell.Y}",
+                Position = new Vector2((cell.X + .5f) * TileSize, (cell.Y + 1f) * TileSize),
+            };
+            AddStreamedDepthNode(tuft);
+            placed.Add(cell);
         }
     }
 

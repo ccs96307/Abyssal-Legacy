@@ -555,7 +555,7 @@ func _run() -> void:
 
 	for i in range(10):
 		var state := snapshot(main)
-		state["overworld_seconds"] = 44.96
+		state["overworld_seconds"] = 44.995
 		main.call("RestoreSnapshot", state)
 		await tick(9)
 	var evolved := world_state(main)

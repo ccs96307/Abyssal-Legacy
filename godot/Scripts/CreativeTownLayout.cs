@@ -56,6 +56,7 @@ public sealed partial class CreativeTownLayout
     private readonly Dictionary<Vector2I, CreativeTownBedroom> _bedroomByCell = new();
     public IReadOnlyDictionary<Vector2I, CreativeTownResidenceLink> ResidenceLinks => _readOnlyResidenceLinks;
     public double TownClockHours { get; private set; } = 17.5d;
+    public int TownDay { get; private set; } = 1;
 
     public static bool IsCrop(string? id) => id is WheatCropId or BeanCropId;
     public static bool IsCropSoil(string? id) => id is "tilled_soil" or "damp_earth";
@@ -115,6 +116,14 @@ public sealed partial class CreativeTownLayout
         if (!double.IsFinite(hours) || hours < 0d || hours > 24d) return false;
         TownClockHours = hours >= 24d ? 0d : hours;
         return true;
+    }
+
+    internal void AdvanceTownClock(double elapsedHours)
+    {
+        if (!double.IsFinite(elapsedHours) || elapsedHours <= 0d) return;
+        double hours = TownClockHours + elapsedHours;
+        TownDay = (int)Math.Min(int.MaxValue, TownDay + Math.Floor(hours / 24d));
+        TownClockHours = hours % 24d;
     }
 
     /// <summary>Return a valid enclosed bedroom containing the tile, or null if any requirement is missing.</summary>
@@ -445,6 +454,7 @@ public sealed partial class CreativeTownLayout
                 }).ToList(),
             HarvestTotals = new Dictionary<string, int>(HarvestTotals, StringComparer.Ordinal),
             TownClockHours = TownClockHours,
+            TownDay = TownDay,
             Budget = savedBudget,
             Residences = _residenceLinks.Values.OrderBy(item => item.SignAnchor.Y).ThenBy(item => item.SignAnchor.X)
                 .Select(item => new CreativeTownResidenceData
@@ -506,6 +516,7 @@ public sealed partial class CreativeTownLayout
 
         if (document.TownClockHours is double clockHours && !result.TrySetTownClockHours(clockHours))
             throw new JsonException("Creative-town save contains invalid clock hours.");
+        result.TownDay = Math.Max(1, document.TownDay ?? 1);
 
         var seenSigns = new HashSet<Vector2I>();
         var seenResidents = new HashSet<string>(StringComparer.Ordinal);
@@ -756,6 +767,7 @@ public sealed partial class CreativeTownLayout
         public Dictionary<string, int>? HarvestTotals { get; set; }
         public List<CreativeTownResidenceData>? Residences { get; set; }
         public double? TownClockHours { get; set; }
+        public int? TownDay { get; set; }
         public CreativeTownBudgetData? Budget { get; set; }
     }
 

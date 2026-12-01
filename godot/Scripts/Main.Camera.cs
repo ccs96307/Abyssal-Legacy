@@ -1,0 +1,57 @@
+using Godot;
+
+namespace AbyssalLegacy;
+
+public partial class Main
+{
+    private const float MinimumCameraZoomScale = .5f;
+    private const float MaximumCameraZoomScale = 2f;
+    private float _cameraZoomScale = 1f;
+    private Camera2D? _campaignCamera;
+    private Rect2 _campaignCameraBounds;
+    private float _campaignCameraBaseZoom = 1f;
+
+    private void ApplyCampaignCameraZoom(Camera2D camera, float baseZoom, Rect2 worldBounds)
+    {
+        _campaignCamera = camera;
+        _campaignCameraBounds = worldBounds;
+        _campaignCameraBaseZoom = baseZoom;
+        camera.Zoom = Vector2.One * (baseZoom * _cameraZoomScale);
+        ApplyCampaignCameraBounds(camera, worldBounds);
+    }
+
+    private void ApplyCampaignCameraBounds(Camera2D camera, Rect2 worldBounds)
+    {
+        if (camera.Zoom.X <= 0 || camera.Zoom.Y <= 0 || worldBounds.Size.X <= 0 || worldBounds.Size.Y <= 0) return;
+        camera.SetMeta("campaign_world_bounds", worldBounds);
+        Vector2 halfView = GetViewportRect().Size / camera.Zoom * .5f;
+        float left = worldBounds.Position.X + halfView.X;
+        float right = worldBounds.End.X - halfView.X;
+        float top = worldBounds.Position.Y + halfView.Y;
+        float bottom = worldBounds.End.Y - halfView.Y;
+        int limitLeft = Mathf.CeilToInt(left);
+        int limitRight = Mathf.FloorToInt(right);
+        int limitTop = Mathf.CeilToInt(top);
+        int limitBottom = Mathf.FloorToInt(bottom);
+        if (limitLeft > limitRight) limitLeft = limitRight = Mathf.RoundToInt(worldBounds.GetCenter().X);
+        if (limitTop > limitBottom) limitTop = limitBottom = Mathf.RoundToInt(worldBounds.GetCenter().Y);
+
+        camera.LimitLeft = limitLeft;
+        camera.LimitRight = limitRight;
+        camera.LimitTop = limitTop;
+        camera.LimitBottom = limitBottom;
+        camera.ResetSmoothing();
+        camera.ForceUpdateScroll();
+    }
+
+    private void SetCameraZoomScale(float scale)
+    {
+        _cameraZoomScale = Mathf.Clamp(scale, MinimumCameraZoomScale, MaximumCameraZoomScale);
+        _preferences.SetValue("video", "camera_zoom", _cameraZoomScale);
+        SaveSettings();
+        if (InWorkshop || _campaignCamera is null || !GodotObject.IsInstanceValid(_campaignCamera)) return;
+        _campaignCamera.Zoom = Vector2.One * (_campaignCameraBaseZoom * _cameraZoomScale);
+        ApplyCampaignCameraBounds(_campaignCamera, _campaignCameraBounds);
+    }
+
+}

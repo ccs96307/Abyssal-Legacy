@@ -241,7 +241,7 @@ public partial class CreativeTownHud : Control
         var frame = new PanelContainer
         {
             Name = "CreativeTownClock", AnchorLeft = 1, AnchorRight = 1,
-            OffsetLeft = -156, OffsetRight = -18, OffsetTop = 12, OffsetBottom = 43,
+            OffsetLeft = -202, OffsetRight = -18, OffsetTop = 12, OffsetBottom = 43,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         frame.AddThemeStyleboxOverride("panel", PixelUi.Frame(Slate, Brass, 3));
@@ -250,12 +250,13 @@ public partial class CreativeTownHud : Control
         AddChild(frame);
     }
 
-    internal void SetTownClock(double hours, bool night)
+    internal void SetTownClock(int day, double hours, bool night)
     {
         if (_townClock is null) return;
         int minutes = (int)(hours * 60);
         string period = night ? (_chinese ? "夜晚" : "Night") : (_chinese ? "白晝" : "Day");
-        string caption = $"{minutes / 60:00}:{minutes % 60:00}  ·  {period}";
+        string date = _chinese ? $"第 {day} 天" : $"Day {day}";
+        string caption = $"{date}  ·  {minutes / 60:00}:{minutes % 60:00}  ·  {period}";
         if (_townClock.Text != caption) _townClock.Text = caption;
     }
 

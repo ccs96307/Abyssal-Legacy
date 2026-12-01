@@ -100,6 +100,14 @@ func _run() -> void:
 		return
 	grid = bag.find_child("InventoryGrid", true, false)
 	var scroll := bag.find_child("InventoryScroll", true, false) as ScrollContainer
+	var draught_button: Button
+	for child in grid.get_children():
+		if child is Button and ((child as Button).tooltip_text.contains("Healing Draught") or (child as Button).tooltip_text.contains("治療藥劑")):
+			draught_button = child
+			break
+	if draught_button == null or draught_button.size != Vector2(42, 42):
+		_fail("A Healing Draught must occupy exactly one 42×42 backpack cell")
+		return
 	var discard_footer := bag.find_child("DiscardItem", true, false) as Button
 	var selection_footer := bag.find_child("SelectionInfo", true, false) as Control
 	if scroll.size.y < 174.0 or selection_footer.get_global_rect().end.y > bag.get_global_rect().end.y:

@@ -10,7 +10,10 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
+    // Keep the original day units in save files while running the clock at a slower pace.
     private const float SurfaceDayLength = 45f;
+    private const float RealSecondsPerSurfaceDay = 8f * 60f;
+    private const float SurfaceMorning = SurfaceDayLength / 3f;
     private const int SurfaceNeighborhoodRadius = 1;
     private static readonly Vector2 LegacySurfaceOffset = new(DungeonWorld.MapWidth * DungeonWorld.TileSize + 1024, 1024);
 
@@ -74,7 +77,17 @@ public partial class Main
         _overworldSeconds = float.IsFinite(carry) ? Mathf.Clamp(carry, 0f, SurfaceDayLength) : 0f;
     }
 
-    private void TickOverworld(float delta)
+    private void TickOverworld(float delta) =>
+        AdvanceSurfaceClock(delta * (SurfaceDayLength / RealSecondsPerSurfaceDay));
+
+    private string SurfaceTimeText()
+    {
+        int minute = Math.Min(1439, Mathf.FloorToInt(_overworldSeconds * (1440f / SurfaceDayLength)));
+        string time = $"{minute / 60:00}:{minute % 60:00}";
+        return Bilingual($"Day {SurfaceState.Day} · {time}", $"第 {SurfaceState.Day} 天 · {time}");
+    }
+
+    private void AdvanceSurfaceClock(float delta)
     {
         var state = SurfaceState;
         _overworldSeconds += delta;
@@ -218,7 +231,15 @@ public partial class Main
     {
         if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
         OverworldRegionVisual.UpdateCanopyView(_player.GlobalPosition);
-        float night = _worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting")?.NightAmount ?? 0f;
+        float night = 0f;
+        if (_worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting") is { } lighting)
+        {
+            float hour = _overworldSeconds * (24f / SurfaceDayLength);
+            float daylight = Mathf.SmoothStep(0f, 1f, (hour - 5f) / 2f)
+                * (1f - Mathf.SmoothStep(0f, 1f, (hour - 18f) / 2f));
+            lighting.SetWorldNightAmount(1f - daylight);
+            night = lighting.NightAmount;
+        }
         foreach (var runtime in _surfaceChunks.Values)
         {
             runtime.Visual.UpdateHouseRoofVisibility(_player.GlobalPosition);
@@ -253,13 +274,11 @@ public partial class Main
         var first = RegionOrigin(Vector2I.Zero);
         var last = RegionOrigin(new Vector2I(OverworldState.Width, OverworldState.Height));
         camera.Position = new Vector2(0, -48);
-        camera.Zoom = Vector2.One * 1.18f;
         camera.LimitLeft = Mathf.RoundToInt(first.X);
         camera.LimitTop = Mathf.RoundToInt(first.Y);
         camera.LimitRight = Mathf.RoundToInt(last.X);
         camera.LimitBottom = Mathf.RoundToInt(last.Y);
-        camera.ResetSmoothing();
-        camera.ForceUpdateScroll();
+        ApplyCampaignCameraZoom(camera, 1.18f, new Rect2(first, last - first));
     }
 
     private string SurfaceVisualKind(Vector2I region)
@@ -568,6 +587,6 @@ public partial class Main
             beast.GetNodeOrNull<HealthComponent>("Health")?.ApplyDamage(new DamageInfo(null, 999, "test-surface"));
     }
 
-    public void AdvanceSurfaceDayForTesting() => TickOverworld(SurfaceDayLength);
+    public void AdvanceSurfaceDayForTesting() => AdvanceSurfaceClock(SurfaceDayLength);
     public int SurfaceRoadExitMaskForTesting(int x, int y) => (int)SurfaceState.RoadExitsAt(new Vector2I(x, y));
 }

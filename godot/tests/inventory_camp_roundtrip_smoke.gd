@@ -34,6 +34,12 @@ func _check_pack(main: Node, expected: Dictionary, phase: String) -> bool:
 		return false
 	return true
 
+func _has_ground_item(main: Node, item: String) -> bool:
+	for child in main.get_node("World").get_children():
+		if child.get("Kind") == "dropped_item" and child.get("Detail") == item and not child.get("IsUsed"):
+			return true
+	return false
+
 func _check_paperdoll_matches_live_wardrobe(main: Node, expected_pixels: PackedByteArray, phase: String) -> bool:
 	var preview := main.get_node("GameUI/UIRoot/InventoryPanel").find_child("HeroPaperdoll", true, false) as TextureRect
 	var animator := main.get_node("World/Player/RpgMakerCharacterAnimator")
@@ -222,6 +228,27 @@ func _run() -> void:
 	expected = _pack_state(main.CaptureSnapshot())
 	var camp_grid := bag.find_child("InventoryGrid", true, false) as Control
 	var camp_weapon := bag.find_child("Slot_weapon", true, false) as Control
+	if native_pointer:
+		var potion_button: Control
+		for child in camp_grid.get_children():
+			if child is Button and ((child as Button).tooltip_text.contains("Healing Draught") or (child as Button).tooltip_text.contains("治療藥劑")):
+				potion_button = child
+				break
+		var world_drop: Control = main.get_node("GameUI/UIRoot/InventoryWorldDropTarget")
+		if potion_button == null or not world_drop.visible:
+			_fail("Backpack potion or ground drop target was unavailable for native drag")
+			return
+		if not await _drag_item(potion_button, world_drop, Vector2(250, 360)): return
+		expected.inventory.erase("Healing Draught")
+		if not _check_pack(main, expected, "after dragging a potion outside the inventory"): return
+		var dropped_potion: Node2D
+		for child in main.get_node("World").get_children():
+			if child.get("Kind") == "dropped_item" and child.get("Detail") == "Healing Draught":
+				dropped_potion = child
+				break
+		if dropped_potion == null or dropped_potion.global_position.distance_to(main.get_node("World/Player").global_position) < 28.0:
+			_fail("Native outside-panel drag did not leave a reachable ground potion")
+			return
 	# The dummy display backend has no physical pointer for Godot's drag threshold.
 	# Run pointer checks on X11; headless still exercises layout, transitions and persistence.
 	if native_pointer:
@@ -409,6 +436,9 @@ func _run() -> void:
 		_fail("Waystone return did not reach camp in the same world")
 		return
 	if not _check_pack(resumed, expected, "after returning to camp"): return
+	if native_pointer and not _has_ground_item(resumed, "Healing Draught"):
+		_fail("Dragged ground potion did not persist through floor travel and save/reload")
+		return
 	if not resumed.get_node("PersistenceBridge").SaveSnapshot(resumed.CaptureSnapshot()):
 		_fail("Could not save after returning to camp")
 		return
@@ -425,6 +455,9 @@ func _run() -> void:
 		_fail("Save/reload after the real return trip changed camp floor or world identity")
 		return
 	if not _check_pack(camp_reload, expected, "after camp return save/reload"): return
+	if native_pointer and not _has_ground_item(camp_reload, "Healing Draught"):
+		_fail("Dragged ground potion was not restored from the existing marker save format")
+		return
 	paused = false
 	camp_reload.queue_free()
 	await process_frame

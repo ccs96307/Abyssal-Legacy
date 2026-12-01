@@ -160,8 +160,7 @@ public static class SunlitCamp
         });
         Shade(world, firePosition + new Vector2(fireBase.GetWidth() * PixelScale * .055f, -1),
             fireBase.GetWidth() * PixelScale * .90f, Mathf.Max(6, fireBase.GetHeight() * PixelScale * .18f));
-        // Keep the fire pool in world space so the hero and nearby camp props share the same
-        // gentle breathing glow; CampFireLighting owns the day/night ambience toggle as well.
+        // Keep the fire glow in world space and render the campaign clock's day/night ambience.
         world.AddChild(new CampFireLighting { Name = "CampFireLighting", Position = origin + new Vector2(-75, 18), UseWorldAmbient = map.UseOverworldSurface });
         Place("WestSupplies", "Crates", -213, 32, .54f, null, 0, 30);
         var stairOffset = map.GetDescentPosition() - origin;

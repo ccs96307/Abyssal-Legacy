@@ -158,6 +158,10 @@ public partial class CreativeTownMode : Node2D
                 case Key.X: ToggleRemove(); break;
                 case Key.F: FillRoom(); break;
                 case Key.E: Interact(); break;
+                case Key.N:
+                    AdvanceTownClock(6d);
+                    _saveTimer = .3f;
+                    break;
                 default: return;
             }
         }
@@ -609,9 +613,9 @@ public partial class CreativeTownMode : Node2D
     private void TryWalk(Vector2 step)
     {
         Vector2 next = _player.Position + new Vector2(step.X, 0);
-        if (CanStand(next)) _player.Position = next;
+        if (CanStand(next) && !_residents.BlocksPlayer(next, PlayerClearance)) _player.Position = next;
         next = _player.Position + new Vector2(0, step.Y);
-        if (CanStand(next)) _player.Position = next;
+        if (CanStand(next) && !_residents.BlocksPlayer(next, PlayerClearance)) _player.Position = next;
     }
 
     private bool CanStand(Vector2 point)

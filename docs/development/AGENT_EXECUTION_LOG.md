@@ -541,3 +541,13 @@ The primary session examined the original Universal LPC slash and Eliza Wyatt's 
 
 - The root extracted two grass swatches from the existing native camp raster, stitched their overlaps without blurring, and sampled them in shared world coordinates at the camp pixel pitch. Worn bandit clearings preserve the meadow texture instead of obscuring it with uniform soil. `/root/goblin_art` (GPT-6 Luna) compared the revised camp crossing and bandit junction with earlier captures and found no prominent repeat seam. A slight cadence remains in the turf pattern. [Camp seam](../art/qa_gameplay_screenshots/native-turf-camp-seam.png) · [Bandit junction](../art/qa_gameplay_screenshots/native-turf-bandit-junction.png)
 - `/root/dungeon_overhaul` (GPT-6 Luna) standardized trail width and restrained the widening at multiway junctions. The root reduced edge jitter and added a native mask check for the 48–56 world-pixel sampling tolerance on both sides of the camp seam. Native surface gameplay, headless surface, village-entry and camp-preview checks passed. The exported Linux build completed.
+
+## 2026-12-01 field controls and world clock
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/dungeon_overhaul` | GPT-6 Luna | Saved campaign camera zoom and made still rolls use the animated facing. `camera_zoom_smoke.gd` checked settings persistence, live canvas bounds, and streaming coverage. `dungeon_movement_smoke.gd` checked the still roll with the cursor aimed elsewhere. |
+| `/root/inventory_ux` | GPT-6 Luna | Implemented drag-to-ground with the native Godot drop receiver, save-backed items, and one Q potion slot. Native X11 roundtrip checked real pointer input and drop persistence through the dungeon and reload. Potion tests checked one-cell footprint and stock consumption. |
+| `/root/human_cast_art` | GPT-6 Luna | Added solid human feet and generated-village sign footprints, and attached cuttable camp grass to streamed surface depth sorting. In-world capture reviewed against the camp vegetation and actor scale. |
+| `/root` | GPT-6 primary | Implemented the campaign clock, surface lighting, and Creative Town day count and resident collision. Verified rollover, N, lighting, playfield transitions, and preview save isolation. Reproduced the existing Mono teardown abort after the hero-attributes PASS on both this build and a clean `ed8e7e9` checkout. |
+| `/root/field_controls_review` | GPT-6 Luna | Independently reviewed the field grass and village night captures and the 1280×720 Linux release sequence. The single Q slot, day rollover, and zoom control were readable. Still captures do not establish motion or collision behavior. |

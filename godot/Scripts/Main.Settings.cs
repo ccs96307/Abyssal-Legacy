@@ -34,6 +34,8 @@ public partial class Main
         _masterVolume = Mathf.Clamp(_preferences.GetValue("audio", "master_volume", 1f).AsSingle(), 0, 1);
         _fullScreen = !OS.HasEnvironment("ABYSSAL_WINDOWED") &&
             _preferences.GetValue("video", "fullscreen", false).AsBool();
+        _cameraZoomScale = Mathf.Clamp(_preferences.GetValue("video", "camera_zoom", 1f).AsSingle(),
+            MinimumCameraZoomScale, MaximumCameraZoomScale);
         _runMode = _preferences.GetValue("game", "run_mode", false).AsBool();
         ApplyMasterVolume();
         if (_fullScreen && DisplayServer.GetName() != "headless")
@@ -152,6 +154,36 @@ public partial class Main
             RefreshSettings();
         });
         _settingsContent.AddChild(SettingRow(Bilingual("Sound effects and ambience", "音效與環境聲"), mute));
+
+        var cameraZoom = new HSlider
+        {
+            Name = "CameraZoom",
+            MinValue = MinimumCameraZoomScale * 100,
+            MaxValue = MaximumCameraZoomScale * 100,
+            Step = 5,
+            Value = _cameraZoomScale * 100,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            FocusMode = Control.FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(0, 32),
+        };
+        var zoomRail = new StyleBoxFlat { BgColor = new Color("#282319"), BorderColor = new Color("#71572f"), BorderWidthBottom = 1, BorderWidthTop = 1, ContentMarginTop = 3, ContentMarginBottom = 3 };
+        cameraZoom.AddThemeStyleboxOverride("slider", zoomRail);
+        cameraZoom.AddThemeStyleboxOverride("grabber_area", new StyleBoxFlat { BgColor = new Color("#c19b59"), ContentMarginTop = 3, ContentMarginBottom = 3 });
+        cameraZoom.AddThemeStyleboxOverride("grabber_area_highlight", new StyleBoxFlat { BgColor = new Color("#e0c27c"), ContentMarginTop = 3, ContentMarginBottom = 3 });
+        var zoomThumb = new[] { ".###.", "#####", "##.##", "#####", ".###." };
+        cameraZoom.AddThemeIconOverride("grabber", MakePixelGlyph(zoomThumb, new Color("#d4b57c")));
+        cameraZoom.AddThemeIconOverride("grabber_highlight", MakePixelGlyph(zoomThumb, new Color("#ffe6a3")));
+        var cameraZoomValue = Txt($"{cameraZoom.Value:0}%", 12, new Color("#e0cb9c"));
+        cameraZoomValue.CustomMinimumSize = new Vector2(42, 0);
+        var cameraZoomControls = new HBoxContainer { CustomMinimumSize = new Vector2(260, 32) };
+        cameraZoomControls.AddChild(cameraZoom);
+        cameraZoomControls.AddChild(cameraZoomValue);
+        cameraZoom.ValueChanged += amount =>
+        {
+            cameraZoomValue.Text = $"{amount:0}%";
+            SetCameraZoomScale((float)amount / 100f);
+        };
+        _settingsContent.AddChild(SettingRow(Bilingual("Camera zoom", "鏡頭縮放"), cameraZoomControls));
 
         var volume = new HSlider { Name = "MasterVolume", MinValue = 0, MaxValue = 100, Step = 1, Value = (int)Mathf.Round(_masterVolume * 100), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
         var rail = new StyleBoxFlat { BgColor = new Color("#282319"), BorderColor = new Color("#71572f"), BorderWidthBottom = 1, BorderWidthTop = 1, ContentMarginTop = 3, ContentMarginBottom = 3 };

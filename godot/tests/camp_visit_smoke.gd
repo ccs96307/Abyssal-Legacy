@@ -84,6 +84,14 @@ func _run() -> void:
 	if not normal_hud.visible:
 		_fail("Regular Floor 0 must show the HP and AP/stamina HUD")
 		return
+	await physics_frame
+	var sign := main.get_node("World/EastTrailSignPost") as StaticBody2D
+	var walker := main.get_node("World/Player") as CharacterBody2D
+	var approach := Transform2D(0.0, sign.global_position + Vector2(28, -5))
+	var impact := KinematicCollision2D.new()
+	if not walker.test_move(approach, Vector2(-30, 0), impact) or impact.get_collider() != sign:
+		_fail("The camp trail sign post did not block the player")
+		return
 	var entrance: Node2D = main.get_node("World/Marker_stair_0")
 	main.get_node("World/Player").global_position = entrance.global_position
 	await process_frame

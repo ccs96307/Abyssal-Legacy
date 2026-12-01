@@ -171,6 +171,16 @@ func _run() -> void:
 	await key(KEY_TAB)
 	await capture(town, "creative-town-resident-assignment")
 	if not await press(town, "ResidenceClose"): return
+	var avatar := actors.get_node("TownAdventurer") as Node2D
+	var previous_position := avatar.position
+	var resident_front := other.position
+	avatar.position = resident_front + Vector2(0, 34)
+	Input.action_press("move_up")
+	await tick(24)
+	Input.action_release("move_up")
+	if not check(avatar.position.y > other.position.y and avatar.position.y < resident_front.y + 32,
+		"Creative Town did not stop the player at a resident's feet"): return
+	avatar.position = previous_position
 	var walked := false
 	var crossed := false
 	for frame in range(2500):
@@ -226,8 +236,16 @@ func _run() -> void:
 			break
 		await process_frame
 	if not check(returned, "At dawn the resident did not wake and leave the closed bedroom"): return
+	var clock := town.find_child("CreativeTownClock", true, false).get_child(0) as Label
+	if not check(clock.text.contains("第 2 天"), "Town clock did not count the midnight rollover"): return
+	var before_skip := clock.text.split("·")[1].strip_edges().split(":")
+	await key(KEY_N)
+	var after_skip := clock.text.split("·")[1].strip_edges().split(":")
+	if not check((int(after_skip[0]) - int(before_skip[0]) + 24) % 24 == 6,
+		"Creative Town did not advance six hours with N"): return
 	await key(KEY_ESCAPE)
-	print("PASS: dragged a real sign, required floors throughout the shared house, rejected a duplicate room sign, assigned Ilyra from a hall, walked through the door after dark, rendered sleep, restored the linked room, invalidated the bedroom when its lamp was removed and walked out at dawn.")
+	if not check(board().get("townDay", 0) == 2, "Creative Town did not save the elapsed day"): return
+	print("PASS: town sign links, full-floor rooms, resident schedules, persisted day counter and six-hour skips.")
 	main.queue_free()
 	await tick()
 	quit(0)

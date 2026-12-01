@@ -35,11 +35,15 @@ public partial class CreativeTownMode
 
     private void AdvanceTown(double delta)
     {
-        double hours = (_layout.TownClockHours + delta / SecondsPerTownHour) % 24d;
-        _layout.TrySetTownClockHours(hours);
-        _residents.Tick(delta, hours);
-        UpdateTownDaylight(hours);
+        AdvanceTownClock(delta / SecondsPerTownHour);
+        _residents.Tick(delta, _layout.TownClockHours);
         if (_saveTimer < 0) _saveTimer = 5f;
+    }
+
+    private void AdvanceTownClock(double hours)
+    {
+        _layout.AdvanceTownClock(hours);
+        UpdateTownDaylight(_layout.TownClockHours);
     }
 
     private void UpdateTownDaylight(double hours)
@@ -60,7 +64,7 @@ public partial class CreativeTownMode
             _lanternBrightness = brightness;
             foreach (var lamp in _bedroomLamps.Values) lamp.Energy = brightness;
         }
-        _hud.SetTownClock(hours, night);
+        _hud.SetTownClock(_layout.TownDay, hours, night);
     }
 
     private void AddBedroomLamp(Vector2I anchor, Sprite2D sprite)

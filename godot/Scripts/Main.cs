@@ -100,6 +100,7 @@ public partial class Main : Node2D
     private const float BackpackCellSize = 42;
     private const float BackpackCellPitch = 44;
     private InventoryDropTarget _inventoryGrid = null!;
+    private InventoryWorldDropTarget _inventoryWorldDropTarget = null!;
     private Control _inventoryEquipmentView = null!;
     private Label _equipmentHeading = null!;
     private Control _inventoryBackpackView = null!;
@@ -161,8 +162,8 @@ public partial class Main : Node2D
         {
             TickCampProduction((float)delta);
             TickRaid((float)delta);
+            TickOverworld((float)delta);
             if (OnSurface) UpdateSurfaceStreaming();
-            if (!_visitingCamp) TickOverworld((float)delta);
             _autosaveTimer += (float)delta;
             if (_autosaveTimer >= 12f) { _autosaveTimer = 0; RequestSnapshot(); }
         }
@@ -300,6 +301,10 @@ public partial class Main : Node2D
                 UsePotionSlot((int)(key.Keycode - Key.Key1));
                 GetViewport().SetInputAsHandled();
                 break;
+            case Key.Q:
+                UsePotionSlot(0);
+                GetViewport().SetInputAsHandled();
+                break;
             case Key.R:
                 _runMode = !_runMode;
                 _preferences.SetValue("game", "run_mode", _runMode);
@@ -309,6 +314,12 @@ public partial class Main : Node2D
                 GetViewport().SetInputAsHandled();
                 break;
             case Key.F: _emberRequested = true; GetViewport().SetInputAsHandled(); break;
+            case Key.N when !InWorkshop:
+                AdvanceSurfaceClock(SurfaceDayLength / 4f);
+                UpdateHud();
+                RequestSnapshot();
+                GetViewport().SetInputAsHandled();
+                break;
             case Key.I:
                 if (_inventoryPanel is not null && _inventoryPanel.Visible) SetInventoryView(false); else ShowInventory(false);
                 GetViewport().SetInputAsHandled(); break;
@@ -330,6 +341,14 @@ public partial class Main : Node2D
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest, MouseFilter = Control.MouseFilterEnum.Ignore };
         _root.Theme = PixelTheme();
         _ui.AddChild(_root);
+        _inventoryWorldDropTarget = new InventoryWorldDropTarget
+        {
+            Name = "InventoryWorldDropTarget", AnchorRight = 1, AnchorBottom = 1,
+            MouseFilter = Control.MouseFilterEnum.Ignore, ProcessMode = Node.ProcessModeEnum.Always, Visible = false,
+            AcceptsDrop = CanDropInventoryData, Dropped = DropInventoryData,
+            IsDropRegion = point => _inventoryPanel?.Visible == true && !_inventoryPanel.GetGlobalRect().HasPoint(point),
+        };
+        _root.AddChild(_inventoryWorldDropTarget);
         BuildHud();
         BuildPotionBelt();
         BuildCombatHud();
@@ -650,6 +669,8 @@ public partial class Main : Node2D
     private void ResizeInventoryPanel()
     {
         if (_inventoryPanel is null || !IsInstanceValid(_inventoryPanel)) return;
+        if (_campaignCamera is { } camera && IsInstanceValid(camera))
+            ApplyCampaignCameraBounds(camera, _campaignCameraBounds);
         var viewportSize = GetViewportRect().Size;
         float width = Math.Max(296f, viewportSize.X - 24f);
         _inventoryPanel.OffsetLeft = -Math.Min(514f, width + 18f);
@@ -711,13 +732,18 @@ public partial class Main : Node2D
     {
         button.MouseEntered += () => { UpdateInventoryHint(button.TooltipText); ShowWeaponCard(item()); };
         button.MouseExited += () => { UpdateInventoryHint(); ShowWeaponCard(_selectedPackItem); };
-        button.DragStarted = () => ShowWeaponCard(null);
+        button.DragStarted = () =>
+        {
+            ShowWeaponCard(null);
+            _inventoryWorldDropTarget.BeginTracking();
+        };
     }
 
     private void UpdateInventoryHint(string? hoveredItem = null)
     {
         if (_inventorySelection is null) return;
-        string hint = T("Drag items between bag cells and equipment slots.");
+        string hint = Bilingual("Drag between bag and equipment, or outside the panel to drop on the ground.",
+            "可在背包與裝備間拖曳，或拖出面板丟到地上。");
         string? item = hoveredItem ?? (_selectedPackItem is { } selected ? $"{ItemLabel(selected)} ×{CountItem(selected)}" : null);
         _inventorySelection.Text = item is null ? hint : $"{item} · {hint}";
     }
@@ -879,6 +905,7 @@ public partial class Main : Node2D
     private Vector2I ItemFootprint(string item)
     {
         string value = BaseItemName(item).ToLowerInvariant();
+        if (value == "healing draught") return Vector2I.One;
         if (value.Contains("mail") || value.Contains("armor") || value.Contains("robe")) return new Vector2I(2, 3);
         if (EquipmentSlotFor(item) == "offhand") return new Vector2I(2, 2);
         if (value is "rat fang" or "echo fang") return new Vector2I(1, 3);
@@ -958,13 +985,15 @@ public partial class Main : Node2D
     private void ShowInventory(bool backpack = false)
     {
         if (!_started || _activeCharacter is null) return;
-        SetInventoryView(backpack); _overlay.Visible = false; RefreshInventoryPanel(); _inventoryPanel.Visible = true; _minimap.Visible = false; _fpsReadout.Visible = false; GetTree().Paused = true;
+        SetInventoryView(backpack); _overlay.Visible = false; RefreshInventoryPanel(); _inventoryPanel.Visible = true;
+        _inventoryWorldDropTarget.Visible = true; _minimap.Visible = false; _fpsReadout.Visible = false; GetTree().Paused = true;
     }
 
     private void CloseInventory()
     {
         if (GetViewport().GuiIsDragging()) GetViewport().GuiCancelDrag();
-        _inventoryPanel.Visible = false; _minimap.Visible = !InWorkshop; _fpsReadout.Visible = !InWorkshop; GetTree().Paused = false;
+        _inventoryPanel.Visible = false; _inventoryWorldDropTarget.Visible = false;
+        _minimap.Visible = !InWorkshop; _fpsReadout.Visible = !InWorkshop; GetTree().Paused = false;
     }
 
     private void ShowTitle()
@@ -978,6 +1007,7 @@ public partial class Main : Node2D
     {
         if (_potionBelt is not null) _potionBelt.Visible = visible;
         if (!visible && _statusIcons is not null) _statusIcons.Visible = false;
+        if (!visible && _inventoryWorldDropTarget is not null) _inventoryWorldDropTarget.Visible = false;
         if (_root.GetNodeOrNull<Control>("TopHud") is Control topHud)
         {
             topHud.Visible = visible;
@@ -1096,7 +1126,7 @@ public partial class Main : Node2D
         StyleButton(creative, new Color("#44634c"));
         creative.Pressed += () => Callable.From(OpenCreativeTown).CallDeferred();
         stack.AddChild(creative);
-        var controls = Txt("WASD  Move     R  Run     LMB  Strike     RMB  Guard     SPACE  Dodge\nE  Interact     1  Potion     C  Camp     I  Attributes     B  Backpack     TAB  Map", 10, new Color("#afbeb8")); controls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(controls);
+        var controls = Txt("WASD  Move     R  Run     LMB  Strike     RMB  Guard     SPACE  Dodge\nE  Interact     Q  Potion     C  Camp     I  Attributes     B  Backpack     TAB  Map", 10, new Color("#afbeb8")); controls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(controls);
         ConfigureTitleActions();
         return dim;
     }
@@ -1177,7 +1207,7 @@ public partial class Main : Node2D
         string name = string.IsNullOrWhiteSpace(requestedName) ? "Wanderer" : requestedName.Trim();
         _worldId = Guid.NewGuid().ToString("N");
         _overworld = null;
-        _overworldSeconds = 0f;
+        _overworldSeconds = SurfaceMorning;
         _characters.Clear(); _chronicle.Clear(); _floorProgress.Clear(); _graves.Clear(); _persistentMarkers.Clear(); _collectedItemIds.Clear(); _deadEnemyIds.Clear();
         _rolledWeapons.Clear();
         _bases.Clear(); _activeRaidEnemyIds.Clear(); _clericRecruited = false; _resurrectionRiteKnown = false; _raidCountdown = -1; _raidWarningSent = false; _raidActive = false; _raidWaveIndex = 0;
@@ -1235,6 +1265,9 @@ public partial class Main : Node2D
             floorCamera.LimitRight = DungeonWorld.MapWidth * DungeonWorld.TileSize;
             floorCamera.LimitBottom = DungeonWorld.MapHeight * DungeonWorld.TileSize;
             if (_floor == 0) SunlitCamp.SetCamera(floorCamera, _dungeon.GetSpawnPosition());
+            ApplyCampaignCameraZoom(floorCamera, _floor == 0 ? 1.18f : 1f,
+                new Rect2(floorCamera.LimitLeft, floorCamera.LimitTop,
+                    floorCamera.LimitRight - floorCamera.LimitLeft, floorCamera.LimitBottom - floorCamera.LimitTop));
         }
         var progressForMap = _floorProgress[_floor];
         if (progressForMap.ExploredCells.Count > 0) _dungeon.SetExploredCells(progressForMap.ExploredCells);
@@ -1247,7 +1280,23 @@ public partial class Main : Node2D
             SpawnCampMerchant();
             if (OnSurface)
             {
-                var sign = Panel("EastTrailSign", _dungeon.GetSpawnPosition() + new Vector2(176, -34),
+                Vector2 signFoot = _dungeon.GetSpawnPosition() + new Vector2(232, -24);
+                var board = new StaticBody2D
+                {
+                    Name = "EastTrailSignPost", Position = signFoot, CollisionLayer = 1, CollisionMask = 0,
+                };
+                var boardArt = GD.Load<Texture2D>("res://Assets/Art/Overworld/Regions/village_sign.png");
+                board.AddChild(new Sprite2D
+                {
+                    Texture = boardArt, Offset = Vector2.Up * boardArt.GetHeight() * .5f,
+                    Scale = Vector2.One * SunlitCamp.PixelScale, TextureFilter = TextureFilterEnum.Nearest,
+                });
+                board.AddChild(new CollisionShape2D
+                {
+                    Position = Vector2.Up * 5f, Shape = new RectangleShape2D { Size = new Vector2(14f, 12f) },
+                });
+                _worldRoot.AddChild(board);
+                var sign = Panel("EastTrailSign", signFoot - new Vector2(56, 68),
                     new Vector2(112, 24), new Color("#382c21"), new Color("#b59359"));
                 sign.MouseFilter = Control.MouseFilterEnum.Ignore;
                 sign.ZIndex = 1;
@@ -2194,6 +2243,7 @@ public partial class Main : Node2D
         _floorLabel.Text = T($"FLOOR {_floor:00}  ·  {FloorTheme.For(_floor).Name.ToUpperInvariant()}");
         _heroLabel.Text = $"{_activeCharacter.Name} · {(_traditionalChinese ? "等級" : "Lv")} {_activeCharacter.Level}";
         _objectiveLabel.Text = T(_floor == 5 ? (p.BossDefeated ? "✦ GUARDIAN DEFEATED · THE FLOOR IS STABLE" : "OBJECTIVE · Defeat the Abyssal Guardian") : $"OBJECTIVE · {ObjectiveText(_floor, p)}");
+        if (_floor > 0 && !InWorkshop) _objectiveLabel.Text = $"{SurfaceTimeText()}  ·  {_objectiveLabel.Text}";
         if (OnSurface && _surfaceCell is { } region)
         {
             var town = SurfaceState.Towns.FirstOrDefault(item => item.Position == region);
@@ -2213,7 +2263,7 @@ public partial class Main : Node2D
                     _ => Bilingual("Wayfarer's Camp", "旅人營地"),
                 };
             _floorLabel.Text = Bilingual($"SURFACE · {place}", $"地表 · {place}");
-            _objectiveLabel.Text = Bilingual($"DAY {SurfaceState.Day} · M  EXPLORED WORLD", $"第 {SurfaceState.Day} 天 · M　探索地圖");
+            _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual("M  Explored world", "M　探索地圖");
             _campSign.Hide();
         }
         if (InWorkshop)

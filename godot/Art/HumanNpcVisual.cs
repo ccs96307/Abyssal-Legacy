@@ -82,6 +82,19 @@ public partial class HumanNpcVisual : Node2D
             TextureRepeat = TextureRepeatEnum.Disabled,
         };
         AddChild(_body);
+        var solid = new StaticBody2D
+        {
+            Name = "SolidFootprint",
+            CollisionLayer = 1,
+            CollisionMask = 0,
+        };
+        solid.AddChild(new CollisionShape2D
+        {
+            Name = "BodyShape",
+            Position = Vector2.Up * 9f,
+            Shape = new CapsuleShape2D { Radius = 6f, Height = 18f },
+        });
+        AddChild(solid);
         _body.FrameCoords = new Vector2I(0, 0);
         _lastFoot = GlobalPosition;
         _time = Mathf.PosMod(GlobalPosition.X * .07f + GlobalPosition.Y * .11f, Mathf.Tau);

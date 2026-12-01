@@ -97,26 +97,60 @@ public partial class Main
 
     private void DiscardSelectedItem()
     {
-        if (_activeCharacter is null || _selectedPackItem is not { } item || !_activeCharacter.Inventory.Remove(item)) return;
+        if (_activeCharacter is null || _selectedPackItem is not { } item) return;
+        DropInventoryItemAt(item, (_player?.GlobalPosition ?? _activeCharacter.Position) + Vector2.Right * 36f);
+        _selectedPackItem = null;
+        RefreshInventoryPanel();
+    }
+
+    private bool CanDropInventoryData(Vector2 screenPoint, Variant data)
+    {
+        if (_activeCharacter is null || !_inventoryPanel.Visible || _inventoryPanel.GetGlobalRect().HasPoint(screenPoint)
+            || data.VariantType != Variant.Type.String) return false;
+        string key = (string)data;
+        if (key.StartsWith("equipment:", StringComparison.Ordinal))
+            return _activeCharacter.Equipment.ContainsKey(key[10..]);
+        return _activeCharacter.Inventory.Contains(key);
+    }
+
+    private void DropInventoryData(Vector2 screenPoint, Variant data)
+    {
+        if (!CanDropInventoryData(screenPoint, data) || _activeCharacter is null) return;
+        string key = (string)data;
+        bool equipped = key.StartsWith("equipment:", StringComparison.Ordinal);
+        string? slot = equipped ? key[10..] : null;
+        string item = equipped ? _activeCharacter.Equipment.GetValueOrDefault(slot!, "") : key;
+        if (string.IsNullOrEmpty(item)) return;
+        Vector2 worldPoint = GetViewport().GetCanvasTransform().AffineInverse() * screenPoint;
+        Vector2 ground = RehomeCampaignPoint(worldPoint, 1);
+        if (ground.DistanceSquaredTo(_player?.GlobalPosition ?? _activeCharacter.Position) < 30f * 30f)
+            ground = RehomeCampaignPoint(ground + Vector2.Right * 36f, 1);
+
+        if (equipped)
+        {
+            _activeCharacter.Equipment.Remove(slot!);
+            ApplyLoadoutAppearance();
+            ApplyCharacterStats();
+        }
+        else if (!_activeCharacter.Inventory.Remove(item)) return;
+        DropInventoryItemAt(item, ground, alreadyRemoved: true);
+        _selectedPackItem = null;
+        RefreshInventoryPanel();
+        UpdateHud();
+    }
+
+    private void DropInventoryItemAt(string item, Vector2 position, bool alreadyRemoved = false)
+    {
+        if (_activeCharacter is null) return;
+        if (!alreadyRemoved && !_activeCharacter.Inventory.Remove(item)) return;
         if (!_activeCharacter.Inventory.Contains(item)) _activeCharacter.InventoryPlacements.Remove(item);
         string id = $"dropped-item-{Guid.NewGuid():N}";
         string label = ItemLabel(item);
-        Vector2 origin = _player?.GlobalPosition ?? _activeCharacter.Position;
-        Vector2[] directions = { Vector2.Right, Vector2.Left, Vector2.Down, Vector2.Up, new Vector2(1, 1).Normalized(), new Vector2(-1, 1).Normalized() };
-        Vector2 position = origin + Vector2.Right * 36f;
-        foreach (Vector2 direction in directions)
-        {
-            Vector2 candidate = origin + direction * 36f;
-            Vector2 grounded = RehomeCampaignPoint(candidate, 1);
-            if (grounded.DistanceTo(origin) < 28f) continue;
-            position = grounded;
-            break;
-        }
+        position = RehomeCampaignPoint(position, 1);
         _persistentMarkers.Add(new MarkerRecord(id, _floor, "dropped_item", label, item, position, ItemIcon(item)?.ResourcePath ?? "", false));
         WorldMarker? marker = SpawnMarker(id, "dropped_item", label, item, position, ItemIcon(item)?.ResourcePath ?? "");
         if (marker is not null) PresentGroundGear(marker);
-        _selectedPackItem = null;
-        RequestSnapshot(); RefreshInventoryPanel(); UpdateHud();
+        RequestSnapshot();
     }
 
     private void CollectDroppedItem(WorldMarker marker)

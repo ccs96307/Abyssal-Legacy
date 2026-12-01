@@ -2,7 +2,7 @@ using Godot;
 
 namespace AbyssalLegacy;
 
-/// <summary>Soft, breathing firelight and a player-toggleable night ambience for camp scenes.</summary>
+/// <summary>Breathing firelight with campaign-clock or standalone preview ambience.</summary>
 public partial class CampFireLighting : Node2D
 {
     [Export] public Vector2 HintPosition { get; set; } = new(16, 48);
@@ -16,13 +16,24 @@ public partial class CampFireLighting : Node2D
     private Node? _atmosphere;
     private bool _night;
     private float _nightAmount;
+    private float? _worldNightTarget;
     private bool _chinese = true;
+
+    public void SetWorldNightAmount(float amount)
+    {
+        if (_worldNightTarget is null) _nightAmount = amount;
+        _worldNightTarget = amount;
+    }
+
+    private string HintText => UseWorldAmbient
+        ? (_chinese ? "N　時間 +6 小時" : "N  Advance 6 hours")
+        : (_chinese ? "N　白晝 / 夜晚" : "N  Day / Night");
 
     public void SetLanguage(bool traditionalChinese)
     {
         _chinese = traditionalChinese;
         if (GodotObject.IsInstanceValid(_hint))
-            _hint.Text = _chinese ? "N　白晝 / 夜晚" : "N  Day / Night";
+            _hint.Text = HintText;
     }
 
     public override void _Ready()
@@ -78,7 +89,7 @@ public partial class CampFireLighting : Node2D
         var layer = new CanvasLayer { Name = "DayNightHint", Layer = 8 };
         _hint = new Label
         {
-            Name = "Hint", Text = _chinese ? "N　白晝 / 夜晚" : "N  Day / Night",
+            Name = "Hint", Text = HintText,
             Position = HintPosition, MouseFilter = Control.MouseFilterEnum.Ignore,
             Modulate = new Color(1f, .91f, .72f, .83f)
         };
@@ -102,7 +113,7 @@ public partial class CampFireLighting : Node2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.N }) return;
+        if (UseWorldAmbient || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.N }) return;
         _night = !_night;
         GetViewport().SetInputAsHandled();
     }
@@ -110,7 +121,7 @@ public partial class CampFireLighting : Node2D
     public override void _Process(double delta)
     {
         float fireTime = (float)CampVisualBeat.ReadFire(_atmosphere);
-        _nightAmount = Mathf.MoveToward(_nightAmount, _night ? 1f : 0f, (float)delta * 1.8f);
+        _nightAmount = Mathf.MoveToward(_nightAmount, _worldNightTarget ?? (_night ? 1f : 0f), (float)delta * 1.8f);
         float night = Mathf.SmoothStep(0f, 1f, _nightAmount);
         if (_worldAmbient is not null)
             _worldAmbient.Color = Colors.White.Lerp(new Color("#586987"), night);

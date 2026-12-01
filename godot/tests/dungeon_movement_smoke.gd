@@ -138,5 +138,46 @@ func _run() -> void:
 		_fail("Wall-adjacent roll traveled %.1fpx; expected collision-limited travel below 45px" % wall_roll)
 		return
 	print("PASS: wall collision limited roll to %.1fpx" % wall_roll)
+
+	# A stationary roll follows the current facing, not the opposite direction.
+	start_cell = _find_run(map, 5)
+	center = Vector2((start_cell.x + 0.5) * TILE, (start_cell.y + 0.5) * TILE)
+	player.global_position = center
+	player.velocity = Vector2.ZERO
+	Input.warp_mouse(Vector2.ZERO)
+	Input.action_press("move_right")
+	for _frame in range(4): await physics_frame
+	Input.action_release("move_right")
+	await physics_frame
+	var animator = player.get_node("RpgMakerCharacterAnimator")
+	var rendered_direction: String = animator.FacingDirection
+	var expected_facing: Vector2 = {
+		"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT,
+	}.get(rendered_direction, Vector2.ZERO)
+	if not _check_rendered_facing(rendered_direction, expected_facing, controller.GuardFacing): return
+	var started_directions: Array[Vector2] = []
+	controller.DodgeStarted.connect(func(direction: Vector2): started_directions.append(direction))
+	controller.RecoverStamina(controller.MaximumStamina)
+	Input.action_press("dodge")
+	await physics_frame
+	Input.action_release("dodge")
+	if started_directions.is_empty():
+		_fail("Stationary roll did not start after stamina recovery")
+		return
+	if expected_facing.length_squared() < 0.9 or started_directions[-1].dot(expected_facing) < 0.999:
+		_fail("Stationary roll used %s instead of the latest facing %s" % [started_directions[-1], expected_facing])
+		return
+	for _frame in range(29): await physics_frame
+	var stationary_displacement := player.global_position - center
+	if stationary_displacement.dot(expected_facing) <= 0:
+		_fail("Stationary roll traveled opposite the latest facing: %s" % stationary_displacement)
+		return
+	print("PASS: stationary roll traveled with current facing %s" % expected_facing)
 	print("PASS: dungeon hero scale %s, filter nearest; floor entry, walk, free roll and wall roll verified" % str(body.scale.x))
 	quit(0)
+
+func _check_rendered_facing(direction: String, expected: Vector2, current_aim: Vector2) -> bool:
+	if direction != "right" or expected.dot(current_aim) > 0.9:
+		_fail("Test setup did not separate rendered walking facing from mouse aim (%s, %s)" % [direction, current_aim])
+		return false
+	return true

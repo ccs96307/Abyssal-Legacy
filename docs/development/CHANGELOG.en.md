@@ -364,6 +364,16 @@ Freshwater now ripples gently in a green palette. The sea retains its traveling 
 
 Generated surface grass now uses two seamless crops from Larkspur Camp's native meadow art, with the same pixel scale, grass clusters and small flowers. Damp areas and bandit clearings keep turf detail under the worn patches. Trails use a nominal 50 world-pixel width and a slightly narrower throat at multiway junctions. A native smoke checks the widths on both sides of the camp seam.
 
+## 2026-12-01 — Field movement, backpack drops, and the world clock
+
+Camp and village residents block movement at their feet, and the camp trail sign and village signs block at their posts. Creative Town also checks its residents during free movement. The camera zoom slider in Settings is saved across sessions and applies to the surface and dungeons. A stationary Space roll follows the hero's displayed facing. A roll started while moving follows the movement direction.
+
+Release a backpack item over the world to place it on the ground, where it can be picked up again. Healing draughts use one backpack cell and one HUD slot showing the stack count. Press Q to drink one. Wild grass uses the camp's cuttable sprite, leaf fragments, and sound.
+
+New campaigns start at 08:00. Eight minutes of unpaused play advance one campaign day. The HUD shows the day and local time, and the surface light follows the clock. N adds six game hours, including across midnight. Creative Town keeps its own clock and now displays and saves its day count and supports the same N shortcut.
+
+Focused gameplay tests covered stationary rolls, collision, camera framing and persistence, save-backed ground drops, potion use, sword contact, and the day counter. The Linux export was launched for keyboard and settings checks. [Test details](AGENT_EXECUTION_LOG.md#2026-12-01-field-controls-and-world-clock)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

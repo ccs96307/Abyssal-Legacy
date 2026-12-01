@@ -22,7 +22,7 @@ public partial class OverworldRegionVisual
             if (!PlaceVillageLamp(new Vector2I(house.DoorX - side * 3, house.DoorY + 1), strength))
                 PlaceVillageLamp(new Vector2I(house.DoorX - side * 3, house.DoorY + 2), strength);
         }
-        PlaceVillageSign(new Vector2I(5, 17));
+        PlaceVillageSign(new Vector2I(8, 16));
     }
 
     /// <summary>
@@ -45,7 +45,7 @@ public partial class OverworldRegionVisual
     private void PlaceVillageSign(Vector2I cell)
     {
         string path = ResolveVillageArt("village_sign", Art + "Outdoor/Decor/house_sign.png");
-        PlaceVillageSprite(path, cell, "VillageSign", blocks: false);
+        PlaceVillageSprite(path, cell, "VillageSign", blocks: true);
     }
 
     private bool PlaceVillageLamp(Vector2I cell, float strength)

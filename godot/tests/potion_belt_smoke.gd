@@ -28,21 +28,29 @@ func _run() -> void:
 	game.StartNewWorld("Belt QA")
 	await process_frame
 	var belt := game.find_child("PotionBelt", true, false) as Control
-	var button2 := belt.find_child("PotionSlot2", true, false) as Button
-	var button4 := belt.find_child("PotionSlot4", true, false) as Button
-	if not _check(belt.visible and button2.icon != null and button4.disabled, "Belt did not show starting stock in the first three of four slots"): return
+	var potion_button := belt.find_child("PotionSlotQ", true, false) as Button
+	if not _check(belt.visible and potion_button != null and potion_button.icon != null and potion_button.text.contains("3"),
+		"HUD did not show one Q slot with the shared three-potion stock"): return
 	var player := game.get_node("World/Player") as Node2D
 	var health := player.get_node("Health")
 	health.Restore(21.0, 74.0)
 	await _key(KEY_4)
-	if not _check(health.CurrentHealth == 21, "Empty shortcut consumed a potion"): return
-	await _key(KEY_2)
 	if not _check(health.CurrentHealth == 55 and game.CaptureSnapshot().characters[0].inventory.count("Healing Draught") == 2,
+		"Legacy number alias did not use the shared potion stock"): return
+	await _key(KEY_2)
+	if not _check(health.CurrentHealth == 74 and game.CaptureSnapshot().characters[0].inventory.count("Healing Draught") == 1,
 		"Filled shortcut failed to consume one potion and heal"): return
-	await _key(KEY_1)
 	await _key(KEY_1)
 	if not _check(health.CurrentHealth == 74 and game.CaptureSnapshot().characters[0].inventory.count("Healing Draught") == 1,
 		"Using the belt at full health consumed a potion"): return
+	health.Restore(21.0, 74.0)
+	await _key(KEY_Q)
+	if not _check(health.CurrentHealth == 55 and game.CaptureSnapshot().characters[0].inventory.count("Healing Draught") == 0,
+		"Q did not use the same healing draught mechanic as the belt"): return
+	health.Restore(21.0, 74.0)
+	await _key(KEY_Q)
+	if not _check(health.CurrentHealth == 21 and game.CaptureSnapshot().characters[0].inventory.count("Healing Draught") == 0,
+		"Q consumed or healed without a draught in the backpack"): return
 	var output := OS.get_environment("ABYSSAL_FEEDBACK_SHOTS")
 	if not output.is_empty():
 		for i in range(10): await process_frame
@@ -61,5 +69,5 @@ func _run() -> void:
 		if weapon.BaseName == "Rustbound Sword" and weapon.Affixes.is_empty(): copies += 1
 	if not _check(copies == 2 and restored.characters[0].equipment.weapon == "Rustbound Sword",
 		"Old identical swords did not become two independent, plain weapon instances"): return
-	print("PASS: four-slot belt, actual key input, empty slot, full-health guard, and independent legacy weapons")
+	print("PASS: single Q stock slot, Q and number aliases, empty stock, full-health guard, and independent legacy weapons")
 	quit(0)

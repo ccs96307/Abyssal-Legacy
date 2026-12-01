@@ -44,6 +44,20 @@ internal sealed class CreativeTownResidents
     /// <summary>Call after an edit or resident assignment to re-evaluate routes and beds.</summary>
     public void MarkLayoutChanged() => _layoutDirty = true;
 
+    public bool BlocksPlayer(Vector2 next, float clearance)
+    {
+        foreach (var resident in _residents)
+        {
+            if (resident.Sleeping) continue;
+            var feet = resident.Actor.Position;
+            var footprint = new Rect2(feet - new Vector2(9f, 6f), new Vector2(18f, 12f)).Grow(clearance);
+            if (footprint.HasPoint(next) && (!footprint.HasPoint(_player.Position)
+                || next.DistanceSquaredTo(feet) < _player.Position.DistanceSquaredTo(feet)))
+                return true;
+        }
+        return false;
+    }
+
     public bool IsUsingDoor(CreativeTownPlacement door)
     {
         var footprint = CreativeTownLayout.Footprint(door)

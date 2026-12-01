@@ -52,6 +52,8 @@ done
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/gear_affixes_live_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/elite_affix_live_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/settings_database_smoke.gd
+mkdir -p "$TEST_XDG/camera"
+XDG_DATA_HOME="$TEST_XDG/camera" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/camera_zoom_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/workshop_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/workshop_armory_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/creative_town_build_smoke.gd

@@ -111,6 +111,7 @@ public partial class OverworldRegionVisual : Node2D
         DetachDepthSprites();
         foreach (var sprite in _depthSprites)
             sprite.Reparent(worldYSortRoot, keepGlobalTransform: true);
+        AttachStreamedDepthNodes(worldYSortRoot);
         _attachedDepthRoot = worldYSortRoot;
     }
 
@@ -121,6 +122,7 @@ public partial class OverworldRegionVisual : Node2D
         foreach (var sprite in _depthSprites)
             if (GodotObject.IsInstanceValid(sprite) && sprite.GetParent() == _attachedDepthRoot)
                 sprite.Reparent(DepthLayer, keepGlobalTransform: true);
+        DetachStreamedDepthNodes(_attachedDepthRoot);
         _attachedDepthRoot = null;
     }
 
@@ -132,6 +134,7 @@ public partial class OverworldRegionVisual : Node2D
         foreach (var sprite in _depthSprites)
             if (GodotObject.IsInstanceValid(sprite) && sprite.GetParent() == _attachedDepthRoot)
                 sprite.QueueFree();
+        FreeStreamedDepthNodes(_attachedDepthRoot);
         _attachedDepthRoot = null;
     }
 

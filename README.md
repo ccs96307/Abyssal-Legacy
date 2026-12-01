@@ -27,7 +27,8 @@ Set up the Linux x86_64 toolchain in the [build guide](BUILD.md). Run the first 
 | 移動、跑步 / Move and run | WASD, Shift (hold), R (toggle) |
 | 揮擊、舉盾、翻滾 / Attack, guard, dodge | 左鍵 / Left click, 右鍵（需裝盾） / Right click with shield, Space |
 | 互動與拾取 / Interact and pick up loot | E；走過道具 / Walk over loot |
-| 藥水、屬性與背包 / Potion slots, attributes, backpack | 1–4, I, B |
+| 喝治療藥水、屬性與背包 / Drink a healing potion, attributes, backpack | Q, I, B |
+| 推進六小時 / Advance six hours | N |
 | 地圖 / Maps | M 開啟地圖 / Open map, Tab 切換小地圖範圍 / Change minimap scope |
 | 暫停與營地日夜 / Pause and camp lighting | Esc, N |
 

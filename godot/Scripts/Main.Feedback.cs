@@ -11,7 +11,7 @@ public partial class Main
     private PanelContainer _potionBelt = null!;
     private HFlowContainer _statusIcons = null!;
     private string _statusIconState = "";
-    private readonly Button[] _potionSlots = new Button[4];
+    private Button _potionSlot = null!;
     private Texture2D? _beltPotionArt;
     private int _visiblePotionStock = -1;
     private bool _beltChinese;
@@ -26,7 +26,7 @@ public partial class Main
 
     private void PresentGroundGear(WorldMarker marker)
     {
-        string item = marker.MarkerId;
+        string item = marker.Kind == "dropped_item" ? marker.Detail : marker.MarkerId;
         if (!_rolledWeapons.ContainsKey(item) && !_rolledGear.ContainsKey(item)) return;
         marker.SetIconPath(InventoryArt.Icon(BaseItemName(item))?.ResourcePath ?? InventoryArt.Slot(EquipmentSlotFor(item) ?? "weapon").ResourcePath);
         string detail = marker.Detail;
@@ -102,7 +102,7 @@ public partial class Main
 
     private void BuildPotionBelt()
     {
-        _potionBelt = Panel("PotionBelt", new Vector2(-190, -55), new Vector2(168, 40),
+        _potionBelt = Panel("PotionBelt", new Vector2(-112, -55), new Vector2(96, 40),
             new Color("#141613f0"), new Color("#9d8253"));
         _potionBelt.AnchorLeft = _potionBelt.AnchorRight = 1;
         _potionBelt.AnchorTop = _potionBelt.AnchorBottom = 1;
@@ -113,24 +113,19 @@ public partial class Main
         margin.AddChild(row);
         _potionBelt.AddChild(margin);
         _beltPotionArt = IconArt.Lookup("potion") ?? InventoryArt.Icon("Healing Draught");
-        for (int i = 0; i < _potionSlots.Length; i++)
+        _potionSlot = new Button
         {
-            int slot = i;
-            var button = new Button
-            {
-                Name = $"PotionSlot{i + 1}", CustomMinimumSize = new Vector2(38, 34),
-                Text = (i + 1).ToString(), FocusMode = Control.FocusModeEnum.None,
-                IconAlignment = HorizontalAlignment.Left, ExpandIcon = true,
-                TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-            };
-            StyleButton(button, new Color("#362c22"));
-            button.AddThemeFontSizeOverride("font_size", 11);
-            button.AddThemeStyleboxOverride("disabled", PixelUi.Frame(new Color("#151a1e"), new Color("#54472e"), 4));
-            button.AddThemeColorOverride("font_disabled_color", new Color("#9a896a"));
-            button.Pressed += () => UsePotionSlot(slot);
-            _potionSlots[i] = button;
-            row.AddChild(button);
-        }
+            Name = "PotionSlotQ", CustomMinimumSize = new Vector2(78, 34),
+            Text = "Q", FocusMode = Control.FocusModeEnum.None,
+            IconAlignment = HorizontalAlignment.Left, ExpandIcon = true,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        StyleButton(_potionSlot, new Color("#362c22"));
+        _potionSlot.AddThemeFontSizeOverride("font_size", 11);
+        _potionSlot.AddThemeStyleboxOverride("disabled", PixelUi.Frame(new Color("#151a1e"), new Color("#54472e"), 4));
+        _potionSlot.AddThemeColorOverride("font_disabled_color", new Color("#9a896a"));
+        _potionSlot.Pressed += () => UsePotionSlot(0);
+        row.AddChild(_potionSlot);
         _potionBelt.Visible = false;
         _root.AddChild(_potionBelt);
         _statusIcons = new HFlowContainer
@@ -149,14 +144,12 @@ public partial class Main
         if (stock == _visiblePotionStock && _beltChinese == _traditionalChinese) return;
         _visiblePotionStock = stock;
         _beltChinese = _traditionalChinese;
-        for (int i = 0; i < _potionSlots.Length; i++)
-        {
-            bool filled = i < stock;
-            _potionSlots[i].Icon = filled ? _beltPotionArt : null;
-            _potionSlots[i].Disabled = !filled;
-            _potionSlots[i].TooltipText = Bilingual($"[{i + 1}] {(filled ? $"Healing Draught · {stock} in reserve" : "Empty")}",
-                $"[{i + 1}] {(filled ? $"治療藥劑 · 共 {stock} 瓶" : "空格")}");
-        }
+        bool filled = stock > 0;
+        _potionSlot.Icon = filled ? _beltPotionArt : null;
+        _potionSlot.Disabled = !filled;
+        _potionSlot.Text = filled ? $"Q  ×{stock}" : "Q  —";
+        _potionSlot.TooltipText = Bilingual($"[Q] Drink one Healing Draught · {stock} in pack",
+            $"[Q] 喝下一瓶治療藥劑 · 背包共 {stock} 瓶");
     }
 
     private void RefreshActiveAffixes()
@@ -183,7 +176,8 @@ public partial class Main
 
     private void UsePotionSlot(int slot)
     {
-        if (slot < 0 || slot >= _potionSlots.Length || GetTree().Paused || slot >= CountItem("Healing Draught")) return;
+        // The legacy number keys remain aliases, while the HUD presents one shared stock slot.
+        if (slot < 0 || slot > 3 || GetTree().Paused || CountItem("Healing Draught") <= 0) return;
         _combat?.SuppressAttackUntilRelease();
         UsePotion();
     }

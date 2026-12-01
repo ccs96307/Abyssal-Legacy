@@ -385,7 +385,23 @@ public partial class PlayerCombatController : CharacterBody2D
         if (_stamina < DodgeCost || _dodgeTimer > 0) return;
         _stamina = Mathf.Max(0, _stamina - DodgeCost);
         _staminaDelay = StaminaRecoveryDelay;
-        _dodgeDirection = move.LengthSquared() > 0.01f ? move.Normalized() : -_facing;
+        if (move.LengthSquared() > 0.01f)
+        {
+            _dodgeDirection = move.Normalized();
+        }
+        else
+        {
+            Vector2 renderedFacing = _animator?.FacingDirection switch
+            {
+                "up" => Vector2.Up,
+                "down" => Vector2.Down,
+                "left" => Vector2.Left,
+                "right" => Vector2.Right,
+                _ => Vector2.Zero,
+            };
+            _dodgeDirection = renderedFacing.LengthSquared() > 0.01f
+                ? renderedFacing : _facing.Normalized();
+        }
         _attackBuffer = 0;
         _queuedAim = null;
         _dodgeTimer = HeroSwordStroke.RollDuration;

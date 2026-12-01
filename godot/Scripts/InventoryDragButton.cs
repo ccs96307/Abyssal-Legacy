@@ -117,3 +117,59 @@ internal partial class InventoryDropTarget : Control
             }
     }
 }
+
+internal partial class InventoryWorldDropTarget : Control
+{
+    public Func<Vector2, Variant, bool>? AcceptsDrop { get; set; }
+    public Action<Vector2, Variant>? Dropped { get; set; }
+    public Func<Vector2, bool>? IsDropRegion { get; set; }
+    private bool _trackingDrag;
+
+    public void BeginTracking()
+    {
+        _trackingDrag = true;
+        ZIndex = 100;
+        MouseFilter = MouseFilterEnum.Stop;
+    }
+
+    private void StopTracking()
+    {
+        _trackingDrag = false;
+        MouseFilter = MouseFilterEnum.Ignore;
+        ZIndex = 0;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_trackingDrag) return;
+        if (!GetViewport().GuiIsDragging())
+        {
+            StopTracking();
+            return;
+        }
+    }
+
+    public override bool _HasPoint(Vector2 point)
+    {
+        if (!_trackingDrag) return false;
+        Vector2 screenPoint = GetGlobalTransformWithCanvas() * point;
+        return IsDropRegion?.Invoke(screenPoint) ?? false;
+    }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data)
+    {
+        Vector2 globalPoint = GetGlobalTransformWithCanvas() * atPosition;
+        return AcceptsDrop?.Invoke(globalPoint, data) ?? false;
+    }
+
+    public override void _DropData(Vector2 atPosition, Variant data)
+    {
+        Vector2 globalPoint = GetGlobalTransformWithCanvas() * atPosition;
+        Dropped?.Invoke(globalPoint, data);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationDragEnd) StopTracking();
+    }
+}
