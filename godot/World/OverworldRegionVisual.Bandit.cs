@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AbyssalLegacy;
 
@@ -12,47 +13,107 @@ public partial class OverworldRegionVisual
     private readonly List<Rect2> _banditFootings = [];
     private StaticBody2D? _banditWalls;
 
-    /// <summary>Builds a seeded camp dressing around the guaranteed clear encounter pad.</summary>
+    private Rect2I _stockade;
+    private int GateLeft => _stockade.Position.X + (_stockade.Size.X - 3) / 2;
+    private readonly List<Vector2> _banditSpawnPoints = [];
+
     private void DressBanditCamp(int seed)
     {
         int tier = Math.Clamp(_banditTier, 1, 3);
+        _stockade = FindStockadeLot(tier);
+        if (!_stockade.HasArea()) return;
+
         var rng = NewRandom(unchecked(seed ^ (0x4BAD + tier * 0x1357)));
-
-        // The main red tent remains at the camp's west quarter. Larger camps
-        // add tents outward so the encounter pad and four trail approaches stay open.
-        PlaceTent(tier == 1 ? new Vector2I(5, 5) : new Vector2I(3, 3), 4, 4, 1f, rng.RandiRange(0, 1) != 0);
-        if (tier >= 2) PlaceTent(new Vector2I(23, 3), 4, 4, .92f, rng.RandiRange(0, 1) != 0);
-        if (tier >= 3) PlaceTent(new Vector2I(3, 13), 4, 4, .86f, rng.RandiRange(0, 1) != 0);
-
-        PlaceBanditFire(new Vector2I(8, 14), rng.RandiRange(0, 7));
-        PlaceSupplies(new Vector2I(12, 14), new Vector2I(2, 2), .92f);
-        AddPalisade(new Vector2I(8, tier == 1 ? 3 : 1));
-        AddPalisade(new Vector2I(18, tier == 1 ? 3 : 1));
-        AddPalisade(new Vector2I(8, 17));
-        AddPalisade(new Vector2I(18, tier == 1 ? 15 : 17));
-        if (tier >= 2)
-        {
-            AddSideStakes(new Vector2I(1, 13));
-            AddSideStakes(new Vector2I(27, 13));
-        }
+        AddCampPerimeter();
+        var gate = BanditGateCenter();
+        _trail.Add(new TrailSegment(gate - new Vector2(0, 48), gate + new Vector2(0, 36)));
+        Vector2I at = _stockade.Position;
+        Vector2I end = _stockade.End;
+        PlaceTent(at + new Vector2I(2, 2), 3, 3, 1f, rng.RandiRange(0, 1) != 0);
+        if (tier >= 2) PlaceTent(new Vector2I(end.X - 5, at.Y + 2), 3, 3, .92f, rng.RandiRange(0, 1) != 0);
+        if (tier >= 3 && _stockade.Size.Y >= 12)
+            PlaceTent(new Vector2I(at.X + 2, end.Y - 6), 3, 3, .86f, rng.RandiRange(0, 1) != 0);
+        PlaceBanditFire(new Vector2I(GateLeft - 3, end.Y - 4), rng.RandiRange(0, 7));
+        PlaceSupplies(new Vector2I(end.X - 4, at.Y + (tier >= 2 ? 6 : 3)), new Vector2I(2, 2), .85f);
         if (tier >= 3)
-        {
-            AddSideStakes(new Vector2I(1, 3));
-            AddSideStakes(new Vector2I(27, 3));
-        }
+            PlaceLookout(new Vector2I(end.X - 5, end.Y - 5), new Vector2I(3, 3));
 
-        if (tier >= 2)
+        var candidates = new List<Vector2I>();
+        for (int y = at.Y + 2; y < end.Y - 2; y++)
+        for (int x = at.X + 2; x < end.X - 2; x++)
         {
-            PlaceCanvas(new Vector2I(7, 6), new Vector2I(3, 3), .76f, rng.RandiRange(0, 1) != 0);
-            PlaceSupplies(new Vector2I(23, 6), new Vector2I(3, 2), .82f);
-            PlaceBarricade(new Vector2I(8, 3), new Vector2I(4, 2));
+            var cell = new Vector2I(x, y);
+            if (_banditPropCells.Contains(cell)) continue;
+            var point = (cell + Vector2.One * .5f) * TileSize;
+            if (_walkable[x, y] && !_banditFootings.Any(rect => rect.Grow(12f).HasPoint(point)))
+                candidates.Add(cell);
         }
-        if (tier >= 3)
+        foreach (var cell in candidates.OrderBy(_ => rng.Randi()))
         {
-            PlaceSupplies(new Vector2I(23, 11), new Vector2I(3, 2), .88f);
-            PlaceBarricade(new Vector2I(18, 3), new Vector2I(4, 2));
-            PlaceLookout(new Vector2I(23, 13), new Vector2I(3, 4));
+            var point = (cell + Vector2.One * .5f) * TileSize;
+            if (_banditSpawnPoints.Any(other => other.DistanceSquaredTo(point) < 48f * 48f)) continue;
+            _banditSpawnPoints.Add(point);
         }
+        foreach (var cell in candidates)
+        {
+            var point = (cell + Vector2.One * .5f) * TileSize;
+            if (!_banditSpawnPoints.Contains(point)) _banditSpawnPoints.Add(point);
+        }
+    }
+
+    private Rect2I FindStockadeLot(int tier)
+    {
+        Vector2I[] sizes = tier switch
+        {
+            1 => [new(14, 10), new(12, 9), new(10, 8)],
+            2 => [new(18, 13), new(15, 11), new(12, 9), new(10, 8)],
+            _ => [new(22, 15), new(19, 13), new(16, 11), new(13, 9), new(10, 8)],
+        };
+        foreach (var size in sizes)
+        {
+            var best = new Rect2I();
+            float nearest = float.PositiveInfinity;
+            for (int y = 2; y < RegionSizeCells.Y - size.Y - 1; y++)
+            for (int x = 2; x < RegionSizeCells.X - size.X - 1; x++)
+            {
+                var origin = new Vector2I(x, y);
+                var footprint = new Rect2I(origin, size);
+                float distance = footprint.GetCenter().DistanceSquaredTo(new Vector2I(15, 10));
+                if (distance >= nearest) continue;
+                bool dry = true;
+                for (int cy = y; cy <= y + size.Y && dry; cy++)
+                for (int cx = x; cx < x + size.X && dry; cx++)
+                    dry = _walkable[cx, cy] && !_bridge[cx, cy] && _ground[cx, cy] is not (Ground.Water or Ground.Ocean);
+                if (!dry) continue;
+                nearest = distance;
+                best = footprint;
+            }
+            if (best.HasArea()) return best;
+        }
+        return default;
+    }
+
+    public Rect2 BanditStockadeBounds() =>
+        new((Vector2)_stockade.Position * TileSize, (Vector2)_stockade.Size * TileSize);
+
+    public Vector2 BanditGateCenter() => _stockade.HasArea()
+        ? new((GateLeft + 1.5f) * TileSize, (_stockade.End.Y - .5f) * TileSize) : Vector2.Zero;
+
+    /// <summary>Returns a deterministic, collision-free local spawn point inside the stockade.</summary>
+    internal Vector2 BanditSpawnPosition(int slot)
+    {
+        if (_banditSpawnPoints.Count > 0) return _banditSpawnPoints[slot % _banditSpawnPoints.Count];
+        return RegionPixelSize * .5f;
+    }
+
+    internal Vector2? BanditGateWaypoint(Vector2 enemyLocal, Vector2 playerLocal)
+    {
+        if (!_stockade.HasArea()) return null;
+        var bounds = new Rect2((Vector2)_stockade.Position * TileSize, (Vector2)_stockade.Size * TileSize);
+        bool inside = bounds.HasPoint(enemyLocal);
+        if (inside == bounds.HasPoint(playerLocal)) return null;
+        return new Vector2((GateLeft + 1.5f) * TileSize,
+            (_stockade.End.Y + (inside ? .68f : -1.7f)) * TileSize);
     }
 
     private void PlaceTent(Vector2I cell, int width, int height, float scale, bool flip)
@@ -63,17 +124,57 @@ public partial class OverworldRegionVisual
                 return;
     }
 
-    private void AddPalisade(Vector2I cell)
+    private void AddCampPerimeter()
     {
-        string path = ResolveBanditArt("bandit_palisade", BanditNative + "Fence_100.png");
-        AddBanditProp(path, cell, new Vector2I(4, 2), SunlitCamp.PixelScale, "BanditPalisade");
+        Vector2I at = _stockade.Position, end = _stockade.End;
+        for (int x = at.X; x < end.X; x++)
+        {
+            _walkable[x, at.Y] = false;
+            if (x < GateLeft || x >= GateLeft + 3) _walkable[x, end.Y - 1] = false;
+        }
+        for (int y = at.Y; y < end.Y; y++)
+        {
+            _walkable[at.X, y] = false;
+            _walkable[end.X - 1, y] = false;
+        }
+
+        var panel = Load(RegionArt + "bandit_palisade.png");
+        var stake = Load(RegionArt + "bandit_side_stakes.png");
+        DrawFenceRun(at.X, end.X, at.Y);
+        DrawFenceRun(at.X, GateLeft, end.Y - 1);
+        DrawFenceRun(GateLeft + 3, end.X, end.Y - 1);
+        for (int y = at.Y + 1; y < end.Y - 1; y++)
+        {
+            PlaceUprightStake(at.X);
+            PlaceUprightStake(end.X - 1);
+            void PlaceUprightStake(int x) => AddFenceSprite(stake, "BanditSideStake",
+                new Vector2((x + .5f) * TileSize, (y + .72f) * TileSize), SunlitCamp.PixelScale);
+        }
+
+        void DrawFenceRun(int begin, int limit, int y)
+        {
+            int count = Mathf.CeilToInt((limit - begin) / 4f);
+            float frontage = (limit - begin) * TileSize / count;
+            for (int i = 0; i < count; i++)
+            {
+                var foot = new Vector2(begin * TileSize + frontage * (i + .5f), (y + .82f) * TileSize);
+                AddFenceSprite(panel, "BanditPalisade", foot, SunlitCamp.PixelScale, frontage + 2f);
+            }
+        }
     }
 
-    private void AddSideStakes(Vector2I cell)
+    private void AddFenceSprite(Texture2D texture, string name, Vector2 foot, float heightScale, float? width = null)
     {
-        string path = ResolveBanditArt("bandit_side_stakes", BanditNative + "Fence_100.png");
-        for (int i = 0; i < 3; i++)
-            AddBanditProp(path, cell + new Vector2I(i % 2, i), Vector2I.One, SunlitCamp.PixelScale, "BanditStakes");
+        float horizontal = width.HasValue ? width.Value / texture.GetWidth() : heightScale;
+        var sprite = new Sprite2D
+        {
+            Name = name, Texture = texture, Position = foot,
+            Offset = Vector2.Up * texture.GetHeight() * .5f,
+            Scale = new Vector2(horizontal, heightScale),
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        DepthLayer.AddChild(sprite);
+        _depthSprites.Add(sprite);
     }
 
     private void PlaceSupplies(Vector2I cell, Vector2I footprint, float scale)
@@ -83,18 +184,6 @@ public partial class OverworldRegionVisual
             if (AddBanditProp(path, cell + offset, footprint, SunlitCamp.PixelScale * scale, "BanditSupplies") is not null)
                 return;
     }
-
-    private void PlaceCanvas(Vector2I cell, Vector2I footprint, float scale, bool flip)
-    {
-        string path = ResolveBanditArt("bandit_canvas", BanditNative + "Tent_122.png");
-        float actualScale = path.EndsWith("Tent_122.png", StringComparison.Ordinal)
-            ? SunlitCamp.PixelScale * Math.Min(scale, .48f) : SunlitCamp.PixelScale * scale;
-        AddBanditProp(path, cell, footprint, actualScale, "BanditCanvas", flip);
-    }
-
-    private void PlaceBarricade(Vector2I cell, Vector2I footprint) =>
-        AddBanditProp("res://Assets/Art/Overworld/Regions/bandit_barricade.png",
-            cell, footprint, 1f, "BanditBarricade");
 
     private void PlaceLookout(Vector2I cell, Vector2I footprint)
     {
@@ -190,14 +279,11 @@ public partial class OverworldRegionVisual
         for (int x = anchor.X; x < anchor.X + footprint.X; x++)
         {
             var cell = new Vector2I(x, y);
-            if (!InBounds(cell) || !_walkable[x, y] || IsConnector(x, y) || IsBanditSpawnPad(cell)
-                || _banditPropCells.Contains(cell)) return false;
+            if (!_stockade.Grow(-1).HasPoint(cell) || !_walkable[x, y] || _banditPropCells.Contains(cell)
+                || (x >= GateLeft && x < GateLeft + 3 && y >= _stockade.End.Y - 5)) return false;
         }
         return true;
     }
-
-    private static bool IsBanditSpawnPad(Vector2I cell) =>
-        cell.X is >= 10 and <= 22 && cell.Y is >= 6 and <= 12;
 
     private string ResolveBanditArt(string name, string fallback)
     {

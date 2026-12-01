@@ -15,7 +15,7 @@ public enum OverworldEventKind { DayAdvanced, SupplyShortage, BanditRaid, BeastM
 /// <summary>Seeded, persistent simulation of the small region surrounding the expedition camp.</summary>
 public sealed partial class OverworldState
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     public const int Width = 9;
     public const int Height = 7;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -403,8 +403,15 @@ public sealed partial class OverworldState
                 new("town-saltreach", "Saltreach", "鹽角村", Site(6, 8, 3, 5, OverworldBiome.Meadow), "faction-ember", 33, 30, 100, 3, 3),
             }).ToArray();
         }
-        BanditCamp = new OverworldThreat("threat-bandit-camp",
-            Site(6, 6, 4, 5, OverworldBiome.Marsh), 42, "town-reedhaven");
+        var mainBanditPosition = GeographyVersion >= 5
+            ? SelectBanditWildernessSite(occupied, preferred: [OverworldBiome.Forest, OverworldBiome.Highland], minimumSeparation: 4)
+            : Site(6, 6, 4, 5, OverworldBiome.Marsh);
+        occupied.Add(mainBanditPosition);
+        string banditRaidTarget = GeographyVersion >= 5
+            ? Towns.OrderBy(town => Manhattan(town.Position, mainBanditPosition))
+                .ThenBy(town => town.Id, StringComparer.Ordinal).First().Id
+            : "town-reedhaven";
+        BanditCamp = new OverworldThreat("threat-bandit-camp", mainBanditPosition, 42, banditRaidTarget);
         DragonLair = CreateDragonLair(Seed, _cells, Camp, Towns, BanditCamp.Position, Geography);
         Megabeast = new OverworldMegabeast("beast-ashhorn", "The Mire Colossus", "沼澤巨像",
             Site(7, 7, 3, 5, OverworldBiome.Marsh), 90, 90, true, "town-ashcross");
@@ -440,6 +447,16 @@ public sealed partial class OverworldState
         OverworldBanditSite Add(string id, string nameEn, string nameZh, string scale, int headcount,
             int left, int right, int top, int bottom, OverworldBiome preferred)
         {
+            if (GeographyVersion >= 5)
+            {
+                var wildPosition = SelectBanditWildernessSite(occupied,
+                    preferred: [preferred, OverworldBiome.Forest, OverworldBiome.Highland, OverworldBiome.Meadow],
+                    minimumSeparation: 4);
+                occupied.Add(wildPosition);
+                string raidTarget = Towns.OrderBy(town => Manhattan(town.Position, wildPosition))
+                    .ThenBy(town => town.Id, StringComparer.Ordinal).First().Id;
+                return new OverworldBanditSite(id, nameEn, nameZh, wildPosition, scale, headcount, raidTarget);
+            }
             left += CampaignOffset.X; right += CampaignOffset.X; top += CampaignOffset.Y; bottom += CampaignOffset.Y;
             var candidates = _cells.Where(cell => cell.Passable && IsDrySite(cell.Position) && !occupied.Contains(cell.Position)
                 && cell.Position.X >= left && cell.Position.X <= right
@@ -473,6 +490,43 @@ public sealed partial class OverworldState
         result.Add(Add("threat-bandit-large", "Large Bandit Camp", "大型盜匪營地",
             "large", 18, 5, 7, 3, 5, OverworldBiome.Marsh));
         return result;
+    }
+
+    private Vector2I SelectBanditWildernessSite(HashSet<Vector2I> occupied,
+        IReadOnlyCollection<OverworldBiome> preferred, int minimumSeparation)
+    {
+        bool HasDryStockade(Vector2I cell)
+        {
+            if (Geography is not { } terrain) return true;
+            for (int y = 1; y < 4; y++)
+            for (int x = 1; x < 4; x++)
+                if (!terrain.SupportsSite(cell, new Vector2(x * .25f, y * .25f))) return false;
+            return true;
+        }
+        var nearby = new List<OverworldCell>();
+        foreach (int radius in new[] { 12, 24, 48, 120, 256 })
+        {
+            for (int y = Math.Max(0, Camp.Y - radius); y <= Math.Min(GridSize.Y - 1, Camp.Y + radius); y++)
+            for (int x = Math.Max(0, Camp.X - radius); x <= Math.Min(GridSize.X - 1, Camp.X + radius); x++)
+            {
+                var cell = _cells[y * GridSize.X + x];
+                if (!cell.Passable || occupied.Any(point => Manhattan(point, cell.Position) < minimumSeparation)
+                    || !HasDryStockade(cell.Position)) continue;
+                nearby.Add(cell);
+            }
+            // Expand the search in sparse coastal seeds while always preserving separation.
+            if (nearby.Count > 0) break;
+        }
+        if (nearby.Count == 0) throw new InvalidOperationException("The world has no separated dry bandit site.");
+        var candidates = nearby.Where(cell => preferred.Contains(cell.Biome)).ToArray();
+        if (candidates.Length == 0) candidates = nearby.ToArray();
+        uint hash = unchecked((uint)Seed) ^ 0xB47D1A5Eu;
+        foreach (var point in occupied.OrderBy(point => point.Y).ThenBy(point => point.X))
+            hash = unchecked((hash * 31 + (uint)point.X) * 31 + (uint)point.Y);
+        hash ^= hash >> 16;
+        hash *= 0x7FEB352Du;
+        hash ^= hash >> 15;
+        return candidates[(int)(hash % (uint)candidates.Length)].Position;
     }
 
     private bool IsInlandSite(Vector2I position) =>

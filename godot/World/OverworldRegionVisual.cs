@@ -297,6 +297,7 @@ public partial class OverworldRegionVisual : Node2D
         {
             Ground ground = _ground[x, y];
             if (_bridge[x, y] || ground is not (Ground.Stone or Ground.Wood)) continue;
+            if (ground == Ground.Wood && IsHouseFloorHidden(x, y)) continue;
             DrawCell(canvas, _surfaceAtlas, _surfaces[ground == Ground.Stone ? "limestone_paving" : "oak_boards_east_west"], x, y);
         }
         Rect2I horizontal = _surfaces["oak_boards_east_west"];

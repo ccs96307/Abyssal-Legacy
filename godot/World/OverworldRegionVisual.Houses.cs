@@ -121,11 +121,16 @@ public partial class OverworldRegionVisual
             house.PlayerInside = inside;
             if (house.RoofSprite is not null) house.RoofSprite.Visible = !inside;
             foreach (var item in house.Interior) item.Visible = inside;
+            GetNode<GroundVisual>("Ground").QueueRedraw();
             Color foreground = new(1, 1, 1, inside ? .23f : 1f);
             foreach (Sprite2D wall in house.FrontWall) wall.Modulate = foreground;
             house.DoorSprite.Modulate = foreground;
         }
     }
+
+    private bool IsHouseFloorHidden(int x, int y) => _generatedVillageHouses.Any(house =>
+        !house.PlayerInside && x >= house.X && x < house.X + house.Width
+        && y >= house.Y && y < house.Y + house.Height);
 
     private void AddGeneratedVillageHouse(int x, int y, int width, int height,
         int doorX, int doorY, int doorWidth, bool hall, Sprite2D gateSprite, List<Sprite2D> frontWall,

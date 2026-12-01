@@ -616,3 +616,17 @@ The focused headless checks passed for the revised Continue path, persistence br
 | `/root` | Primary | Enlarged the timber facades and floor plans, replaced the display-only hall with an enterable hall, removed the proximity opening callback, and integrated localized E prompts and collision. Rebuilt and started the Linux export successfully in a clean X11 profile. |
 
 The native test used movement and an X11 E key event to open the closed cottage and hall. It verified collision before opening, the roof transition after crossing the threshold, closure and blocked re-entry, and night lighting. Headless village tests passed for regional and current geography. Surface geography and legacy campaign smoke also passed. One intermediate headless run reported dummy renderer texture cleanup warnings on exit, and the final current-geography run and native window exited cleanly.
+
+## 2026-12-02 continuous surface encounters and stockades
+
+| Agent | Requested model | Work and verification |
+| --- | --- | --- |
+| `/root/bandit_enclosure` | GPT-6 Luna | Reworked campsite layout and provisioned the shared entrance, spawn, and pursuit hooks. Root refined dry-plot fitting, camp sizes, placement, continuous tile collision, and upright side art. |
+| `/root/closed_roof_floor` | GPT-6 Luna | Linked village flooring to roof/cutaway state. Confirmed clean build. Root inspected the final native exterior and furnished cutaway. |
+| `/root/bandit_separation` | GPT-6 Luna | Bumped world placement to v5 and scoped wilderness selection to newly generated worlds. Root kept the four-sector limit in the fallback search and added dry tests across the footprint. |
+| `/root/stockade_final_visual_qa` | GPT-6 Luna | Reviewed all three final 1280 × 720 native stockades and the hall exterior/interior. Confirmed legible continuous palisades, entrances, and continuous interior flooring. |
+| `/root` | Primary | Replaced single-sector enemy activation with neighborhood loading and actor retention, wired guard pursuit through the gate, preserved wounds when culling, integrated regression tests, and exported Linux. |
+
+The stockade smoke passed in headless and rendered native Godot. It checked the three stockade sizes, solid perimeter with an open gate, a wounded enemy's identity and HP across repeated movement over a sector seam, bounded terrain streaming, and HP after re-streaming. The ten-seed v5 model sweep measured a minimum of six to fourteen cardinal sector steps from the nearest town in each sample, verified site dryness probes, and round-tripped v5 saves. The coupled atlas/ferry/lake, campaign reroll, legacy surface campaign, and native village E/roof smoke tests passed.
+
+The current code loaded and reserialized the exact v4 surface from a previous packaged campaign save. The new PlayCampaign.sh export launched and wrote a v5 campaign using actual title-screen input in a fresh X11 profile.

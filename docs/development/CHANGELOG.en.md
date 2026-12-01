@@ -418,6 +418,14 @@ Generated villages now fit larger cottages and a walk-in hall on dry lots around
 
 Approaching the door with movement leaves it closed and solid. Press E within reach to open it. The roof stays visible at the threshold and returns after leaving. Door prompts describe the E interaction and update in both languages. Verified walking against a closed cottage door, opening with E, entering, blocked re-entry after exit, and entering the hall in Godot. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-village-building-scale-and-manual-doors)
 
+## 2026-12-02 — Continuous surface encounters and bandit stockades
+
+Surface encounters now load in the neighboring terrain sectors. Crossing a seam keeps the same actors, wounds, and ongoing combat. Pursuers stay active in the streamed area even when their home sector unloads. Wounded enemies that stream out retain their health when revisited during the same surface session.
+
+Version 5 chooses dry wilderness lots with at least four cardinal sector steps from towns. Small, medium, and large bandit camps use connected palisades with solid collision, an open approach, and tents and guards inside. Closed village cottages and halls hide the interior oak boards. Opening the door and stepping inside reveals the floor, and the exterior retains its paved doorstep.
+
+Verified the three camp sizes and physical gates in Godot, a live movement crossing with a wounded enemy, and ten generated seeds for separation and round-trip saves. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-continuous-surface-encounters-and-stockades)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

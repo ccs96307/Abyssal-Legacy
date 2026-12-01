@@ -59,7 +59,7 @@ func _run() -> void:
 	var bounds: Rect2 = camera.get_meta("campaign_world_bounds")
 	var state: Dictionary = JSON.parse_string(main.CaptureSnapshot()["overworld_state"])
 	if not check(bounds.size == SECTOR * 257 and world.get_meta("surface_cell") == CAMP
-		and state.version == (4 if coupled else 3) and state.revealed.size() == 1 and state.cells.is_empty(),
+		and state.version == (5 if coupled else 3) and state.revealed.size() == 1 and state.cells.is_empty(),
 		"Fresh large campaign did not start on the sparse 257² world"): return
 
 	await key(KEY_M)

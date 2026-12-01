@@ -163,7 +163,7 @@ public partial class Main : Node2D
             TickCampProduction((float)delta);
             TickRaid((float)delta);
             TickOverworld((float)delta);
-            if (OnSurface) UpdateSurfaceStreaming();
+            if (OnSurface) UpdateSurfaceStreaming((float)delta);
             _autosaveTimer += (float)delta;
             if (_autosaveTimer >= 12f) { _autosaveTimer = 0; RequestSnapshot(); }
         }
@@ -1224,6 +1224,7 @@ public partial class Main : Node2D
         string name = string.IsNullOrWhiteSpace(requestedName) ? "Wanderer" : requestedName.Trim();
         _worldId = Guid.NewGuid().ToString("N");
         _overworld = world;
+        _surfaceEnemyWounds.Clear();
         _overworldSeconds = SurfaceMorning;
         _characters.Clear(); _chronicle.Clear(); _floorProgress.Clear(); _graves.Clear(); _persistentMarkers.Clear(); _collectedItemIds.Clear(); _deadEnemyIds.Clear();
         _rolledWeapons.Clear();

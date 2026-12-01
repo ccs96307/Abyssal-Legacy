@@ -79,7 +79,7 @@ func _run() -> void:
 			and character.inventory == original_character.inventory and character.level == original_character.level
 			and character.xp == original_character.xp and character.coins == original_character.coins,
 			"Continue changed the saved character or carried inventory"): return
-		if not _check(state.version == 4 and state.campX == 128 and state.campY == 128
+		if not _check(state.version == 5 and state.campX == 128 and state.campY == 128
 			and state.revealed.size() == 1 and int(state.revealed[0]) == 128 * 257 + 128,
 			"Continue did not reset previous map exploration on the new surface"): return
 		if not _check(not "surface-threat-bandit-camp-0" in resumed.dead_enemy_ids

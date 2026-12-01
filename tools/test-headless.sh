@@ -68,6 +68,7 @@ mkdir -p "$TEST_XDG/creative-editor"
 XDG_DATA_HOME="$TEST_XDG/creative-editor" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/creative_town_editing_smoke.gd
 mkdir -p "$TEST_XDG/overworld"
 XDG_DATA_HOME="$TEST_XDG/overworld" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/overworld_campaign_smoke.gd
+XDG_DATA_HOME="$TEST_XDG/surface-stockade" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/surface_streaming_stockade_smoke.gd
 mkdir -p "$TEST_XDG/surface-geography"
 XDG_DATA_HOME="$TEST_XDG/surface-geography" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/surface_geography_smoke.gd
 XDG_DATA_HOME="$TEST_XDG/large-world" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/large_surface_world_smoke.gd

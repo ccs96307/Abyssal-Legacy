@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using AbyssalLegacy.Art;
 
 namespace AbyssalLegacy.Combat;
@@ -44,6 +45,7 @@ public partial class EnemyCombatant : CharacterBody2D
     protected Vector2 SpawnPosition;
     public CombatState State { get; protected set; } = CombatState.Idle;
     public bool IsAlerted { get; private set; }
+    internal Func<Vector2, Vector2, Vector2?>? PursuitWaypointOverride { get; set; }
     public bool IsTelegraphing => State == CombatState.Telegraph;
     public bool IsCharging => _chargeTimer > 0;
     public float KnockbackRemaining => _knockbackTimer;
@@ -153,7 +155,8 @@ public partial class EnemyCombatant : CharacterBody2D
                 {
                     State = CombatState.Chase;
                     var destination = hasLineOfSight ? Target.GlobalPosition
-                        : _dungeon?.PursuitWaypoint(GlobalPosition, Target.GlobalPosition) ?? Target.GlobalPosition;
+                        : PursuitWaypointOverride?.Invoke(GlobalPosition, Target.GlobalPosition)
+                            ?? _dungeon?.PursuitWaypoint(GlobalPosition, Target.GlobalPosition) ?? Target.GlobalPosition;
                     Velocity = (destination - GlobalPosition).Normalized() * MoveSpeed;
                 }
                 break;

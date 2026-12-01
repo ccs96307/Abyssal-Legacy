@@ -16,6 +16,8 @@ public partial class Main
     private const float RealSecondsPerSurfaceDay = 8f * 60f;
     private const float SurfaceMorning = SurfaceDayLength / 3f;
     private const int SurfaceNeighborhoodRadius = 1;
+    private const float PursuitKeepDistance = 1050f;
+    private const float SurfaceEnemyCheckInterval = .25f;
     private static readonly Vector2 LegacySurfaceOffset = new(DungeonWorld.MapWidth * DungeonWorld.TileSize + 1024, 1024);
 
     private sealed class SurfaceRegionRuntime
@@ -32,7 +34,13 @@ public partial class Main
     private Vector2I? _surfaceCell;
     private OverworldRegionVisual? _surfaceChunk;
     private readonly Dictionary<Vector2I, SurfaceRegionRuntime> _surfaceChunks = new();
-    private readonly Dictionary<string, EnemyCombatant> _surfaceEnemies = new(StringComparer.Ordinal);
+    private sealed record SurfaceEnemyRuntime(EnemyCombatant Actor, Vector2I Home);
+    private readonly record struct SurfaceEnemyPlan(Vector2I Home, string Skin, float Current, float Max,
+        int Offset, string Kind);
+
+    private readonly Dictionary<string, SurfaceEnemyRuntime> _surfaceEnemies = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Vector2I Home, float Hp)> _surfaceEnemyWounds = new(StringComparer.Ordinal);
+    private float _surfaceEnemyCheckElapsed;
     private Vector2I? _streamedAround;
 
     private OverworldState SurfaceState => _overworld ??= OverworldState.Create(WorldSeed);
@@ -74,6 +82,7 @@ public partial class Main
 
     private void RestoreOverworld(Godot.Collections.Dictionary snapshot, bool reroll)
     {
+        _surfaceEnemyWounds.Clear();
         string savedState = ReadValue(snapshot, "overworld_state", "");
         if (reroll)
         {
@@ -151,12 +160,16 @@ public partial class Main
         _overworldSeconds += delta;
         if (_overworldSeconds < SurfaceDayLength) return;
         _overworldSeconds -= SurfaceDayLength;
-        var occupiedEncounter = OnSurface && _player is not null && _surfaceEnemies.Values.Any(enemy =>
-            GodotObject.IsInstanceValid(enemy) && !enemy.IsQueuedForDeletion()
-            && enemy.Position.DistanceSquaredTo(_player.Position) < 300f * 300f);
-        var events = state.AdvanceDay(occupiedEncounter ? _surfaceCell : null);
-        if (OnSurface && _surfaceCell is { } region)
-            RefreshSurfaceEnemies(region);
+        Vector2I? occupiedEncounter = null;
+        if (OnSurface && _player is not null)
+        {
+            var nearby = _surfaceEnemies.Values.Where(entry => IsLiveSurfaceEnemy(entry.Actor)
+                && entry.Actor.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) < 300f * 300f)
+                .MinBy(entry => entry.Actor.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition));
+            occupiedEncounter = nearby?.Home;
+        }
+        var events = state.AdvanceDay(occupiedEncounter);
+        if (OnSurface && _surfaceCell.HasValue) RefreshSurfaceEnemies();
         var report = events.LastOrDefault(entry => entry.Kind != OverworldEventKind.DayAdvanced && state.IsVisited(entry.Position));
         if (report is not null && OnSurface)
             ShowMessage(Bilingual(report.TextEn, report.TextZh));
@@ -233,6 +246,7 @@ public partial class Main
         _surfaceChunk = null;
         _surfaceCell = null;
         _streamedAround = null;
+        _surfaceEnemyCheckElapsed = 0f;
         _worldRoot?.SetMeta("overworld_loaded_regions", 0);
         _worldRoot?.SetMeta("surface_active_chunks", 0);
     }
@@ -256,11 +270,8 @@ public partial class Main
 
     private void ClearActiveSurfaceEnemies()
     {
-        var oldEnemies = _surfaceEnemies.Values.Where(enemy => GodotObject.IsInstanceValid(enemy)).Cast<Node>().ToHashSet();
-        if (_worldRoot is not null)
-            foreach (var projectile in _worldRoot.GetChildren().OfType<EnemyProjectile>().ToArray())
-                if (projectile.Source is { } source && oldEnemies.Contains(source)) DetachSurfaceNode(projectile);
-        foreach (var enemy in _surfaceEnemies.Values.ToArray()) DetachSurfaceNode(enemy);
+        foreach (var entry in _surfaceEnemies.Values)
+            DetachSurfaceNode(entry.Actor);
         _surfaceEnemies.Clear();
     }
 
@@ -284,10 +295,10 @@ public partial class Main
         if (_player.GetNodeOrNull<Camera2D>("Camera2D") is { } camera)
             ConfigureSurfaceCamera(camera);
         if (_activeCharacter is not null) _activeCharacter.Position = _player.Position;
-        _combat?.SuppressAttackUntilRelease();
+        if (!wasInitialized || arrivingByFerry) _combat?.SuppressAttackUntilRelease();
         _nearestMarker = null;
         _refreshPrompt = true;
-        RefreshSurfaceEnemies(region);
+        RefreshSurfaceEnemies();
         if (wasInitialized) RequestSnapshot();
         _worldRoot.SetMeta("surface_cell", region);
         _worldRoot.SetMeta("overworld_cell", region);
@@ -295,7 +306,7 @@ public partial class Main
     }
 
     /// <summary>Called from Main._Process; physical sector crossings reveal only the entered cell.</summary>
-    private void UpdateSurfaceStreaming()
+    private void UpdateSurfaceStreaming(float delta)
     {
         if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
         _minimap.SetSurfacePosition(SurfaceChartPosition(_player.GlobalPosition));
@@ -326,6 +337,10 @@ public partial class Main
         if (_streamedAround != region) EnsureSurfaceNeighborhood(region);
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
             ? null : active.Visual;
+        _surfaceEnemyCheckElapsed += delta;
+        if (_surfaceEnemyCheckElapsed < SurfaceEnemyCheckInterval) return;
+        _surfaceEnemyCheckElapsed = 0f;
+        RetireUnloadedSurfaceEnemies();
     }
 
     private bool IsAvailableHouseDoor(WorldMarker marker)
@@ -564,46 +579,90 @@ public partial class Main
         ShowOverlay(Bilingual(town.NameEn, town.NameZh), string.Join("\n", lines.Where(line => line.Length > 0)), Bilingual("Close", "關閉"));
     }
 
-    private void RefreshSurfaceEnemies(Vector2I region)
+    private void RefreshSurfaceEnemies()
     {
-        if (_surfaceChunk is null) { ClearActiveSurfaceEnemies(); return; }
-        var desired = new Dictionary<string, (string Skin, float Current, float Max, int Offset, string Kind, Vector2? LocalPosition)>();
+        if (_player is null || _worldRoot is null) return;
+        var wanted = new Dictionary<string, SurfaceEnemyPlan>(StringComparer.Ordinal);
         var model = SurfaceState;
-        if (model.Megabeast is { Alive: true } beast && beast.Position == region)
-            desired[beast.Id] = ("jade_colossus", beast.Health, beast.MaxHealth, 0, "beast", null);
-        if (model.BanditSiteAt(region) is { Defeated: false } site)
+        if (model.Megabeast is { Alive: true } beast && beast.Position != model.Camp)
+            wanted[beast.Id] = new(beast.Position, "jade_colossus", beast.Health, beast.MaxHealth, 0, "beast");
+
+        foreach (var site in model.BanditSites)
+        {
+            if (site.Defeated || site.Position == model.Camp) continue;
             for (int i = 0; i < site.Headcount; i++)
             {
                 string id = $"surface-{site.Id}-{i}";
                 var (skin, health) = BanditRoster(site, i);
                 if (!_deadEnemyIds.Contains(id))
-                    desired[id] = (skin, health, health, i + 1, "bandit", BanditSpawnOffset(site, i));
+                    wanted[id] = new(site.Position, skin, health, health, i, "bandit");
             }
-        foreach (var pack in model.MonsterPacks.Where(pack => pack.Position == region && pack.Hostile))
+        }
+        foreach (var pack in model.MonsterPacks)
+        {
+            if (!pack.Hostile || pack.Position == model.Camp) continue;
+            var skin = pack.Id switch
+            {
+                "pack-mire-goblins" => "goblin_archer",
+                "pack-marsh-spiders" => "cave_spider",
+                _ => "giant_rat",
+            };
             for (int i = 0; i < pack.Count; i++)
             {
                 string id = $"surface-{pack.Id}-{i}";
                 if (!_deadEnemyIds.Contains(id))
-                    desired[id] = (pack.Id switch
-                    {
-                        "pack-mire-goblins" => "goblin_archer",
-                        "pack-marsh-spiders" => "cave_spider",
-                        _ => "giant_rat",
-                    }, 29, 29, i + 5, "pack", null);
+                    wanted[id] = new(pack.Position, skin, 29, 29, i + 5, "pack");
             }
+        }
 
-        foreach (var entry in _surfaceEnemies.ToArray())
+        foreach (var (id, entry) in _surfaceEnemies.ToArray())
         {
-            if (desired.ContainsKey(entry.Key) && GodotObject.IsInstanceValid(entry.Value)) continue;
-            DetachSurfaceNode(entry.Value);
-            _surfaceEnemies.Remove(entry.Key);
+            if (wanted.TryGetValue(id, out var plan) && entry.Home == plan.Home && IsLiveSurfaceEnemy(entry.Actor)
+                && (_surfaceChunks.ContainsKey(entry.Home) || CanKeepSurfacePursuer(entry.Actor))) continue;
+            RetireSurfaceEnemy(id, entry);
         }
-        foreach (var entry in desired)
+
+        foreach (var (id, plan) in wanted)
+            if (!_surfaceEnemies.ContainsKey(id) && _surfaceChunks.TryGetValue(plan.Home, out var home))
+                SpawnSurfaceEnemy(id, plan, home.Visual);
+    }
+
+    private static bool IsLiveSurfaceEnemy(EnemyCombatant actor) =>
+        GodotObject.IsInstanceValid(actor) && !actor.IsQueuedForDeletion()
+        && actor.GetNodeOrNull<HealthComponent>("Health") is { CurrentHealth: > 0 };
+
+    private bool CanKeepSurfacePursuer(EnemyCombatant actor)
+    {
+        if (_player is null || !IsLiveSurfaceEnemy(actor)
+            || _player.GlobalPosition.DistanceSquaredTo(actor.GlobalPosition) > PursuitKeepDistance * PursuitKeepDistance)
+            return false;
+        var at = (Vector2I)SurfaceChartPosition(actor.GlobalPosition).Floor();
+        return _surfaceChunks.ContainsKey(at);
+    }
+
+    private void RetireUnloadedSurfaceEnemies()
+    {
+        foreach (var (id, entry) in _surfaceEnemies.ToArray())
         {
-            if (_surfaceEnemies.ContainsKey(entry.Key)) continue;
-            SpawnSurfaceEnemy(entry.Key, entry.Value.Skin, entry.Value.Current, entry.Value.Max,
-                entry.Value.Offset, entry.Value.Kind, entry.Value.LocalPosition);
+            if (!IsLiveSurfaceEnemy(entry.Actor)
+                || (!_surfaceChunks.ContainsKey(entry.Home) && !CanKeepSurfacePursuer(entry.Actor)))
+                RetireSurfaceEnemy(id, entry);
         }
+    }
+
+    private void RetireSurfaceEnemy(string id, SurfaceEnemyRuntime entry)
+    {
+        _surfaceEnemies.Remove(id);
+        if (!GodotObject.IsInstanceValid(entry.Actor)) return;
+        if (entry.Actor.GetNodeOrNull<HealthComponent>("Health") is { } health
+            && health.CurrentHealth > 0 && health.CurrentHealth < health.MaxHealth)
+            _surfaceEnemyWounds[id] = (entry.Home, health.CurrentHealth);
+        else
+            _surfaceEnemyWounds.Remove(id);
+        if (_worldRoot is not null)
+            foreach (var projectile in _worldRoot.GetChildren().OfType<EnemyProjectile>().ToArray())
+                if (projectile.Source == entry.Actor) DetachSurfaceNode(projectile);
+        DetachSurfaceNode(entry.Actor);
     }
 
     private static (string Skin, float Health) BanditRoster(OverworldBanditSite site, int index) => (index % 4) switch
@@ -614,23 +673,25 @@ public partial class Main
         _ => ("goblin_captain", site.Scale == "large" ? 62 : 46),
     };
 
-    private static Vector2 BanditSpawnOffset(OverworldBanditSite site, int index)
+    private void SpawnSurfaceEnemy(string id, SurfaceEnemyPlan plan, OverworldRegionVisual chunk)
     {
-        // Spread guards through a clearing with even spacing and a seeded
-        // rotation, keeping the perimeter and path entrances usable.
-        float phase = site.Position.X * .61f + site.Position.Y * .84f;
-        float angle = index * 2.39996f + phase;
-        float ring = Mathf.Sqrt((index + .5f) / site.Headcount);
-        return new Vector2(515, 302) + Vector2.FromAngle(angle) * new Vector2(169, 89) * ring;
-    }
-
-    private void SpawnSurfaceEnemy(string id, string skin, float current, float max, int offset, string kind,
-        Vector2? localPosition = null)
-    {
-        if (_surfaceChunk is null || GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn")?.Instantiate<EnemyCombatant>() is not { } enemy) return;
+        if (GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn")?.Instantiate<EnemyCombatant>() is not { } enemy) return;
+        var (home, skin, current, max, offset, kind) = plan;
+        if (_surfaceEnemyWounds.Remove(id, out var previous) && previous.Home == home)
+            current = Mathf.Min(current, previous.Hp);
         enemy.Name = id;
-        enemy.Position = SafeSurfacePoint(_surfaceChunk.Position + (localPosition
-            ?? new Vector2(475 + (offset % 4 - 1) * 63, 275 + (offset / 4) * 69)));
+        Vector2 local = kind == "bandit" ? chunk.BanditSpawnPosition(offset)
+            : new Vector2(475 + (offset % 4 - 1) * 63, 275 + (offset / 4) * 69);
+        enemy.Position = SafeSurfacePoint(chunk.Position + local, chunk);
+        if (kind == "bandit")
+        {
+            var origin = chunk.Position;
+            enemy.PursuitWaypointOverride = (from, target) =>
+            {
+                if (!GodotObject.IsInstanceValid(chunk)) return null;
+                return chunk.BanditGateWaypoint(from - origin, target - origin) is { } gate ? origin + gate : null;
+            };
+        }
         enemy.MoveSpeed = kind == "beast" ? 75 : 63;
         enemy.NoticeRange = kind == "beast" ? 345 : 250;
         enemy.AttackDamage = kind == "beast" ? 23 : 9;
@@ -644,8 +705,8 @@ public partial class Main
                 {
                     int damage = SurfaceState.Megabeast.Health - Mathf.CeilToInt(hp);
                     if (!SurfaceState.DamageMegabeast(damage)) return;
-                    if (!SurfaceState.Megabeast.Alive && _surfaceCell is { } currentRegion)
-                        RefreshSurfaceEnemies(currentRegion);
+                    if (!SurfaceState.Megabeast.Alive && _surfaceCell.HasValue)
+                        Callable.From(RefreshSurfaceEnemies).CallDeferred();
                     RequestSnapshot();
                 };
             health.Died += killer =>
@@ -665,7 +726,7 @@ public partial class Main
                     .All(index => _deadEnemyIds.Contains($"surface-{banditSite.Id}-{index}")))
                 {
                     SurfaceState.ClearBanditSite(banditSite.Id);
-                    if (_surfaceCell is { } currentRegion) RefreshSurfaceEnemies(currentRegion);
+                    if (_surfaceCell.HasValue) Callable.From(RefreshSurfaceEnemies).CallDeferred();
                     ShowMessage(Bilingual($"{banditSite.NameEn} cleared.", $"{banditSite.NameZh}已清除。"));
                 }
                 if (_activeCharacter is { Alive: true } hero && killer == _player)
@@ -678,7 +739,7 @@ public partial class Main
         }
         _worldRoot!.AddChild(enemy);
         if (kind == "beast") ConfigureEnemyVariant(enemy, enemy.GetNodeOrNull<HealthComponent>("Health"), "crypt_sweep");
-        _surfaceEnemies[id] = enemy;
+        _surfaceEnemies[id] = new SurfaceEnemyRuntime(enemy, home);
     }
 
     // Runtime hooks used by the campaign smoke to exercise victory and migration
@@ -689,12 +750,12 @@ public partial class Main
         {
             string prefix = $"surface-{SurfaceState.BanditCamp.Id}-";
             foreach (var enemy in _surfaceEnemies.Where(entry => entry.Key.StartsWith(prefix, StringComparison.Ordinal))
-                .Select(entry => entry.Value).ToArray())
+                .Select(entry => entry.Value.Actor).ToArray())
                 enemy.GetNodeOrNull<HealthComponent>("Health")?.ApplyDamage(new DamageInfo(null, 999, "test-surface"));
         }
         else if (encounter == "beast" && SurfaceState.Megabeast.Alive
             && _surfaceEnemies.TryGetValue(SurfaceState.Megabeast.Id, out var beast))
-            beast.GetNodeOrNull<HealthComponent>("Health")?.ApplyDamage(new DamageInfo(null, 999, "test-surface"));
+            beast.Actor.GetNodeOrNull<HealthComponent>("Health")?.ApplyDamage(new DamageInfo(null, 999, "test-surface"));
     }
 
     public void AdvanceSurfaceDayForTesting() => AdvanceSurfaceClock(SurfaceDayLength);
