@@ -350,6 +350,10 @@ Three reachable bandit camps field 7, 12 and 18 opponents with mixed melee, rang
 
 Established the first Git revision for the game sources, playable assets, asset build inputs and development history. Added exclusions for local Godot user data and Python caches. The development rules now call for a commit at each verified handoff and a commit identifier alongside archived releases and master assets.
 
+## 2026-12-01 — GitHub onboarding and project README
+
+Updated the bilingual README and build guide with the current Linux setup, launch commands, surface and dungeon controls, and links to both logs. Each verified change includes both log updates in the same Git commit.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
