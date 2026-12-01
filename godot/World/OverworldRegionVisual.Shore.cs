@@ -12,6 +12,7 @@ public partial class OverworldRegionVisual
     private void ConfigureShore(int seed, IReadOnlyList<Vector2I>? seaRegions)
     {
         _shoreSeed = seed;
+        if (_geography is not null) return;
         if (seaRegions is null)
         {
             if (_kind == "ocean") AddSeaCenter(_coordinate);

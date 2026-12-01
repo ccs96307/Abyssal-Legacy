@@ -62,7 +62,7 @@ func _run() -> void:
 	bridge.SetSavePathOverride("/tmp/abyssal-geography-%d/world.json" % OS.get_process_id())
 	root.add_child(main)
 	await tick(5)
-	main.StartNewWorld("Atlas Survey")
+	main.StartRegionalSurfaceForTesting("Atlas Survey")
 	await tick(8)
 	var world := main.get_node("World")
 	var snapshot: Dictionary = main.CaptureSnapshot()

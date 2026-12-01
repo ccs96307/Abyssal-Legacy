@@ -71,8 +71,9 @@ public partial class OverworldMapPanel : Control
         _factionNames.Clear();
         foreach (var town in state.Towns) _factionByMarkerId[town.Id] = town.FactionId;
         foreach (var faction in state.Factions) _factionNames[faction.Id] = (faction.NameEn, faction.NameZh);
-        var cells = state.Cells;
-        SetMeta("visible_cells", cells.Count(cell => developerMode || cell.Visited));
+        var cells = developerMode ? state.Cells
+            : state.Visited.Select(position => state.CellAt(position)!).ToArray();
+        SetMeta("visible_cells", developerMode ? state.GridSize.X * state.GridSize.Y : state.VisitedCount);
         SetMeta("visible_markers", state.Markers.Count(marker => developerMode || state.IsVisited(marker.Position)));
         SetMeta("world_day", state.Day);
         var areaViews = cells
@@ -90,16 +91,19 @@ public partial class OverworldMapPanel : Control
             .OrderBy(area => area.NameEn, StringComparer.Ordinal)
             .ToArray();
         var data = new OverworldMapPanelData(
-            new Vector2I(OverworldState.Width, OverworldState.Height),
-            cells.Select(cell => new OverworldMapCellView(cell.Position, cell.Biome.ToString(), cell.Passable, cell.Visited)).ToArray(),
+            state.GridSize,
+            (state.IsLargeWorld && developerMode
+                ? areaViews.Select(area => state.CellAt(area.Anchor)!).Concat(
+                    playerLocation is { } location ? new[] { state.CellAt(location)! } : Array.Empty<OverworldCell>())
+                : cells).Select(cell => new OverworldMapCellView(cell.Position, cell.Biome.ToString(), cell.Passable, cell.Visited)).ToArray(),
             areaViews,
             state.Markers.Select(marker => new OverworldMapMarkerView(marker.Id, marker.NameEn, marker.NameZh, marker.Kind, marker.Position,
                 state.MarkerOffset(marker.Id), _factionByMarkerId.GetValueOrDefault(marker.Id, ""))).ToArray());
-        Build(data, SurfaceChart.For(state), playerLocation, developerMode, chinese, chartPosition);
+        Build(data, state, SurfaceChart.For(state), playerLocation, developerMode, chinese, chartPosition);
     }
 
     /// <summary>Build or replace this map view from a world snapshot.</summary>
-    private void Build(OverworldMapPanelData data, SurfaceChart chart, Vector2I? playerLocation, bool developerMode, bool chinese, Vector2? chartPosition)
+    private void Build(OverworldMapPanelData data, OverworldState state, SurfaceChart chart, Vector2I? playerLocation, bool developerMode, bool chinese, Vector2? chartPosition)
     {
         _data = data;
         _playerLocation = playerLocation;
@@ -219,14 +223,18 @@ public partial class OverworldMapPanel : Control
             PlayerLocation = playerLocation,
             ChartPosition = chartPosition,
             Terrain = chart.Terrain,
-            Fog = developerMode ? null : chart.GetFog(),
+            State = state,
+            LargeWorld = state.IsLargeWorld,
+            ClipContents = true,
             TextureFilter = TextureFilterEnum.Nearest,
+            Fog = developerMode ? null : chart.GetFog(),
             IconAtlas = _iconAtlas,
             DragonIcon = _dragonIcon,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            MouseFilter = MouseFilterEnum.Ignore,
+            MouseFilter = MouseFilterEnum.Stop,
         };
+        _mapCanvas.FocusPlayer();
         mapWell.AddChild(_mapCanvas);
 
         var divider = new ColorRect
@@ -274,7 +282,9 @@ public partial class OverworldMapPanel : Control
         roadLabel.CustomMinimumSize = new Vector2(47, 0);
         footer.AddChild(roadLabel);
         footer.AddChild(MakeIcon("compass", 19, 19, Focus));
-        var navHint = MakeLabel(_chinese ? "M / Esc 關閉" : "M / ESC CLOSE", 9, Brass, true);
+        var navHint = MakeLabel(data.GridSize.X > 32
+            ? (_chinese ? "滾輪縮放 · 拖曳移動 · M / Esc 返回" : "WHEEL ZOOM · DRAG PAN · M / ESC CLOSE")
+            : (_chinese ? "M / Esc 關閉" : "M / ESC CLOSE"), 9, Brass, true);
         navHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         footer.AddChild(navHint);
         content.AddChild(footer);
@@ -339,7 +349,7 @@ public partial class OverworldMapPanel : Control
         if (_data is null) return;
         if (_modeLabel is not null)
             _modeLabel.Text = _developerMode
-                ? (_chinese ? "全區測繪 · 所有區域可見" : "SURVEY MODE · ALL AREAS REVEALED")
+                ? (_chinese ? $"全區測繪 · {_data.GridSize.X} × {_data.GridSize.Y}" : $"SURVEY MODE · {_data.GridSize.X} × {_data.GridSize.Y}")
                 : (_chinese ? "探索紀錄 · 未探索區域隱藏" : "EXPLORER'S MAP · UNEXPLORED AREAS HIDDEN");
 
         if (_locationLabel is not null)
@@ -565,15 +575,74 @@ internal partial class OverworldMapCanvas : Control
     public Vector2? ChartPosition { get; set; }
     public Texture2D? Terrain { get; set; }
     public Texture2D? Fog { get; set; }
+    public OverworldState? State { get; set; }
+    public bool LargeWorld { get; set; }
+    private float _zoom = 1f;
+    private Vector2 _pan;
+    private Vector2 _dragStart;
+    private Vector2 _panStart;
+    private bool _dragging;
+    private ImageTexture? _detail;
+    private Rect2 _detailWorldRect;
+
+    public void FocusPlayer()
+    {
+        if (!LargeWorld || Fog is null || Data is null || ChartPosition is not { } focus) return;
+        _zoom = 16f;
+        _pan = focus - (Vector2)Data.GridSize * .5f;
+    }
+
+    private float AtlasScale()
+    {
+        Vector2 dimensions = (Vector2)Data!.GridSize;
+        Vector2 available = (Size - Vector2.One * 18).Max(Vector2.One);
+        return Math.Min(available.X / dimensions.X, available.Y / dimensions.Y) * _zoom;
+    }
 
     public Rect2 GetAtlasRect()
     {
         if (Data is null) return default;
         Vector2 dimensions = (Vector2)Data.GridSize;
-        Vector2 available = (Size - Vector2.One * 18).Max(Vector2.One);
-        float sectorSize = Math.Min(available.X / dimensions.X, available.Y / dimensions.Y);
-        var size = (dimensions * sectorSize).Floor();
-        return new Rect2(((Size - size) * .5f).Floor(), size);
+        float scale = AtlasScale();
+        var center = dimensions * .5f + _pan;
+        return new Rect2(Size * .5f - center * scale, dimensions * scale);
+    }
+
+    private void ClampPan()
+    {
+        if (Data is null) return;
+        Vector2 limits = ((Vector2)Data.GridSize - Size / AtlasScale()).Max(Vector2.Zero) * .5f;
+        _pan = _pan.Clamp(-limits, limits);
+    }
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (!LargeWorld || Data is null) return;
+        if (@event is InputEventMouseButton wheel && wheel.Pressed
+            && wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+        {
+            var before = AtlasScale();
+            _zoom = Mathf.Clamp(_zoom * (wheel.ButtonIndex == MouseButton.WheelUp ? 1.4f : 1f / 1.4f), 1f, 64f);
+            _pan += (wheel.Position - Size * .5f) * (1f / before - 1f / AtlasScale());
+            ClampPan();
+            QueueRedraw();
+            AcceptEvent();
+        }
+        else if (@event is InputEventMouseButton press && press.ButtonIndex == MouseButton.Left)
+        {
+            _dragging = press.Pressed;
+            _dragStart = press.Position;
+            _panStart = _pan;
+            QueueRedraw();
+            AcceptEvent();
+        }
+        else if (@event is InputEventMouseMotion motion && _dragging)
+        {
+            _pan = _panStart - (motion.Position - _dragStart) / AtlasScale();
+            ClampPan();
+            QueueRedraw();
+            AcceptEvent();
+        }
     }
 
     public override void _Draw()
@@ -586,26 +655,64 @@ internal partial class OverworldMapCanvas : Control
         DrawRect(chartRect.Grow(4), new Color("#080d11"));
         DrawRect(chartRect.Grow(2), new Color("#9c8b5c"), false, 1);
         DrawTextureRect(Terrain, chartRect, false);
+        if (LargeWorld && !_dragging && _zoom >= 5f && State is not null)
+        {
+            var clip = chartRect.Intersection(new Rect2(Vector2.Zero, Size));
+            var origin = (clip.Position - chartRect.Position) / sector;
+            var extent = clip.Size / sector;
+            if (extent.X > 0f && extent.Y > 0f)
+            {
+                var keyRect = new Rect2(origin, extent);
+                if (_detail is null || _detailWorldRect != keyRect)
+                {
+                    int density = Mathf.Clamp(Mathf.FloorToInt(280f / Math.Max(extent.X, extent.Y)), 1, 28);
+                    _detail = SurfaceAtlasArt.CreateTerrainRegion(State, origin, extent, density, Fog is not null);
+                    _detailWorldRect = keyRect;
+                }
+                DrawTextureRect(_detail, clip, false);
+            }
+        }
         if (Fog is not null) DrawTextureRect(Fog, chartRect, false);
 
         var markerGroups = Data.Markers.Where(marker => CellVisible?.Invoke(marker.Position) == true)
             .GroupBy(marker => marker.Position).ToDictionary(group => group.Key, group => group.ToArray());
-        var ports = Data.Markers.Where(marker => marker.Kind == "ferry" && CellVisible?.Invoke(marker.Position) == true).ToArray();
-        if (ports.Length == 2)
+        if (State is { } model)
         {
-            Vector2 a = Project((Vector2)ports[0].Position + ports[0].Offset);
-            Vector2 b = Project((Vector2)ports[1].Position + ports[1].Offset);
-            float distance = a.DistanceTo(b);
-            for (float step = 7; step < distance - 7; step += 5)
+            foreach (var port in model.GeographicSites)
             {
-                Vector2 dot = a.Lerp(b, step / distance).Round();
-                DrawRect(new Rect2(dot, new Vector2(2, 2)), new Color("#f4d996"));
+                if (port.FerryDestination is not { } destination || CellVisible?.Invoke(port.Position) != true
+                    || CellVisible?.Invoke(destination) != true) continue;
+                var arrival = model.GeographicSites.FirstOrDefault(site => site.Position == destination
+                    && site.FerryDestination == port.Position);
+                if (arrival is null || string.CompareOrdinal(port.Id, arrival.Id) >= 0) continue;
+                Vector2 a = Project((Vector2)port.Position + port.Offset);
+                Vector2 b = Project((Vector2)arrival.Position + arrival.Offset);
+                var canvas = new Rect2(Vector2.Zero, Size);
+                if (!canvas.HasPoint(a) && !canvas.HasPoint(b)
+                    && !new Rect2(a.Min(b), (b - a).Abs() + Vector2.One).Intersects(canvas)) continue;
+                float distance = a.DistanceTo(b);
+                for (float step = 7; step < distance - 7; step += 5)
+                {
+                    Vector2 dot = a.Lerp(b, step / distance).Round();
+                    if (canvas.HasPoint(dot))
+                        DrawRect(new Rect2(dot, new Vector2(2, 2)), new Color("#f4d996"));
+                }
             }
         }
-        foreach (var (position, markers) in markerGroups)
+        var plotted = new List<Vector2>();
+        foreach (var (position, markers) in markerGroups.OrderBy(group => group.Key == PlayerLocation ? 0
+            : group.Value.Any(marker => marker.Kind == "town" || marker.Kind == "ferry") ? 1 : 2))
         {
             var center = Project((Vector2)position + markers[0].Offset);
-            DrawLandmarks(center, markers, PlayerLocation == position);
+            if (LargeWorld && !new Rect2(Vector2.Zero, Size).Grow(14).HasPoint(center)) continue;
+            if (LargeWorld && _zoom < 22f)
+            {
+                float iconSize = Mathf.Clamp(sector.X * .56f, 9f, 18f);
+                if (plotted.Any(point => point.DistanceSquaredTo(center) < iconSize * iconSize)) continue;
+                DrawLandmark(center, iconSize, markers[0]);
+                plotted.Add(center);
+            }
+            else DrawLandmarks(center, markers, PlayerLocation == position);
         }
 
         if (PlayerLocation is { } player && CellVisible?.Invoke(player) == true)

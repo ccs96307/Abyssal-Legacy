@@ -390,6 +390,14 @@ The mainland has seven settlements and four additional roadside landmarks. Trail
 
 Checked 39 seeds for settlement routes, river mouths, crossings, and saved geography. The native campaign test exercised river collision, both ferry directions, and reloading a save on the island. [Test details](AGENT_EXECUTION_LOG.md#2026-12-02-seeded-world-geography)
 
+## 2026-12-02 — Continental-scale surface world
+
+New campaigns generate a 257 × 257 world with 66,049 sectors. The original 9 × 7 expedition region connects to continental coastlines, mountain ranges, drainage rivers, distant landmarks, and paired ferries to the other major landmasses. At most nine gameplay sectors are active around the player. The save rebuilds terrain from its seed and stores a sparse discovery list alongside campaign state.
+
+The developer atlas opens at full-world scale. The player atlas keeps unexplored sectors in fog, and both support wheel zoom and drag panning. The minimap has local and regional views. Existing campaigns keep their geography version. The exported PlayLargeWorld.sh launcher starts or resumes a separate save slot.
+
+Checked eight seeds for continuous southbound land access, paired ferries, river generation, and save round-trips. The native and headless smoke tests verified atlas input and fog, distant-sector streaming, ferry travel, and reloading the distant coast. The exported launcher started a world and wrote only to the independent save slot. [Integration evidence](AGENT_EXECUTION_LOG.md#2026-12-02-continental-scale-surface-world)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

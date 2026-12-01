@@ -14,15 +14,124 @@ public sealed class SurfaceGeography
     public const float SectorHeight = 640f;
     public const int WorldWidth = 9;
     public const int WorldHeight = 7;
+    public const int LargeWorldWidth = 257;
+    public const int LargeWorldHeight = 257;
     public int Seed { get; }
+    public bool IsLarge { get; }
+    public int Width => IsLarge ? LargeWorldWidth : WorldWidth;
+    public int Height => IsLarge ? LargeWorldHeight : WorldHeight;
+    /// <summary>Sector translation from legacy regional coordinates into this map.</summary>
+    public Vector2I CampaignOffset => IsLarge ? new Vector2I(124, 125) : Vector2I.Zero;
 
     // Stable connections used by the ferry. The island is an intentionally separate landmass.
     public static Vector2I MainlandLanding => new(1, 5);
     public static Vector2I IslandLanding => new(0, 6);
 
-    public SurfaceGeography(int seed) => Seed = seed;
-    public float OceanCoverage(Vector2 worldPoint) => OceanCoverage(worldPoint, Seed);
-    public float Elevation(Vector2 worldPoint) => Elevation(worldPoint, Seed);
+    public SurfaceGeography(int seed, bool large = false) { Seed = seed; IsLarge = large; }
+    public float OceanCoverage(Vector2 worldPoint) => IsLarge ? LargeOceanCoverage(worldPoint) : OceanCoverage(worldPoint, Seed);
+    public float Elevation(Vector2 worldPoint) => IsLarge ? LargeElevation(worldPoint) : Elevation(worldPoint, Seed);
+
+    /// <summary>Creates chart cells for this geography mode, preserving the legacy 9×7 window.</summary>
+    public IReadOnlyList<OverworldCell> GenerateCells()
+    {
+        if (!IsLarge) return Generate(Seed);
+        var cells = new OverworldCell[Width * Height];
+        var template = Generate(Seed);
+        for (int y = 0; y < Height; y++)
+        for (int x = 0; x < Width; x++)
+        {
+            var p = new Vector2I(x, y);
+            Vector2 center = new((x + .5f) * SectorWidth, (y + .5f) * SectorHeight);
+            bool land = OceanCoverage(center) < .5f;
+            // These regional guarantees are the same ones used by the small starter map.
+            Vector2I local = p - CampaignOffset;
+            OverworldBiome biome;
+            if (local.X >= 0 && local.X < WorldWidth && local.Y >= 0 && local.Y < WorldHeight)
+            {
+                var regional = template[local.Y * WorldWidth + local.X];
+                land = regional.Passable;
+                biome = regional.Biome;
+            }
+            else biome = land ? BiomeAt(center, Seed, this) : OverworldBiome.Ocean;
+            cells[y * Width + x] = new OverworldCell(p, biome, land);
+        }
+        return cells;
+    }
+
+    private float LargeOceanCoverage(Vector2 point)
+    {
+        // Coordinates for the old map are retained exactly inside its 9×7 region. Beyond it,
+        // a bounded, low-frequency continental field supplies continuous land and sea.
+        Vector2 size = new(SectorWidth, SectorHeight);
+        Vector2 sector = point / size;
+        Vector2 local = sector - (Vector2)CampaignOffset;
+        Vector2 oldPoint = point - (Vector2)CampaignOffset * size;
+        float blend = CampaignBlend(local);
+        if (blend <= 0f && local.Y <= 7f) return OceanCoverage(oldPoint, Seed);
+        float land = BroadLandScore(sector, Seed);
+        if (blend < 1f)
+            land = Mathf.Lerp(Mathf.Clamp(RegionalLandScore(oldPoint, Seed) / 760f, -7f, 7f), land, blend);
+        float corridor = SouthCorridorSignedDistance(sector);
+        float corridorBlend = Mathf.SmoothStep(7f, 7.25f, local.Y);
+        land = Mathf.Lerp(land, Math.Max(land, corridor), corridorBlend);
+        return Mathf.Clamp(.5f - land / .24f, 0f, 1f);
+    }
+
+    private static float BroadLandScore(Vector2 s, int seed)
+    {
+        // Warped continental shelves produce bays, peninsulas, and offshore islands.
+        float phase = Phase(seed);
+        float a = EllipseSignedDistance(s, new Vector2(124 + 5 * Mathf.Sin(phase), 124), new Vector2(38, 34));
+        float b = EllipseSignedDistance(s, new Vector2(183 + 6 * Mathf.Sin(phase * 1.7f), 193), new Vector2(58, 48));
+        float c = EllipseSignedDistance(s, new Vector2(189, 54 + 7 * Mathf.Cos(phase)), new Vector2(36, 26));
+        float d = EllipseSignedDistance(s, new Vector2(65 + 4 * Mathf.Sin(phase * 2.3f), 194), new Vector2(40, 32));
+        float land = Math.Max(Math.Max(a, b), Math.Max(c, d));
+        float waviness = (SmoothNoise(s, 15f, seed, 811) - .5f) * 15f
+            + (SmoothNoise(s, 5.2f, seed, 812) - .5f) * 5f
+            + (SmoothNoise(s, .42f, seed, 813) - .5f) * .65f;
+        // A tidal inlet connects the starter archipelago to the western ocean.
+        float inletY = 129f + 3f * Mathf.Sin((s.X - 96f) * .13f);
+        float inlet = EllipseSignedDistance(s, new Vector2(104, inletY), new Vector2(26, 4.4f));
+        return Math.Min(land + waviness, -inlet + waviness * .17f);
+    }
+
+    // A broad, irregular isthmus continues the starter mainland south into the southern continent.
+    private static float SouthCorridorSignedDistance(Vector2 p)
+    {
+        Vector2 start = new(128.5f, 129f), end = new(134f, 180f);
+        Vector2 segment = end - start;
+        float t = Mathf.Clamp((p - start).Dot(segment) / segment.LengthSquared(), 0f, 1f);
+        var axis = start + segment * t;
+        axis.X += Mathf.Sin((axis.Y - 132f) * .43f) * .64f;
+        float distance = (p - axis).Length();
+        float width = Mathf.Lerp(1.7f, 6.5f, Mathf.SmoothStep(132f, 145f, p.Y));
+        return (width - distance) * 9f;
+    }
+
+    private float LargeElevation(Vector2 point)
+    {
+        Vector2 local = point / new Vector2(SectorWidth, SectorHeight) - (Vector2)CampaignOffset;
+        float blend = CampaignBlend(local);
+        if (blend <= 0f)
+            return Elevation(point - (Vector2)CampaignOffset * new Vector2(SectorWidth, SectorHeight), Seed);
+        float broad = SmoothNoise(point / new Vector2(SectorWidth, SectorHeight), 13f, Seed, 811);
+        float detail = SmoothNoise(point / new Vector2(SectorWidth, SectorHeight), 4f, Seed, 812);
+        float coast = 1f - OceanCoverage(point);
+        Vector2 sector = point / new Vector2(SectorWidth, SectorHeight);
+        float bend = 10f * Mathf.Sin(sector.Y * .089f + Phase(Seed)) + 6f * (broad - .5f);
+        float ridge = Mathf.Abs(Mathf.Sin((sector.X + sector.Y * .45f + bend) * .078f));
+        float peaks = (1f - Mathf.SmoothStep(.08f, .44f, ridge)) * (.48f + .5f * broad);
+        float large = Mathf.Clamp(.12f + broad * .24f + detail * .18f + peaks * .66f * coast, 0f, 1f);
+        if (blend >= 1f) return large;
+        float legacy = Elevation(point - (Vector2)CampaignOffset * new Vector2(SectorWidth, SectorHeight), Seed);
+        return Mathf.Lerp(legacy, large, blend);
+    }
+
+    private static float CampaignBlend(Vector2 local)
+    {
+        float radial = ((local - new Vector2(4.5f, 3.5f)) / new Vector2(7.5f, 6.4f)).Length();
+        return Mathf.SmoothStep(.82f, 1.8f, radial);
+    }
 
     public bool SupportsSite(Vector2I sector, Vector2 offset)
     {
@@ -97,7 +206,10 @@ public sealed class SurfaceGeography
     }
 
     /// <summary>Continuous ocean coverage. 0 is dry land and 1 is fully ocean.</summary>
-    public static float OceanCoverage(Vector2 worldPoint, int seed)
+    public static float OceanCoverage(Vector2 worldPoint, int seed) =>
+        Mathf.Clamp(.5f - RegionalLandScore(worldPoint, seed) / 180f, 0f, 1f);
+
+    private static float RegionalLandScore(Vector2 worldPoint, int seed)
     {
         float mainland = EllipseSignedDistance(worldPoint, new Vector2(4380, 2210), new Vector2(3820, 2580));
         // Deep, asymmetric inlets carve the northwest gulf and southeast bay into the crown.
@@ -108,8 +220,7 @@ public sealed class SurfaceGeography
         float coastNoise = CoastNoise(worldPoint, seed) * 112f;
         // An inlet only subtracts land where it overlaps the continental silhouette.
         float carved = Math.Min(landDistance, Math.Min(-gulf, -bay));
-        float signedLand = carved + coastNoise;
-        return Mathf.Clamp(.5f - signedLand / 180f, 0f, 1f);
+        return carved + coastNoise;
     }
 
     /// <summary>Elevation in [0,1], with clustered ridges and lower coastal ground.</summary>
@@ -132,6 +243,17 @@ public sealed class SurfaceGeography
     {
         float elevation = Elevation(point, seed);
         float moisture = Moisture(point, seed);
+        if (elevation > .69f) return OverworldBiome.Highland;
+        if (moisture > .73f && elevation < .43f) return OverworldBiome.Marsh;
+        if (moisture > .49f && elevation < .62f) return OverworldBiome.Forest;
+        return OverworldBiome.Meadow;
+    }
+
+    private static OverworldBiome BiomeAt(Vector2 point, int seed, SurfaceGeography geography)
+    {
+        float elevation = geography.Elevation(point);
+        float moisture = Mathf.Clamp(.25f + SmoothNoise(point / new Vector2(SectorWidth, SectorHeight), 12f, seed, 37) * .48f
+            + (1f - elevation) * .18f, 0f, 1f);
         if (elevation > .69f) return OverworldBiome.Highland;
         if (moisture > .73f && elevation < .43f) return OverworldBiome.Marsh;
         if (moisture > .49f && elevation < .62f) return OverworldBiome.Forest;

@@ -42,6 +42,8 @@ public partial class FogMinimap : Control
     private Texture2D? _surfaceFog;
     private Texture2D? _surfaceIcons;
     private Texture2D? _dragonIcon;
+    private ImageTexture? _surfaceLocalDetail;
+    private Vector2I _surfaceDetailCell = new(int.MinValue, int.MinValue);
 
     public bool IsOverview => _overview;
 
@@ -54,7 +56,7 @@ public partial class FogMinimap : Control
     }
 
     public void SetLanguage(bool chinese) { _chinese = chinese; QueueRedraw(); }
-    public void ToggleOverview() { _overview = !_overview; QueueRedraw(); }
+    public void ToggleOverview() { _overview = !_overview; _surfaceLocalDetail = null; QueueRedraw(); }
 
     public void Configure(DungeonWorld dungeon, Node2D player)
     {
@@ -78,9 +80,11 @@ public partial class FogMinimap : Control
         if (_dragonIcon is null && ResourceLoader.Exists(DragonIconPath))
             _dragonIcon = GD.Load<Texture2D>(DragonIconPath);
         _surfaceState = state;
+        TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _surfaceChart = SurfaceChart.For(state);
         _surfaceFog = _surfaceChart.GetFog();
         _surfaceCell = cell;
+        _surfaceLocalDetail = null;
         _surfacePosition = position;
         Dungeon = null;
         Player = null;
@@ -91,6 +95,7 @@ public partial class FogMinimap : Control
     public void SetSurfaceCell(Vector2I cell, bool resetOverview = false)
     {
         _surfaceCell = cell;
+        if (cell != _surfaceDetailCell) _surfaceLocalDetail = null;
         _surfaceFog = _surfaceChart?.GetFog();
         if (resetOverview) _overview = false;
         QueueRedraw();
@@ -99,7 +104,7 @@ public partial class FogMinimap : Control
     public void SetSurfacePosition(Vector2 position)
     {
         if (_surfaceChart is null) return;
-        var pixels = _surfaceChart.PixelsPerSector;
+        var pixels = _surfaceState?.IsLargeWorld == true ? Vector2.One * 32f : _surfaceChart.PixelsPerSector;
         Vector2 snapped = (position * pixels).Round() / pixels;
         if (_surfacePosition == snapped) return;
         _surfacePosition = snapped;
@@ -240,22 +245,33 @@ public partial class FogMinimap : Control
     {
         if (_surfaceChart is not { } chart) return;
         var available = Size - new Vector2(16, 43);
-        var world = new Vector2(OverworldState.Width, OverworldState.Height);
-        var extent = _overview ? world : new Vector2(3f, 1.73f);
+        var world = (Vector2)state.GridSize;
+        var extent = _overview ? (state.IsLargeWorld ? new Vector2(11, 7) : world) : new Vector2(3, 2);
         float scale = Mathf.Min(available.X / extent.X, available.Y / extent.Y);
         var mapSize = (extent * scale).Floor();
         var frame = new Rect2(new Vector2(Mathf.Floor((Size.X - mapSize.X) * .5f), 21), mapSize);
         var pixels = chart.PixelsPerSector;
         var focus = _surfacePosition;
-        var origin = ((focus - extent * .5f).Clamp(Vector2.Zero, world - extent) * pixels).Floor() / pixels;
+        var origin = state.IsLargeWorld
+            ? ((Vector2)_surfaceCell - (extent * .5f).Floor()).Clamp(Vector2.Zero, world - extent)
+            : ((focus - extent * .5f).Clamp(Vector2.Zero, world - extent) * pixels).Floor() / pixels;
         var source = new Rect2(origin * pixels, extent * pixels);
         Vector2 Project(Vector2 position) => (frame.Position + (position - origin) * frame.Size / extent).Round();
 
         DrawRect(frame.Grow(3), new Color("#0a1114"));
         DrawRect(frame.Grow(2), new Color("#83724c"), false, 1);
-        DrawTextureRectRegion(chart.Terrain, frame, source, Colors.White, false, true);
+        if (state.IsLargeWorld)
+        {
+            if (_surfaceLocalDetail is null || _surfaceDetailCell != _surfaceCell)
+            {
+                _surfaceLocalDetail = SurfaceAtlasArt.CreateTerrainRegion(state, origin, extent, _overview ? 10 : 22);
+                _surfaceDetailCell = _surfaceCell;
+            }
+            DrawTextureRect(_surfaceLocalDetail, frame, false);
+        }
+        else DrawTextureRectRegion(chart.Terrain, frame, source, Colors.White, false, !state.IsLargeWorld);
         if (_surfaceFog is not null)
-            DrawTextureRectRegion(_surfaceFog, frame, source, Colors.White, false, true);
+            DrawTextureRectRegion(_surfaceFog, frame, source, Colors.White, false, !state.IsLargeWorld);
 
         const float markerSize = 13;
         foreach (var marker in state.Markers)

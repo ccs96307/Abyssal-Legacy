@@ -1206,6 +1206,8 @@ public partial class Main : Node2D
 
     public void StartLegacySurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateLegacy(WorldSeed));
 
+    public void StartRegionalSurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateV2ForTesting(WorldSeed));
+
     private void StartWorld(string requestedName, OverworldState? world)
     {
         string name = string.IsNullOrWhiteSpace(requestedName) ? "Wanderer" : requestedName.Trim();

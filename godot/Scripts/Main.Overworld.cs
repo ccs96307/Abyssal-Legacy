@@ -130,7 +130,7 @@ public partial class Main
     {
         converted = point;
         region = default;
-        if (!float.IsFinite(point.X) || !float.IsFinite(point.Y)
+        if (SurfaceState.IsLargeWorld || !float.IsFinite(point.X) || !float.IsFinite(point.Y)
             || point.X < LegacySurfaceOffset.X || point.Y < LegacySurfaceOffset.Y) return false;
         var coordinate = (point - LegacySurfaceOffset) / OverworldRegionVisual.RegionPixelSize;
         region = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
@@ -281,7 +281,7 @@ public partial class Main
     private void ConfigureSurfaceCamera(Camera2D camera)
     {
         var first = RegionOrigin(Vector2I.Zero);
-        var last = RegionOrigin(new Vector2I(OverworldState.Width, OverworldState.Height));
+        var last = RegionOrigin(SurfaceState.GridSize);
         camera.Position = new Vector2(0, -48);
         camera.LimitLeft = Mathf.RoundToInt(first.X);
         camera.LimitTop = Mathf.RoundToInt(first.Y);
@@ -325,7 +325,8 @@ public partial class Main
             : (OverworldRegionExits)SurfaceState.RoadExitsAt(region);
         var banditSite = SurfaceState.BanditSiteAt(region);
         var chunk = new OverworldRegionVisual(region, kind, WorldSeed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
-            campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale, seaRegions: SurfaceState.SeaRegions,
+            campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale,
+            seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
             geography: SurfaceState.Geography, rivers: SurfaceState.Rivers)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
@@ -419,7 +420,8 @@ public partial class Main
         if (!OnSurface || _player is null) return;
         var departure = SurfaceState.GeographicSites.FirstOrDefault(site => site.Id == marker.MarkerId);
         if (departure?.FerryDestination is not { } region) return;
-        var arrival = SurfaceState.GeographicSites.First(site => site.Position == region && site.FerryDestination.HasValue);
+        var arrival = SurfaceState.GeographicSites.FirstOrDefault(site => site.Position == region && site.FerryDestination == departure.Position);
+        if (arrival is null) return;
         var local = arrival.Offset * OverworldRegionVisual.RegionPixelSize;
         var inland = local.DirectionTo(OverworldRegionVisual.RegionPixelSize * .5f);
         EnterSurfaceRegion(region, RegionOrigin(region) + local + inland * 38f, arrivingByFerry: true);
@@ -625,6 +627,9 @@ public partial class Main
     }
 
     public void AdvanceSurfaceDayForTesting() => AdvanceSurfaceClock(SurfaceDayLength);
+    public Vector2I SurfaceSiteSectorForTesting(string id) =>
+        SurfaceState.GeographicSites.FirstOrDefault(site => site.Id == id)?.Position ?? new Vector2I(-1, -1);
+
     public int SurfaceRoadExitMaskForTesting(int x, int y) => (int)SurfaceState.RoadExitsAt(new Vector2I(x, y));
     public Godot.Collections.Array<Vector2> SurfaceRiverPathForTesting(int index)
     {

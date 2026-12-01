@@ -39,7 +39,7 @@ func _run() -> void:
 	bridge.SetSavePathOverride("/tmp/abyssal-village-footprints-%d/world.json" % OS.get_process_id())
 	root.add_child(main)
 	await tick(8)
-	main.call("StartNewWorld", "House tester")
+	main.call("StartRegionalSurfaceForTesting", "House tester")
 	await tick(8)
 	var world := main.get_node("World")
 	var state: Dictionary = JSON.parse_string(main.call("CaptureSnapshot")["overworld_state"])

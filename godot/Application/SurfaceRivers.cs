@@ -6,7 +6,7 @@ using System.Linq;
 namespace AbyssalLegacy;
 
 /// <summary>Seed-stable drainage routes shared by every streamed surface sector.</summary>
-public sealed class SurfaceRivers
+public sealed partial class SurfaceRivers
 {
     public const float SectorWidth = 960f;
     public const float SectorHeight = 640f;
@@ -17,6 +17,7 @@ public sealed class SurfaceRivers
     private readonly List<Vector2> _protectedCenters;
     private readonly Dictionary<(int X, int Y), List<(RiverRoute Route, int Segment)>> _segmentBuckets = new();
     private readonly List<SurfaceRiverCrossing> _crossings = new();
+    private readonly Vector2I _camp;
 
     public IReadOnlyList<IReadOnlyList<Vector2>> Paths => _routes.Select(route => (IReadOnlyList<Vector2>)route.Points).ToArray();
     public IReadOnlyList<SurfaceRiverCrossing> Crossings => _crossings;
@@ -24,14 +25,27 @@ public sealed class SurfaceRivers
     public SurfaceRivers(SurfaceGeography geography, IEnumerable<Vector2I>? protectedSiteCells = null)
     {
         ArgumentNullException.ThrowIfNull(geography);
-        _protectedCenters = (protectedSiteCells ?? Array.Empty<Vector2I>())
+        var sites = (protectedSiteCells ?? Array.Empty<Vector2I>()).ToArray();
+        _camp = new Vector2I(4, 3) + geography.CampaignOffset;
+        _protectedCenters = sites
             .Select(cell => new Vector2((cell.X + .5f) * SectorWidth, (cell.Y + .5f) * SectorHeight)).ToList();
-        var starts = FindSources(geography);
-        foreach (var start in starts)
+        if (geography.IsLarge)
         {
-            var path = FindRoute(geography, start);
-            if (path.Count >= 8)
+            var starter = new SurfaceRivers(new SurfaceGeography(geography.Seed),
+                sites.Select(cell => cell - geography.CampaignOffset)
+                    .Where(cell => cell.X >= 0 && cell.X < SurfaceGeography.WorldWidth
+                        && cell.Y >= 0 && cell.Y < SurfaceGeography.WorldHeight));
+            var origin = (Vector2)geography.CampaignOffset * new Vector2(SectorWidth, SectorHeight);
+            foreach (var route in starter._routes)
+                _routes.Add(route with { Points = route.Points.Select(point => point + origin).ToList() });
+            PlanContinentalDrainage(geography);
+        }
+        else
+        {
+            foreach (var start in FindSources(geography))
             {
+                var path = FindRoute(geography, start);
+                if (path.Count < 8) continue;
                 float index = _routes.Count;
                 _routes.Add(new RiverRoute(path, index == 0 ? 60f : 54f, index == 0 ? 82f : 70f));
                 if (_routes.Count == 2) break;
@@ -100,7 +114,7 @@ public sealed class SurfaceRivers
                 Vector2 center = route.Points[i].Lerp(route.Points[i + 1], .5f);
                 Vector2 bank = (route.Points[i + 1] - route.Points[i]).Normalized().Orthogonal();
                 var sector = (Vector2I)(center / sectorSize).Floor();
-                if (sector == new Vector2I(4, 3) || _crossings.Any(crossing => crossing.Sector == sector)) continue;
+                if (sector == _camp || _crossings.Any(crossing => crossing.Sector == sector)) continue;
                 var interior = new Rect2((Vector2)sector * sectorSize, sectorSize).Grow(-24);
                 bool placed = false;
                 foreach (float reach in new[] { 105f, 89f, 75f })

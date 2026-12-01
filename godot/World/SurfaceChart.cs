@@ -14,7 +14,7 @@ internal sealed class SurfaceChart
     private ImageTexture? _fog;
 
     public Texture2D Terrain { get; }
-    public Vector2 PixelsPerSector => Terrain.GetSize() / new Vector2(OverworldState.Width, OverworldState.Height);
+    public Vector2 PixelsPerSector => Terrain.GetSize() / (Vector2)_state.GridSize;
 
     private SurfaceChart(OverworldState state)
     {
@@ -26,7 +26,7 @@ internal sealed class SurfaceChart
 
     public ImageTexture GetFog()
     {
-        int known = _state.Visited.Count;
+        int known = _state.VisitedCount;
         if (_knownSectors == known && _fog is not null) return _fog;
 
         int width = Terrain.GetWidth();
@@ -40,7 +40,7 @@ internal sealed class SurfaceChart
             var point = new Vector2((x + .5f) / resolution.X, (y + .5f) / resolution.Y);
             var sector = (Vector2I)point.Floor();
             uint grain = Grain(x, y);
-            byte grainInk = (byte)(grain % 61 < 9 ? 5 : 0);
+            byte grainInk = (byte)(!_state.IsLargeWorld && grain % 61 < 9 ? 5 : 0);
             image[offset] = (byte)(16 + grainInk);
             image[offset + 1] = (byte)(26 + grainInk);
             image[offset + 2] = (byte)(30 + grainInk);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace AbyssalLegacy;
 
@@ -21,22 +22,68 @@ public static class SurfaceAtlasArt
     private static readonly Color Forest = new("#4c7d4a");
     private static readonly Color Marsh = new("#637c55");
     private static readonly Color Highland = new("#918b78");
+    private static readonly ConditionalWeakTable<OverworldState, ChartGeometry> GeometryCache = new();
+    private static ChartGeometry GeometryFor(OverworldState state) => GeometryCache.GetValue(state, world => new ChartGeometry(world));
 
     /// <summary>Builds a complete, deterministic chart texture. Each sector is pixelsPerSector square.</summary>
     public static ImageTexture CreateTerrainTexture(OverworldState state, int pixelsPerSector = 48)
     {
         ArgumentNullException.ThrowIfNull(state);
-        pixelsPerSector = Mathf.Clamp(pixelsPerSector, 8, 256);
-        int width = OverworldState.Width * pixelsPerSector;
-        int height = OverworldState.Height * pixelsPerSector;
+        // Large worlds use a deliberately small overview. The detailed view is generated
+        // only for the portion currently in view (CreateTerrainRegion below).
+        if (state.IsLargeWorld) pixelsPerSector = 1;
+        pixelsPerSector = Mathf.Clamp(pixelsPerSector, state.IsLargeWorld ? 1 : 8, 256);
+        int width = state.GridSize.X * pixelsPerSector;
+        int height = state.GridSize.Y * pixelsPerSector;
         using var image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
-        var geometry = new ChartGeometry(state);
+        var geometry = GeometryFor(state);
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
             float worldX = (x + .5f) * WorldPixelsPerSectorX / pixelsPerSector;
             float worldY = (y + .5f) * WorldPixelsPerSectorY / pixelsPerSector;
             image.SetPixel(x, y, Sample(geometry, worldX, worldY, pixelsPerSector));
+        }
+        if (state.IsLargeWorld && state.Rivers is { } rivers)
+        {
+            foreach (var path in rivers.Paths)
+            {
+                for (int i = 0; i < path.Count; i++)
+                {
+                    var a = path[Math.Max(0, i - 1)];
+                    var b = path[i];
+                    int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 270f));
+                    for (int step = 0; step <= steps; step++)
+                    {
+                        var p = a.Lerp(b, step / (float)steps);
+                        if (state.Geography!.OceanCoverage(p) >= .55f) continue;
+                        var pixel = (Vector2I)(p / new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY)).Floor();
+                        if (state.IsInBounds(pixel))
+                            image.SetPixelv(pixel, image.GetPixelv(pixel).Lerp(new Color("#4b8b93"), .72f));
+                    }
+                }
+            }
+        }
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>Builds high detail only for a visible sector rectangle.</summary>
+    public static ImageTexture CreateTerrainRegion(OverworldState state, Vector2 origin, Vector2 extent, int pixelsPerSector = 48, bool exploredOnly = false)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        pixelsPerSector = Mathf.Clamp(pixelsPerSector, 1, 96);
+        int width = Mathf.Max(1, Mathf.CeilToInt(extent.X * pixelsPerSector));
+        int height = Mathf.Max(1, Mathf.CeilToInt(extent.Y * pixelsPerSector));
+        using var image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+        var geometry = GeometryFor(state);
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            float sx = Mathf.Clamp(origin.X + (x + .5f) * extent.X / width, 0, state.GridSize.X - .0001f);
+            float sy = Mathf.Clamp(origin.Y + (y + .5f) * extent.Y / height, 0, state.GridSize.Y - .0001f);
+            if (exploredOnly && !state.IsVisited(new Vector2I((int)sx, (int)sy))) continue;
+            if (pixelsPerSector >= 4) geometry.EnsureDetail(state, new Vector2I((int)sx, (int)sy));
+            image.SetPixel(x, y, Sample(geometry, sx * WorldPixelsPerSectorX, sy * WorldPixelsPerSectorY, pixelsPerSector));
         }
         return ImageTexture.CreateFromImage(image);
     }
@@ -221,11 +268,12 @@ public static class SurfaceAtlasArt
 
     private static float SampleBiomeWeight(ChartGeometry geometry, float cellX, float cellY, OverworldBiome wanted)
     {
-        cellX = Mathf.Clamp(cellX, 0f, OverworldState.Width - 1f);
-        cellY = Mathf.Clamp(cellY, 0f, OverworldState.Height - 1f);
-        int x0 = Mathf.Clamp(Mathf.FloorToInt(cellX), 0, OverworldState.Width - 1);
-        int y0 = Mathf.Clamp(Mathf.FloorToInt(cellY), 0, OverworldState.Height - 1);
-        int x1 = Mathf.Min(x0 + 1, OverworldState.Width - 1), y1 = Mathf.Min(y0 + 1, OverworldState.Height - 1);
+        int width = geometry.Width, height = geometry.Height;
+        cellX = Mathf.Clamp(cellX, 0f, width - 1f);
+        cellY = Mathf.Clamp(cellY, 0f, height - 1f);
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(cellX), 0, width - 1);
+        int y0 = Mathf.Clamp(Mathf.FloorToInt(cellY), 0, height - 1);
+        int x1 = Mathf.Min(x0 + 1, width - 1), y1 = Mathf.Min(y0 + 1, height - 1);
         float tx = Smooth(0, 1, Mathf.Clamp(cellX - Mathf.Floor(cellX), 0, 1));
         float ty = Smooth(0, 1, Mathf.Clamp(cellY - Mathf.Floor(cellY), 0, 1));
         float a = Mathf.Lerp(geometry.Biomes[x0, y0] == wanted ? 1 : 0,
@@ -237,12 +285,13 @@ public static class SurfaceAtlasArt
 
     private static Color SampleBiome(ChartGeometry geometry, float cellX, float cellY)
     {
-        cellX = Mathf.Clamp(cellX, 0f, OverworldState.Width - 1f);
-        cellY = Mathf.Clamp(cellY, 0f, OverworldState.Height - 1f);
-        int x0 = Mathf.Clamp(Mathf.FloorToInt(cellX), 0, OverworldState.Width - 1);
-        int y0 = Mathf.Clamp(Mathf.FloorToInt(cellY), 0, OverworldState.Height - 1);
-        int x1 = Mathf.Min(x0 + 1, OverworldState.Width - 1);
-        int y1 = Mathf.Min(y0 + 1, OverworldState.Height - 1);
+        int width = geometry.Width, height = geometry.Height;
+        cellX = Mathf.Clamp(cellX, 0f, width - 1f);
+        cellY = Mathf.Clamp(cellY, 0f, height - 1f);
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(cellX), 0, width - 1);
+        int y0 = Mathf.Clamp(Mathf.FloorToInt(cellY), 0, height - 1);
+        int x1 = Mathf.Min(x0 + 1, width - 1);
+        int y1 = Mathf.Min(y0 + 1, height - 1);
         float tx = Smooth(0, 1, Mathf.Clamp(cellX - Mathf.Floor(cellX), 0, 1));
         float ty = Smooth(0, 1, Mathf.Clamp(cellY - Mathf.Floor(cellY), 0, 1));
         Color a = BiomeColor(geometry.Biomes[x0, y0]).Lerp(BiomeColor(geometry.Biomes[x1, y0]), tx);
@@ -262,22 +311,33 @@ public static class SurfaceAtlasArt
     private sealed class ChartGeometry
     {
         private readonly Vector2[] _seaCenters;
-        private readonly IReadOnlyList<OverworldRegionVisual.TrailSegment>[,] _trails =
-            new IReadOnlyList<OverworldRegionVisual.TrailSegment>[OverworldState.Width, OverworldState.Height];
-        private readonly IReadOnlyList<OverworldRegionVisual.LakeBasin>?[,] _lakes =
-            new IReadOnlyList<OverworldRegionVisual.LakeBasin>?[OverworldState.Width, OverworldState.Height];
+        private readonly IReadOnlyList<OverworldRegionVisual.TrailSegment>[,] _trails;
+        private readonly IReadOnlyList<OverworldRegionVisual.LakeBasin>?[,] _lakes;
 
         public int Seed { get; }
         public SurfaceGeography? Geography { get; }
         private readonly SurfaceRivers? _rivers;
-        public OverworldBiome[,] Biomes { get; } = new OverworldBiome[OverworldState.Width, OverworldState.Height];
+        public OverworldBiome[,] Biomes { get; }
+        public int Width { get; }
+        public int Height { get; }
 
         public ChartGeometry(OverworldState state)
         {
             Seed = state.Seed;
+            Width = state.GridSize.X; Height = state.GridSize.Y;
+            Biomes = new OverworldBiome[Width, Height];
+            _trails = new IReadOnlyList<OverworldRegionVisual.TrailSegment>[Width, Height];
+            _lakes = new IReadOnlyList<OverworldRegionVisual.LakeBasin>?[Width, Height];
             Geography = state.Geography;
             _rivers = state.Rivers;
-            _seaCenters = state.SeaRegions.Select(OverworldRegionVisual.SeaCenter).ToArray();
+            _seaCenters = state.IsLargeWorld ? Array.Empty<Vector2>() : state.SeaRegions.Select(OverworldRegionVisual.SeaCenter).ToArray();
+            if (state.IsLargeWorld)
+            {
+                for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
+                    Biomes[x, y] = state.CellAt(new Vector2I(x, y))?.Biome ?? OverworldBiome.Meadow;
+                return;
+            }
             foreach (var cell in state.Cells)
             {
                 var at = cell.Position;
@@ -291,6 +351,17 @@ public static class SurfaceAtlasArt
             }
         }
 
+        public void EnsureDetail(OverworldState state, Vector2I at)
+        {
+            if (_trails[at.X, at.Y] is not null) return;
+            var kind = SurfaceRegionPlan.Kind(state, at);
+            var trace = OverworldRegionVisual.PlanTrail(at, kind, Seed,
+                (OverworldRegionExits)state.RoadExitsAt(at), SurfaceRegionPlan.SeaEdges(state, at), state.Camp, Geography, _rivers).Segments;
+            _trails[at.X, at.Y] = trace;
+            if (kind == "marsh")
+                _lakes[at.X, at.Y] = OverworldRegionVisual.PlanLakeBasins(at, Seed, _seaCenters, trace, Geography, _rivers);
+        }
+
         public (float Ocean, float Lake, SurfaceRiverSample River, float RoadDistance) SampleWaterAndRoad(Vector2 point)
         {
             Vector2 regionSize = OverworldRegionVisual.RegionPixelSize;
@@ -298,10 +369,11 @@ public static class SurfaceAtlasArt
             Vector2 local = point - (Vector2)cell * regionSize;
             float ocean = Geography?.OceanCoverage(point) ?? OverworldRegionVisual.OceanCoverage(point, Seed,
                 OverworldRegionVisual.OceanDistance(point, _seaCenters));
-            float lake = _lakes[cell.X, cell.Y] is { } basins ? OverworldRegionVisual.LakeCoverage(local, basins) : 0f;
+            float lake = cell.X >= 0 && cell.Y >= 0 && cell.X < Width && cell.Y < Height
+                && _lakes[cell.X, cell.Y] is { } basins ? OverworldRegionVisual.LakeCoverage(local, basins) : 0f;
             float road = float.PositiveInfinity;
-            foreach (var segment in _trails[cell.X, cell.Y])
-                road = Math.Min(road, OverworldRegionVisual.DistanceToTrail(local, segment));
+            if (cell.X >= 0 && cell.Y >= 0 && cell.X < Width && cell.Y < Height && _trails[cell.X, cell.Y] is { } trails)
+                foreach (var segment in trails) road = Math.Min(road, OverworldRegionVisual.DistanceToTrail(local, segment));
             return (ocean, lake, _rivers?.Sample(point) ?? default, road);
         }
     }

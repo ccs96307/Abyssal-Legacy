@@ -15,7 +15,7 @@ public enum OverworldEventKind { DayAdvanced, SupplyShortage, BanditRaid, BeastM
 /// <summary>Seeded, persistent simulation of the small region surrounding the expedition camp.</summary>
 public sealed partial class OverworldState
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
     public const int Width = 9;
     public const int Height = 7;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -26,10 +26,14 @@ public sealed partial class OverworldState
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private readonly bool[] _visited = new bool[Width * Height];
+    private bool[] _visited = new bool[Width * Height];
+    private int _visitedCount;
     private readonly List<OverworldEvent> _eventLog = new();
     private readonly HashSet<(Vector2I First, Vector2I Second)> _roadEdges = new();
     public int Seed { get; private set; }
+    public Vector2I GridSize { get; private set; } = new(Width, Height);
+    public bool IsLargeWorld => GeographyVersion >= 3;
+    public Vector2I CampaignOffset { get; private set; } = Vector2I.Zero;
     public int Day { get; private set; } = 1;
     public Vector2I Camp { get; private set; } = new(4, 3);
     private IReadOnlyList<OverworldCell> _cells = Array.Empty<OverworldCell>();
@@ -50,22 +54,29 @@ public sealed partial class OverworldState
     public IReadOnlyList<OverworldMonsterPack> MonsterPacks { get; private set; } = Array.Empty<OverworldMonsterPack>();
     public IReadOnlyList<OverworldEvent> EventLog => _eventLog;
     public IReadOnlyList<Vector2I> Visited => Enumerable.Range(0, _visited.Length).Where(i => _visited[i])
-        .Select(i => new Vector2I(i % Width, i / Width)).ToArray();
+        .Select(i => new Vector2I(i % GridSize.X, i / GridSize.X)).ToArray();
+    public int VisitedCount => _visitedCount;
 
     private OverworldState() { }
 
     public static OverworldState Create(int seed) => Create(seed, CurrentVersion);
 
     internal static OverworldState CreateLegacy(int seed) => Create(seed, 1);
+    public static OverworldState CreateV2ForTesting(int seed) => Create(seed, 2);
 
     private static OverworldState Create(int seed, int version)
     {
-        var state = new OverworldState { Seed = seed, GeographyVersion = version };
+        var large = version >= 3;
+        var state = new OverworldState { Seed = seed, GeographyVersion = version,
+            GridSize = large ? new Vector2I(257, 257) : new Vector2I(Width, Height),
+            CampaignOffset = large ? new Vector2I(124, 125) : Vector2I.Zero,
+            Camp = large ? new Vector2I(128, 128) : new Vector2I(4, 3) };
+        state._visited = new bool[state.GridSize.X * state.GridSize.Y];
         if (version == 1) state.GenerateLegacyMap();
         else
         {
-            state.Geography = new SurfaceGeography(seed);
-            state._cells = SurfaceGeography.Generate(seed);
+            state.Geography = new SurfaceGeography(seed, large);
+            state._cells = large ? state.Geography.GenerateCells() : SurfaceGeography.Generate(seed);
         }
         state.InitializeEntities();
         state.Visit(state.Camp);
@@ -74,13 +85,16 @@ public sealed partial class OverworldState
         return state;
     }
 
-    public OverworldCell? CellAt(Vector2I position) => IsInBounds(position)
-        ? _cells[position.Y * Width + position.X] with { Visited = IsVisited(position) }
-        : null;
+    public OverworldCell? CellAt(Vector2I position)
+    {
+        if (!IsInBounds(position)) return null;
+        var cell = _cells[position.Y * GridSize.X + position.X];
+        return IsVisited(position) ? cell with { Visited = true } : cell;
+    }
 
-    public bool IsInBounds(Vector2I position) => position.X >= 0 && position.X < Width && position.Y >= 0 && position.Y < Height;
+    public bool IsInBounds(Vector2I position) => position.X >= 0 && position.X < GridSize.X && position.Y >= 0 && position.Y < GridSize.Y;
 
-    public bool IsVisited(Vector2I position) => IsInBounds(position) && _visited[position.Y * Width + position.X];
+    public bool IsVisited(Vector2I position) => IsInBounds(position) && _visited[position.Y * GridSize.X + position.X];
 
     /// <summary>Seed-stable visual trail exits; movement remains unrestricted across land.</summary>
     public OverworldRoadExits RoadExitsAt(Vector2I position)
@@ -96,8 +110,9 @@ public sealed partial class OverworldState
 
     public bool Visit(Vector2I position)
     {
-        if (!IsInBounds(position) || (Geography is null && _cells[position.Y * Width + position.X] is not { Passable: true })) return false;
-        _visited[position.Y * Width + position.X] = true;
+        if (!IsInBounds(position) || (!IsLargeWorld && CellAt(position) is not { Passable: true })) return false;
+        int index = position.Y * GridSize.X + position.X;
+        if (!_visited[index]) { _visited[index] = true; _visitedCount++; }
         return true;
     }
 
@@ -185,25 +200,43 @@ public sealed partial class OverworldState
         try
         {
             var data = JsonSerializer.Deserialize<OverworldData>(json, JsonOptions);
-            if (data is null || data.Version is not (1 or CurrentVersion) || data.Day < 1
-                || data.Cells is null || data.Cells.Count != Width * Height
-                || data.Visited is null || data.Visited.Count != Width * Height
+            if (data is null || data.Version is not (1 or 2 or CurrentVersion) || data.Day < 1
                 || data.Factions is null || data.Towns is null || data.Packs is null
-                || data.BanditCamp is null || data.Megabeast is null || data.Events is null
-                || data.CampX != 4 || data.CampY != 3) return false;
+                || data.BanditCamp is null || data.Megabeast is null || data.Events is null) return false;
 
-            var loaded = new OverworldState { Seed = data.Seed, Day = data.Day, Camp = new Vector2I(data.CampX, data.CampY), GeographyVersion = data.Version };
-            if (data.Version > 1) loaded.Geography = new SurfaceGeography(data.Seed);
-            var cells = data.Cells.Select(cell => new OverworldCell(new Vector2I(cell.X, cell.Y), cell.Biome, cell.Passable)).ToArray();
-            if (cells.Select((cell, index) => cell.Position == new Vector2I(index % Width, index / Width)).Any(valid => !valid)) return false;
-            if (cells.Any(cell => !Enum.IsDefined(cell.Biome)) || !cells[loaded.Camp.Y * Width + loaded.Camp.X].Passable
-                || cells.Count(cell => cell.Biome == OverworldBiome.Ocean) == 0 || !AllLandConnected(cells, loaded.Camp, loaded.Geography is null ? null : SurfaceGeography.IslandLanding)) return false;
-            if (loaded.Geography is not null && !cells.SequenceEqual(SurfaceGeography.Generate(loaded.Seed))) return false;
+            bool large = data.Version >= 3;
+            var expectedGrid = large ? new Vector2I(257, 257) : new Vector2I(Width, Height);
+            var expectedCamp = large ? new Vector2I(128, 128) : new Vector2I(4, 3);
+            if (data.CampX != expectedCamp.X || data.CampY != expectedCamp.Y) return false;
+            var loaded = new OverworldState { Seed = data.Seed, Day = data.Day, Camp = expectedCamp,
+                GeographyVersion = data.Version, GridSize = expectedGrid,
+                CampaignOffset = large ? new Vector2I(124, 125) : Vector2I.Zero };
+            loaded._visited = new bool[expectedGrid.X * expectedGrid.Y];
+            if (data.Version > 1) loaded.Geography = new SurfaceGeography(data.Seed, large);
+            OverworldCell[] cells;
+            if (large)
+            {
+                if (data.Cells is { Count: > 0 }) return false;
+                cells = loaded.Geography!.GenerateCells().ToArray();
+            }
+            else
+            {
+                if (data.Cells is null || data.Cells.Count != expectedGrid.X * expectedGrid.Y) return false;
+                cells = data.Cells.Select(cell => new OverworldCell(new Vector2I(cell.X, cell.Y), cell.Biome, cell.Passable)).ToArray();
+                if (cells.Select((cell, index) => cell.Position == new Vector2I(index % expectedGrid.X, index / expectedGrid.X)).Any(valid => !valid)) return false;
+            }
+            if (data.Version != 3 && (cells.Any(cell => !Enum.IsDefined(cell.Biome)) || !cells[expectedCamp.Y * expectedGrid.X + expectedCamp.X].Passable
+                || cells.Count(cell => cell.Biome == OverworldBiome.Ocean) == 0 || !AllLandConnected(cells, expectedGrid, loaded.Camp, loaded.Geography is null ? null : SurfaceGeography.IslandLanding))) return false;
+            if (loaded.Geography is not null && !large && !cells.SequenceEqual(SurfaceGeography.Generate(loaded.Seed))) return false;
             loaded._cells = cells;
+            if ((data.Version == 3 && (data.Revealed is null || data.Revealed.Any(i => i < 0 || i >= loaded._visited.Length))) || (data.Version != 3 && (data.Visited is null || data.Visited.Count != loaded._visited.Length))) return false;
+            var revealed = data.Revealed?.ToHashSet() ?? new HashSet<int>();
             for (int i = 0; i < loaded._visited.Length; i++)
             {
-                if (data.Visited[i] && !cells[i].Passable && loaded.Geography is null) return false;
-                loaded._visited[i] = data.Visited[i];
+                bool visited = data.Version == 3 ? revealed.Contains(i) : data.Visited![i];
+                if (visited && !large && !cells[i].Passable) return false;
+                loaded._visited[i] = visited;
+                if (visited) loaded._visitedCount++;
             }
 
             var factions = data.Factions.Select(faction => new OverworldFaction(faction.Id, faction.NameEn, faction.NameZh, faction.Relation)).ToArray();
@@ -213,8 +246,8 @@ public sealed partial class OverworldState
                 new Vector2I(town.X, town.Y), town.FactionId, town.Population, town.Supplies,
                 town.Integrity, town.DailySupplyUse, town.DailySupplyProduction, town.IsRuined)).ToArray();
             if (towns.Length != (data.Version == 1 ? 3 : 7) || towns.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != towns.Length
-                || towns.Any(town => !factionIds.Contains(town.FactionId) || !InBounds(town.Position)
-                    || !cells[town.Position.Y * Width + town.Position.X].Passable || town.Population < 0
+                || towns.Any(town => !factionIds.Contains(town.FactionId) || !loaded.IsInBounds(town.Position)
+                    || !cells[town.Position.Y * expectedGrid.X + town.Position.X].Passable || town.Population < 0
                     || town.Supplies < 0 || town.Integrity is < 0 or > 100 || town.DailySupplyUse < 0 || town.DailySupplyProduction < 0
                     || string.IsNullOrWhiteSpace(town.NameEn) || string.IsNullOrWhiteSpace(town.NameZh)
                     || town.IsRuined != (town.Integrity == 0))) return false;
@@ -223,12 +256,12 @@ public sealed partial class OverworldState
 
             var bandit = data.BanditCamp;
             var beast = data.Megabeast;
-            if (string.IsNullOrWhiteSpace(bandit.Id) || !InBounds(new Vector2I(bandit.X, bandit.Y))
-                || !cells[bandit.Y * Width + bandit.X].Passable
+            if (string.IsNullOrWhiteSpace(bandit.Id) || !loaded.IsInBounds(new Vector2I(bandit.X, bandit.Y))
+                || !cells[bandit.Y * expectedGrid.X + bandit.X].Passable
                 || string.IsNullOrWhiteSpace(bandit.TargetTownId) || !towns.Any(town => town.Id == bandit.TargetTownId)
                 || bandit.Strength < 0 || string.IsNullOrWhiteSpace(beast.Id) || string.IsNullOrWhiteSpace(beast.NameEn)
-                || string.IsNullOrWhiteSpace(beast.NameZh) || !InBounds(new Vector2I(beast.X, beast.Y))
-                || !cells[beast.Y * Width + beast.X].Passable
+                || string.IsNullOrWhiteSpace(beast.NameZh) || !loaded.IsInBounds(new Vector2I(beast.X, beast.Y))
+                || !cells[beast.Y * expectedGrid.X + beast.X].Passable
                 || beast.Health < 0 || beast.MaxHealth <= 0 || beast.Health > beast.MaxHealth
                 || beast.Alive != (beast.Health > 0)) return false;
             loaded.BanditCamp = new OverworldThreat(bandit.Id, new Vector2I(bandit.X, bandit.Y), bandit.Strength,
@@ -242,7 +275,7 @@ public sealed partial class OverworldState
             if (packs.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != packs.Length
                 || packs.Any(pack => string.IsNullOrWhiteSpace(pack.Id) || string.IsNullOrWhiteSpace(pack.Species)
                     || string.IsNullOrWhiteSpace(pack.SpeciesZh)
-                    || !InBounds(pack.Position) || !cells[pack.Position.Y * Width + pack.Position.X].Passable || pack.Count is < 1 or > 12)) return false;
+                    || !loaded.IsInBounds(pack.Position) || !cells[pack.Position.Y * expectedGrid.X + pack.Position.X].Passable || pack.Count is < 1 or > 12)) return false;
             loaded.MonsterPacks = packs;
             var generatedBanditSites = loaded.CreateBanditSites();
             if (data.BanditSites is null) loaded.BanditSites = generatedBanditSites;
@@ -258,8 +291,8 @@ public sealed partial class OverworldState
                         || saved.Headcount != generated.Headcount || string.IsNullOrWhiteSpace(saved.NameEn)
                         || string.IsNullOrWhiteSpace(saved.NameZh) || string.IsNullOrWhiteSpace(saved.TargetTownId)
                         || !towns.Any(town => town.Id == saved.TargetTownId)
-                        || !InBounds(new Vector2I(saved.X, saved.Y))
-                        || !cells[saved.Y * Width + saved.X].Passable
+                        || !loaded.IsInBounds(new Vector2I(saved.X, saved.Y))
+                        || !cells[saved.Y * expectedGrid.X + saved.X].Passable
                         || (generated.Id == loaded.BanditCamp.Id
                             && (new Vector2I(saved.X, saved.Y) != loaded.BanditCamp.Position
                                 || saved.Defeated != loaded.BanditCamp.Defeated
@@ -278,7 +311,7 @@ public sealed partial class OverworldState
             if (data.Events.Count > 2048 || data.Events.Any(evt => evt.Day < 1 || evt.Day > data.Day
                 || !Enum.IsDefined(evt.Kind) || string.IsNullOrWhiteSpace(evt.EntityId)
                 || string.IsNullOrWhiteSpace(evt.TextEn) || string.IsNullOrWhiteSpace(evt.TextZh)
-                || !InBounds(new Vector2I(evt.X, evt.Y)))) return false;
+                || !loaded.IsInBounds(new Vector2I(evt.X, evt.Y)))) return false;
             loaded._eventLog.AddRange(data.Events.Select(evt => new OverworldEvent(evt.Day, evt.Kind,
                 evt.EntityId, new Vector2I(evt.X, evt.Y), evt.TextEn, evt.TextZh)));
             loaded.InitializeGeographicSites();
@@ -322,14 +355,16 @@ public sealed partial class OverworldState
             new OverworldFaction("faction-ember", "Ember March", "燼境", -12),
         };
         var random = new Random(unchecked(Seed ^ 0x5213BE));
+        Vector2I P(int x, int y) => new(x + CampaignOffset.X, y + CampaignOffset.Y);
         var occupied = new HashSet<Vector2I> { Camp };
         if (Geography is not null)
         {
-            occupied.Add(SurfaceGeography.MainlandLanding);
-            occupied.Add(SurfaceGeography.IslandLanding);
+            occupied.Add(P(SurfaceGeography.MainlandLanding.X, SurfaceGeography.MainlandLanding.Y));
+            occupied.Add(P(SurfaceGeography.IslandLanding.X, SurfaceGeography.IslandLanding.Y));
         }
         Vector2I Site(int left, int right, int top, int bottom, params OverworldBiome[] preferred)
         {
+            left += CampaignOffset.X; right += CampaignOffset.X; top += CampaignOffset.Y; bottom += CampaignOffset.Y;
             var sites = _cells.Where(cell => cell.Passable && IsDrySite(cell.Position) && !occupied.Contains(cell.Position)
                 && cell.Position.X >= left && cell.Position.X <= right
                 && cell.Position.Y >= top && cell.Position.Y <= bottom).ToArray();
@@ -385,13 +420,14 @@ public sealed partial class OverworldState
 
     private IReadOnlyList<OverworldBanditSite> CreateBanditSites()
     {
+        Vector2I P(int x, int y) => new(x + CampaignOffset.X, y + CampaignOffset.Y);
         var occupied = Towns.Select(town => town.Position).Append(Camp).Append(BanditCamp.Position)
             .Append(DragonLair.Position).Append(Megabeast.Position)
             .Concat(MonsterPacks.Select(pack => pack.Position)).ToHashSet();
         if (Geography is not null)
         {
-            occupied.Add(SurfaceGeography.MainlandLanding);
-            occupied.Add(SurfaceGeography.IslandLanding);
+            occupied.Add(P(SurfaceGeography.MainlandLanding.X, SurfaceGeography.MainlandLanding.Y));
+            occupied.Add(P(SurfaceGeography.IslandLanding.X, SurfaceGeography.IslandLanding.Y));
         }
         var result = new List<OverworldBanditSite>
         {
@@ -402,6 +438,7 @@ public sealed partial class OverworldState
         OverworldBanditSite Add(string id, string nameEn, string nameZh, string scale, int headcount,
             int left, int right, int top, int bottom, OverworldBiome preferred)
         {
+            left += CampaignOffset.X; right += CampaignOffset.X; top += CampaignOffset.Y; bottom += CampaignOffset.Y;
             var candidates = _cells.Where(cell => cell.Passable && IsDrySite(cell.Position) && !occupied.Contains(cell.Position)
                 && cell.Position.X >= left && cell.Position.X <= right
                 && cell.Position.Y >= top && cell.Position.Y <= bottom
@@ -493,7 +530,10 @@ public sealed partial class OverworldState
             foreach (var direction in directions)
             {
                 var next = cell + direction;
-                if (!IsInBounds(next) || next == Camp || CellAt(next) is not { Passable: true } || previous.ContainsKey(next)) continue;
+                if (!IsInBounds(next) || (IsLargeWorld && (next.X < Math.Min(start.X, destination.X) - 16
+                        || next.X > Math.Max(start.X, destination.X) + 16 || next.Y < Math.Min(start.Y, destination.Y) - 16
+                        || next.Y > Math.Max(start.Y, destination.Y) + 16))
+                    || next == Camp || CellAt(next) is not { Passable: true } || previous.ContainsKey(next)) continue;
                 previous[next] = cell;
                 queue.Enqueue(next);
             }
@@ -528,14 +568,18 @@ public sealed partial class OverworldState
     private static OverworldDragonLair CreateDragonLair(int seed, IReadOnlyList<OverworldCell> cells,
         Vector2I camp, IReadOnlyList<OverworldTown> towns, Vector2I banditCamp, bool modern)
     {
+        bool large = cells.Count > Width * Height;
+        Vector2I offset = large ? new Vector2I(124, 125) : Vector2I.Zero;
         var occupied = towns.Select(town => town.Position).Append(camp).Append(banditCamp).ToHashSet();
         if (modern)
         {
-            occupied.Add(SurfaceGeography.MainlandLanding);
-            occupied.Add(SurfaceGeography.IslandLanding);
+            occupied.Add(SurfaceGeography.MainlandLanding + offset);
+            occupied.Add(SurfaceGeography.IslandLanding + offset);
         }
-        var geography = modern ? new SurfaceGeography(seed) : null;
+        var geography = modern ? new SurfaceGeography(seed, large) : null;
         var candidates = cells.Where(cell => cell.Passable && !occupied.Contains(cell.Position)
+            && (!large || (cell.Position.X >= offset.X && cell.Position.X < offset.X + Width
+                && cell.Position.Y >= offset.Y && cell.Position.Y < offset.Y + Height))
             && (geography is null || (geography.SupportsSite(cell.Position, new Vector2(.25f, .425f))
                 && geography.SupportsSite(cell.Position, Vector2.One * .5f))))
             .Select(cell => cell.Position).OrderBy(position => position.Y).ThenBy(position => position.X).ToArray();
@@ -573,6 +617,7 @@ public sealed partial class OverworldState
         var destinations = Towns.Select(town => town.Position)
             .Concat(BanditSites.Select(site => site.Position)).Append(DragonLair.Position)
             .Concat(GeographicSites.Select(site => site.Position))
+            .Where(position => !IsLargeWorld || Manhattan(Camp, position) <= 12)
             .Where(position => position != Camp && position != east)
             .Distinct().ToHashSet();
         bool islandSearch = false;
@@ -597,7 +642,7 @@ public sealed partial class OverworldState
             {
                 if (Geography is null || islandSearch) break;
                 connected.Clear();
-                connected.Add(SurfaceGeography.IslandLanding);
+                connected.Add(SurfaceGeography.IslandLanding + CampaignOffset);
                 islandSearch = true;
                 continue;
             }
@@ -628,7 +673,9 @@ public sealed partial class OverworldState
             for (int index = 0; index < directions.Length; index++)
             {
                 var next = cell + directions[(index + rotation) % directions.Length];
-                if (!IsInBounds(next) || (next == Camp && destination != Camp)
+                if (!IsInBounds(next) || (IsLargeWorld && (next.X < Math.Min(start.X, destination.X) - 16
+                        || next.X > Math.Max(start.X, destination.X) + 16 || next.Y < Math.Min(start.Y, destination.Y) - 16
+                        || next.Y > Math.Max(start.Y, destination.Y) + 16)) || (next == Camp && destination != Camp)
                     || CellAt(next) is not { Passable: true } || !IsDrySite(next)
                     || !HasDryPassage(cell, next) || previous.ContainsKey(next)) continue;
                 previous[next] = cell;
@@ -681,8 +728,8 @@ public sealed partial class OverworldState
     private OverworldData ToData() => new()
     {
         Version = GeographyVersion, Seed = Seed, Day = Day, CampX = Camp.X, CampY = Camp.Y,
-        Cells = _cells.Select(cell => new OverworldCellData { X = cell.Position.X, Y = cell.Position.Y, Biome = cell.Biome, Passable = cell.Passable }).ToList(),
-        Visited = _visited.ToList(),
+        Cells = IsLargeWorld ? new List<OverworldCellData>() : _cells.Select(cell => new OverworldCellData { X = cell.Position.X, Y = cell.Position.Y, Biome = cell.Biome, Passable = cell.Passable }).ToList(),
+        Visited = IsLargeWorld ? null : _visited.ToList(), Revealed = IsLargeWorld ? Enumerable.Range(0, _visited.Length).Where(i => _visited[i]).ToList() : null,
         Factions = Factions.Select(faction => new OverworldFactionData { Id = faction.Id, NameEn = faction.NameEn, NameZh = faction.NameZh, Relation = faction.Relation }).ToList(),
         Towns = Towns.Select(town => new OverworldTownData { Id = town.Id, NameEn = town.NameEn, NameZh = town.NameZh,
             X = town.Position.X, Y = town.Position.Y, FactionId = town.FactionId, Population = town.Population, Supplies = town.Supplies,
@@ -701,21 +748,21 @@ public sealed partial class OverworldState
             X = evt.Position.X, Y = evt.Position.Y, TextEn = evt.TextEn, TextZh = evt.TextZh }).ToList(),
     };
 
-    private static bool InBounds(Vector2I point) => point.X >= 0 && point.X < Width && point.Y >= 0 && point.Y < Height;
+    private static bool InBounds(Vector2I point, Vector2I size) => point.X >= 0 && point.X < size.X && point.Y >= 0 && point.Y < size.Y;
     private static int Manhattan(Vector2I a, Vector2I b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
-    private static bool AllLandConnected(IReadOnlyList<OverworldCell> cells, Vector2I camp, Vector2I? ferryArrival)
+    private static bool AllLandConnected(IReadOnlyList<OverworldCell> cells, Vector2I gridSize, Vector2I camp, Vector2I? ferryArrival)
     {
         var visited = new HashSet<Vector2I> { camp };
         var pending = new Queue<Vector2I>();
         pending.Enqueue(camp);
-        if (ferryArrival is { } island && InBounds(island) && cells[island.Y * Width + island.X].Passable && visited.Add(island))
+        if (ferryArrival is { } island && InBounds(island, gridSize) && cells[island.Y * gridSize.X + island.X].Passable && visited.Add(island))
             pending.Enqueue(island);
         Vector2I[] directions = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
         while (pending.TryDequeue(out var cell))
         foreach (var direction in directions)
         {
             var next = cell + direction;
-            if (!InBounds(next) || !cells[next.Y * Width + next.X].Passable || !visited.Add(next)) continue;
+            if (!InBounds(next, gridSize) || !cells[next.Y * gridSize.X + next.X].Passable || !visited.Add(next)) continue;
             pending.Enqueue(next);
         }
         return cells.Where(cell => cell.Passable).All(cell => visited.Contains(cell.Position));
@@ -725,7 +772,7 @@ public sealed partial class OverworldState
     {
         public int Version { get; set; } public int Seed { get; set; } public int Day { get; set; }
         public int CampX { get; set; } public int CampY { get; set; }
-        public List<OverworldCellData>? Cells { get; set; } public List<bool>? Visited { get; set; }
+        public List<OverworldCellData>? Cells { get; set; } public List<bool>? Visited { get; set; } public List<int>? Revealed { get; set; }
         public List<OverworldFactionData>? Factions { get; set; } public List<OverworldTownData>? Towns { get; set; }
         public OverworldThreatData? BanditCamp { get; set; } public List<OverworldBanditSiteData>? BanditSites { get; set; }
         public OverworldBeastData? Megabeast { get; set; }
