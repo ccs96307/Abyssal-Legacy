@@ -456,6 +456,12 @@ The Test Workshop gained a seed-driven town planning laboratory. Terrain-aware r
 
 The comparison gallery contains 24 consecutive seeds with 5–13 blocks and 9–25 buildings each. These and 24 additional signed seeds passed topology, parcel, collision, access and deterministic generation checks. Native tests covered the workshop station, layer switching, keyboard seed entry and repeatable full-size export. A standalone Linux launcher opens the lab before campaign startup. The campaign save was unchanged in the workshop round trip. Streetscape art and Creative Town building assembly await layout review. [Gallery and launch instructions](../art/procedural-town-phase1/README.md) · [Research](PROCEDURAL_TOWN_REDESIGN.zh-TW.md)
 
+## 2026-12-02 — Procedural town pixel art preview
+
+The town lab now assembles the same seed plans from original pixel materials at 32 pixels per cell. Roof ridges, building frontages and party walls follow the building footprints. The district and building use drive slate, clay and timber roofs, masonry and timber façades, and accent pieces such as cross-gables, shop bays and towers. Streets, thresholds, shaded woodland, planted courtyards and public fountains use the same palette.
+
+The pixel art view opens by default and exports a full 2560×2048 PNG. Enter Town follows the adventurer through the exterior streets, with dry terrain, building and street furniture collision and bilingual door inspection. The geometry views and campaign save round trip remain available. [Captures and launch instructions](../art/procedural-town-pixel/README.md) · [ImageGen assets and prompts](../../art-v3/procedural-town/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

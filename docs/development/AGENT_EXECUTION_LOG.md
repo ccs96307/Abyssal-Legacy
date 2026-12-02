@@ -734,3 +734,16 @@ The 1001–1024 survey yielded 14 civic circuits and 10 linked courts, with 5–
 Native X11 workshop smoke exercised the E station, Settings, all views, Enter to regenerate, a pixel-identical 2560×2048 export, and an unchanged campaign autosave hash. Workshop and campaign-continue regression scripts passed. The Linux export accepted actual X11 input in standalone English mode, exported the requested seed and closed with Escape without creating a campaign save. The release launcher uses the game's `--town-lab` argument because the export template disables engine scene-path overrides.
 
 [Research and phase boundaries](PROCEDURAL_TOWN_REDESIGN.zh-TW.md) · [Seed gallery and results](../art/procedural-town-phase1/README.md)
+
+## 2026-12-02 procedural town pixel art
+
+| Agent | Requested model | Work and evidence |
+| --- | --- | --- |
+| `/root/town_architecture_art` | GPT-6 Luna | Composed roof material and ridge orientation, clipped taller facades and generated roof modules to the actual building footprints, and reviewed native-scale renders of 1009 and 1010. |
+| `/root/town_landscape_art` | GPT-6 Luna | Composed continuous textured roads and terrain, approach paving, courtyard corners, plaza props and walk-around collision anchors. Verified compilation. |
+| `/root/town_walk_preview` | GPT-6 Luna | Built the walk view with the established adventurer, following camera and bilingual door inspection. Reviewed the release captures, including the final change from checker paving to ashlar and a fountain setting. Long roof planes and sparse streets remain relative to the reference. |
+| `/root` | Primary | Generated five original pixel-art sheets through built-in ImageGen, packed 33 sprites, integrated the lab layer and movement, revised material variety and plaza composition, and verified the native build and gallery. |
+
+The final Godot build passed with zero warnings and errors. The laboratory smoke traversed the new walk view and restored the same workshop session. Native X11 captures show seed 1010 at character scale and 1024 with the art layer open. The 24-seed geometry report matches the first-stage report byte for byte. Four art seeds rendered 2560×2048 opaque PNGs, and the same-seed export matched after regeneration. Workshop and campaign Continue regressions passed. See [native captures and instructions](../art/procedural-town-pixel/README.md) and [generated sources and prompt set](../../art-v3/procedural-town/README.md).
+
+Standalone Linux playtesting found a blank walk view when the laboratory inherited the main scene canvas. The standalone lab now has a dedicated canvas layer. The final exported build rendered the walk scene, responded to real X11 movement keys, returned with Escape, exported a byte-identical art PNG, and created no campaign autosave in the isolated profile.

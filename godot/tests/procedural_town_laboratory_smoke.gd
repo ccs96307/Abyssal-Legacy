@@ -1,7 +1,7 @@
 extends SceneTree
 
 const LAYERS := ["Terrain", "RoadGraph", "Blocks", "Parcels", "Footprints",
-	"Districts", "Entrances", "Collision", "FinalRender"]
+	"Districts", "Entrances", "Collision", "FinalRender", "PixelArt"]
 var capture_dir := OS.get_environment("ABYSSAL_TOWN_LAB_CAPTURE")
 
 func _initialize() -> void:
@@ -63,6 +63,33 @@ func _run() -> void:
 	var lab := ui.get_node_or_null("ProceduralTownLaboratory") as Control
 	if not check(lab != null and paused, "E did not open a modal town laboratory"): return
 	var map := lab.find_child("TownMap", true, false) as TextureRect
+	(lab.find_child("WalkPixelTown", true, false) as Button).pressed.emit()
+	await tick(10)
+	var walk := lab.get_node_or_null("ProceduralTownArtWalk")
+	if not check(walk != null, "Missing walk view for the active seed"): return
+	var hero := walk.get_node("TownWalkWorld/TownAdventurer") as Node2D
+	var start := hero.position
+	for move_key in [KEY_D, KEY_A, KEY_S, KEY_W]:
+		var movement := InputEventKey.new()
+		movement.keycode = move_key
+		movement.pressed = true
+		Input.parse_input_event(movement)
+		await tick(14)
+		movement = InputEventKey.new()
+		movement.keycode = move_key
+		Input.parse_input_event(movement)
+		if hero.position.distance_to(start) > 3.0:
+			break
+	if not check(hero.position.distance_to(start) > 3.0, "Adventurer could not walk near the plaza"): return
+	await photograph("town-walk")
+	var leave_walk := InputEventKey.new()
+	leave_walk.keycode = KEY_ESCAPE
+	leave_walk.pressed = true
+	root.push_input(leave_walk, true)
+	await tick()
+	if not check(lab.get_node_or_null("ProceduralTownArtWalk") == null and paused,
+		"Escape did not return to the lab after walking"): return
+
 	var textures := []
 	for layer in LAYERS:
 		var button := lab.find_child("TownLayer" + layer, true, false) as Button
@@ -88,6 +115,18 @@ func _run() -> void:
 	await tick()
 	if not check(field.text == "1024", "Seed browsing did not return to the same seed"): return
 	await photograph("town-lab")
+	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()
+	await tick()
+	var art_path := str(lab.get("ExportLastPath"))
+	var full_art := Image.load_from_file(art_path)
+	if not check(art_path.ends_with("town-1024-art.png") and full_art != null and full_art.get_size() == Vector2i(2560, 2048),
+		"The full art export does not match the native 32-pixel grid"): return
+	var art_hash := FileAccess.get_sha256(art_path)
+	(lab.find_child("GenerateTown", true, false) as Button).pressed.emit()
+	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()
+	if not check(art_hash != "" and art_hash == FileAccess.get_sha256(art_path), "Art export changed for the same seed"): return
+
+	(lab.find_child("TownLayerFinalRender", true, false) as Button).pressed.emit()
 	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()
 	await tick()
 	var exported := str(lab.get("ExportLastPath"))
@@ -116,5 +155,5 @@ func _run() -> void:
 		"Workshop lab changed the campaign autosave"): return
 	main.queue_free()
 	await tick()
-	print("PASS: physical lab station, nine layers, seed input and browsing, full PNG determinism, workshop return, unchanged campaign save")
+	print("PASS: lab station, nine geometry layers plus pixel art, seed browsing, deterministic PNGs, street movement, workshop return, unchanged campaign save")
 	quit(0)

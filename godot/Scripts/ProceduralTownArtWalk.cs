@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AbyssalLegacy.Application;
+using AbyssalLegacy.Art;
+using Godot;
+
+namespace AbyssalLegacy;
+
+/// <summary>A small playable view over the laboratory's exact rendered plan.</summary>
+public partial class ProceduralTownArtWalk : Control
+{
+    private const float CellPixels = ProceduralTownExperiment.TilePixels;
+    private const float WalkSpeed = 116f;
+    private const float Zoom = 1.25f;
+    private ProceduralTownExperiment _town = null!;
+    private HashSet<Vector2I> _buildingCells = [];
+    private IReadOnlySet<Vector2I>? _outdoorObstacles;
+    private Action _exit = null!;
+    private bool _chinese, _ready;
+    private Node2D _world = null!;
+    private Node2D _hero = null!;
+    private RpgMakerCharacterAnimator _animator = null!;
+    private Vector2 _cameraCenter;
+    private Label _prompt = null!;
+    private Label _notice = null!;
+    private ProceduralTownParcels.Building? _nearbyDoor;
+    private float _noticeTime;
+
+    internal void Initialize(ProceduralTownExperiment town, Texture2D renderedMap, bool traditionalChinese, Action exit,
+        IReadOnlySet<Vector2I>? outdoorObstacles = null)
+    {
+        _town = town;
+        _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
+        _outdoorObstacles = outdoorObstacles;
+        _chinese = traditionalChinese;
+        _exit = exit;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        ProcessMode = ProcessModeEnum.Always;
+        MouseFilter = MouseFilterEnum.Stop;
+        TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
+        ClipContents = true;
+        Theme = PixelUi.CreateTheme();
+
+        _world = new Node2D
+        {
+            Name = "TownWalkWorld", TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            Scale = Vector2.One * Zoom,
+        };
+        AddChild(_world);
+        var map = new Sprite2D { Name = "RenderedTown", Texture = renderedMap, Centered = false };
+        _world.AddChild(map);
+
+        Vector2I start = FindStart();
+        // The animator offsets the LPC sprite so the parent origin is its foot baseline.
+        _hero = new Node2D { Name = "TownAdventurer", Position = Center(start), ZIndex = 2 };
+        _hero.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * .82f, TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
+        _animator = new RpgMakerCharacterAnimator { Name = "TownAnimator", UseLpcWarrior = true };
+        _hero.AddChild(_animator);
+        _world.AddChild(_hero);
+        _cameraCenter = _hero.Position;
+
+        var ui = new CanvasLayer { Name = "WalkHud", Layer = 10 };
+        AddChild(ui);
+        var box = new PanelContainer { Name = "WalkControls", Position = new Vector2(14, 14), MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#18201ddd"), new Color("#bca876"), 3));
+        ui.AddChild(box);
+        var labels = new VBoxContainer();
+        labels.AddThemeConstantOverride("separation", 3);
+        box.AddChild(labels);
+        var title = TextLabel("Town Walk", "城鎮漫遊", 16);
+        labels.AddChild(title);
+        _prompt = TextLabel("WASD / arrows to walk · E inspect a door · Esc return", "WASD／方向鍵移動 · E 查看門牌 · Esc 返回", 12);
+        labels.AddChild(_prompt);
+        _notice = TextLabel("", "", 12);
+        _notice.Visible = false;
+        labels.AddChild(_notice);
+        _ready = true;
+    }
+
+    public override void _Ready()
+    {
+        if (!_ready) return;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        UpdateCamera(1f);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_ready) return;
+        Vector2 motion = Vector2.Zero;
+        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) motion.X -= 1;
+        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) motion.X += 1;
+        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) motion.Y -= 1;
+        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) motion.Y += 1;
+        if (motion.LengthSquared() > 1) motion = motion.Normalized();
+        Vector2 before = _hero.Position;
+        Vector2 movement = motion * (float)delta * WalkSpeed;
+        TryAxisMove(new Vector2(movement.X, 0));
+        TryAxisMove(new Vector2(0, movement.Y));
+        Vector2 velocity = delta > 0 ? (_hero.Position - before) / (float)delta : Vector2.Zero;
+        _animator.SetMotion(velocity);
+        UpdateCamera(1f - MathF.Exp(-8f * (float)delta));
+        UpdateDoorPrompt();
+        if (_noticeTime > 0)
+        {
+            _noticeTime -= (float)delta;
+            if (_noticeTime <= 0) _notice.Visible = false;
+        }
+    }
+
+    private void UpdateCamera(float follow)
+    {
+        Vector2 half = Size / (2f * Zoom);
+        Vector2 bounds = new(_town.Streets.Width * CellPixels, _town.Streets.Height * CellPixels);
+        Vector2 target = _hero.Position + new Vector2(0, 8);
+        _cameraCenter = _cameraCenter.Lerp(target, follow);
+        // A canvas transform keeps the exported view independent of the parent scene's camera.
+        float x = Math.Clamp(_cameraCenter.X, half.X, Math.Max(half.X, bounds.X - half.X));
+        float y = Math.Clamp(_cameraCenter.Y, half.Y, Math.Max(half.Y, bounds.Y - half.Y));
+        _world.Position = (Size * .5f - new Vector2(x, y) * Zoom).Round();
+    }
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
+        Key code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
+        if (code == Key.Escape) { GetViewport().SetInputAsHandled(); _exit(); }
+        else if (code == Key.E && _nearbyDoor is { } building)
+        {
+            GetViewport().SetInputAsHandled();
+            _notice.Text = _chinese
+                ? $"{UseName(building.Use, true)} · 門朝道路；室內依平面圖配置。"
+                : $"{UseName(building.Use, false)} · Street entrance; interior follows the plan.";
+            _notice.Visible = true;
+            _noticeTime = 2.8f;
+        }
+    }
+
+    private Vector2I FindStart()
+    {
+        var roads = _town.Layout.RoadCells.ToHashSet();
+        var plaza = _town.Layout.Parcels.FirstOrDefault(parcel => parcel.PublicUse == "central_plaza");
+        if (plaza is not null)
+        {
+            var plazaCells = plaza.Cells.ToHashSet();
+            Vector2I? plazaEdge = roads.Where(cell => Cardinal.Any(direction => plazaCells.Contains(cell + direction)))
+                .Where(cell => IsWalkable(Center(cell)))
+                .OrderBy(cell => ((Vector2)cell + Vector2.One * .5f).DistanceTo(_town.Streets.Center))
+                .Select(cell => (Vector2I?)cell).FirstOrDefault();
+            if (plazaEdge is { } edge) return edge;
+        }
+        return roads.OrderBy(cell => ((Vector2)cell + Vector2.One * .5f).DistanceSquaredTo(_town.Streets.Center))
+            .FirstOrDefault(cell => IsWalkable(Center(cell)));
+    }
+
+    private void TryAxisMove(Vector2 offset)
+    {
+        if (offset == Vector2.Zero) return;
+        Vector2 candidate = _hero.Position + offset;
+        if (IsWalkable(candidate)) _hero.Position = candidate;
+    }
+
+    private bool IsWalkable(Vector2 position)
+    {
+        Vector2[] checks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
+        foreach (var point in checks)
+        {
+            var cell = new Vector2I(Mathf.FloorToInt(point.X / CellPixels), Mathf.FloorToInt(point.Y / CellPixels));
+            if (cell.X < 0 || cell.Y < 0 || cell.X >= _town.Streets.Width || cell.Y >= _town.Streets.Height
+                || _town.Streets.TerrainCost[cell.Y * _town.Streets.Width + cell.X] >= 20f
+                || _buildingCells.Contains(cell) || _outdoorObstacles?.Contains(cell) == true) return false;
+        }
+        return true;
+    }
+
+    private void UpdateDoorPrompt()
+    {
+        var door = _town.Layout.Buildings
+            .Select(building => (Building: building, Distance: Center(building.Entrance.DoorCell).DistanceTo(_hero.Position)))
+            .Where(item => item.Distance < 25f).OrderBy(item => item.Distance).FirstOrDefault();
+        _nearbyDoor = door.Building;
+        if (_nearbyDoor is { } building)
+            _prompt.Text = _chinese ? $"WASD／方向鍵移動 · E 查看 {UseName(building.Use, true)} · Esc 返回"
+                : $"WASD / arrows to walk · E inspect {UseName(building.Use, false)} · Esc return";
+        else _prompt.Text = _chinese ? "WASD／方向鍵移動 · 靠近門口按 E · Esc 返回" : "WASD / arrows to walk · E near a door · Esc return";
+    }
+
+    private Label TextLabel(string en, string zh, int size)
+    {
+        var label = new Label { Text = _chinese ? zh : en };
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", new Color("#f3e5c9"));
+        return label;
+    }
+
+    private static string UseName(ProceduralTownParcels.BuildingUse use, bool chinese) => chinese
+        ? use switch
+        {
+            ProceduralTownParcels.BuildingUse.Hall => "市政廳", ProceduralTownParcels.BuildingUse.Inn => "旅店",
+            ProceduralTownParcels.BuildingUse.Shop => "商店", ProceduralTownParcels.BuildingUse.Workshop => "工坊",
+            ProceduralTownParcels.BuildingUse.Storehouse => "倉庫", ProceduralTownParcels.BuildingUse.Shrine => "神殿",
+            ProceduralTownParcels.BuildingUse.Guardhouse => "守衛所", ProceduralTownParcels.BuildingUse.Home => "住宅",
+            ProceduralTownParcels.BuildingUse.Farmhouse => "農舍", _ => "建築",
+        }
+        : use switch
+        {
+            ProceduralTownParcels.BuildingUse.Hall => "Town Hall", ProceduralTownParcels.BuildingUse.Inn => "Inn",
+            ProceduralTownParcels.BuildingUse.Shop => "Shop", ProceduralTownParcels.BuildingUse.Workshop => "Workshop",
+            ProceduralTownParcels.BuildingUse.Storehouse => "Storehouse", ProceduralTownParcels.BuildingUse.Shrine => "Shrine",
+            ProceduralTownParcels.BuildingUse.Guardhouse => "Guardhouse", ProceduralTownParcels.BuildingUse.Home => "Home",
+            ProceduralTownParcels.BuildingUse.Farmhouse => "Farmhouse", _ => "Building",
+        };
+
+    private static readonly Vector2I[] Cardinal = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
+
+    private static Vector2 Center(Vector2I cell) => ((Vector2)cell + Vector2.One * .5f) * CellPixels;
+}

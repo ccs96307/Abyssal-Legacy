@@ -141,7 +141,9 @@ public partial class Main : Node2D
         {
             _townLaboratory = GD.Load<PackedScene>("res://Scenes/ProceduralTownLaboratory.tscn")
                 .Instantiate<ProceduralTownLaboratory>();
-            AddChild(_townLaboratory);
+            var layer = new CanvasLayer { Name = "StandaloneTownLab", Layer = 2 };
+            AddChild(layer);
+            layer.AddChild(_townLaboratory);
             return;
         }
         if (InWorkshop) InheritWorkshopPreferences();
