@@ -13,7 +13,22 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
     public const int GroundStorey = 84;
     public const int UpperStorey = 50;
 
+    public bool HasLowWing { get; init; }
+    public Vector2I HigherWall { get; init; }
+    public bool LowWing => HigherWall != Vector2I.Zero;
     public bool Civic => Building.Use is Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine;
+    public string WallFinish => WallMaterial switch
+    {
+        "timber" => "chestnut_board",
+        "stone" => Building.Use == Layout.BuildingUse.Guardhouse ? "rubble" : "limestone",
+        _ => (Style % 4) switch { 1 => "lime_rose", 2 => "lime_sage", _ => "lime_cream" },
+    };
+    public string RoofFinish => RoofMaterial switch
+    {
+        "terracotta" => Style % 2 == 0 ? "clay_burnished" : "clay_rose",
+        "shingle" => Style % 2 == 0 ? "shake_ash" : "shake_chestnut",
+        _ => Style % 2 == 0 ? "slate_marine" : "slate_lichen",
+    };
     public int WallHeight => GroundStorey + (Storeys - 1) * UpperStorey;
     public int DoorHeight => Civic ? 59 : 54;
     public int DoorWidth => Civic ? 44 : 40;
@@ -29,7 +44,7 @@ internal sealed record TownElevation(string BuildingId, string AssetKey, Rect2I 
     public int GroundY => Destination.End.Y;
 }
 
-internal sealed record TownConstruction(TownStructure Structure, TownElevation Elevation);
+internal sealed record TownConstruction(TownStructure Structure, TownElevation Elevation, IReadOnlyList<TownStructure> Volumes);
 
 internal static class ProceduralTownArchitecture
 {
@@ -71,14 +86,63 @@ internal static class ProceduralTownArchitecture
         };
         var cells = building.FootprintCells.ToHashSet();
         var structure = new TownStructure(building, cells, stories, roof, wall, style);
-        int left = cells.Min(cell => cell.X) * Tile - 20;
-        int right = (cells.Max(cell => cell.X) + 1) * Tile + 20;
+        int left = cells.Min(cell => cell.X) * Tile - 28;
+        int right = (cells.Max(cell => cell.X) + 1) * Tile + 28;
         int top = cells.Min(cell => cell.Y) * Tile - structure.WallHeight - 112;
         int bottom = (cells.Max(cell => cell.Y) + 1) * Tile;
         var elevation = new TownElevation(building.Id, $"{wall}_{roof}", new Rect2I(left, top, right - left, bottom - top),
             structure.Threshold, structure.DoorHeight, structure.Facing == Vector2I.Down, structure.DoorWidth,
             structure.Facing, structure.Storeys, cells.Count);
-        return new TownConstruction(structure, elevation);
+        return new TownConstruction(structure, elevation, PlanVolumes(structure));
+    }
+
+    // The ground plan remains the source of truth for the interior and every entrance.
+    // A cut along a bearing wall gives a street shop or side hall its own eaves height.
+    private static IReadOnlyList<TownStructure> PlanVolumes(TownStructure house)
+    {
+        var cells = house.Cells;
+        if (house.Storeys < 2 || cells.Count < 30) return [house];
+        int west = cells.Min(c => c.X), east = cells.Max(c => c.X);
+        int north = cells.Min(c => c.Y), south = cells.Max(c => c.Y);
+        bool streetWing = house.Building.Use is Layout.BuildingUse.Shop or Layout.BuildingUse.Inn;
+        Vector2I side = house.Style % 2 == 0 ? Vector2I.Left : Vector2I.Right;
+        Vector2I[] proposals = streetWing && house.Style % 3 != 0
+            ? [Vector2I.Down, side, -side] : [side, -side, Vector2I.Down];
+        foreach (var direction in proposals)
+        {
+            int span = direction.Y != 0 ? south - north + 1 : east - west + 1;
+            if (span < 5) continue;
+            int width = Math.Clamp((span + 1) / 3, 2, 4);
+            var annex = cells.Where(c => direction == Vector2I.Down ? south - c.Y < width :
+                direction == Vector2I.Left ? c.X - west < width : east - c.X < width).ToHashSet();
+            var core = cells.Except(annex).ToHashSet();
+            if (annex.Count < 6 || core.Count < 16 || annex.Count * 2 > cells.Count ||
+                !UsableWing(annex) || !UsableWing(core)) continue;
+            // Require a broad junction, so a shed never hangs off a single corner.
+            if (annex.Count(c => core.Contains(c - direction)) < 3) continue;
+            var low = house with { Cells = annex, Storeys = 1, HigherWall = -direction, HasLowWing = true };
+            var main = house with { Cells = core, HasLowWing = true };
+            return new[] { main, low }.OrderBy(volume => volume.Cells.Max(c => c.Y))
+                .ThenBy(volume => volume.LowWing ? 0 : 1).ToArray();
+        }
+        return [house];
+    }
+
+    private static bool UsableWing(HashSet<Vector2I> cells)
+    {
+        var pending = new Stack<Vector2I>();
+        var seen = new HashSet<Vector2I>();
+        pending.Push(cells.First());
+        while (pending.TryPop(out var c))
+        {
+            if (!cells.Contains(c) || !seen.Add(c)) continue;
+            pending.Push(c + Vector2I.Left);
+            pending.Push(c + Vector2I.Right);
+            pending.Push(c + Vector2I.Up);
+            pending.Push(c + Vector2I.Down);
+        }
+        return seen.Count == cells.Count && cells.Any(c => cells.Contains(c + Vector2I.Right)
+            && cells.Contains(c + Vector2I.Down) && cells.Contains(c + Vector2I.One));
     }
 
     internal static void PaintShadows(Image canvas, IReadOnlyList<TownConstruction> buildings)
@@ -95,18 +159,20 @@ internal static class ProceduralTownArchitecture
             int w = (cells.Max(c => c.X) + 1) * Tile - x0 + length + 1;
             int h = (cells.Max(c => c.Y) + 1) * Tile - y0 + length + 1;
             var shade = new byte[w * h];
-            foreach (var cell in cells)
+            foreach (var volume in building.Volumes)
+            foreach (var cell in volume.Cells)
             {
+                int projection = 10 + volume.Storeys * 5;
                 int cornerX = (cell.X + 1) * Tile - x0;
                 int cornerY = (cell.Y + 1) * Tile - y0;
                 bool south = !cells.Contains(cell + Vector2I.Down);
                 bool east = !cells.Contains(cell + Vector2I.Right);
                 if (!south && !east) continue;
-                for (int d = 0; d < length; d++)
+                for (int d = 0; d < projection; d++)
                 {
                     int dx = d * 3 / 4;
-                    byte density = (byte)(42 + 62 * (1f - (float)d / length));
-                    if (length - d < 4) density = (byte)(density * (length - d) / 4);
+                    byte density = (byte)(42 + 62 * (1f - (float)d / projection));
+                    if (projection - d < 4) density = (byte)(density * (projection - d) / 4);
                     for (int i = 0; i < Tile; i++)
                     {
                         if (south) Mark(cornerX - Tile + i + dx, cornerY + d, density);
@@ -137,15 +203,49 @@ internal static class ProceduralTownArchitecture
         var art = Image.CreateEmpty(bounds.Size.X, bounds.Size.Y, false, Image.Format.Rgba8);
         try
         {
-            var structure = building.Structure;
-            ProceduralTownFacades.Paint(art, structure, bounds.Position, structure.WallHeight, materials);
-            ProceduralTownRoofs.Paint(art, structure, bounds.Position, structure.WallHeight, materials);
+            foreach (var volume in building.Volumes)
+            {
+                ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials);
+                ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials);
+                PaintEntranceFitting(art, volume, bounds.Position, materials);
+            }
             return art;
         }
         catch
         {
             art.Dispose();
             throw;
+        }
+    }
+
+    private static void PaintEntranceFitting(Image canvas, TownStructure volume, Vector2I origin,
+        TownBuildingMaterials materials)
+    {
+        var door = volume.Building.Entrance.DoorCell;
+        if (!volume.Cells.Contains(door)) return;
+        var facing = volume.Facing;
+        Vector2I threshold = (Vector2I)volume.Threshold - origin;
+        if (facing.X != 0 && materials.Get("alley_hood") is { } hood)
+        {
+            // The wall post sits two pixels inside the sill. The return, lamp and
+            // projecting canopy remain visible from the alley on either side.
+            using var side = (Image)hood.Duplicate();
+            if (facing.X > 0) side.FlipX();
+            int x = facing.X > 0 ? threshold.X - 2 : threshold.X - side.GetWidth() + 2;
+            canvas.BlendRect(side, new Rect2I(Vector2I.Zero, side.GetSize()),
+                new Vector2I(x, threshold.Y - side.GetHeight()));
+        }
+        else if (facing == Vector2I.Down && volume.Building.Use is Layout.BuildingUse.Inn
+                 && materials.Get("key_sign") is { } sign)
+        {
+            // The innkeeper's key hangs beside the door on an existing wall bay.
+            bool left = volume.Cells.Contains(door + Vector2I.Left);
+            if (!left && !volume.Cells.Contains(door + Vector2I.Right)) return;
+            using var bracket = (Image)sign.Duplicate();
+            if (!left) bracket.FlipX();
+            int x = left ? threshold.X - 39 - bracket.GetWidth() : threshold.X + 39;
+            canvas.BlendRect(bracket, new Rect2I(Vector2I.Zero, bracket.GetSize()),
+                new Vector2I(x, threshold.Y - volume.DoorHeight - 2));
         }
     }
 }

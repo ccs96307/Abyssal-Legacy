@@ -34,6 +34,8 @@ public partial class ProceduralTownArtWalk : Control
     private string? _interiorBuildingId;
     private readonly Dictionary<string, Sprite2D> _buildingSprites = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, TownElevation> _placements = new Dictionary<string, TownElevation>(StringComparer.Ordinal);
+    private readonly HashSet<Sprite2D> _cutaways = [];
+    private Vector2 _previousOcclusionPosition = Vector2.Inf;
     private bool _inside;
     private float _noticeTime;
 
@@ -66,13 +68,20 @@ public partial class ProceduralTownArtWalk : Control
             var texture = ProceduralTownPixelArt.SpriteTexture(prop.AssetKey);
             var rect = prop.Destination;
             var scale = (Vector2)rect.Size / texture.GetSize();
-            _world.AddChild(new Sprite2D
+            var placed = new Sprite2D
             {
                 Texture = texture, Centered = false, Scale = scale, ZIndex = 3,
                 Position = new Vector2(rect.Position.X, rect.End.Y),
                 Offset = new Vector2(0, -texture.GetHeight()),
-            });
+            };
+            if (prop.AssetKey == "market_basin")
+            {
+                placed.Name = "MarketFountain";
+                placed.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/TownFountainWater.gdshader") };
+            }
+            _world.AddChild(placed);
         }
+        var cutaway = GD.Load<Shader>("res://World/TownWalkOcclusion.gdshader");
         foreach (var fitted in art.Elevations)
         {
             var elevation = fitted.Placement;
@@ -81,7 +90,7 @@ public partial class ProceduralTownArtWalk : Control
             {
                 Name = $"Elevation_{elevation.AssetKey}",
                 ZIndex = 3,
-                Texture = fitted.Texture, Centered = false,
+                Texture = fitted.Texture, Centered = false, Material = new ShaderMaterial { Shader = cutaway },
                 Position = new Vector2(rect.Position.X, elevation.GroundY),
                 Offset = new Vector2(0, -rect.Size.Y),
             };
@@ -89,6 +98,7 @@ public partial class ProceduralTownArtWalk : Control
             building.SetMeta("portal_height", elevation.DoorHeight);
             building.SetMeta("portal_width", elevation.DoorWidth);
             building.SetMeta("portal_faces_route", elevation.PortalFacesRoute);
+            building.SetMeta("portal_facing", elevation.Facing);
             building.SetMeta("building_id", elevation.BuildingId);
             building.SetMeta("storeys", elevation.Storeys);
             building.SetMeta("floor_area", elevation.FloorArea);
@@ -145,12 +155,39 @@ public partial class ProceduralTownArtWalk : Control
         TryAxisMove(new Vector2(0, movement.Y));
         Vector2 velocity = delta > 0 ? (_hero.Position - before) / (float)delta : Vector2.Zero;
         _animator.SetMotion(velocity);
+        UpdateRoofCover();
         UpdateCamera(1f - MathF.Exp(-8f * (float)delta));
         UpdateDoorPrompt();
         if (_noticeTime > 0)
         {
             _noticeTime -= (float)delta;
             if (_noticeTime <= 0) _notice.Visible = false;
+        }
+    }
+
+    private void UpdateRoofCover()
+    {
+        var feet = _hero.Position;
+        if (feet == _previousOcclusionPosition) return;
+        _previousOcclusionPosition = feet;
+        foreach (var building in _buildingSprites.Values)
+        {
+            Vector2 chest = feet - building.Position - Vector2.Down * (AdventurerHeight * .52f);
+            // Only an actual opaque surface in front of the traveller casts the cutaway.
+            var bounds = building.GetRect();
+            bool covers = building.Visible && building.Position.Y >= feet.Y &&
+                bounds.HasPoint(chest) && (building.IsPixelOpaque(chest) ||
+                building.IsPixelOpaque(chest + Vector2.Up * 12) || building.IsPixelOpaque(chest + Vector2.Down * 10));
+            var material = (ShaderMaterial)building.Material;
+            if (covers)
+            {
+                _cutaways.Add(building);
+                material.SetShaderParameter("head_px", chest - bounds.Position);
+            }
+            else if (_cutaways.Remove(building))
+            {
+                material.SetShaderParameter("head_px", new Vector2(-1000, -1000));
+            }
         }
     }
 

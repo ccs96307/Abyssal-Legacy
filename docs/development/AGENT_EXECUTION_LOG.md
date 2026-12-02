@@ -783,3 +783,12 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | Root | Integration and visual QA | Packed four original ImageGen sheets, rebuilt role-specific wall courses, integrated shadows, roof features, verge and meadow changes. Reviewed native street and room views and prevented clipped buildings at the edge of full exports. |
 
 [Seed gallery, comparison, and native photographs](../art/town-streetcraft/README.md)
+
+## 2026-12-03 · Town laboratory market quarter
+
+| Agent | Requested model | Work and review |
+| --- | --- | --- |
+| /root/continuous_facades | GPT-6 Luna | Street-level facade assembly and fitting layout. Reviewed the first seed 1010 screenshot, removed floating trim and distorted doors and integrated carved windows, brackets and shop arcades. Split internal faces from exposed fronts after a sliver of glazing appeared above a lean-to. |
+| /root/roof_massing | GPT-6 Luna | Pitched wing geometry, wall infill and material projection. An early centered cross-wing produced roof gaps and was removed. Independently reviewed the street and shop composition, identified an obscured threshold, and rechecked the final native view showing the landing, player's feet and shop. |
+| /root/market_square | GPT-6 Luna | Basin siting, plaza paving, reserved approach, planting and rendered street connections in ProceduralTownStreets.cs. Compared multiple native captures, adjusted trunk placement and connected the warehouse threshold to the actual road. |
+| /root | Primary | Created and packed five original art sheets, added footprint-conserving storey massing, roof and wall finishes, side entrance fittings, cast shadows, water motion and player-centered occlusion. Integrated all specialists, reviewed the fixed-camera before/after and five town exports, ran native gameplay, geometry, campaign isolation and standalone Linux checks. |

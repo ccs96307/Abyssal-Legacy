@@ -33,6 +33,9 @@ func use_setting(session: Node, id: String) -> bool:
 	return true
 
 func _run() -> void:
+	var probe = load("res://tests/TownElevationProbe.cs").new()
+	var massing_error: String = probe.Check()
+	if not check(massing_error.is_empty(), massing_error): return
 	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
 	main.WorldSeed = 19371
 	var bridge := main.get_node("PersistenceBridge")
@@ -133,6 +136,36 @@ func _run() -> void:
 	await tick(5)
 	if not check(street.get_node_or_null("TownInterior") == null and selected_frontage.visible,
 		"E failed to return to the street and restore the elevation"): return
+	# The camera looks southward across rear/side alleys. Walk up to a real
+	# threshold hidden by a nearer roof, then use the ordinary door interaction.
+	var found_covered_door := false
+	for entry in street.get_children():
+		if not entry.has_meta("portal_facing"): continue
+		var facing := Vector2(entry.get_meta("portal_facing"))
+		var feet: Vector2 = entry.get_meta("portal_position") + facing * 15
+		hero.position = feet
+		await tick(3)
+		var covered := false
+		for candidate in street.get_children():
+			if not candidate.has_meta("building_id"): continue
+			var material: ShaderMaterial = candidate.material
+			var focus = material.get_shader_parameter("head_px")
+			if focus is Vector2 and focus.x >= 0:
+				covered = true
+				break
+		if not covered: continue
+		await tick(32)
+		await photograph("town-alley")
+		root.push_input(enter_building, true)
+		await tick(4)
+		var alley_interior := street.get_node_or_null("TownInterior")
+		if not check(alley_interior != null and alley_interior.get_meta("active_building_id") == entry.get_meta("building_id"),
+			"Occluded alley threshold opened the wrong interior"): return
+		root.push_input(enter_building, true)
+		await tick(3)
+		found_covered_door = true
+		break
+	if not check(found_covered_door, "No threshold exercised local roof cutaway on the reference seed"): return
 	var leave_walk := InputEventKey.new()
 	leave_walk.keycode = KEY_ESCAPE
 	leave_walk.pressed = true

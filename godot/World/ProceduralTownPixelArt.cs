@@ -22,7 +22,7 @@ internal static class ProceduralTownPixelArt
     ];
     private static readonly string[] StreetcraftNames =
     [
-        "square_lime", "square_plum", "oak_bench", "guild_lamp", "herbal_stall", "bakery_stall",
+        "market_basin", "square_lime", "square_plum", "oak_bench", "guild_lamp", "herbal_stall", "bakery_stall",
         "rose_bed", "shrine_statue", "square_ashlar", "street_setts", "verge_gravel", "meadow",
     ];
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> Textures = new(LoadTextures);
