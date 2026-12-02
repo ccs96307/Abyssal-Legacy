@@ -474,6 +474,12 @@ Town Lab generation v3 sizes building plans independently of the art. Ordinary p
 
 E at a planned entrance opens a furnished ground floor of the same footprint. E near the inside threshold restores the exterior and returns the adventurer to the access route. The 24-seed audit plus four signed-boundary seeds passed connectivity, overlap, access and determinism checks. The Linux export and the native workshop flow were exercised. [Game captures, component sheet and layout proofs](../art/modular-town/README.md)
 
+## 2026-12-03 — Streetcraft and town art review
+
+- The procedural town laboratory assembles role-specific street elevations from wall bays, doors, windows and awnings. Joined roof wings support hipped ends, filled gables, dormers, clock towers, belfries and chimney stacks. Thirty new native pixel assets share the 32 px construction grid.
+- The civic square gained larger lamps, market stalls, planted seating and an unobstructed fountain setting. Continuous verge materials connect shop frontages and footpaths. Room floors follow continuous wood or flagstone grain and furnished cutaways use lighter room divisions. Side returns and the translucent south wall now follow their actual edge. Storehouse fittings preserve a connected walking aisle.
+- Exported artwork includes projecting crowns and roofs at the edge. Native seed 1010 was photographed outdoors, at a threshold and in the matching room. Nine art exports and 24 geometry checks accompany the independently playable Linux build. [Review, comparisons and validation](../art/town-streetcraft/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

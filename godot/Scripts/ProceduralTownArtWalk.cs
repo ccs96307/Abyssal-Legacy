@@ -59,7 +59,7 @@ public partial class ProceduralTownArtWalk : Control
             Scale = Vector2.One * Zoom, YSortEnabled = true,
         };
         AddChild(_world);
-        var map = new Sprite2D { Name = "RenderedTown", Texture = art.Ground, Centered = false };
+        var map = new Sprite2D { Name = "RenderedTown", Texture = art.Ground, Position = art.GroundOrigin, Centered = false };
         _world.AddChild(map);
         foreach (var prop in art.StreetProps)
         {

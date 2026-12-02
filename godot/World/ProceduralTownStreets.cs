@@ -33,26 +33,41 @@ internal static class ProceduralTownStreets
         var reserved = town.Layout.ReservedCells;
         var publicCells = town.Layout.Parcels.Where(p => p.IsPublicSpace).SelectMany(p => p.Cells).ToHashSet();
         var solidPropAnchors = new HashSet<Vector2I>();
+        var fountainCourtKeepout = new HashSet<Vector2I>();
+        var coastCells = new bool[width * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            int index = y * width + x;
+            if (town.Streets.TerrainCost[index] >= 20f) continue;
+            for (int oy = -1; oy <= 1 && !coastCells[index]; oy++)
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                if (ox == 0 && oy == 0) continue;
+                int nx = x + ox, ny = y + oy;
+                if (Inside(new Vector2I(nx, ny), width, height)
+                    && town.Streets.TerrainCost[ny * width + nx] >= 20f)
+                {
+                    coastCells[index] = true;
+                    break;
+                }
+            }
+        }
 
         // Sample full material images in map coordinates so their grain continues across cell borders.
         // A low-frequency mask blends the two ground materials into broad, natural woodland edges.
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
-            int idx = y * width + x;
-            bool water = town.Streets.TerrainCost[idx] >= 20f;
-            float terrain = town.Streets.TerrainCost[idx];
-            bool darkEdge = Math.Min(Math.Min(x, width - 1 - x), Math.Min(y, height - 1 - y)) < 3;
-            string primary = water ? "water" : darkEdge || terrain > 2.55f ? "ground_woodland" : "ground_grass";
-            string secondary = primary == "ground_grass" ? "ground_woodland" : "ground_grass";
-            PaintGroundCell(canvas, textures, x, y, primary, secondary, terrain, water, darkEdge);
+            PaintGroundCell(canvas, textures, town, new Vector2I(x, y), new Vector2I(x, y));
         }
+        PaintShoreline(canvas, town, textures);
 
         // Plazas and planted commons are filled before paving so street junctions remain continuous.
         foreach (var square in town.Layout.Parcels.Where(parcel => parcel.PublicUse == "central_plaza"))
             PaintSquare(canvas, textures, square.Cells.ToHashSet());
 
-        DrawInnerCourtyardPockets(canvas, town, textures, built, roadCells, reserved);
+        PaintMeadowCourtyards(canvas, town, textures, built, roadCells, reserved);
 
         // Give the civic and market blocks a legible pedestrian surface that reaches their
         // frontages. The paving uses a restrained stone palette and follows the actual parcel
@@ -60,23 +75,23 @@ internal static class ProceduralTownStreets
         PaintPublicRealm(canvas, town, textures, built, roadCells, reserved);
 
         // Paved entrance aprons and short court walks make frontage read clearly in the overhead map.
-        Image? apron = Find(textures, "road_gravel");
+        Image? apron = Find(textures, "verge_gravel") ?? Find(textures, "road_gravel");
         foreach (var building in town.Layout.Buildings)
         {
             Vector2I last = building.Entrance.DoorCell;
             foreach (Vector2I cell in building.Entrance.RouteToRoad)
             {
-                PaintApproach(canvas, apron, last, cell);
+                PaintApproach(canvas, textures, apron, last, cell);
                 last = cell;
             }
         }
-
         // Render all planar road segments by distance to their real centerlines. This preserves bends,
         // variable hierarchy widths and joined junctions instead of creating stair-step cell paths.
         foreach (var road in town.Streets.Roads.Where(r => r.Class != TownRoadClass.Boundary)
                      .OrderByDescending(r => r.Class))
         {
-            Image? tex = Find(textures, RoadTexture(road.Class));
+            Image? tex = Find(textures, road.Class == TownRoadClass.Lane ? "street_setts" : RoadTexture(road.Class))
+                ?? Find(textures, RoadTexture(road.Class));
             float half = road.Width * PixelsPerCell * .5f;
             for (int i = 1; i < road.Points.Count; i++)
             {
@@ -90,6 +105,12 @@ internal static class ProceduralTownStreets
                 for (int py = y0; py <= y1; py++)
                 for (int px = x0; px <= x1; px++)
                 {
+                    // Stop road surface and verge pixels at the same water cells used for walk collision.
+                    int cellX = px / PixelsPerCell, cellY = py / PixelsPerCell;
+                    int cellIndex = cellY * width + cellX;
+                    // Keep a narrow unpaved bank at the shore; roads never draw on water
+                    // cells and their verge does not visually spill over the coastline.
+                    if (town.Streets.TerrainCost[cellIndex] >= 20f || coastCells[cellIndex]) continue;
                     Vector2 p = new(px + .5f, py + .5f);
                     float t = Math.Clamp((p - a).Dot(ab) / denom, 0f, 1f);
                     float d = p.DistanceTo(a + ab * t);
@@ -104,7 +125,8 @@ internal static class ProceduralTownStreets
                         continue;
                     }
                     Color color = Sample(tex, px, py, road.Class == TownRoadClass.Lane ? new Color("#918c78") : new Color("#b7ac94"));
-                    if (d > half - 2.2f) color = color.Darkened(.12f); // worn kerb edge
+                    // Let the texture and the narrow ground verge define the boundary. A dark
+                    // outline around every segment makes bends read as rigid stamped strips.
                     canvas.SetPixel(px, py, color);
                 }
             }
@@ -121,10 +143,20 @@ internal static class ProceduralTownStreets
             var placement = FindFountainPlacement(parcel.Cells.ToHashSet(), roadCells, reserved, built, width, height);
             if (placement is { } fountain)
             {
-                int pixelX = fountain.Anchor.X * 32 + (fountain.Size >= 70 ? 0 : 16);
-                int pixelY = (fountain.Anchor.Y + 1) * 32;
-                if (fountain.Size >= 70)
-                    DrawFountainSetting(canvas, textures, new Vector2I(pixelX, pixelY - 30), cells);
+                int pixelX = fountain.Anchor.X * 32;
+                int pixelY = fountain.Size >= 70 ? (fountain.Anchor.Y + 1) * 32 : fountain.Anchor.Y * 32 + 18;
+                var settingCenter = new Vector2I(pixelX, pixelY - 18);
+                int settingRadius = fountain.Size >= 70 ? 50 : 30;
+                DrawFountainSetting(canvas, textures, settingCenter, cells, settingRadius);
+                // Keep trees, planters and furniture out of the fountain's visible setting.
+                // This reservation affects decoration placement, not walk collision.
+                float decorationClearance = settingRadius + 44f;
+                foreach (var cell in cells)
+                {
+                    Vector2 cellCenter = ((Vector2)cell + Vector2.One * .5f) * PixelsPerCell;
+                    if (cellCenter.DistanceTo((Vector2)settingCenter) <= decorationClearance)
+                        fountainCourtKeepout.Add(cell);
+                }
                 string fountainKey = Find(textures, "city_fountain") != null ? "city_fountain" : "fountain";
                 if (AddProp(textures, canvas, props, fountainKey, pixelX - fountain.Size / 2,
                         pixelY - fountain.Size, fountain.Size, fountain.Size))
@@ -136,7 +168,8 @@ internal static class ProceduralTownStreets
         }
 
         PlaceStreetProps(canvas, town, textures, built, roadCells, reserved, publicCells,
-            solidPropAnchors, props, rng);
+            fountainCourtKeepout, solidPropAnchors, props, rng);
+        ProceduralTownInteriors.PaintSideEntranceThresholds(canvas, town.Layout.Buildings);
         return solidPropAnchors;
     }
 
@@ -149,7 +182,8 @@ internal static class ProceduralTownStreets
         {
             foreach (var cell in parcel.Cells)
             {
-                if (buildings.Contains(cell) || roads.Contains(cell) || reserved.Contains(cell)) continue;
+                if (buildings.Contains(cell) || roads.Contains(cell) || reserved.Contains(cell)
+                    || town.Streets.TerrainCost[cell.Y * town.Streets.Width + cell.X] >= 20f) continue;
                 // Leave planted rear yards green; pave only frontage and the short pedestrian
                 // connections between nearby buildings and the street.
                 bool frontage = Neighbors.Any(n => buildings.Contains(cell + n) || roads.Contains(cell + n));
@@ -158,31 +192,13 @@ internal static class ProceduralTownStreets
             }
         }
 
-        PaintPaving(canvas, Find(textures, "road_ashlar"), pavedFrontages, .90f);
+        // Exclude isolated leftover cells. A doorstep is always painted from the
+        // real entrance route, so a stray paving square has no purpose here.
+        var continuous = pavedFrontages.Where(cell => Neighbors.Any(n => pavedFrontages.Contains(cell + n)))
+            .ToHashSet();
+        PaintPaving(canvas, Find(textures, "square_ashlar") ?? Find(textures, "road_ashlar"), continuous, .86f);
 
-        // Wide roads receive intermittent pedestrian verges. These are one cell deep and stop at
-        // plots, access reservations and road crossings, keeping every assigned door route open.
-        var vergeSeeds = new HashSet<Vector2I>();
-        foreach (var road in town.Streets.Roads.Where(r => r.Class is TownRoadClass.Arterial or TownRoadClass.Secondary))
-        {
-            float halfCells = road.Width * .5f;
-            foreach (var point in road.Points)
-            {
-                var center = new Vector2I(Mathf.RoundToInt(point.X), Mathf.RoundToInt(point.Y));
-                int radius = Math.Max(1, (int)MathF.Ceiling(halfCells + 1));
-                for (int y = center.Y - radius; y <= center.Y + radius; y++)
-                for (int x = center.X - radius; x <= center.X + radius; x++)
-                {
-                    var cell = new Vector2I(x, y);
-                    if (!Inside(cell, town.Streets.Width, town.Streets.Height) || roads.Contains(cell)
-                        || buildings.Contains(cell) || reserved.Contains(cell)) continue;
-                    if (Neighbors.Count(n => roads.Contains(cell + n)) == 0) continue;
-                    vergeSeeds.Add(cell);
-                }
-            }
-        }
-        vergeSeeds.ExceptWith(pavedFrontages);
-        PaintPaving(canvas, Find(textures, "city_cobble"), vergeSeeds, .42f);
+
     }
 
     private static void PaintPaving(Image canvas, Image? paving, HashSet<Vector2I> cells, float opacity)
@@ -212,7 +228,7 @@ internal static class ProceduralTownStreets
 
     private static void PaintSquare(Image canvas, IReadOnlyDictionary<string, Image> textures, HashSet<Vector2I> cells)
     {
-        var ashlar = Find(textures, "road_ashlar");
+        var ashlar = Find(textures, "square_ashlar") ?? Find(textures, "road_ashlar");
         var trim = Find(textures, "plaza_stone");
         var baseStone = new Color("#97856c");
         foreach (var cell in cells)
@@ -228,34 +244,52 @@ internal static class ProceduralTownStreets
                 if (south) distance = Math.Min(distance, PixelsPerCell - 1 - y);
                 if (west) distance = Math.Min(distance, x);
                 if (east) distance = Math.Min(distance, PixelsPerCell - 1 - x);
-                Color stone = distance < 7 ? Sample(trim, px, py, baseStone).Lightened(.09f)
-                    : Sample(ashlar, px, py, baseStone).Darkened(.07f);
-                float blend = Math.Clamp((distance + (px + py) % 3) / 3f, .26f, 1f);
+                Color stone = Sample(ashlar, px, py, baseStone);
+                // A broad, low contrast tonal drift keeps large paved areas from reading as
+                // a repeated square checker while retaining the individual stone joints.
+                float drift = MathF.Sin(px * .017f + py * .009f) * .025f
+                    + MathF.Cos(py * .021f - px * .013f) * .018f;
+                stone = drift >= 0 ? stone.Lightened(drift) : stone.Darkened(-drift);
+                bool insetStone = distance < 5 && ((cell.X * 13 + cell.Y * 7 + sideNoise(cell)) & 3) == 0;
+                if (insetStone) stone = Sample(trim, px, py, baseStone).Lightened(.025f);
+                float blend = Math.Clamp((distance + (px * 3 + py * 5) % 4) / 4f, .34f, 1f);
                 canvas.SetPixel(px, py, canvas.GetPixel(px, py).Lerp(stone, blend));
             }
         }
     }
 
     private static void DrawFountainSetting(Image canvas, IReadOnlyDictionary<string, Image> textures,
-        Vector2I center, HashSet<Vector2I> square)
+        Vector2I center, HashSet<Vector2I> square, int outerRadius)
     {
-        var trim = Find(textures, "plaza_stone");
-        for (int y = -28; y <= 28; y++)
-        for (int x = -33; x <= 33; x++)
+        var paving = Find(textures, "plaza_stone") ?? Find(textures, "square_ashlar") ?? Find(textures, "road_ashlar");
+        var curb = Find(textures, "city_border") ?? paving;
+        for (int y = -outerRadius; y <= outerRadius; y++)
+        for (int x = -outerRadius; x <= outerRadius; x++)
         {
             int px = center.X + x, py = center.Y + y;
-            float radius = x * x / 1089f + y * y / 784f;
-            if (radius < .7f || radius > 1f || px < 0 || py < 0
+            float radius = MathF.Sqrt(x * x + y * y);
+            if (radius > outerRadius || px < 0 || py < 0
                 || !square.Contains(new Vector2I(px / PixelsPerCell, py / PixelsPerCell))) continue;
-            canvas.SetPixel(px, py, Sample(trim, px, py, new Color("#bda276")).Lightened(.16f));
+            if (radius < outerRadius - 8)
+            {
+                Color stone = Sample(paving, px, py, new Color("#bda276")).Lightened(.13f);
+                canvas.SetPixel(px, py, canvas.GetPixel(px, py).Lerp(stone, .82f));
+            }
+            else
+            {
+                // A readable eight-pixel circular curb separates the basin apron from the square paving.
+                Color stone = Sample(curb, px, py, new Color("#bda276"));
+                canvas.SetPixel(px, py, stone.Lightened(.16f));
+            }
         }
     }
 
-    private static void PaintApproach(Image canvas, Image? surface, Vector2I from, Vector2I to)
+    private static void PaintApproach(Image canvas, IReadOnlyDictionary<string, Image> textures,
+        Image? surface, Vector2I from, Vector2I to)
     {
         Vector2 a = ((Vector2)from + Vector2.One * .5f) * PixelsPerCell;
         Vector2 b = ((Vector2)to + Vector2.One * .5f) * PixelsPerCell;
-        const float radius = 11f;
+        const float radius = 16f;
         int left = Math.Max(0, Mathf.FloorToInt(Math.Min(a.X, b.X) - radius));
         int top = Math.Max(0, Mathf.FloorToInt(Math.Min(a.Y, b.Y) - radius));
         int right = Math.Min(canvas.GetWidth(), Mathf.CeilToInt(Math.Max(a.X, b.X) + radius));
@@ -266,57 +300,33 @@ internal static class ProceduralTownStreets
             Vector2 pos = new(x + .5f, y + .5f);
             float distance = pos.DistanceTo(Geometry2D.GetClosestPointToSegment(pos, a, b));
             if (distance >= radius) continue;
-            float weight = Math.Min(1, (radius - distance) / 3f);
-            Color paving = Sample(surface, x, y, new Color("#a49a82"));
+            float weight = Math.Min(1, (radius - distance) / 5f);
+            Image? path = Find(textures, "verge_gravel");
+            Color paving = Sample(path ?? surface, x, y, new Color("#a49a82"));
             canvas.SetPixel(x, y, canvas.GetPixel(x, y).Lerp(paving, weight));
         }
     }
 
-    private static void DrawInnerCourtyardPockets(Image canvas, ProceduralTownExperiment town,
+    private static void PaintMeadowCourtyards(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, HashSet<Vector2I> buildings,
         IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved)
     {
-        foreach (var parcel in town.Layout.Parcels.Where(p => p.IsPublicSpace
-                     && p.PublicUse == "shared_courtyard_or_unbuildable_lot"))
-        {
-            var cells = parcel.Cells.ToHashSet();
-            var frontage = cells.Where(cell => Neighbors.Any(n => buildings.Contains(cell + n)))
-                .Where(cell => !roads.Contains(cell) && !reserved.Contains(cell))
-                .OrderBy(cell => (cell.X * 37 + cell.Y * 61 + StableSeed(parcel.Id)) & 255)
-                .ToArray();
-            if (frontage.Length == 0) continue;
-            // A small 2–4 tile stoop court beside a building, leaving most of the yard as grass.
-            int desired = Math.Min(4, Math.Max(2, cells.Count / 22));
-            var patch = new HashSet<Vector2I> { frontage[0] };
-            foreach (var seed in frontage.Skip(1))
-            {
-                if (patch.Count >= desired) break;
-                if (Neighbors.Any(n => patch.Contains(seed + n))) patch.Add(seed);
-            }
-            foreach (var cell in patch)
-                PaintMaterialCell(canvas, textures, "plaza_stone", cell.X, cell.Y);
-        }
-    }
-
-    private static int StableSeed(string value)
-    {
-        unchecked
-        {
-            uint hash = 2166136261;
-            foreach (char c in value) hash = (hash ^ c) * 16777619;
-            return (int)hash;
-        }
+        var green = town.Layout.Parcels.Where(p => p.PublicUse == "shared_courtyard_or_unbuildable_lot")
+            .SelectMany(p => p.Cells)
+            .Where(c => !buildings.Contains(c) && !roads.Contains(c) && !reserved.Contains(c)).ToHashSet();
+        PaintPaving(canvas, Find(textures, "meadow"), green, .86f);
     }
 
     private static void PlaceStreetProps(Image canvas, ProceduralTownExperiment town, IReadOnlyDictionary<string, Image> textures,
         HashSet<Vector2I> buildings, IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved,
-        HashSet<Vector2I> publicCells, HashSet<Vector2I> solidPropAnchors,
+        HashSet<Vector2I> publicCells, HashSet<Vector2I> fountainCourtKeepout, HashSet<Vector2I> solidPropAnchors,
         List<TownStreetProp> props, Random rng)
     {
         int w = town.Streets.Width, h = town.Streets.Height;
         var occupied = new HashSet<Vector2I>(buildings);
         occupied.UnionWith(reserved);
         occupied.UnionWith(solidPropAnchors);
+        occupied.UnionWith(fountainCourtKeepout);
         // One restrained civic sculpture gives a large square a secondary focal point. Anchor it
         // toward the edge so the central basin and its walking clearance remain visible.
         foreach (var square in town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza"))
@@ -328,7 +338,8 @@ internal static class ProceduralTownStreets
                 .ThenBy(c => c.Y).ThenBy(c => c.X).ToArray();
             if (statueCells.Length > 0)
             {
-                string key = Find(textures, "city_statue") != null ? "city_statue" : "statue";
+                string key = Find(textures, "shrine_statue") != null ? "shrine_statue"
+                    : Find(textures, "city_statue") != null ? "city_statue" : "statue";
                 foreach (var statue in statueCells)
                 {
                     int statueBaseX = statue.X * PixelsPerCell + PixelsPerCell / 2;
@@ -352,7 +363,7 @@ internal static class ProceduralTownStreets
             bool woodland = town.Streets.TerrainCost[terrain] > 2.35f;
             bool nearWater = Neighbors.Any(n => town.Streets.TerrainCost[(y + n.Y) * w + x + n.X] >= 20f);
             bool nearEdge = x < 6 || y < 6 || x >= w - 6 || y >= h - 6;
-            if (!(woodland || nearWater || nearEdge) || rng.Next(woodland ? 3 : nearWater ? 5 : 9) != 0) continue;
+            if (!(woodland || nearWater || nearEdge) || rng.Next(woodland ? 7 : nearWater ? 10 : 16) != 0) continue;
             int crown = rng.Next(54, 91);
             string treeKey = Find(textures, "tree_small") != null && rng.Next(4) == 0 ? "tree_small" : "tree";
             // Canopies may overlap a verge; the trunk cell itself stays off all streets and reserved access.
@@ -396,7 +407,8 @@ internal static class ProceduralTownStreets
                 bool plazaInterior = publicCells.Contains(cell);
                 if (parcel.District == Layout.District.Market && streetEdge && rng.Next(12) == 0)
                 {
-                    string stallKey = Find(textures, "city_market") != null ? "city_market" : "market_stall";
+                    string stallKey = Find(textures, "bakery_stall") != null ? "bakery_stall"
+                        : Find(textures, "city_market") != null ? "city_market" : "market_stall";
                     int baseX = cell.X * PixelsPerCell + PixelsPerCell / 2;
                     int baseY = (cell.Y + 1) * PixelsPerCell - 2;
                     if (VisualRectClearOfCells(baseX - 40, baseY - 58, 80, 58, buildings, reserved, w, h)
@@ -405,17 +417,26 @@ internal static class ProceduralTownStreets
                 }
                 else if (parcel.District == Layout.District.Craft && streetEdge && rng.Next(18) == 0)
                 {
-                    if (AddProp(textures, canvas, props, "barrels", cell.X * 32 + 2, cell.Y * 32 + 4, 28, 25)) solidPropAnchors.Add(cell);
+                    string craftProp = Find(textures, "herbal_stall") != null && rng.Next(3) == 0 ? "herbal_stall" : "barrels";
+                    int propWidth = craftProp == "herbal_stall" ? 72 : 28;
+                    int propHeight = craftProp == "herbal_stall" ? 56 : 25;
+                    if (AddProp(textures, canvas, props, craftProp, cell.X * 32 + 16 - propWidth / 2,
+                            (cell.Y + 1) * 32 - propHeight, propWidth, propHeight)) solidPropAnchors.Add(cell);
                     occupied.Add(cell);
                 }
                 else if (streetEdge && rng.Next(16) == 0)
                 {
-                    if (AddProp(textures, canvas, props, "street_lamp", cell.X * 32 + 8, cell.Y * 32 - 15, 16, 43)) solidPropAnchors.Add(cell);
+                    string lamp = Find(textures, "guild_lamp") != null ? "guild_lamp" : "street_lamp";
+                    int baseX = cell.X * PixelsPerCell + PixelsPerCell / 2;
+                    int baseY = (cell.Y + 1) * PixelsPerCell - 2;
+                    if (VisualRectClearOfCells(baseX - 35, baseY - 70, 70, 70, buildings, reserved, w, h)
+                        && AddProp(textures, canvas, props, lamp, baseX - 35, baseY - 70, 70, 70))
+                        solidPropAnchors.Add(cell);
                     occupied.Add(cell);
                 }
-                else if (plazaInterior && rng.Next(20) == 0)
+                else if (plazaInterior && rng.Next(10) == 0)
                 {
-                    string key = rng.Next(2) == 0 ? "flower_bed"
+                    string key = rng.Next(2) == 0 ? (Find(textures, "rose_bed") != null ? "rose_bed" : "flower_bed")
                         : Find(textures, "city_planter") != null ? "city_planter" : "planter";
                     if (key == "city_planter")
                     {
@@ -424,7 +445,7 @@ internal static class ProceduralTownStreets
                         if (VisualRectClearOfCells(baseX - 46, baseY - 88, 92, 88, buildings, reserved, w, h)
                             && AddProp(textures, canvas, props, key, baseX - 46, baseY - 88, 92, 88)) solidPropAnchors.Add(cell);
                     }
-                    else if (AddProp(textures, canvas, props, key, cell.X * 32 + 16 - 12, cell.Y * 32 + 28 - 22, 24, 22)) solidPropAnchors.Add(cell);
+                    else if (AddProp(textures, canvas, props, key, cell.X * 32 + 16 - 18, cell.Y * 32 + 30 - 30, 36, 32)) solidPropAnchors.Add(cell);
                     occupied.Add(cell);
                 }
             }
@@ -438,21 +459,49 @@ internal static class ProceduralTownStreets
     {
         int w = town.Streets.Width, h = town.Streets.Height;
         var plaza = square.ToHashSet();
-        bool Free(Vector2I point) => Inside(point, w, h) && !occupied.Contains(point) && !roads.Contains(point)
-            && !plaza.Contains(point) && town.Streets.TerrainCost[point.Y * w + point.X] < 20f;
-        var candidates = square.SelectMany(c => Neighbors.Select(n => c + n)).Distinct()
-            .Where(cell => Free(cell) && Free(cell + Vector2I.Right))
-            .OrderByDescending(cell => Neighbors.Count(n => Free(cell + n)))
-            .ThenByDescending(cell => cell.Y).ThenBy(cell => cell.X);
-        foreach (var cell in candidates)
+        var buildings = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
+        var reserved = town.Layout.ReservedCells;
+        bool Free(Vector2I cell) => Inside(cell, w, h) && plaza.Contains(cell) && !occupied.Contains(cell)
+            && !roads.Contains(cell) && !reserved.Contains(cell) && town.Streets.TerrainCost[cell.Y * w + cell.X] < 20f;
+
+        // Two tall park trees form a loose pair at the square edge, with the fountain and clear
+        // walking line left open between them. Their canopies may overlap paving, never routes.
+        var planted = new List<Vector2I>();
+        Vector2 centroid = plaza.Aggregate(Vector2.Zero, (sum, cell) => sum + (Vector2)cell) / Math.Max(1, plaza.Count);
+        var treeCandidates = square.Where(Free)
+            .OrderByDescending(cell => (cell - centroid).LengthSquared())
+            .ThenBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
+        foreach (var cell in treeCandidates)
         {
-            int x = (cell.X + 1) * PixelsPerCell, y = (cell.Y + 1) * PixelsPerCell - 3;
-            if (!AddProp(textures, canvas, props, "city_planter", x - 48, y - 92, 96, 92)) continue;
+            if (planted.Count >= 2 || planted.Any(other => other.DistanceTo(cell) < 3)
+                || solidPropAnchors.Any(anchor => anchor.DistanceTo(cell) < 2.5f)) continue;
+            int baseX = cell.X * PixelsPerCell + PixelsPerCell / 2;
+            int baseY = (cell.Y + 1) * PixelsPerCell - 2;
+            string key = planted.Count == 0 && Find(textures, "square_lime") != null ? "square_lime"
+                : planted.Count > 0 && Find(textures, "square_plum") != null ? "square_plum" : "tree";
+            if (!VisualRectClearOfCells(baseX - 46, baseY - 104, 92, 104, buildings, reserved, w, h)) continue;
+            if (!AddProp(textures, canvas, props, key, baseX - 44, baseY - 100, 88, 100)) continue;
             occupied.Add(cell);
-            occupied.Add(cell + Vector2I.Right);
             solidPropAnchors.Add(cell);
-            solidPropAnchors.Add(cell + Vector2I.Right);
-            break;
+            planted.Add(cell);
+        }
+
+        // Bench pairs face the basin from opposite edges and remain outside mapped paths.
+        if (Find(textures, "oak_bench") is null) return;
+        var benches = square.Where(Free).OrderByDescending(cell => (cell - centroid).LengthSquared())
+            .ThenBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
+        var placed = new List<Vector2I>();
+        foreach (var cell in benches)
+        {
+            if (placed.Count >= 2 || placed.Any(other => other.DistanceTo(cell) < 3)
+                || solidPropAnchors.Any(anchor => anchor.DistanceTo(cell) < 2f)) continue;
+            int baseX = cell.X * PixelsPerCell + PixelsPerCell / 2;
+            int baseY = (cell.Y + 1) * PixelsPerCell - 2;
+            if (!VisualRectClearOfCells(baseX - 28, baseY - 24, 56, 24, buildings, reserved, w, h)) continue;
+            if (!AddProp(textures, canvas, props, "oak_bench", baseX - 28, baseY - 24, 56, 24)) continue;
+            occupied.Add(cell);
+            solidPropAnchors.Add(cell);
+            placed.Add(cell);
         }
     }
 
@@ -466,45 +515,98 @@ internal static class ProceduralTownStreets
     private static Image? Find(IReadOnlyDictionary<string, Image> textures, string key) =>
         textures.TryGetValue(key, out var image) && image is not null && !image.IsEmpty() ? image : null;
 
-    private static void PaintGroundCell(Image dst, IReadOnlyDictionary<string, Image> textures, int cx, int cy,
-        string primary, string secondary, float terrain, bool water, bool darkEdge)
+    internal static void PaintGroundCell(Image dst, IReadOnlyDictionary<string, Image> textures,
+        ProceduralTownExperiment town, Vector2I cell, Vector2I destination)
     {
-        int ox = cx * 32, oy = cy * 32;
-        Image? first = Find(textures, primary), second = water ? null : Find(textures, secondary);
-        if (first is null && second is null)
+        int width = town.Streets.Width, height = town.Streets.Height;
+        int mappedX = Math.Clamp(cell.X, 0, width - 1), mappedY = Math.Clamp(cell.Y, 0, height - 1);
+        float terrain = town.Streets.TerrainCost[mappedY * width + mappedX];
+        bool water = terrain >= 20f;
+        Image grass = textures["ground_grass"], forest = textures["ground_woodland"];
+        Image flowers = textures["meadow"], lake = textures["water"];
+        float phase = (town.Streets.Seed & 255) * .19f;
+        for (int y = 0; y < PixelsPerCell; y++)
+        for (int x = 0; x < PixelsPerCell; x++)
         {
-            Fill(dst, ox, oy, 32, 32, water ? new Color("#557b83") : darkEdge ? new Color("#465646") : new Color("#788365"));
-            return;
-        }
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
-        {
-            int px = ox + x, py = oy + y;
-            Color color = Sample(first, px, py, water ? new Color("#557b83") : new Color("#788365"));
-            if (second != null)
+            int px = cell.X * PixelsPerCell + x, py = cell.Y * PixelsPerCell + y;
+            Color color;
+            if (water)
+                color = lake.GetPixel(Mathf.PosMod(px, lake.GetWidth()), Mathf.PosMod(py, lake.GetHeight()));
+            else
             {
-                Color alt = Sample(second, px, py, color);
-                // A soft, globally coherent dither transition avoids a visible seam at cell edges.
-                float noise = .5f + .25f * MathF.Sin(px * .091f + py * .043f) + .25f * MathF.Cos(py * .071f - px * .037f);
-                float woodland = Math.Clamp((terrain - 2.1f) / .8f + (noise - .5f) * .46f, 0f, 1f);
-                Color grass = primary == "ground_grass" ? color : alt;
-                Color forest = primary == "ground_woodland" ? color : alt;
-                color = grass.Lerp(forest, woodland);
+                float grove = MathF.Sin(px * .009f + py * .012f + phase);
+                float clearing = MathF.Cos(py * .019f - px * .014f);
+                // Break the repeating grain at large scales. All phases use world pixels,
+                // so the meadow stays continuous through parcel and export boundaries.
+                int u = px + Mathf.RoundToInt(7 * grove + 5 * MathF.Sin(py * .022f));
+                int v = py + Mathf.RoundToInt(8 * clearing);
+                Color baseGrass = grass.GetPixel(Mathf.PosMod(u, grass.GetWidth()), Mathf.PosMod(v, grass.GetHeight()));
+                Color woodland = forest.GetPixel(Mathf.PosMod(u + 13, forest.GetWidth()), Mathf.PosMod(v, forest.GetHeight()));
+                Color meadow = flowers.GetPixel(Mathf.PosMod(px + 35, flowers.GetWidth()), Mathf.PosMod(py, flowers.GetHeight()));
+                float treeCover = Math.Clamp((terrain - 2.1f) / .8f + grove * .12f, 0, 1);
+                float meadowCover = Math.Clamp(.32f + grove * .36f + clearing * .28f, 0, .82f);
+                color = baseGrass.Lerp(meadow, meadowCover).Lerp(woodland, treeCover);
             }
-            if (darkEdge) color = color.Darkened(.22f);
-            dst.SetPixel(px, py, color);
+            float edge = Math.Min(Math.Min(px, width * PixelsPerCell - 1 - px),
+                Math.Min(py, height * PixelsPerCell - 1 - py));
+            float fade = Math.Clamp((96f - edge) / 96f, 0f, 1f);
+            if (fade > 0) color = color.Darkened(.22f * fade * fade * (3f - 2f * fade));
+            dst.SetPixel(destination.X * PixelsPerCell + x, destination.Y * PixelsPerCell + y, color);
         }
     }
-    private static void PaintMaterialCell(Image dst, IReadOnlyDictionary<string, Image> textures, string key, int cx, int cy)
+
+    private static void PaintShoreline(Image canvas, ProceduralTownExperiment town,
+        IReadOnlyDictionary<string, Image> textures)
     {
-        Image? src = Find(textures, key);
-        if (src is null)
+        int width = town.Streets.Width, height = town.Streets.Height;
+        var water = town.Streets.TerrainCost.Select(cost => cost >= 20f).ToArray();
+        var signedDistance = new float[water.Length];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
         {
-            Fill(dst, cx * 32, cy * 32, 32, 32, key == "plaza_stone" ? new Color("#b7a788") : new Color("#788365"));
-            return;
+            bool isWater = water[y * width + x];
+            float nearest = 128f;
+            // The signed distance at each cell center comes from the actual terrain mask;
+            // the local window is enough for the narrow shoreline transition band.
+            for (int oy = -4; oy <= 4; oy++)
+            for (int ox = -4; ox <= 4; ox++)
+            {
+                int nx = x + ox, ny = y + oy;
+                if (!Inside(new Vector2I(nx, ny), width, height) || water[ny * width + nx] == isWater) continue;
+                nearest = Math.Min(nearest, MathF.Sqrt(ox * ox + oy * oy) * PixelsPerCell - PixelsPerCell * .5f);
+            }
+            signedDistance[y * width + x] = isWater ? -nearest : nearest;
         }
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
-            dst.SetPixel(cx * 32 + x, cy * 32 + y, Sample(src, cx * 32 + x, cy * 32 + y, new Color("#788365")));
+
+        Image? waterTexture = Find(textures, "water");
+        Image? grassTexture = Find(textures, "ground_grass");
+        if (waterTexture is null || grassTexture is null) return;
+        for (int py = 0; py < canvas.GetHeight(); py++)
+        for (int px = 0; px < canvas.GetWidth(); px++)
+        {
+            int cellX = px / PixelsPerCell, cellY = py / PixelsPerCell;
+            if (MathF.Abs(signedDistance[cellY * width + cellX]) > 48f) continue;
+            float gx = px / (float)PixelsPerCell - .5f, gy = py / (float)PixelsPerCell - .5f;
+            int x0 = Math.Clamp(Mathf.FloorToInt(gx), 0, width - 1);
+            int y0 = Math.Clamp(Mathf.FloorToInt(gy), 0, height - 1);
+            int x1 = Math.Min(width - 1, x0 + 1), y1 = Math.Min(height - 1, y0 + 1);
+            float tx = Math.Clamp(gx - MathF.Floor(gx), 0f, 1f), ty = Math.Clamp(gy - MathF.Floor(gy), 0f, 1f);
+            float top = Mathf.Lerp(signedDistance[y0 * width + x0], signedDistance[y0 * width + x1], tx);
+            float bottom = Mathf.Lerp(signedDistance[y1 * width + x0], signedDistance[y1 * width + x1], tx);
+            float distance = Mathf.Lerp(top, bottom, ty);
+            if (distance <= -13f || distance >= 13f) continue;
+            float landWeight = Math.Clamp((distance + 13f) / 26f, 0f, 1f);
+            landWeight = landWeight * landWeight * (3f - 2f * landWeight);
+            bool isWater = water[cellY * width + cellX];
+            Color current = canvas.GetPixel(px, py);
+            Color other = isWater
+                ? Sample(grassTexture, px, py, new Color("#788365"))
+                : Sample(waterTexture, px, py, new Color("#557b83"));
+            float mix = isWater ? landWeight : 1f - landWeight;
+            canvas.SetPixel(px, py, current.Lerp(other, mix));
+        }
     }
+
     private static Color Sample(Image? texture, int x, int y, Color fallback) => texture is null ? fallback : texture.GetPixel(Math.Abs(x) % texture.GetWidth(), Math.Abs(y) % texture.GetHeight());
     private static bool Inside(Vector2I c, int w, int h) => c.X >= 0 && c.Y >= 0 && c.X < w && c.Y < h;
     private static bool VisualRectClearOfCells(int x, int y, int width, int height,
@@ -545,32 +647,43 @@ internal static class ProceduralTownStreets
         Vector2 centroid = reachable.Aggregate(Vector2.Zero, (sum, c) => sum + (Vector2)c + Vector2.One * .5f) / reachable.Count;
         bool Free(Vector2I c) => Inside(c, width, height) && reachable.Contains(c)
             && !roads.Contains(c) && !reserved.Contains(c) && !buildings.Contains(c);
-        var squares = reachable.Where(c => Free(c) && Free(c + Vector2I.Right)
-                && Free(c + Vector2I.Down) && Free(c + Vector2I.One))
-            .OrderBy(c => ((Vector2)c + Vector2.One - centroid).LengthSquared()).ThenBy(c => c.Y).ThenBy(c => c.X)
+        var squares = reachable.Where(c => Enumerable.Range(0, 4).All(y => Enumerable.Range(0, 4)
+                .All(x => Free(c + new Vector2I(x, y)))))
+            .OrderBy(c => ((Vector2)c + new Vector2(2, 2) - centroid).LengthSquared()).ThenBy(c => c.Y).ThenBy(c => c.X)
             .ToArray();
         if (squares.Length > 0)
         {
             var upperLeft = squares[0];
-            return new FountainPlacement(upperLeft + Vector2I.One, 88);
+            // A large sprite and its round apron need a true four by four tile clearance.
+            // Center the basin with its visual base near the plaza's lower half.
+            return new FountainPlacement(upperLeft + new Vector2I(2, 2), 88);
         }
 
-        // The compact basin fits within one assigned plaza tile when a 2x2 court is unavailable.
-        var single = reachable.Where(Free).OrderBy(c => ((Vector2)c + Vector2.One * .5f - centroid).LengthSquared())
-            .ThenBy(c => c.Y).ThenBy(c => c.X).FirstOrDefault();
-        return reachable.Contains(single) && Free(single) ? new FountainPlacement(single, 50) : null;
+        // A compact basin still needs a two by two paved court for its circular setting.
+        var pairs = reachable.Where(c => Free(c) && Free(c + Vector2I.Right)
+                && Free(c + Vector2I.Down) && Free(c + Vector2I.One))
+            .OrderBy(c => ((Vector2)c + Vector2.One - centroid).LengthSquared()).ThenBy(c => c.Y).ThenBy(c => c.X)
+            .ToArray();
+        return pairs.Length > 0 ? new FountainPlacement(pairs[0] + Vector2I.One, 50) : null;
     }
 
     private static void DrawEdge(Image canvas, IReadOnlyDictionary<string, Image> textures, Vector2I cell, int side)
     {
         int x = cell.X * 32, y = cell.Y * 32;
-        var tex = Find(textures, "city_border") ?? Find(textures, "plaza_stone");
-        Color c = tex is null ? new Color("#8d806b") : tex.GetPixel(2, 2);
-        if (side == 0) Fill(canvas, x, y, 32, 2, c.Darkened(.22f));
-        else if (side == 1) Fill(canvas, x + 30, y, 2, 32, c.Darkened(.22f));
-        else if (side == 2) Fill(canvas, x, y + 30, 32, 2, c.Darkened(.22f));
-        else Fill(canvas, x, y, 2, 32, c.Darkened(.22f));
+        var tex = Find(textures, "square_ashlar") ?? Find(textures, "city_border") ?? Find(textures, "plaza_stone");
+        Color c = tex is null ? new Color("#8d806b") : Sample(tex, x + 3, y + 3, new Color("#8d806b"));
+        int seed = Math.Abs(cell.X * 37 + cell.Y * 61 + side * 19);
+        if ((seed & 3) == 0) return;
+        int offset = 2 + seed % 4;
+        int length = 22 + seed % 9;
+        int thickness = 2;
+        if (side == 0) Fill(canvas, x + offset, y, length, thickness, c.Darkened(.10f));
+        else if (side == 1) Fill(canvas, x + 30, y + offset, thickness, length, c.Darkened(.10f));
+        else if (side == 2) Fill(canvas, x + offset, y + 30, length, thickness, c.Darkened(.10f));
+        else Fill(canvas, x, y + offset, thickness, length, c.Darkened(.10f));
     }
+
+    private static int sideNoise(Vector2I cell) => Math.Abs(cell.X * 37 + cell.Y * 61);
     internal static void PaintProps(Image canvas, IReadOnlyList<TownStreetProp> props,
         IReadOnlyDictionary<string, Image> textures)
     {

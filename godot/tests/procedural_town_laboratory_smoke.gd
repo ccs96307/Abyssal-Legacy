@@ -75,8 +75,13 @@ func _run() -> void:
 	var front_door := Vector2.ZERO
 	var selected_frontage: Sprite2D
 	var door_count := 0
+	var ground := street.get_node("RenderedTown") as Sprite2D
+	var art_bounds := Rect2(ground.position, ground.texture.get_size())
 	for elevation in street.get_children():
 		if not elevation.has_meta("portal_height"): continue
+		var exterior := elevation as Sprite2D
+		var drawn_bounds := Rect2(exterior.position + exterior.get_rect().position, exterior.get_rect().size)
+		if not check(art_bounds.encloses(drawn_bounds), "Exterior projects beyond the town art canvas"): return
 		door_count += 1
 		var ratio := float(elevation.get_meta("portal_height")) / hero_height
 		if not check(ratio >= 1.26 and ratio <= 1.55, "A doorway is out of scale with the hero"): return
@@ -165,7 +170,9 @@ func _run() -> void:
 	await tick()
 	var art_path := str(lab.get("ExportLastPath"))
 	var full_art := Image.load_from_file(art_path)
-	if not check(art_path.ends_with("town-1024-art.png") and full_art != null and full_art.get_size() == Vector2i(2560, 2048),
+	if not check(art_path.ends_with("town-1024-art.png") and full_art != null
+		and full_art.get_width() >= 2560 and full_art.get_height() >= 2048
+		and full_art.get_width() % 32 == 0 and full_art.get_height() % 32 == 0,
 		"The full art export does not match the native 32-pixel grid"): return
 	var art_hash := FileAccess.get_sha256(art_path)
 	(lab.find_child("GenerateTown", true, false) as Button).pressed.emit()

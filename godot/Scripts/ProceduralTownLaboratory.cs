@@ -218,7 +218,7 @@ public partial class ProceduralTownLaboratory : Control
         _image.TextureFilter = layer == TownLabLayer.PixelArt
             ? TextureFilterEnum.Nearest : TextureFilterEnum.Linear;
         _image.Texture = layer == TownLabLayer.PixelArt
-            ? new AtlasTexture { Atlas = texture, Region = ProceduralTownPixelArt.PreviewBounds(_town) }
+            ? new AtlasTexture { Atlas = texture, Region = ProceduralTownPixelArt.PreviewBounds(_town, _walkArt!.GroundOrigin) }
             : texture;
         var key = Layers[(int)layer];
         _legend.Text = T(key.EnglishKey, key.ChineseKey);

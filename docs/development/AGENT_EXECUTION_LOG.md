@@ -772,3 +772,14 @@ The final normal batch covers 24 plans and 469 buildings. The four signed-bounda
 | `/root/modular_visual_qa` | GPT-6 Luna | Independently inspected native street, threshold and interior. Reported dominant roofs, visual paving grid, repetitive frontage and low interior wall context. Root reduced the roof material grain, raised facade floors, merged paving masks, and reviewed the new timber cutaway interior. Product art signoff was not part of this review. |
 
 Root verified the .NET build with zero warnings or errors, the 24-seed audit plus four signed-boundary seeds, four complete pixel-art renders, the campaign Continue regression, workshop smoke and input-driven exported Linux walking and deterministic PNG export. See [native images and proofs](../art/modular-town/README.md).
+
+## 2026-12-03 — Streetcraft visual review
+
+| Agent | Model | Contribution |
+| --- | --- | --- |
+| town_roof_craft | GPT-6 Luna | Traced exposed gable holes and incorrect padded indices, partitioned roofs on the construction grid, and inspected seed 1009. Root corrected projection, crest caps, hip shading and integrated the authored roof fittings. |
+| town_street_craft | GPT-6 Luna | Reworked civic props, fountain clearance, paving, lamp scale and shoreline blending. Independently inspected street, threshold, interior and seed sheets and identified the road stub, roof repetition and interior beam. |
+| town_interior_craft | GPT-6 Luna | Reviewed room-scale furnishings, fixed continuous floor sampling, revised decorative divisions and tied side threshold art to both exported and live ground. |
+| Root | Integration and visual QA | Packed four original ImageGen sheets, rebuilt role-specific wall courses, integrated shadows, roof features, verge and meadow changes. Reviewed native street and room views and prevented clipped buildings at the edge of full exports. |
+
+[Seed gallery, comparison, and native photographs](../art/town-streetcraft/README.md)

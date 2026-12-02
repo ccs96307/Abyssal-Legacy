@@ -18,6 +18,8 @@ Set up the Linux x86_64 toolchain in the [build guide](BUILD.md). Run the first 
 ./release/linux/PlayCampaign.sh
 ```
 
+試玩程序化城鎮可執行 `./release/linux/PlayTownLab.sh`。輸入種子後選「進入城鎮」，WASD 行走，E 進出房屋。The town laboratory opens seed 1010 by default. [城鎮街景與種子比較 · Town gallery](docs/art/town-streetcraft/README.md)
+
 若全螢幕啟動時看不到視窗，可用 `./release/linux/PlayCampaign.sh --safe-windowed`。Use the same option to start the exported game in windowed mode.
 
 進入「繼續」時會在原本的戰役存檔裡重新生成地表，角色、背包與地下城進度會延續。開發者世界地圖上方可查看本次地表種子。

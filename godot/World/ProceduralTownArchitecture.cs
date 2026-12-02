@@ -83,21 +83,50 @@ internal static class ProceduralTownArchitecture
 
     internal static void PaintShadows(Image canvas, IReadOnlyList<TownConstruction> buildings)
     {
+        // Trace just the sun-facing ground silhouette. A max mask prevents dark seams
+        // where adjoining wings cast shadows over the same cobbles.
+        var ink = new Color("#29263b");
         foreach (TownConstruction building in buildings)
-        foreach (var cell in building.Structure.Cells)
         {
-            if (building.Structure.Cells.Contains(cell + Vector2I.Down)) continue;
-            int x = cell.X * Tile, y = (cell.Y + 1) * Tile;
-            for (int depth = 0; depth < 15; depth++)
+            var cells = building.Structure.Cells;
+            int length = 10 + building.Structure.Storeys * 5;
+            int x0 = cells.Min(c => c.X) * Tile;
+            int y0 = cells.Min(c => c.Y) * Tile;
+            int w = (cells.Max(c => c.X) + 1) * Tile - x0 + length + 1;
+            int h = (cells.Max(c => c.Y) + 1) * Tile - y0 + length + 1;
+            var shade = new byte[w * h];
+            foreach (var cell in cells)
             {
-                int py = y + depth;
-                if (py >= canvas.GetHeight()) break;
-                float opacity = (15 - depth) / 48f;
-                for (int px = x + depth / 2; px < x + Tile + depth / 2 && px < canvas.GetWidth(); px++)
+                int cornerX = (cell.X + 1) * Tile - x0;
+                int cornerY = (cell.Y + 1) * Tile - y0;
+                bool south = !cells.Contains(cell + Vector2I.Down);
+                bool east = !cells.Contains(cell + Vector2I.Right);
+                if (!south && !east) continue;
+                for (int d = 0; d < length; d++)
                 {
-                    Color ground = canvas.GetPixel(px, py);
-                    canvas.SetPixel(px, py, ground.Lerp(new Color("#2a2920"), opacity));
+                    int dx = d * 3 / 4;
+                    byte density = (byte)(42 + 62 * (1f - (float)d / length));
+                    if (length - d < 4) density = (byte)(density * (length - d) / 4);
+                    for (int i = 0; i < Tile; i++)
+                    {
+                        if (south) Mark(cornerX - Tile + i + dx, cornerY + d, density);
+                        if (east) Mark(cornerX + dx, cornerY - Tile + i + d, density);
+                    }
                 }
+            }
+            for (int y = 0; y < h && y0 + y < canvas.GetHeight(); y++)
+            for (int x = 0; x < w && x0 + x < canvas.GetWidth(); x++)
+            {
+                byte alpha = shade[y * w + x];
+                if (alpha == 0) continue;
+                var color = canvas.GetPixel(x0 + x, y0 + y);
+                canvas.SetPixel(x0 + x, y0 + y, color.Lerp(ink, alpha / 255f));
+            }
+
+            void Mark(int x, int y, byte strength)
+            {
+                int index = y * w + x;
+                if (shade[index] < strength) shade[index] = strength;
             }
         }
     }
@@ -145,6 +174,7 @@ internal sealed class TownBuildingMaterials
         {
             using var texture = GD.Load<Texture2D>(path);
             image = texture?.GetImage();
+            if (image is not null && image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
         }
         _loaded.Add(key, image);
         return image;
