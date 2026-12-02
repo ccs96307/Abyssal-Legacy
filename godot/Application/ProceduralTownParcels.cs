@@ -141,7 +141,9 @@ public static class ProceduralTownParcels
         {
             var blockCells = piece.Cells;
             if (blockCells.Count < 12) continue;
-            var split = Subdivide(piece.Block.Id, piece.Prefix, blockCells, roadCells, random);
+            bool plazaBlock = piece.Prefix == plazaPiece.Prefix;
+            var split = Subdivide(piece.Block.Id, piece.Prefix, blockCells, roadCells, random,
+                plazaBlock ? 40 : 24);
             var drafts = new List<LotDraft>();
             foreach (var draft in split)
             {
@@ -152,7 +154,7 @@ public static class ProceduralTownParcels
 
             // A town square is a planned open space, not a failed building lot.
             LotDraft? plaza = piece.Prefix == plazaPiece.Prefix
-                ? drafts.Where(draft => TouchesRoad(draft.Cells, roadCells) && draft.Cells.Count >= 24)
+                ? drafts.Where(draft => TouchesRoad(draft.Cells, roadCells) && draft.Cells.Count >= 40)
                     .OrderBy(draft => Distance(draft.Cells, input.Center)).FirstOrDefault()
                     ?? drafts.Where(draft => TouchesRoad(draft.Cells, roadCells))
                         .OrderBy(draft => Distance(draft.Cells, input.Center)).FirstOrDefault()
@@ -179,7 +181,9 @@ public static class ProceduralTownParcels
                     continue;
                 }
                 var parcelBuildings = new List<Building>();
-                int buildingLimit = Math.Clamp(draft.Cells.Count / 38, 1, 3);
+                // Compact streetfront parcels normally host one façade. Deeper
+                // mixed-use parcels can support a second building at the rear.
+                int buildingLimit = draft.Cells.Count >= 58 ? 2 : 1;
                 for (int buildingIndex = 0; buildingIndex < buildingLimit; buildingIndex++)
                 {
                     if (!TryCreateBuilding(input, draft, parcelId, random, occupied, occupiedFootprints,
@@ -253,7 +257,7 @@ public static class ProceduralTownParcels
     }
 
     private static List<LotDraft> Subdivide(string blockId, string parcelPrefix, HashSet<Vector2I> cells,
-        IReadOnlyDictionary<Vector2I, string> roadCells, Random random)
+        IReadOnlyDictionary<Vector2I, string> roadCells, Random random, int targetLotCells)
     {
         var result = new List<LotDraft>();
         int minX = cells.Min(p => p.X), maxX = cells.Max(p => p.X);
@@ -261,11 +265,10 @@ public static class ProceduralTownParcels
         // Repeated road-facing cuts create irregular lots without allowing a
         // narrow sliver to become a legal parcel. Each slice gets a few smooth,
         // bounded bends rather than independent per-row/per-cell jitter.
-        // This road plan intentionally has few, generous blocks. Split each
-        // into compact frontage lots so even small settlements reach a useful
-        // building count while retaining roughly 25–45 cells per parcel.
-        int desired = Math.Clamp((cells.Count + 15) / 32, 1, 12);
-        if (cells.Count > 50 && random.NextDouble() < .25) desired++;
+        // Split generous blocks into narrow, buildable streetfront lots. The
+        // central block keeps a larger candidate for its public square.
+        int desired = Math.Clamp((cells.Count + targetLotCells / 2) / targetLotCells, 1, 12);
+        if (targetLotCells <= 24 && cells.Count > 50 && random.NextDouble() < .25) desired++;
         var pending = new List<HashSet<Vector2I>> { cells };
         while (pending.Count < desired)
         {
@@ -361,16 +364,17 @@ public static class ProceduralTownParcels
         var shapes = new[] { preferred, FootprintShape.Rectangle, FootprintShape.L, FootprintShape.U, FootprintShape.MultiRoom }.Distinct().ToArray();
         var viable = new List<(FootprintShape Shape, HashSet<Vector2I> Cells, Entrance Entrance, Vector2I[] Shared)>();
         bool favorPartyWalls = lot.District is District.Civic or District.Market or District.Craft;
-        int viableLimit = favorPartyWalls ? 32 : 10;
         foreach (var shape in shapes)
         {
-            int frontageHouseWidth = lot.Cells.Count >= 60 ? 6 : 12;
-            int frontageHouseHeight = lot.Cells.Count >= 60 ? 7 : 10;
-            int maxW = Math.Min(frontageHouseWidth, width), maxH = Math.Min(frontageHouseHeight, height);
+            int shapeViable = 0;
+            bool civic = lot.District is District.Civic or District.Commons;
+            int frontageHouseWidth = 5;
+            int frontageHouseDepth = civic ? 6 : 4;
+            int maxW = Math.Min(frontageHouseWidth, width), maxH = Math.Min(frontageHouseDepth, height);
             // Enumerate real templates only. No parcel clipping is allowed to
             // silently change an L/U/rectangle into an unrelated silhouette.
-            for (int h = maxH; h >= 4; h--)
-            for (int w = maxW; w >= 4; w--)
+            for (int h = maxH; h >= 3; h--)
+            for (int w = maxW; w >= 3; w--)
             {
                 var offsets = BuildShape(0, 0, w, h, shape);
                 if (offsets.Count < 12) continue;
@@ -388,17 +392,20 @@ public static class ProceduralTownParcels
                     var entrance = MakeEntrance(parcelBuildable, footprint, roadCells, parcelId);
                     if (entrance is null) continue;
                     viable.Add((shape, footprint, entrance, shared));
-                    if (viable.Count >= viableLimit) break;
+                    if (++shapeViable >= 8) break;
                 }
-                if (viable.Count >= viableLimit) break;
+                if (shapeViable >= 8) break;
             }
-            if (viable.Count >= viableLimit) break;
         }
         if (viable.Count == 0) return false;
 
         // Favor larger footprints and short, direct access paths. Randomness
         // only selects among similarly good legal placements.
-        var ranked = viable.OrderByDescending(c => c.Shared.Length)
+        var ranked = viable.GroupBy(candidate => candidate.Shape)
+            .Select(group => group.OrderByDescending(c => c.Shared.Length)
+                .ThenByDescending(c => c.Cells.Count)
+                .ThenBy(c => c.Entrance.RouteToRoad.Count).First())
+            .OrderByDescending(c => c.Shared.Length)
             .ThenByDescending(c => c.Cells.Count)
             .ThenBy(c => c.Entrance.RouteToRoad.Count).Take(4).ToArray();
         var chosen = ranked[random.Next(ranked.Length)];
@@ -455,7 +462,9 @@ public static class ProceduralTownParcels
                 foreach (var p in Rectangle(x + wing, y, w - wing, Math.Max(2, h / 2))) cells.Add(p);
                 break;
         }
-        return cells;
+        // Place the widest wall toward the street facade, with wings and courts behind it.
+        return shape == FootprintShape.Rectangle ? cells
+            : cells.Select(cell => new Vector2I(cell.X, 2 * y + h - 1 - cell.Y)).ToHashSet();
     }
 
     private static List<Room> MakeRooms(HashSet<Vector2I> footprint, FootprintShape shape, BuildingUse use)
@@ -511,7 +520,11 @@ public static class ProceduralTownParcels
             }
         }
 
-        (Vector2I Door, Vector2I Interior, Vector2I Outside, int Length)? best = null;
+        var candidates = new List<(Vector2I Door, Vector2I Interior, Vector2I Outside, int Length,
+            bool South, float CenterOffset)>();
+        var southRows = footprint.Where(cell => !footprint.Contains(cell + Vector2I.Down))
+            .GroupBy(cell => cell.Y)
+            .ToDictionary(group => group.Key, group => group.Select(cell => cell.X).Order().ToArray());
         foreach (var door in footprint.OrderBy(p => p.Y).ThenBy(p => p.X))
         foreach (var outward in CardinalSteps)
         {
@@ -523,9 +536,30 @@ public static class ProceduralTownParcels
             while (next.TryGetValue(cursor, out var following) && !roadCells.ContainsKey(cursor))
             { length++; cursor = following; if (length > parcelCells.Count) break; }
             if (length > parcelCells.Count) continue;
-            if (best is null || length < best.Value.Length) best = (door, interior, outside, length);
+            bool south = outward == Vector2I.Down;
+            float centerOffset = 0f;
+            if (south && southRows.TryGetValue(door.Y, out var row))
+            {
+                int left = door.X, right = door.X;
+                while (Array.BinarySearch(row, left - 1) >= 0) left--;
+                while (Array.BinarySearch(row, right + 1) >= 0) right++;
+                centerOffset = Math.Abs(door.X - (left + right) * .5f);
+            }
+            // A southern entrance is preferred, but it must stay close to the
+            // shortest viable approach. Within that short-route band, center
+            // it on the actual contiguous south wall run rather than the
+            // footprint's bounding box (which is misleading for L and U forms).
+            candidates.Add((door, interior, outside, length, south, centerOffset));
         }
-        if (best is not { } chosen) return null;
+        var southCandidates = candidates.Where(candidate => candidate.South).ToArray();
+        var best = southCandidates.Length > 0
+            ? southCandidates.Where(candidate => candidate.Length <= southCandidates.Min(item => item.Length) + 2)
+                .OrderBy(candidate => candidate.CenterOffset).ThenBy(candidate => candidate.Length)
+                .ThenBy(candidate => candidate.Door.X).ThenBy(candidate => candidate.Door.Y).First()
+            : candidates.OrderBy(candidate => candidate.Length).ThenBy(candidate => candidate.Door.X)
+                .ThenBy(candidate => candidate.Door.Y).FirstOrDefault();
+        if (candidates.Count == 0) return null;
+        var chosen = best;
         var terminal = routeRoad[chosen.Outside];
         var route = new List<Vector2I> { chosen.Outside };
         var at = chosen.Outside;

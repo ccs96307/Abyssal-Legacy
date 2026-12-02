@@ -42,7 +42,7 @@ public partial class ProceduralTownLaboratory : Control
     private TownLabLayer _layer = TownLabLayer.PixelArt;
     private ProceduralTownExperiment? _town;
     private ProceduralTownArtWalk? _walk;
-    private IReadOnlySet<Vector2I>? _outdoorObstacles;
+    private TownWalkArt? _walkArt;
 
     public override void _Ready()
     {
@@ -193,7 +193,7 @@ public partial class ProceduralTownLaboratory : Control
         _town = ProceduralTownExperiment.Generate(seed);
         var issues = ProceduralTownAudit.Verify(_town);
         _layerTextures.Clear();
-        _outdoorObstacles = null;
+        _walkArt = null;
         int rooms = _town.Layout.Buildings.Sum(building => building.Rooms.Count);
         int buildings = _town.Layout.Buildings.Count;
         string type = _town.Streets.PairedCourts ? T("Linked courts", "雙院街鎮") : T("Civic circuit", "環街鎮");
@@ -229,7 +229,7 @@ public partial class ProceduralTownLaboratory : Control
         if (!_layerTextures.TryGetValue(layer, out var texture))
         {
             using var image = layer == TownLabLayer.PixelArt
-                ? ProceduralTownPixelArt.Render(_town!, out _outdoorObstacles)
+                ? ProceduralTownPixelArt.Render(_town!, out _walkArt, retainWalkArt: true)
                 : ProceduralTownDiagram.Rasterize(_town!, layer);
             _layerTextures[layer] = texture = ImageTexture.CreateFromImage(image);
         }
@@ -239,9 +239,10 @@ public partial class ProceduralTownLaboratory : Control
     private void OpenArtWalk()
     {
         if (_town is null || _walk is not null) return;
-        var texture = GetLayerTexture(TownLabLayer.PixelArt);
+        GetLayerTexture(TownLabLayer.PixelArt);
+        if (_walkArt is not { } art) return;
         var walk = new ProceduralTownArtWalk { Name = "ProceduralTownArtWalk" };
-        walk.Initialize(_town, texture, TraditionalChinese, CloseArtWalk, _outdoorObstacles);
+        walk.Initialize(_town, art, TraditionalChinese, CloseArtWalk);
         _walk = walk;
         _layout.Hide();
         AddChild(walk);

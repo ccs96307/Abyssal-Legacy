@@ -67,7 +67,30 @@ func _run() -> void:
 	await tick(10)
 	var walk := lab.get_node_or_null("ProceduralTownArtWalk")
 	if not check(walk != null, "Missing walk view for the active seed"): return
-	var hero := walk.get_node("TownWalkWorld/TownAdventurer") as Node2D
+	var street := walk.get_node("TownWalkWorld") as Node2D
+	var hero := street.get_node("TownAdventurer") as Node2D
+	var hero_height := 48.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.y
+	var hero_width := 30.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.x
+	var front_dist := INF
+	var front_door := Vector2.ZERO
+	var door_count := 0
+	for elevation in street.get_children():
+		if not elevation.has_meta("portal_height"): continue
+		door_count += 1
+		var ratio := float(elevation.get_meta("portal_height")) / hero_height
+		if not check(ratio >= 1.10 and ratio <= 1.33, "A doorway is out of scale with the hero"): return
+		if not check(float(elevation.get_meta("portal_width")) > hero_width,
+			"A doorway is narrower than the hero's shoulder span"): return
+		if not elevation.get_meta("portal_faces_route"): continue
+		var portal := elevation.get_meta("portal_position") as Vector2
+		var outside := portal + Vector2(0, 14)
+		if frontage_obscured(street, outside, hero_height): continue
+		var distance := portal.distance_squared_to(hero.position)
+		if distance < front_dist:
+			front_dist = distance
+			front_door = portal
+	if not check(street.y_sort_enabled and door_count > 0 and front_dist < INF,
+		"Walk view needs depth-sorted buildings with accessible frontage"): return
 	var start := hero.position
 	for move_key in [KEY_D, KEY_A, KEY_S, KEY_W]:
 		var movement := InputEventKey.new()
@@ -82,6 +105,9 @@ func _run() -> void:
 			break
 	if not check(hero.position.distance_to(start) > 3.0, "Adventurer could not walk near the plaza"): return
 	await photograph("town-walk")
+	hero.position = front_door + Vector2(0, 14)
+	await tick(40)
+	await photograph("town-frontage")
 	var leave_walk := InputEventKey.new()
 	leave_walk.keycode = KEY_ESCAPE
 	leave_walk.pressed = true
@@ -157,3 +183,14 @@ func _run() -> void:
 	await tick()
 	print("PASS: lab station, nine geometry layers plus pixel art, seed browsing, deterministic PNGs, street movement, workshop return, unchanged campaign save")
 	quit(0)
+
+func frontage_obscured(street: Node2D, feet: Vector2, height: float) -> bool:
+	for child in street.get_children():
+		var sprite := child as Sprite2D
+		if sprite == null or sprite.position.y <= feet.y: continue
+		var target := sprite.get_rect()
+		var ground_point := street.to_global(feet - Vector2(0, 4))
+		var shoulder := street.to_global(feet - Vector2(0, height * 0.65))
+		if target.has_point(sprite.to_local(ground_point)) or target.has_point(sprite.to_local(shoulder)):
+			return true
+	return false

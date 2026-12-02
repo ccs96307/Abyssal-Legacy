@@ -747,3 +747,16 @@ Native X11 workshop smoke exercised the E station, Settings, all views, Enter to
 The final Godot build passed with zero warnings and errors. The laboratory smoke traversed the new walk view and restored the same workshop session. Native X11 captures show seed 1010 at character scale and 1024 with the art layer open. The 24-seed geometry report matches the first-stage report byte for byte. Four art seeds rendered 2560×2048 opaque PNGs, and the same-seed export matched after regeneration. Workshop and campaign Continue regressions passed. See [native captures and instructions](../art/procedural-town-pixel/README.md) and [generated sources and prompt set](../../art-v3/procedural-town/README.md).
 
 Standalone Linux playtesting found a blank walk view when the laboratory inherited the main scene canvas. The standalone lab now has a dedicated canvas layer. The final exported build rendered the walk scene, responded to real X11 movement keys, returned with Escape, exported a byte-identical art PNG, and created no campaign autosave in the isolated profile.
+
+## 2026-12-02 handcrafted town elevations and adventurer scale
+
+| Agent | Requested model | Work and evidence |
+| --- | --- | --- |
+| `/root/facade_packing` | GPT-6 Luna | Packed the ImageGen elevation, prop and paving masters. Verified transparent materials and 12 doorway anchors, and independently reviewed the live captures and four seeded exports. The revised elevations have readable depth. The current plans retain more open land than the reference. |
+| `/root/frontage_calibration` | GPT-6 Luna | Revised narrow parcel layouts, shape variety and reachable door positions. Checked normal and signed-boundary seeds. |
+| `/root/streets_scale` | GPT-6 Luna | Matched prop scale to the adventurer, protected street and door access, and emitted live layers for landmark and tree depth. |
+| `/root` | Primary | Integrated the generated elevations, calibrated each door against the character raster, revised south frontage and rear courts, depth-sorted live streets, and verified the final Linux export. |
+
+The final normal batch covers 24 plans and 469 buildings. The four signed-boundary plans add 53 buildings. Both batches passed all structural checks without review flags. Seeds 1009–1012 generated four complete 2560×2048 pixel-art renders. Workshop smoke checked doorway height and width at character scale, live controls and layer switching, deterministic exports and an unchanged campaign autosave. The campaign Continue regression passed. Standalone Linux accepted X11 movement and returned to the laboratory. Its seed-1010 exported PNG matched the batch render byte for byte, and the isolated profile had no campaign save.
+
+[Live evidence](../art/crafted-town/README.md) · [ImageGen source and packing](../../art-v3/procedural-town/CRAFTED_TOWN.md)

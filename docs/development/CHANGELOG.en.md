@@ -462,6 +462,12 @@ The town lab now assembles the same seed plans from original pixel materials at 
 
 The pixel art view opens by default and exports a full 2560×2048 PNG. Enter Town follows the adventurer through the exterior streets, with dry terrain, building and street furniture collision and bilingual door inspection. The geometry views and campaign save round trip remain available. [Captures and launch instructions](../art/procedural-town-pixel/README.md) · [ImageGen assets and prompts](../../art-v3/procedural-town/README.md)
 
+## 2026-12-02 — Handcrafted town elevations and character scale
+
+The town lab now composes complete two- and three-storey buildings from 12 original elevations. Slate mansards, clay cross-gables, shops, guilds and clock towers have distinct silhouettes. Refined narrow parcels and rear courts give those elevations a coherent street-facing base. Three new stone surfaces and four civic props establish a shared material scale around the square.
+
+Entrances use individually measured portal art and the standing adventurer's approximately 39×25 px body. The ground storey fits a roughly 45 px clear opening for homes and shops and 51 px for civic buildings. Openings are wider than the character's shoulders. Live streets sort building fronts, trees and civic props at their ground contact so the adventurer can pass behind them. [In-game samples and installation](../art/crafted-town/README.md) · [Artwork source and packing](../../art-v3/procedural-town/CRAFTED_TOWN.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

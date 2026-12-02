@@ -13,6 +13,10 @@ public partial class ProceduralTownArtWalk : Control
     private const float CellPixels = ProceduralTownExperiment.TilePixels;
     private const float WalkSpeed = 116f;
     private const float Zoom = 1.25f;
+    internal const float AdventurerScale = .82f;
+    // The tallest occupied LPC idle frame is 48px in its 128px source cell.
+    internal const float AdventurerHeight = 48f * AdventurerScale;
+    internal const float AdventurerWidth = 30f * AdventurerScale;
     private ProceduralTownExperiment _town = null!;
     private HashSet<Vector2I> _buildingCells = [];
     private IReadOnlySet<Vector2I>? _outdoorObstacles;
@@ -25,14 +29,16 @@ public partial class ProceduralTownArtWalk : Control
     private Label _prompt = null!;
     private Label _notice = null!;
     private ProceduralTownParcels.Building? _nearbyDoor;
+    private IReadOnlyDictionary<string, Vector2> _southPortals = new Dictionary<string, Vector2>();
     private float _noticeTime;
 
-    internal void Initialize(ProceduralTownExperiment town, Texture2D renderedMap, bool traditionalChinese, Action exit,
-        IReadOnlySet<Vector2I>? outdoorObstacles = null)
+    internal void Initialize(ProceduralTownExperiment town, TownWalkArt art, bool traditionalChinese, Action exit)
     {
         _town = town;
         _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
-        _outdoorObstacles = outdoorObstacles;
+        _outdoorObstacles = art.Obstacles;
+        _southPortals = art.Elevations.Select(elevation => elevation.Placement).Where(elevation => elevation.PortalFacesRoute)
+            .ToDictionary(elevation => elevation.BuildingId, elevation => elevation.Portal, StringComparer.Ordinal);
         _chinese = traditionalChinese;
         _exit = exit;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -45,16 +51,45 @@ public partial class ProceduralTownArtWalk : Control
         _world = new Node2D
         {
             Name = "TownWalkWorld", TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-            Scale = Vector2.One * Zoom,
+            Scale = Vector2.One * Zoom, YSortEnabled = true,
         };
         AddChild(_world);
-        var map = new Sprite2D { Name = "RenderedTown", Texture = renderedMap, Centered = false };
+        var map = new Sprite2D { Name = "RenderedTown", Texture = art.Ground, Centered = false };
         _world.AddChild(map);
+        foreach (var prop in art.StreetProps)
+        {
+            var texture = ProceduralTownPixelArt.SpriteTexture(prop.AssetKey);
+            var rect = prop.Destination;
+            var scale = (Vector2)rect.Size / texture.GetSize();
+            _world.AddChild(new Sprite2D
+            {
+                Texture = texture, Centered = false, Scale = scale,
+                Position = new Vector2(rect.Position.X, rect.End.Y),
+                Offset = new Vector2(0, -texture.GetHeight()),
+            });
+        }
+        foreach (var fitted in art.Elevations)
+        {
+            var elevation = fitted.Placement;
+            var rect = elevation.Destination;
+            var building = new Sprite2D
+            {
+                Name = $"Elevation_{elevation.AssetKey}",
+                Texture = fitted.Texture, Centered = false,
+                Position = new Vector2(rect.Position.X, elevation.GroundY),
+                Offset = new Vector2(0, -rect.Size.Y),
+            };
+            building.SetMeta("portal_position", elevation.Portal);
+            building.SetMeta("portal_height", elevation.DoorHeight);
+            building.SetMeta("portal_width", elevation.DoorWidth);
+            building.SetMeta("portal_faces_route", elevation.PortalFacesRoute);
+            _world.AddChild(building, forceReadableName: true);
+        }
 
         Vector2I start = FindStart();
         // The animator offsets the LPC sprite so the parent origin is its foot baseline.
-        _hero = new Node2D { Name = "TownAdventurer", Position = Center(start), ZIndex = 2 };
-        _hero.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * .82f, TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
+        _hero = new Node2D { Name = "TownAdventurer", Position = Center(start) };
+        _hero.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * AdventurerScale, TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
         _animator = new RpgMakerCharacterAnimator { Name = "TownAnimator", UseLpcWarrior = true };
         _hero.AddChild(_animator);
         _world.AddChild(_hero);
@@ -177,13 +212,21 @@ public partial class ProceduralTownArtWalk : Control
     private void UpdateDoorPrompt()
     {
         var door = _town.Layout.Buildings
-            .Select(building => (Building: building, Distance: Center(building.Entrance.DoorCell).DistanceTo(_hero.Position)))
+            .Select(building => (Building: building, Distance: EntranceDistance(building)))
             .Where(item => item.Distance < 25f).OrderBy(item => item.Distance).FirstOrDefault();
         _nearbyDoor = door.Building;
         if (_nearbyDoor is { } building)
             _prompt.Text = _chinese ? $"WASD／方向鍵移動 · E 查看 {UseName(building.Use, true)} · Esc 返回"
                 : $"WASD / arrows to walk · E inspect {UseName(building.Use, false)} · Esc return";
         else _prompt.Text = _chinese ? "WASD／方向鍵移動 · 靠近門口按 E · Esc 返回" : "WASD / arrows to walk · E near a door · Esc return";
+    }
+
+    private float EntranceDistance(ProceduralTownParcels.Building building)
+    {
+        float planned = Center(building.Entrance.DoorCell).DistanceTo(_hero.Position);
+        if (_southPortals.TryGetValue(building.Id, out var portal) && _hero.Position.Y >= portal.Y)
+            return Math.Min(planned, portal.DistanceTo(_hero.Position));
+        return planned;
     }
 
     private Label TextLabel(string en, string zh, int size)

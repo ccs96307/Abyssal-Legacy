@@ -6,28 +6,47 @@ using Godot;
 
 namespace AbyssalLegacy;
 
+internal sealed record TownWalkElevation(TownElevation Placement, Texture2D Texture);
+internal sealed record TownWalkArt(Texture2D Ground, IReadOnlyList<TownWalkElevation> Elevations,
+    IReadOnlyList<TownStreetProp> StreetProps, IReadOnlySet<Vector2I> Obstacles);
+
 internal static class ProceduralTownPixelArt
 {
     private const string Folder = "res://Assets/Art/ProceduralTown/";
     private const int Tile = ProceduralTownExperiment.TilePixels;
     private static readonly string[] MaterialNames =
     [
-        "roof_slate", "roof_terracotta", "roof_shingle", "wall_timber", "wall_stone", "wall_plaster",
+        "house_slates", "house_clay", "house_gable", "house_corner",
+        "shop_baker", "shop_tailor", "shop_inn", "shop_apothecary",
+        "hall_clock", "hall_merchants", "hall_guild", "hall_watch",
         "ground_grass", "ground_woodland", "water", "road_ashlar", "road_cobble", "road_gravel", "plaza_stone",
-        "door", "window", "chimney", "crest", "awning", "flower_window", "gable", "ivy",
-        "roof_dormer", "roof_turret", "roof_cross_gable", "roof_bay",
         "tree", "tree_small", "fountain", "planter", "market_stall", "barrels", "street_lamp", "flower_bed",
+        "city_fountain", "city_planter", "city_statue", "city_market", "city_paving", "city_border", "city_cobble",
     ];
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> Textures = new(LoadTextures);
+    private static readonly Dictionary<string, Texture2D> SpriteTextures = new();
 
-    public static Image Render(ProceduralTownExperiment town, out IReadOnlySet<Vector2I> obstacles)
+    internal static Texture2D SpriteTexture(string key)
+    {
+        if (!SpriteTextures.TryGetValue(key, out Texture2D? texture))
+            SpriteTextures[key] = texture = ImageTexture.CreateFromImage(Textures.Value[key]);
+        return texture;
+    }
+
+    internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt, bool retainWalkArt = false)
     {
         var canvas = Image.CreateEmpty(town.Streets.Width * Tile, town.Streets.Height * Tile, false, Image.Format.Rgba8);
         try
         {
             var materials = Textures.Value;
-            obstacles = ProceduralTownStreets.Render(canvas, town, materials);
-            ProceduralTownArchitecture.Render(canvas, town, materials);
+            var props = new List<TownStreetProp>();
+            var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props);
+            var placements = ProceduralTownArchitecture.PlaceBuildings(town, materials);
+            ProceduralTownArchitecture.PaintShadows(canvas, placements);
+            var ground = retainWalkArt ? ImageTexture.CreateFromImage(canvas) : null;
+            ProceduralTownStreets.PaintProps(canvas, props, materials);
+            var elevations = ProceduralTownArchitecture.PaintBuildings(canvas, placements, materials, retainWalkArt);
+            walkArt = ground is null ? null : new TownWalkArt(ground, elevations, props, obstacles);
             return canvas;
         }
         catch

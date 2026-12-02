@@ -1,0 +1,160 @@
+{
+  "elevations": {
+    "house_slates": {
+      "file": "house_slates.png",
+      "size": [
+        144,
+        192
+      ],
+      "portal": {
+        "center_x": 0.485,
+        "threshold_y": 0.951,
+        "clear_height": 0.175,
+        "clear_width": 0.153
+      }
+    },
+    "house_clay": {
+      "file": "house_clay.png",
+      "size": [
+        157,
+        192
+      ],
+      "portal": {
+        "center_x": 0.471,
+        "threshold_y": 0.974,
+        "clear_height": 0.192,
+        "clear_width": 0.124
+      }
+    },
+    "house_gable": {
+      "file": "house_gable.png",
+      "size": [
+        154,
+        192
+      ],
+      "portal": {
+        "center_x": 0.481,
+        "threshold_y": 0.961,
+        "clear_height": 0.201,
+        "clear_width": 0.133
+      }
+    },
+    "house_corner": {
+      "file": "house_corner.png",
+      "size": [
+        189,
+        192
+      ],
+      "portal": {
+        "center_x": 0.442,
+        "threshold_y": 0.961,
+        "clear_height": 0.254,
+        "clear_width": 0.153
+      }
+    },
+    "hall_clock": {
+      "file": "hall_clock.png",
+      "size": [
+        174,
+        192
+      ],
+      "portal": {
+        "center_x": 0.644,
+        "threshold_y": 0.975,
+        "clear_height": 0.199,
+        "clear_width": 0.161
+      }
+    },
+    "hall_merchants": {
+      "file": "hall_merchants.png",
+      "size": [
+        184,
+        192
+      ],
+      "portal": {
+        "center_x": 0.728,
+        "threshold_y": 0.976,
+        "clear_height": 0.192,
+        "clear_width": 0.149
+      }
+    },
+    "hall_guild": {
+      "file": "hall_guild.png",
+      "size": [
+        197,
+        192
+      ],
+      "portal": {
+        "center_x": 0.627,
+        "threshold_y": 0.962,
+        "clear_height": 0.196,
+        "clear_width": 0.112
+      }
+    },
+    "hall_watch": {
+      "file": "hall_watch.png",
+      "size": [
+        174,
+        192
+      ],
+      "portal": {
+        "center_x": 0.466,
+        "threshold_y": 0.972,
+        "clear_height": 0.22,
+        "clear_width": 0.187
+      }
+    },
+    "shop_baker": {
+      "file": "shop_baker.png",
+      "size": [
+        130,
+        173
+      ],
+      "portal": {
+        "center_x": 0.612,
+        "threshold_y": 0.971,
+        "clear_height": 0.213,
+        "clear_width": 0.139
+      }
+    },
+    "shop_tailor": {
+      "file": "shop_tailor.png",
+      "size": [
+        174,
+        173
+      ],
+      "portal": {
+        "center_x": 0.445,
+        "threshold_y": 0.965,
+        "clear_height": 0.21,
+        "clear_width": 0.124
+      }
+    },
+    "shop_inn": {
+      "file": "shop_inn.png",
+      "size": [
+        180,
+        192
+      ],
+      "portal": {
+        "center_x": 0.528,
+        "threshold_y": 0.97,
+        "clear_height": 0.255,
+        "clear_width": 0.208
+      }
+    },
+    "shop_apothecary": {
+      "file": "shop_apothecary.png",
+      "size": [
+        193,
+        192
+      ],
+      "portal": {
+        "center_x": 0.321,
+        "threshold_y": 0.951,
+        "clear_height": 0.206,
+        "clear_width": 0.153
+      }
+    }
+  }
+}
