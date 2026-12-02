@@ -14,7 +14,7 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;
-    public const int GeneratorVersion = 2;
+    public const int GeneratorVersion = 3;
 
     public static ProceduralTownExperiment Generate(int seed)
     {
@@ -204,8 +204,8 @@ internal static class ProceduralTownAudit
         if (privateArea > 0 && builtArea / (float)privateArea < .28f)
             flags.Add("Built footprints cover less than 28% of private parcel area");
         var southFrontages = town.Layout.Buildings.Select(SouthFrontage).Order().ToArray();
-        if (southFrontages.Length > 0 && southFrontages[southFrontages.Length / 2] is < 3 or > 5)
-            flags.Add("Median south façade frontage is outside the 3–5 cell target");
+        if (southFrontages.Length > 0 && southFrontages[southFrontages.Length / 2] is < 5 or > 8)
+            flags.Add("Median south façade frontage is outside the 5–8 tile target");
         return flags;
 
         static int SouthFrontage(Layout.Building building)

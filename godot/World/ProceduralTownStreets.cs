@@ -144,6 +144,7 @@ internal static class ProceduralTownStreets
         IReadOnlyDictionary<string, Image> textures, HashSet<Vector2I> buildings,
         IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved)
     {
+        var pavedFrontages = new HashSet<Vector2I>();
         foreach (var parcel in town.Layout.Parcels.Where(p => p.District is Layout.District.Market or Layout.District.Craft))
         {
             foreach (var cell in parcel.Cells)
@@ -153,9 +154,11 @@ internal static class ProceduralTownStreets
                 // connections between nearby buildings and the street.
                 bool frontage = Neighbors.Any(n => buildings.Contains(cell + n) || roads.Contains(cell + n));
                 if (!frontage) continue;
-                PaintPavingCell(canvas, textures, cell, "road_ashlar", .72f);
+                pavedFrontages.Add(cell);
             }
         }
+
+        PaintPaving(canvas, Find(textures, "road_ashlar"), pavedFrontages, .90f);
 
         // Wide roads receive intermittent pedestrian verges. These are one cell deep and stop at
         // plots, access reservations and road crossings, keeping every assigned door route open.
@@ -178,30 +181,38 @@ internal static class ProceduralTownStreets
                 }
             }
         }
-        foreach (var cell in vergeSeeds)
-            PaintPavingCell(canvas, textures, cell, "road_cobble", .42f);
+        vergeSeeds.ExceptWith(pavedFrontages);
+        PaintPaving(canvas, Find(textures, "city_cobble"), vergeSeeds, .42f);
     }
 
-    private static void PaintPavingCell(Image canvas, IReadOnlyDictionary<string, Image> textures,
-        Vector2I cell, string fallbackKey, float opacity)
+    private static void PaintPaving(Image canvas, Image? paving, HashSet<Vector2I> cells, float opacity)
     {
-        Image? paving = Find(textures, "city_paving") ?? Find(textures, fallbackKey);
         if (paving is null) return;
-        for (int y = 0; y < PixelsPerCell; y++)
-        for (int x = 0; x < PixelsPerCell; x++)
+        foreach (var cell in cells)
         {
-            int px = cell.X * PixelsPerCell + x, py = cell.Y * PixelsPerCell + y;
-            // Softened edge lets grass and the paver texture meet like a worn path rather than a tile stamp.
-            float edge = Math.Min(Math.Min(x, 31 - x), Math.Min(y, 31 - y));
-            float weight = opacity * Math.Clamp(edge / 4f, .35f, 1f);
-            Color stone = Sample(paving, px, py, new Color("#a99a80"));
-            canvas.SetPixel(px, py, canvas.GetPixel(px, py).Lerp(stone, weight));
+            bool north = !cells.Contains(cell + Vector2I.Up), south = !cells.Contains(cell + Vector2I.Down);
+            bool west = !cells.Contains(cell + Vector2I.Left), east = !cells.Contains(cell + Vector2I.Right);
+            for (int y = 0; y < PixelsPerCell; y++)
+            for (int x = 0; x < PixelsPerCell; x++)
+            {
+                int px = cell.X * PixelsPerCell + x, py = cell.Y * PixelsPerCell + y;
+                int edge = PixelsPerCell;
+                if (north) edge = Math.Min(edge, y);
+                if (south) edge = Math.Min(edge, PixelsPerCell - 1 - y);
+                if (west) edge = Math.Min(edge, x);
+                if (east) edge = Math.Min(edge, PixelsPerCell - 1 - x);
+                float texture = MathF.Sin(px * .28f + py * .18f) * 1.6f
+                    + MathF.Cos(py * .37f - px * .11f);
+                float weight = opacity * Math.Clamp((edge + texture - 1) / 8f, 0f, 1f);
+                Color stone = Sample(paving, px, py, new Color("#a99a80"));
+                canvas.SetPixel(px, py, canvas.GetPixel(px, py).Lerp(stone, weight));
+            }
         }
     }
 
     private static void PaintSquare(Image canvas, IReadOnlyDictionary<string, Image> textures, HashSet<Vector2I> cells)
     {
-        var ashlar = Find(textures, "city_paving");
+        var ashlar = Find(textures, "road_ashlar");
         var trim = Find(textures, "plaza_stone");
         var baseStone = new Color("#97856c");
         foreach (var cell in cells)
@@ -447,7 +458,7 @@ internal static class ProceduralTownStreets
 
     private static string RoadTexture(TownRoadClass cls) => cls switch
     {
-        TownRoadClass.Arterial => "city_paving",
+        TownRoadClass.Arterial => "road_ashlar",
         TownRoadClass.Secondary => "city_cobble",
         _ => "road_gravel",
     };

@@ -73,12 +73,13 @@ func _run() -> void:
 	var hero_width := 30.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.x
 	var front_dist := INF
 	var front_door := Vector2.ZERO
+	var selected_frontage: Sprite2D
 	var door_count := 0
 	for elevation in street.get_children():
 		if not elevation.has_meta("portal_height"): continue
 		door_count += 1
 		var ratio := float(elevation.get_meta("portal_height")) / hero_height
-		if not check(ratio >= 1.10 and ratio <= 1.33, "A doorway is out of scale with the hero"): return
+		if not check(ratio >= 1.26 and ratio <= 1.55, "A doorway is out of scale with the hero"): return
 		if not check(float(elevation.get_meta("portal_width")) > hero_width,
 			"A doorway is narrower than the hero's shoulder span"): return
 		if not elevation.get_meta("portal_faces_route"): continue
@@ -89,6 +90,7 @@ func _run() -> void:
 		if distance < front_dist:
 			front_dist = distance
 			front_door = portal
+			selected_frontage = elevation
 	if not check(street.y_sort_enabled and door_count > 0 and front_dist < INF,
 		"Walk view needs depth-sorted buildings with accessible frontage"): return
 	var start := hero.position
@@ -108,6 +110,24 @@ func _run() -> void:
 	hero.position = front_door + Vector2(0, 14)
 	await tick(40)
 	await photograph("town-frontage")
+	var enter_building := InputEventKey.new()
+	enter_building.keycode = KEY_E
+	enter_building.pressed = true
+	root.push_input(enter_building, true)
+	await tick(5)
+	var interior := street.get_node_or_null("TownInterior") as Node2D
+	if not check(interior != null and not selected_frontage.visible, "E failed to reveal the matching town interior"): return
+	if not check(interior.get_meta("active_building_id") == selected_frontage.get_meta("building_id")
+		and interior.get_meta("floor_cell_count") == selected_frontage.get_meta("floor_area")
+		and int(interior.get_meta("floor_cell_count")) >= 25 and int(interior.get_meta("furniture_count")) > 0,
+		"The furnished interior does not use the exact exterior footprint"): return
+	if not check((street.get_node("RenderedTown") as Sprite2D).z_index < interior.z_index
+		and hero.z_index == selected_frontage.z_index, "Town floor or adventurer depth planes are inconsistent"): return
+	await photograph("town-interior")
+	root.push_input(enter_building, true)
+	await tick(5)
+	if not check(street.get_node_or_null("TownInterior") == null and selected_frontage.visible,
+		"E failed to return to the street and restore the elevation"): return
 	var leave_walk := InputEventKey.new()
 	leave_walk.keycode = KEY_ESCAPE
 	leave_walk.pressed = true
@@ -181,7 +201,7 @@ func _run() -> void:
 		"Workshop lab changed the campaign autosave"): return
 	main.queue_free()
 	await tick()
-	print("PASS: lab station, nine geometry layers plus pixel art, seed browsing, deterministic PNGs, street movement, workshop return, unchanged campaign save")
+	print("PASS: lab station, nine geometry layers plus pixel art, seed browsing, deterministic PNGs, street movement, furnished footprint entry and exit, workshop return, unchanged campaign save")
 	quit(0)
 
 func frontage_obscured(street: Node2D, feet: Vector2, height: float) -> bool:

@@ -760,3 +760,15 @@ Standalone Linux playtesting found a blank walk view when the laboratory inherit
 The final normal batch covers 24 plans and 469 buildings. The four signed-boundary plans add 53 buildings. Both batches passed all structural checks without review flags. Seeds 1009–1012 generated four complete 2560×2048 pixel-art renders. Workshop smoke checked doorway height and width at character scale, live controls and layer switching, deterministic exports and an unchanged campaign autosave. The campaign Continue regression passed. Standalone Linux accepted X11 movement and returned to the laboratory. Its seed-1010 exported PNG matched the batch render byte for byte, and the isolated profile had no campaign save.
 
 [Live evidence](../art/crafted-town/README.md) · [ImageGen source and packing](../../art-v3/procedural-town/CRAFTED_TOWN.md)
+
+## 2026-12-03 — Modular fantasy town architecture
+
+| Agent | Requested model | Work and verification |
+|---|---|---|
+| `/root/modular_urban_layout` | GPT-6 Luna | Resized plots and footprint candidates and ran a 24-seed geometry audit. With final v3 the same batch generated 274 buildings, including 42 U-shaped, eight L-shaped and 51 multi-room plans. |
+| `/root/modular_facade` | GPT-6 Luna | Implemented exposed boundary wall runs, independent facade modules and a route-aligned threshold. Root integrated the original packed modules and tuned storey heights and projecting bays using native captures. |
+| `/root/modular_roof` | GPT-6 Luna | Prototyped per-footprint slope projection and eaves. Root replaced the first roof raster with the continuous distance-field version and verified the new shingle grain and separate ridge/eave/detail modules at game scale. |
+| `/root/modular_interiors` | GPT-6 Luna | Added exact-footprint floors, furnished rooms, timber walls, local collision and E entry/exit. Root fixed the ground depth plane and extended native workshop smoke to check entry, matching footprint, floor layer, exit and save hash. |
+| `/root/modular_visual_qa` | GPT-6 Luna | Independently inspected native street, threshold and interior. Reported dominant roofs, visual paving grid, repetitive frontage and low interior wall context. Root reduced the roof material grain, raised facade floors, merged paving masks, and reviewed the new timber cutaway interior. Product art signoff was not part of this review. |
+
+Root verified the .NET build with zero warnings or errors, the 24-seed audit plus four signed-boundary seeds, four complete pixel-art renders, the campaign Continue regression, workshop smoke and input-driven exported Linux walking and deterministic PNG export. See [native images and proofs](../art/modular-town/README.md).

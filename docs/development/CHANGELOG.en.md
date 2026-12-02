@@ -468,6 +468,12 @@ The town lab now composes complete two- and three-storey buildings from 12 origi
 
 Entrances use individually measured portal art and the standing adventurer's approximately 39×25 px body. The ground storey fits a roughly 45 px clear opening for homes and shops and 51 px for civic buildings. Openings are wider than the character's shoulders. Live streets sort building fronts, trees and civic props at their ground contact so the adventurer can pass behind them. [In-game samples and installation](../art/crafted-town/README.md) · [Artwork source and packing](../../art-v3/procedural-town/CRAFTED_TOWN.md)
 
+## 2026-12-03 — Modular fantasy town architecture
+
+Town Lab generation v3 sizes building plans independently of the art. Ordinary plans have larger frontages and more usable depth, and civic plans support 7–12 by 6–10 tiles where the roads and land allow. The renderer assembles wall materials, wooden framing, quoins, doors, bays, awnings, retail windows, roof planes and projecting roof pieces over the occupied footprint. Paving blends across connected areas.
+
+E at a planned entrance opens a furnished ground floor of the same footprint. E near the inside threshold restores the exterior and returns the adventurer to the access route. The 24-seed audit plus four signed-boundary seeds passed connectivity, overlap, access and determinism checks. The Linux export and the native workshop flow were exercised. [Game captures, component sheet and layout proofs](../art/modular-town/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

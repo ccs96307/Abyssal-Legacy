@@ -143,7 +143,7 @@ public static class ProceduralTownParcels
             if (blockCells.Count < 12) continue;
             bool plazaBlock = piece.Prefix == plazaPiece.Prefix;
             var split = Subdivide(piece.Block.Id, piece.Prefix, blockCells, roadCells, random,
-                plazaBlock ? 40 : 24);
+                plazaBlock ? 72 : 52);
             var drafts = new List<LotDraft>();
             foreach (var draft in split)
             {
@@ -268,7 +268,7 @@ public static class ProceduralTownParcels
         // Split generous blocks into narrow, buildable streetfront lots. The
         // central block keeps a larger candidate for its public square.
         int desired = Math.Clamp((cells.Count + targetLotCells / 2) / targetLotCells, 1, 12);
-        if (targetLotCells <= 24 && cells.Count > 50 && random.NextDouble() < .25) desired++;
+        if (targetLotCells <= 52 && cells.Count > 100 && random.NextDouble() < .20) desired++;
         var pending = new List<HashSet<Vector2I>> { cells };
         while (pending.Count < desired)
         {
@@ -294,7 +294,7 @@ public static class ProceduralTownParcels
         int axisMax = vertical ? source.Max(p => p.X) : source.Max(p => p.Y);
         int crossMin = vertical ? source.Min(p => p.Y) : source.Min(p => p.X);
         int crossMax = vertical ? source.Max(p => p.Y) : source.Max(p => p.X);
-        if (axisMax - axisMin < 8 || crossMax <= crossMin) return false;
+        if (axisMax - axisMin < 10 || crossMax - crossMin < 5) return false;
         int bend = Math.Clamp((axisMax - axisMin) / 20, 0, 2);
         int[] controls = [0, random.Next(-bend, bend + 1), random.Next(-bend, bend + 1), 0];
         int crossLength = crossMax - crossMin + 1;
@@ -321,7 +321,7 @@ public static class ProceduralTownParcels
                 int boundary = cut + offsets[Math.Clamp(across, 0, offsets.Length - 1)];
                 if ((vertical ? cell.X : cell.Y) < boundary) first.Add(cell); else second.Add(cell);
             }
-            if (first.Count >= 18 && second.Count >= 18 && IsConnected(first) && IsConnected(second)
+            if (first.Count >= 30 && second.Count >= 30 && IsConnected(first) && IsConnected(second)
                 && TouchesRoad(first, roadCells) && TouchesRoad(second, roadCells)) return true;
         }
         first.Clear(); second.Clear();
@@ -368,16 +368,21 @@ public static class ProceduralTownParcels
         {
             int shapeViable = 0;
             bool civic = lot.District is District.Civic or District.Commons;
-            int frontageHouseWidth = 5;
-            int frontageHouseDepth = civic ? 6 : 4;
-            int maxW = Math.Min(frontageHouseWidth, width), maxH = Math.Min(frontageHouseDepth, height);
+            // Buildings read at town scale: ordinary street fronts span five to
+            // eight 32px tiles and extend five to seven tiles into the parcel.
+            // Civic buildings get a visibly larger footprint and room for halls.
+            int minW = civic ? 7 : 5;
+            int minH = civic ? 6 : 5;
+            int maxW = Math.Min(civic ? 12 : 8, width);
+            int maxH = Math.Min(civic ? 10 : 7, height);
+            if (maxW < minW || maxH < minH) continue;
             // Enumerate real templates only. No parcel clipping is allowed to
             // silently change an L/U/rectangle into an unrelated silhouette.
-            for (int h = maxH; h >= 3; h--)
-            for (int w = maxW; w >= 3; w--)
+            for (int h = maxH; h >= minH; h--)
+            for (int w = maxW; w >= minW; w--)
             {
                 var offsets = BuildShape(0, 0, w, h, shape);
-                if (offsets.Count < 12) continue;
+                if (offsets.Count < (civic ? 36 : 25)) continue;
                 var maxYAnchor = maxY - h + 1; var maxXAnchor = maxX - w + 1;
                 if (maxYAnchor < minY || maxXAnchor < minX) continue;
                 int yStart = minY + random.Next(maxYAnchor - minY + 1);

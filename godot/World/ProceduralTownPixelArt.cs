@@ -16,15 +16,13 @@ internal static class ProceduralTownPixelArt
     private const int Tile = ProceduralTownExperiment.TilePixels;
     private static readonly string[] MaterialNames =
     [
-        "house_slates", "house_clay", "house_gable", "house_corner",
-        "shop_baker", "shop_tailor", "shop_inn", "shop_apothecary",
-        "hall_clock", "hall_merchants", "hall_guild", "hall_watch",
         "ground_grass", "ground_woodland", "water", "road_ashlar", "road_cobble", "road_gravel", "plaza_stone",
         "tree", "tree_small", "fountain", "planter", "market_stall", "barrels", "street_lamp", "flower_bed",
         "city_fountain", "city_planter", "city_statue", "city_market", "city_paving", "city_border", "city_cobble",
     ];
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> Textures = new(LoadTextures);
     private static readonly Dictionary<string, Texture2D> SpriteTextures = new();
+    private static readonly TownBuildingMaterials ArchitectureMaterials = new();
 
     internal static Texture2D SpriteTexture(string key)
     {
@@ -41,11 +39,22 @@ internal static class ProceduralTownPixelArt
             var materials = Textures.Value;
             var props = new List<TownStreetProp>();
             var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props);
-            var placements = ProceduralTownArchitecture.PlaceBuildings(town, materials);
+            var placements = ProceduralTownArchitecture.Plan(town);
             ProceduralTownArchitecture.PaintShadows(canvas, placements);
             var ground = retainWalkArt ? ImageTexture.CreateFromImage(canvas) : null;
-            ProceduralTownStreets.PaintProps(canvas, props, materials);
-            var elevations = ProceduralTownArchitecture.PaintBuildings(canvas, placements, materials, retainWalkArt);
+            var elevations = new List<TownWalkElevation>();
+            var orderedProps = props.OrderBy(prop => prop.Destination.End.Y).ToArray();
+            int next = 0;
+            foreach (TownConstruction building in placements)
+            {
+                while (next < orderedProps.Length && orderedProps[next].Destination.End.Y <= building.Elevation.GroundY)
+                    PaintProp(canvas, orderedProps[next++], materials);
+                using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials);
+                canvas.BlendRect(facade, new Rect2I(Vector2I.Zero, facade.GetSize()), building.Elevation.Destination.Position);
+                if (retainWalkArt)
+                    elevations.Add(new TownWalkElevation(building.Elevation, ImageTexture.CreateFromImage(facade)));
+            }
+            while (next < orderedProps.Length) PaintProp(canvas, orderedProps[next++], materials);
             walkArt = ground is null ? null : new TownWalkArt(ground, elevations, props, obstacles);
             return canvas;
         }
@@ -56,6 +65,11 @@ internal static class ProceduralTownPixelArt
         }
     }
 
+    private static void PaintProp(Image canvas, TownStreetProp prop, IReadOnlyDictionary<string, Image> materials)
+    {
+        ProceduralTownStreets.PaintProps(canvas, [prop], materials);
+    }
+
     public static Rect2I PreviewBounds(ProceduralTownExperiment town)
     {
         var cells = town.Layout.Buildings.SelectMany(building => building.FootprintCells)
@@ -64,7 +78,7 @@ internal static class ProceduralTownPixelArt
             return new Rect2I(0, 0, town.Streets.Width * Tile, town.Streets.Height * Tile);
         int left = Math.Max(0, cells.Min(cell => cell.X) - 5);
         int right = Math.Min(town.Streets.Width, cells.Max(cell => cell.X) + 6);
-        int top = Math.Max(0, cells.Min(cell => cell.Y) - 5);
+        int top = Math.Max(0, cells.Min(cell => cell.Y) - 8);
         int bottom = Math.Min(town.Streets.Height, cells.Max(cell => cell.Y) + 6);
         return new Rect2I(left * Tile, top * Tile, (right - left) * Tile, (bottom - top) * Tile);
     }

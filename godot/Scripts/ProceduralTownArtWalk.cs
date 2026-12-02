@@ -29,7 +29,12 @@ public partial class ProceduralTownArtWalk : Control
     private Label _prompt = null!;
     private Label _notice = null!;
     private ProceduralTownParcels.Building? _nearbyDoor;
-    private IReadOnlyDictionary<string, Vector2> _southPortals = new Dictionary<string, Vector2>();
+    private ProceduralTownInteriors.RoomView? _interior;
+    private Sprite2D? _interiorBuildingSprite;
+    private string? _interiorBuildingId;
+    private readonly Dictionary<string, Sprite2D> _buildingSprites = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, TownElevation> _placements = new Dictionary<string, TownElevation>(StringComparer.Ordinal);
+    private bool _inside;
     private float _noticeTime;
 
     internal void Initialize(ProceduralTownExperiment town, TownWalkArt art, bool traditionalChinese, Action exit)
@@ -37,8 +42,8 @@ public partial class ProceduralTownArtWalk : Control
         _town = town;
         _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
         _outdoorObstacles = art.Obstacles;
-        _southPortals = art.Elevations.Select(elevation => elevation.Placement).Where(elevation => elevation.PortalFacesRoute)
-            .ToDictionary(elevation => elevation.BuildingId, elevation => elevation.Portal, StringComparer.Ordinal);
+        _placements = art.Elevations.Select(item => item.Placement)
+            .ToDictionary(item => item.BuildingId, StringComparer.Ordinal);
         _chinese = traditionalChinese;
         _exit = exit;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -63,7 +68,7 @@ public partial class ProceduralTownArtWalk : Control
             var scale = (Vector2)rect.Size / texture.GetSize();
             _world.AddChild(new Sprite2D
             {
-                Texture = texture, Centered = false, Scale = scale,
+                Texture = texture, Centered = false, Scale = scale, ZIndex = 3,
                 Position = new Vector2(rect.Position.X, rect.End.Y),
                 Offset = new Vector2(0, -texture.GetHeight()),
             });
@@ -75,6 +80,7 @@ public partial class ProceduralTownArtWalk : Control
             var building = new Sprite2D
             {
                 Name = $"Elevation_{elevation.AssetKey}",
+                ZIndex = 3,
                 Texture = fitted.Texture, Centered = false,
                 Position = new Vector2(rect.Position.X, elevation.GroundY),
                 Offset = new Vector2(0, -rect.Size.Y),
@@ -83,12 +89,16 @@ public partial class ProceduralTownArtWalk : Control
             building.SetMeta("portal_height", elevation.DoorHeight);
             building.SetMeta("portal_width", elevation.DoorWidth);
             building.SetMeta("portal_faces_route", elevation.PortalFacesRoute);
+            building.SetMeta("building_id", elevation.BuildingId);
+            building.SetMeta("storeys", elevation.Storeys);
+            building.SetMeta("floor_area", elevation.FloorArea);
             _world.AddChild(building, forceReadableName: true);
+            _buildingSprites[elevation.BuildingId] = building;
         }
 
         Vector2I start = FindStart();
         // The animator offsets the LPC sprite so the parent origin is its foot baseline.
-        _hero = new Node2D { Name = "TownAdventurer", Position = Center(start) };
+        _hero = new Node2D { Name = "TownAdventurer", Position = Center(start), ZIndex = 3 };
         _hero.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * AdventurerScale, TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
         _animator = new RpgMakerCharacterAnimator { Name = "TownAnimator", UseLpcWarrior = true };
         _hero.AddChild(_animator);
@@ -164,11 +174,7 @@ public partial class ProceduralTownArtWalk : Control
         else if (code == Key.E && _nearbyDoor is { } building)
         {
             GetViewport().SetInputAsHandled();
-            _notice.Text = _chinese
-                ? $"{UseName(building.Use, true)} · 門朝道路；室內依平面圖配置。"
-                : $"{UseName(building.Use, false)} · Street entrance; interior follows the plan.";
-            _notice.Visible = true;
-            _noticeTime = 2.8f;
+            if (_inside) LeaveBuilding(); else EnterBuilding(building);
         }
     }
 
@@ -198,6 +204,16 @@ public partial class ProceduralTownArtWalk : Control
 
     private bool IsWalkable(Vector2 position)
     {
+        if (_inside && _interior is { } interior)
+        {
+            Vector2[] insideChecks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
+            foreach (var point in insideChecks)
+            {
+                var cell = new Vector2I(Mathf.FloorToInt(point.X / CellPixels), Mathf.FloorToInt(point.Y / CellPixels));
+                if (!interior.FloorCells.Contains(cell) || interior.BlockedCells.Contains(cell)) return false;
+            }
+            return true;
+        }
         Vector2[] checks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
         foreach (var point in checks)
         {
@@ -211,22 +227,86 @@ public partial class ProceduralTownArtWalk : Control
 
     private void UpdateDoorPrompt()
     {
+        if (_inside && _interiorBuildingId is { } insideId)
+        {
+            _nearbyDoor = _interior is { } room && room.DoorInside.DistanceTo(_hero.Position) < 25f
+                ? _town.Layout.Buildings.FirstOrDefault(item => item.Id == insideId) : null;
+            _prompt.Text = _nearbyDoor is not null
+                ? (_chinese ? "WASD／方向鍵移動 · E 離開 · Esc 返回" : "WASD / arrows to walk · E leave · Esc return")
+                : (_chinese ? "WASD／方向鍵移動 · 回到門口按 E · Esc 返回" : "WASD / arrows to walk · return to the door and press E · Esc return");
+            return;
+        }
         var door = _town.Layout.Buildings
             .Select(building => (Building: building, Distance: EntranceDistance(building)))
             .Where(item => item.Distance < 25f).OrderBy(item => item.Distance).FirstOrDefault();
         _nearbyDoor = door.Building;
         if (_nearbyDoor is { } building)
-            _prompt.Text = _chinese ? $"WASD／方向鍵移動 · E 查看 {UseName(building.Use, true)} · Esc 返回"
-                : $"WASD / arrows to walk · E inspect {UseName(building.Use, false)} · Esc return";
+            _prompt.Text = _chinese ? $"WASD／方向鍵移動 · E {(_inside ? "離開" : "進入")}{UseName(building.Use, true)} · Esc 返回"
+                : $"WASD / arrows to walk · E {(_inside ? "leave" : "enter")} {UseName(building.Use, false)} · Esc return";
         else _prompt.Text = _chinese ? "WASD／方向鍵移動 · 靠近門口按 E · Esc 返回" : "WASD / arrows to walk · E near a door · Esc return";
     }
 
     private float EntranceDistance(ProceduralTownParcels.Building building)
     {
-        float planned = Center(building.Entrance.DoorCell).DistanceTo(_hero.Position);
-        if (_southPortals.TryGetValue(building.Id, out var portal) && _hero.Position.Y >= portal.Y)
-            return Math.Min(planned, portal.DistanceTo(_hero.Position));
-        return planned;
+        var placement = GetPlacement(building.Id);
+        if (placement is null) return float.MaxValue;
+        Vector2 outward = placement.Facing == Vector2I.Zero ? Vector2.Down : ((Vector2)placement.Facing).Normalized();
+        if (building.Entrance.RouteToRoad.Count == 0) return float.MaxValue;
+        Vector2 relative = _hero.Position - placement.Portal;
+        float along = relative.Dot(outward);
+        float across = Math.Abs(relative.Dot(outward.Orthogonal()));
+        if (along < 0 || across > placement.DoorWidth * .5f + 12f) return float.MaxValue;
+        Vector2 threshold = placement.Portal + outward * 12f;
+        return threshold.DistanceTo(_hero.Position);
+    }
+
+    private void EnterBuilding(ProceduralTownParcels.Building building)
+    {
+        if (!_buildingSprites.TryGetValue(building.Id, out var elevation))
+        {
+            ShowNotice(_chinese ? "找不到建築入口。" : "This entrance is unavailable.");
+            return;
+        }
+        // The rendered sprite stores its elevation via the matching placement in town walk art.
+        var placement = GetPlacement(building.Id);
+        if (placement is null) return;
+        _interior = ProceduralTownInteriors.Build(building, placement);
+        _interiorBuildingSprite = elevation;
+        _interiorBuildingId = building.Id;
+        elevation.Visible = false;
+        _world.AddChild(_interior.Root);
+        _inside = true;
+        _hero.Position = _interior.DoorInside;
+        _cameraCenter = _hero.Position;
+        UpdateDoorPrompt();
+    }
+
+    private TownElevation? GetPlacement(string buildingId)
+    {
+        return _placements.TryGetValue(buildingId, out var placement) ? placement : null;
+    }
+
+    private void LeaveBuilding()
+    {
+        if (_interior is null) return;
+        _hero.Position = _interior.DoorOutside;
+        _world.RemoveChild(_interior.Root);
+        _interior.Root.QueueFree();
+        if (_interiorBuildingSprite is not null) _interiorBuildingSprite.Visible = true;
+        _interior = null;
+        _interiorBuildingSprite = null;
+        _interiorBuildingId = null;
+        _inside = false;
+        _nearbyDoor = null;
+        _cameraCenter = _hero.Position;
+        UpdateDoorPrompt();
+    }
+
+    private void ShowNotice(string text)
+    {
+        _notice.Text = text;
+        _notice.Visible = true;
+        _noticeTime = 2.8f;
     }
 
     private Label TextLabel(string en, string zh, int size)
