@@ -2,6 +2,10 @@
 
 The built-in ImageGen tool produced five original raster sheets. The game uses 33 cropped textures and props in [the runtime art folder](../../godot/Assets/Art/ProceduralTown). The selected masters are backed up locally under `release/art-sources/procedural-town/` alongside their hashes. To re-create the runtime files with Pillow installed, run `python3 art-v3/procedural-town/pack.py --source /path/to/masters`. A normal game build reads the checked-in game-scale PNGs.
 
+Three style variants are authored from the native modules by `python3 art-v3/procedural-town/pack_weathered.py`: `lime_worn.png` adds aged limewash, `roof_worn_slate.png` adds restrained lichen and chipped slate edges, and `casement_leaded.png` adds lead cames to the indigo casement. These PNGs live beside the other modular runtime textures and are tracked directly so the game does not need the source sheets at build time.
+
+The original transparent four-piece fitting master is [modular-front-fittings-final.png](modular-front-fittings-final.png); its generation and final-fit prompts are recorded in [modular-front-fittings.prompt.txt](modular-front-fittings.prompt.txt). Run `python3 art-v3/procedural-town/pack_front_fittings.py` to repack it into four isolated game-scale PNG modules: a leaded market bay with linen canopy, carved oak portal, workshop double door, and ornamental timber gable. The packer thresholds alpha, crops to each silhouette, and downsizes with premultiplied RGBA to avoid edge fringes.
+
 ## ImageGen prompt set
 
 The attached town served as the visual reference for materials, palette, lighting and camera. Each prompt requested original sprites or materials for the game's 32-pixel construction grid.

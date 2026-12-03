@@ -14,7 +14,30 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;
-    public const int GeneratorVersion = 3;
+    public const int GeneratorVersion = 4;
+    public bool IsReferenceStreet { get; init; }
+
+    /// <summary>Canonical four-road block used to review the house grammar at 32px per cell.</summary>
+    public static ProceduralTownExperiment ReferenceStreet(int seed)
+    {
+        const int width = 56, height = 48;
+        var nodes = new[] { new Vector2(8, 24), new Vector2(45, 24), new Vector2(45, 6), new Vector2(8, 6) };
+        var roads = new[]
+        {
+            new TownRoad(TownRoadClass.Arterial, 0, 1, new[] { nodes[0], nodes[1] }),
+            new TownRoad(TownRoadClass.Lane, 1, 2, new[] { nodes[1], nodes[2] }),
+            new TownRoad(TownRoadClass.Secondary, 2, 3, new[] { nodes[2], nodes[3] }),
+            new TownRoad(TownRoadClass.Lane, 3, 0, new[] { nodes[3], nodes[0] }),
+        };
+        var blockPoints = new[] { new Vector2(8, 6), new Vector2(45, 6), new Vector2(45, 24), new Vector2(8, 24) };
+        var streets = new TownPlan(seed, new Vector2(26.5f, 15f), width, height,
+            Enumerable.Repeat(1f, width * height).ToArray(), nodes, roads,
+            new[] { new TownBlock(0, blockPoints, (45 - 8) * (24 - 6)) }, Array.Empty<TownExit>());
+        var roadEdges = roads.Select((road, index) => new Layout.RoadEdge($"road-{index:D3}",
+            road.Points[0], road.Points[1], (int)road.Class, road.Width)).ToArray();
+        return new ProceduralTownExperiment(streets,
+            ProceduralTownParcels.GenerateReferenceStreet(seed, roadEdges)) { IsReferenceStreet = true };
+    }
 
     public static ProceduralTownExperiment Generate(int seed)
     {
@@ -121,6 +144,7 @@ internal static class ProceduralTownAudit
 {
     public static IReadOnlyList<string> Verify(ProceduralTownExperiment plan)
     {
+        if (plan.IsReferenceStreet) return ProceduralTownReferenceAudit.Verify(plan);
         var errors = new List<string>();
         var streets = plan.Streets;
         if (!CheckRoadGraph(streets, errors)) errors.Add("Road graph has disconnected junctions");
@@ -169,6 +193,7 @@ internal static class ProceduralTownAudit
                     || streets.TerrainCost[cell.Y * streets.Width + cell.X] >= 20f))
                 errors.Add($"Illegal or overlapping building {building.Id}");
             if (!Connected(own) || building.Rooms.Count == 0
+                || building.Rooms.Any(room => !Connected(room.Cells.ToHashSet()))
                 || building.Rooms.Sum(room => room.Cells.Count) != own.Count
                 || !building.Rooms.SelectMany(room => room.Cells).ToHashSet().SetEquals(own))
                 errors.Add($"Broken room outline {building.Id}");

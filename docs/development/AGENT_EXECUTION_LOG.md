@@ -792,3 +792,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root/roof_massing | GPT-6 Luna | Pitched wing geometry, wall infill and material projection. An early centered cross-wing produced roof gaps and was removed. Independently reviewed the street and shop composition, identified an obscured threshold, and rechecked the final native view showing the landing, player's feet and shop. |
 | /root/market_square | GPT-6 Luna | Basin siting, plaza paving, reserved approach, planting and rendered street connections in ProceduralTownStreets.cs. Compared multiple native captures, adjusted trunk placement and connected the warehouse threshold to the actual road. |
 | /root | Primary | Created and packed five original art sheets, added footprint-conserving storey massing, roof and wall finishes, side entrance fittings, cast shadows, water motion and player-centered occlusion. Integrated all specialists, reviewed the fixed-camera before/after and five town exports, ran native gameplay, geometry, campaign isolation and standalone Linux checks. |
+
+## 2026-12-03 · Profile-based roofs and reference street
+
+| Contributor | Model | Owned work and independent review |
+| --- | --- | --- |
+| /root/plans | GPT-6 Luna | Built the deterministic four-frontage street, its parcel and court audit, and the live camera and movement study. Captures exposed an early inaccessible inn door and a failed return path from the court. The final route uses exterior collision and normal keyboard movement. |
+| /root/volumes | GPT-6 Luna | Implemented pitched wing supports, textured and three-tone extrusions, facade openings, and corresponding native checks. Adjusted the narrow shop bay, carved portals, roof families and high/low roof junctions after reviewing the native street. |
+| /root/materials | GPT-6 Luna | Created the original fittings sheet, prompt archive, four packed facade fittings and three weathered material variants. Inspected the shops at walking scale and identified the clipped shop display. Built the offline comparison-sheet tool and reviewed the nine viewport crops and twenty seeded renders. |
+| /root | Primary | Integrated lab and standalone entry points, seed generation, roof and footprint alignment, capture and movement controls, per-layer caching and normalized framing. Reviewed the native contact sheets, fixed the exposed joint in the three-tone inn walls and added a seam regression. Exercised the exported build, seed batch, workshop and campaign-save round trip. |
+
+[Study, source references and verification evidence](../art/town-architecture-study/README.md)

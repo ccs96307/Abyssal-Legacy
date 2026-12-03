@@ -6,7 +6,7 @@ using Godot;
 
 namespace AbyssalLegacy;
 
-internal sealed record TownWalkElevation(TownElevation Placement, Texture2D Texture);
+internal sealed record TownWalkElevation(TownElevation Placement, Texture2D Texture, Lazy<Texture2D> Massing);
 internal sealed record TownWalkArt(Texture2D Ground, Vector2I GroundOrigin, IReadOnlyList<TownWalkElevation> Elevations,
     IReadOnlyList<TownStreetProp> StreetProps, IReadOnlySet<Vector2I> Obstacles);
 
@@ -36,7 +36,11 @@ internal static class ProceduralTownPixelArt
         return texture;
     }
 
-    internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt, bool retainWalkArt = false)
+    internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt, bool retainWalkArt = false, bool massingOnly = false)
+        => Render(town, out walkArt, out _, retainWalkArt, massingOnly);
+
+    internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt,
+        out Vector2I renderOrigin, bool retainWalkArt = false, bool massingOnly = false)
     {
         var canvas = Image.CreateEmpty(town.Streets.Width * Tile, town.Streets.Height * Tile, false, Image.Format.Rgba8);
         try
@@ -53,6 +57,7 @@ internal static class ProceduralTownPixelArt
             foreach (var placement in placements) bounds = bounds.Merge(placement.Elevation.Destination);
             var start = new Vector2I(Mathf.FloorToInt(bounds.Position.X / (float)Tile),
                 Mathf.FloorToInt(bounds.Position.Y / (float)Tile)) * Tile;
+            renderOrigin = start;
             var end = new Vector2I(Mathf.CeilToInt(bounds.End.X / (float)Tile),
                 Mathf.CeilToInt(bounds.End.Y / (float)Tile)) * Tile;
             if (start != Vector2I.Zero || end != canvas.GetSize())
@@ -68,10 +73,16 @@ internal static class ProceduralTownPixelArt
             {
                 while (next < orderedProps.Length && orderedProps[next].Destination.End.Y <= building.Elevation.GroundY)
                     PaintProp(canvas, orderedProps[next++], materials, start);
-                using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials);
+                using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials, massingOnly);
                 canvas.BlendRect(facade, new Rect2I(Vector2I.Zero, facade.GetSize()), building.Elevation.Destination.Position - start);
                 if (retainWalkArt)
-                    elevations.Add(new TownWalkElevation(building.Elevation, ImageTexture.CreateFromImage(facade)));
+                {
+                    elevations.Add(new TownWalkElevation(building.Elevation, ImageTexture.CreateFromImage(facade), new(() =>
+                    {
+                        using var neutral = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials, massingOnly: true);
+                        return ImageTexture.CreateFromImage(neutral);
+                    })));
+                }
             }
             while (next < orderedProps.Length) PaintProp(canvas, orderedProps[next++], materials, start);
             walkArt = ground is null ? null : new TownWalkArt(ground, start, elevations, props, obstacles);

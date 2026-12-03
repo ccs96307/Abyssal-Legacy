@@ -1,7 +1,7 @@
 extends SceneTree
 
 const LAYERS := ["Terrain", "RoadGraph", "Blocks", "Parcels", "Footprints",
-	"Districts", "Entrances", "Collision", "FinalRender", "PixelArt"]
+	"Districts", "Entrances", "Collision", "FinalRender", "Massing", "PixelArt"]
 var capture_dir := OS.get_environment("ABYSSAL_TOWN_LAB_CAPTURE")
 
 func _initialize() -> void:
@@ -225,6 +225,17 @@ func _run() -> void:
 	await tick()
 	if not check(first_hash != "" and first_hash == FileAccess.get_sha256(exported), "Same seed exported different pixels"): return
 
+	var reference := lab.find_child("ReferenceStreet", true, false) as Button
+	if not check(reference != null, "Missing reference street toggle"): return
+	reference.pressed.emit()
+	(lab.find_child("TownLayerMassing", true, false) as Button).pressed.emit()
+	var massing_region := (map.texture as AtlasTexture).region
+	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()
+	if not check(str(lab.get("ExportLastPath")).ends_with("reference-1024-massing.png"), "Reference export used the wrong model"): return
+	(lab.find_child("TownLayerPixelArt", true, false) as Button).pressed.emit()
+	if not check((map.texture as AtlasTexture).region == massing_region, "Massing and art used different framing"): return
+	reference.pressed.emit()
+
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
@@ -241,7 +252,7 @@ func _run() -> void:
 		"Workshop lab changed the campaign autosave"): return
 	main.queue_free()
 	await tick()
-	print("PASS: lab station, nine geometry layers plus pixel art, seed browsing, deterministic PNGs, street movement, furnished footprint entry and exit, workshop return, unchanged campaign save")
+	print("PASS: lab station, nine geometry layers, reference geometry, building massing and pixel art, seed browsing, deterministic PNGs, street movement, furnished footprint entry and exit, workshop return, unchanged campaign save")
 	quit(0)
 
 func frontage_obscured(street: Node2D, feet: Vector2, height: float) -> bool:

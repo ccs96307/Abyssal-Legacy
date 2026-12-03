@@ -486,6 +486,12 @@ E at a planned entrance opens a furnished ground floor of the same footprint. E 
 - Doorstep paving reaches the street centerline. Side entrances have a projecting hood and lamp. Intervening roofs fade when they cover the adventurer, revealing the landing and the usable shop door. The market basin has moving water in the walk view, a paved circuit and planted edges.
 - Captured five seeded town exports and the adventurer at the market and shop threshold. The regression suite checked 16 compound buildings, four lean-to directions, door interaction and save isolation. The 24-seed street and parcel audit covered 274 buildings. The standalone Linux launcher was exercised with keyboard input and produced the same seed 1010 export as the project. [Native screenshots and results](../art/market-quarter/README.md)
 
+## 2026-12-03 · Playable architectural reference street and town grammar v4
+
+The Town Laboratory now offers two attached shops, an L-plan inn with a low wing, and a U-plan workshop with an accessible stone court. Tab compares the same building with or without pixel materials at walking scale. Entrances and furnished ground floors share the parcel geometry. The normal seeded generator selects preferred building shapes when the lot and street access permit them. Seven new pixel modules furnish the façades and materials.
+
+The exported game produced twenty different towns for seeds 1001–1020, totaling 237 buildings and 487 rooms. The geometry checks passed for all twenty. The input study exercised exterior and interior movement, doors, interior collision, the court and the return to the street. The workshop smoke test also covered image export, layer alignment and campaign save isolation. The structural review caught a missing wall strip in the neutral inn cutaway and now checks the upper wall above a low annex. [Review, Linux instructions and evidence](../art/town-architecture-study/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

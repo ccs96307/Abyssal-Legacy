@@ -9,7 +9,7 @@ using Layout = AbyssalLegacy.Application.ProceduralTownParcels;
 
 namespace AbyssalLegacy;
 
-internal enum TownLabLayer { Terrain, RoadGraph, Blocks, Parcels, Footprints, Districts, Entrances, Collision, FinalRender, PixelArt }
+internal enum TownLabLayer { Terrain, RoadGraph, Blocks, Parcels, Footprints, Districts, Entrances, Collision, FinalRender, PixelArt, Massing }
 
 internal static class ProceduralTownDiagram
 {

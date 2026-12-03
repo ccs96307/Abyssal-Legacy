@@ -1,0 +1,15 @@
+ImageGen built-in tool, generation prompt
+
+Use case: stylized-concept
+Asset type: original modular pixel-art fittings sheet for a 2D isometric town-building game
+Primary request: create four independent, reusable architectural front-fitting sprites, arranged as a clean 2×2 sheet with generous transparent gutters. Top-left: a warm market-shop display fitting, one broad leaded-glass bay window with small hand-crafted panes and a short hanging striped linen cloth canopy. Top-right: a recessed entrance surround with carved oak door, carved pale stone portal, side jambs and a low threshold. Bottom-left: a sturdy workshop double door with iron strap hinges and inset oak panels, framed by a modest masonry lintel. Bottom-right: an ornamental timber gable end, with dark oak crossbeams, carved brackets, pale plaster infill and a small carved central rosette.
+Style/medium: crisp original pixel art with distinct square pixel clusters and controlled palette ramps; detailed at actual game sprite scale, no painterly blur, no vector outlines
+Composition/framing: each fitting fully visible, isolated, centered in its own quadrant, front-facing architectural elevation with just enough three-quarter shading to give depth. Each piece should read as a single attachable fitting, not a complete building. Keep the four silhouettes disjointed and fully inside their quadrants.
+Lighting/mood: warm upper-left light, deep blue-green contact shadows, quiet old-world craft
+Color palette: aged cream limestone, softened indigo leaded glass, muted burgundy and ochre cloth, walnut oak, weathered petrol-blue accents; cohesive with dark medieval-fantasy town art
+Materials/textures: hand-cut stone blocks and carved oak grain, lead cames clearly dividing the market bay panes, small chips and age, readable hard-edged pixels
+Constraints: truly transparent background and gaps, no floor, no wall plane, no complete house, no people, no lettering, no symbols that resemble text, no watermark, no borders, no ground shadows that join the pieces. Preserve clean transparent gutters between every separate sprite.
+
+ImageGen built-in tool, targeted edit prompt for final version
+
+Change only the bottom-right ornamental timber gable sprite. Recompose it as a complete, fully visible triangular gable with the roof tips, left and right rafter ends, lower beam, carved brackets and both plaster infill panels all inside the lower-right quadrant. Keep at least 30 pixels of transparent margin around that sprite so no timber or roof pixels touch or cross the image edge. Preserve the exact layout, style, scale, lighting, palette, and the top-left market display, top-right carved stone portal, and bottom-left workshop double doors. Keep the gable in the same bottom-right cell, slightly smaller only as needed to provide transparent margin. Preserve genuine transparency, no background, ground, text, watermark, or joined silhouettes.

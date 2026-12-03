@@ -26,6 +26,16 @@ public partial class ProceduralTownArtWalk : Control
     private Node2D _hero = null!;
     private RpgMakerCharacterAnimator _animator = null!;
     private Vector2 _cameraCenter;
+    private Vector2? _studyCameraTarget;
+    private IReadOnlyList<TownWalkElevation> _elevations = [];
+    private bool _massing;
+
+    internal void SetMassing(bool enabled)
+    {
+        _massing = enabled;
+        foreach (var item in _elevations)
+            _buildingSprites[item.Placement.BuildingId].Texture = enabled ? item.Massing.Value : item.Texture;
+    }
     private Label _prompt = null!;
     private Label _notice = null!;
     private ProceduralTownParcels.Building? _nearbyDoor;
@@ -42,6 +52,7 @@ public partial class ProceduralTownArtWalk : Control
     internal void Initialize(ProceduralTownExperiment town, TownWalkArt art, bool traditionalChinese, Action exit)
     {
         _town = town;
+        _elevations = art.Elevations;
         _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
         _outdoorObstacles = art.Obstacles;
         _placements = art.Elevations.Select(item => item.Placement)
@@ -123,7 +134,9 @@ public partial class ProceduralTownArtWalk : Control
         var labels = new VBoxContainer();
         labels.AddThemeConstantOverride("separation", 3);
         box.AddChild(labels);
-        var title = TextLabel("Town Walk", "城鎮漫遊", 16);
+        var title = _town.IsReferenceStreet
+            ? TextLabel("Reference street · Tab changes building materials", "建築樣本街 · Tab 切換量體與像素", 16)
+            : TextLabel("Town Walk · Tab changes building materials", "城鎮漫遊 · Tab 切換量體與像素", 16);
         labels.AddChild(title);
         _prompt = TextLabel("WASD / arrows to walk · E inspect a door · Esc return", "WASD／方向鍵移動 · E 查看門牌 · Esc 返回", 12);
         labels.AddChild(_prompt);
@@ -140,14 +153,29 @@ public partial class ProceduralTownArtWalk : Control
         UpdateCamera(1f);
     }
 
-    public override void _Process(double delta)
+    private readonly HashSet<Key> _heldDirections = [];
+
+    public override void _Input(InputEvent input)
+    {
+        if (input is not InputEventKey { Echo: false } key) return;
+        Key code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
+        if (code is not (Key.W or Key.A or Key.S or Key.D or Key.Up or Key.Down or Key.Left or Key.Right)) return;
+        if (key.Pressed) _heldDirections.Add(code); else _heldDirections.Remove(code);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut) _heldDirections.Clear();
+    }
+
+    public override void _PhysicsProcess(double delta)
     {
         if (!_ready) return;
         Vector2 motion = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) motion.X -= 1;
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) motion.X += 1;
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) motion.Y -= 1;
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) motion.Y += 1;
+        if (_heldDirections.Contains(Key.A) || _heldDirections.Contains(Key.Left)) motion.X -= 1;
+        if (_heldDirections.Contains(Key.D) || _heldDirections.Contains(Key.Right)) motion.X += 1;
+        if (_heldDirections.Contains(Key.W) || _heldDirections.Contains(Key.Up)) motion.Y -= 1;
+        if (_heldDirections.Contains(Key.S) || _heldDirections.Contains(Key.Down)) motion.Y += 1;
         if (motion.LengthSquared() > 1) motion = motion.Normalized();
         Vector2 before = _hero.Position;
         Vector2 movement = motion * (float)delta * WalkSpeed;
@@ -155,9 +183,14 @@ public partial class ProceduralTownArtWalk : Control
         TryAxisMove(new Vector2(0, movement.Y));
         Vector2 velocity = delta > 0 ? (_hero.Position - before) / (float)delta : Vector2.Zero;
         _animator.SetMotion(velocity);
+        UpdateDoorPrompt();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_ready) return;
         UpdateRoofCover();
         UpdateCamera(1f - MathF.Exp(-8f * (float)delta));
-        UpdateDoorPrompt();
         if (_noticeTime > 0)
         {
             _noticeTime -= (float)delta;
@@ -195,8 +228,8 @@ public partial class ProceduralTownArtWalk : Control
     {
         Vector2 half = Size / (2f * Zoom);
         Vector2 bounds = new(_town.Streets.Width * CellPixels, _town.Streets.Height * CellPixels);
-        Vector2 target = _hero.Position + new Vector2(0, 8);
-        _cameraCenter = _cameraCenter.Lerp(target, follow);
+        Vector2 target = _studyCameraTarget ?? (_hero.Position + new Vector2(0, 8));
+        _cameraCenter = _studyCameraTarget ?? _cameraCenter.Lerp(target, follow);
         // A canvas transform keeps the exported view independent of the parent scene's camera.
         float x = Math.Clamp(_cameraCenter.X, half.X, Math.Max(half.X, bounds.X - half.X));
         float y = Math.Clamp(_cameraCenter.Y, half.Y, Math.Max(half.Y, bounds.Y - half.Y));
@@ -208,6 +241,11 @@ public partial class ProceduralTownArtWalk : Control
         if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
         Key code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
         if (code == Key.Escape) { GetViewport().SetInputAsHandled(); _exit(); }
+        else if (code == Key.Tab)
+        {
+            GetViewport().SetInputAsHandled();
+            SetMassing(!_massing);
+        }
         else if (code == Key.E && _nearbyDoor is { } building)
         {
             GetViewport().SetInputAsHandled();
@@ -217,6 +255,11 @@ public partial class ProceduralTownArtWalk : Control
 
     private Vector2I FindStart()
     {
+        if (_town.IsReferenceStreet)
+        {
+            var inn = _town.Layout.Buildings.First(building => building.Use == ProceduralTownParcels.BuildingUse.Inn);
+            return inn.Entrance.RouteToRoad[^1];
+        }
         var roads = _town.Layout.RoadCells.ToHashSet();
         var plaza = _town.Layout.Parcels.FirstOrDefault(parcel => parcel.PublicUse == "central_plaza");
         if (plaza is not null)

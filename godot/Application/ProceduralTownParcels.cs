@@ -256,6 +256,88 @@ public static class ProceduralTownParcels
         };
     }
 
+    /// <summary>
+    /// A compact, deterministic reference street for reviewing the footprint
+    /// grammar at the same 32px construction scale used by the town renderer.
+    /// Footprints, doors, rooms and collision are all represented by the same
+    /// Building records consumed by the seeded generator and renderer.
+    /// </summary>
+    public static Plan GenerateReferenceStreet(int seed, IReadOnlyList<RoadEdge> referenceRoads)
+    {
+        ArgumentNullException.ThrowIfNull(referenceRoads);
+        if (referenceRoads.Count != 4) throw new ArgumentException("Reference street needs four matching road edges.", nameof(referenceRoads));
+        var roads = referenceRoads;
+        var road = roads[0];
+        var roadCells = BuildRoadMask(roads);
+        var parcels = new List<Parcel>();
+        var buildings = new List<Building>();
+
+        AddBuilding("reference-shop-west", District.Market, BuildingUse.Shop, FootprintShape.Rectangle,
+            Rectangle(9, 14, 4, 7), "shop_west", 10, 20, "sales", "stock");
+        AddBuilding("reference-shop-east", District.Market, BuildingUse.Shop, FootprintShape.Rectangle,
+            Rectangle(13, 14, 4, 7), "shop_east", 15, 20, "sales", "stock");
+        // The inn's rear arm turns west from its street-facing common room.
+        var inn = Rectangle(20, 12, 8, 9);
+        foreach (var cell in Rectangle(24, 12, 4, 5)) inn.Remove(cell);
+        AddBuilding("reference-inn", District.Market, BuildingUse.Inn, FootprintShape.L,
+            inn, "inn", 22, 20, "common_room", "sleeping");
+        // North bar and two side wings leave a genuinely empty 4x5-cell court.
+        var workshop = Rectangle(32, 12, 10, 10);
+        foreach (var cell in Rectangle(35, 17, 4, 5)) workshop.Remove(cell);
+        AddBuilding("reference-workshop", District.Craft, BuildingUse.Workshop, FootprintShape.U,
+            workshop, "workshop", 34, 21, "workshop", "tool_store");
+
+        for (int index = 0; index < buildings.Count; index++)
+        {
+            var building = buildings[index];
+            var shared = building.FootprintCells.Where(cell => Neighbors(cell).Any(neighbor =>
+                    buildings.Where((_, other) => other != index)
+                        .Any(other => other.FootprintCells.Contains(neighbor))))
+                .OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
+            buildings[index] = building with { SharedWallCells = shared };
+        }
+
+        return new Plan(seed, parcels, buildings, roads,
+            new Validation(0, 0, 0, 0, 0, 0))
+        {
+            RoadCells = roadCells.Keys.ToHashSet(),
+            ReservedCells = buildings.SelectMany(building => building.FootprintCells
+                .Concat(building.Entrance.RouteToRoad.Take(building.Entrance.RouteToRoad.Count - 1)))
+                .Concat(Rectangle(35, 17, 4, 5)).ToHashSet(),
+        };
+
+        void AddBuilding(string id, District district, BuildingUse use, FootprintShape shape,
+            HashSet<Vector2I> footprint, string parcelId, int doorX, int doorY,
+            string roomA, string roomB)
+        {
+            var ordered = footprint.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
+            // Adjacent shop parcels share a boundary but never a cell.
+            var parcelCells = ordered;
+            parcels.Add(new Parcel(parcelId, "block-000", district, parcelCells,
+                TraceOutline(parcelCells), 0, false, "", true));
+            var door = new Vector2I(doorX, doorY);
+            var interior = door + Vector2I.Up;
+            var outside = door + Vector2I.Down;
+            var route = roadCells.ContainsKey(outside + Vector2I.Down)
+                ? new[] { outside, outside + Vector2I.Down }
+                : new[] { outside, outside + Vector2I.Down, outside + Vector2I.Down * 2 };
+            var entrance = new Entrance($"e-{id}", door, interior, route, road.Id);
+            // Disjoint room ownership exactly covers footprint cells. The cut is
+            // made along X for bars and along Y for turned wings; the courtyard
+            // never enters a room because it is absent from the footprint.
+            bool splitX = shape == FootprintShape.Rectangle;
+            int split = splitX ? (footprint.Min(cell => cell.X) + footprint.Max(cell => cell.X)) / 2
+                : (footprint.Min(cell => cell.Y) + footprint.Max(cell => cell.Y)) / 2;
+            var rooms = new[]
+            {
+                new Room("main", roomA, ordered.Where(cell => splitX ? cell.X <= split : cell.Y >= split).ToArray()),
+                new Room("rear", roomB, ordered.Where(cell => splitX ? cell.X > split : cell.Y < split).ToArray()),
+            }.Where(room => room.Cells.Count > 0).ToArray();
+            buildings.Add(new Building(id, parcelId, district, use, shape, ordered,
+                CollisionComponents(footprint), rooms, entrance, Professions(use)));
+        }
+    }
+
     private static List<LotDraft> Subdivide(string blockId, string parcelPrefix, HashSet<Vector2I> cells,
         IReadOnlyDictionary<Vector2I, string> roadCells, Random random, int targetLotCells)
     {
@@ -360,7 +442,8 @@ public static class ProceduralTownParcels
         int width = maxX - minX + 1, height = maxY - minY + 1;
         if (width < 4 || height < 4) return false;
 
-        var preferred = ChooseShape(lot.District, random);
+        var role = ChooseUse(lot.District, random);
+        var preferred = ChooseShape(lot.District, role, random);
         var shapes = new[] { preferred, FootprintShape.Rectangle, FootprintShape.L, FootprintShape.U, FootprintShape.MultiRoom }.Distinct().ToArray();
         var viable = new List<(FootprintShape Shape, HashSet<Vector2I> Cells, Entrance Entrance, Vector2I[] Shared)>();
         bool favorPartyWalls = lot.District is District.Civic or District.Market or District.Craft;
@@ -371,10 +454,10 @@ public static class ProceduralTownParcels
             // Buildings read at town scale: ordinary street fronts span five to
             // eight 32px tiles and extend five to seven tiles into the parcel.
             // Civic buildings get a visibly larger footprint and room for halls.
-            int minW = civic ? 7 : 5;
+            int minW = civic ? 7 : role == BuildingUse.Shop ? 4 : 5;
             int minH = civic ? 6 : 5;
-            int maxW = Math.Min(civic ? 12 : 8, width);
-            int maxH = Math.Min(civic ? 10 : 7, height);
+            int maxW = Math.Min(civic ? 12 : role == BuildingUse.Workshop ? 10 : 8, width);
+            int maxH = Math.Min(civic ? 10 : role is BuildingUse.Inn or BuildingUse.Workshop ? 9 : 7, height);
             if (maxW < minW || maxH < minH) continue;
             // Enumerate real templates only. No parcel clipping is allowed to
             // silently change an L/U/rectangle into an unrelated silhouette.
@@ -404,17 +487,14 @@ public static class ProceduralTownParcels
         }
         if (viable.Count == 0) return false;
 
-        // Favor larger footprints and short, direct access paths. Randomness
-        // only selects among similarly good legal placements.
-        var ranked = viable.GroupBy(candidate => candidate.Shape)
-            .Select(group => group.OrderByDescending(c => c.Shared.Length)
-                .ThenByDescending(c => c.Cells.Count)
-                .ThenBy(c => c.Entrance.RouteToRoad.Count).First())
-            .OrderByDescending(c => c.Shared.Length)
-            .ThenByDescending(c => c.Cells.Count)
-            .ThenBy(c => c.Entrance.RouteToRoad.Count).Take(4).ToArray();
+        // The frontage determines what can fit. Give the selected profession its
+        // intended plan when legal, then rank viable positions along that street.
+        var matching = viable.Where(c => c.Shape == preferred).ToArray();
+        var pool = matching.Length > 0 ? matching.AsEnumerable() : viable;
+        var ranked = pool.OrderByDescending(c => c.Shared.Length)
+            .ThenBy(c => c.Entrance.RouteToRoad.Count)
+            .ThenByDescending(c => c.Cells.Count).Take(3).ToArray();
         var chosen = ranked[random.Next(ranked.Length)];
-        var role = ChooseUse(lot.District, random);
         var roomCells = MakeRooms(chosen.Cells, chosen.Shape, role);
         var groups = CollisionComponents(chosen.Cells);
         building = new Building($"b-{parcelId}-{buildingIndex:D2}", parcelId, lot.District, role, chosen.Shape,
@@ -437,26 +517,35 @@ public static class ProceduralTownParcels
         }
     }
 
-    private static FootprintShape ChooseShape(District district, Random random) => district switch
+    private static FootprintShape ChooseShape(District district, BuildingUse use, Random random)
     {
-        District.Civic => random.NextDouble() < .62 ? FootprintShape.U : FootprintShape.MultiRoom,
-        District.Market => random.NextDouble() < .22 ? FootprintShape.U : random.NextDouble() < .35 ? FootprintShape.L : random.NextDouble() < .54 ? FootprintShape.MultiRoom : FootprintShape.Rectangle,
-        District.Craft => random.NextDouble() < .36 ? FootprintShape.L : FootprintShape.Rectangle,
-        District.Residential => random.NextDouble() < .30 ? FootprintShape.L : random.NextDouble() < .32 ? FootprintShape.MultiRoom : FootprintShape.Rectangle,
-        _ => FootprintShape.Rectangle,
-    };
+        // Give characteristic uses a matching plan often enough that the town
+        // has legible examples across ordinary seeds, while preserving variety.
+        if (use == BuildingUse.Inn && random.NextDouble() < .58) return FootprintShape.L;
+        if (use == BuildingUse.Workshop && random.NextDouble() < .52) return FootprintShape.U;
+        if (use == BuildingUse.Shop && random.NextDouble() < .72) return FootprintShape.Rectangle;
+        return district switch
+        {
+            District.Civic => random.NextDouble() < .62 ? FootprintShape.U : FootprintShape.MultiRoom,
+            District.Market => random.NextDouble() < .22 ? FootprintShape.U : random.NextDouble() < .35 ? FootprintShape.L : random.NextDouble() < .54 ? FootprintShape.MultiRoom : FootprintShape.Rectangle,
+            District.Craft => random.NextDouble() < .36 ? FootprintShape.L : FootprintShape.Rectangle,
+            District.Residential => random.NextDouble() < .30 ? FootprintShape.L : random.NextDouble() < .32 ? FootprintShape.MultiRoom : FootprintShape.Rectangle,
+            _ => FootprintShape.Rectangle,
+        };
+    }
 
     private static HashSet<Vector2I> BuildShape(int x, int y, int w, int h, FootprintShape shape)
     {
         var cells = Rectangle(x, y, w, h);
-        int cutW = Math.Max(1, w / 3), cutH = Math.Max(1, h / 3);
+        // Each occupied arm must accommodate an interior aisle and furnishing.
+        int cutW = Math.Max(2, w / 2), cutH = Math.Max(2, h / 2);
         switch (shape)
         {
             case FootprintShape.L:
                 foreach (var p in Rectangle(x + cutW, y + cutH, w - cutW, h - cutH)) cells.Remove(p);
                 break;
             case FootprintShape.U:
-                int side = Math.Max(1, w / 4), baseDepth = Math.Max(1, h / 2);
+                int side = Math.Max(2, (w + 1) / 3), baseDepth = Math.Max(2, h / 2);
                 foreach (var p in Rectangle(x + side, y, w - 2 * side, h - baseDepth)) cells.Remove(p);
                 break;
             case FootprintShape.MultiRoom:
@@ -489,7 +578,9 @@ public static class ProceduralTownParcels
             rooms.Add(new Room("hall", main, cells.Where(p => p.Y >= (minY + maxY) / 2).ToArray()));
             rooms.Add(new Room("wing", use == BuildingUse.Home ? "sleeping" : "service", cells.Where(p => p.Y < (minY + maxY) / 2).ToArray()));
         }
-        return rooms.Where(room => room.Cells.Count > 0).ToList();
+        return rooms.SelectMany(room => ConnectedComponents(room.Cells.ToHashSet())
+            .Select((part, index) => new Room($"{room.Id}-{index}", room.Function,
+                part.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray()))).ToList();
     }
 
     private static Entrance? MakeEntrance(HashSet<Vector2I> parcelCells, HashSet<Vector2I> footprint,

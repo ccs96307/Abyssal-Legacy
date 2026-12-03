@@ -28,6 +28,8 @@ public partial class ProceduralTownLaboratory : Control
             "淺色 · 街道　色塊 · 各區建築　留白 · 庭院與廣場"),
         ("Pixel Town", "像素材質", "Enter town to see the streets at character scale",
             "選擇「進城漫遊」，以人物視角查看街道"),
+        ("Building massing", "建築量體", "Three tones · compare roof pitch, wings and door recesses",
+            "三階明暗 · 比較屋頂坡面、側翼及門廊進深"),
     ];
 
     public bool TraditionalChinese { get; set; } = true;
@@ -43,6 +45,9 @@ public partial class ProceduralTownLaboratory : Control
     private ProceduralTownExperiment? _town;
     private ProceduralTownArtWalk? _walk;
     private TownWalkArt? _walkArt;
+    private Vector2I _renderOrigin;
+    private bool _reference;
+    private Button _referenceButton = null!;
 
     public override void _Ready()
     {
@@ -56,9 +61,16 @@ public partial class ProceduralTownLaboratory : Control
             return;
         }
         if (args.Contains("--english")) TraditionalChinese = false;
+        var capture = Argument(args, "town-study-capture");
+        _reference = args.Contains("--reference") || capture is not null;
         BuildInterface();
         int initialSeed = int.TryParse(Argument(args, "seed"), out int seed) ? seed : DefaultSeed;
         Regenerate(initialSeed);
+        if (capture is not null || args.Contains("--walk"))
+        {
+            OpenArtWalk();
+            if (capture is not null) _walk!.BeginStudyCapture(capture);
+        }
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -90,6 +102,12 @@ public partial class ProceduralTownLaboratory : Control
         var title = LabelFor("Procedural Town Laboratory", "程序化城鎮實驗室", 21);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
+        _referenceButton = NewButton("ReferenceStreet", "", "", () =>
+        {
+            _reference = !_reference;
+            Regenerate(_town?.Streets.Seed ?? DefaultSeed);
+        });
+        header.AddChild(_referenceButton);
         header.AddChild(ExitRequested is null
             ? NewButton("LeaveTownLab", "Close", "關閉", Exit)
             : NewButton("LeaveTownLab", "Return", "返回", Exit));
@@ -190,17 +208,18 @@ public partial class ProceduralTownLaboratory : Control
     private void Regenerate(int seed)
     {
         _seedField.Text = seed.ToString(CultureInfo.InvariantCulture);
-        _town = ProceduralTownExperiment.Generate(seed);
+        _referenceButton.Text = _reference ? T("Seeded town", "切回生成城鎮") : T("Reference street", "建築樣本街");
+        _town = _reference ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
         var issues = ProceduralTownAudit.Verify(_town);
         _layerTextures.Clear();
         _walkArt = null;
         int rooms = _town.Layout.Buildings.Sum(building => building.Rooms.Count);
         int buildings = _town.Layout.Buildings.Count;
-        string type = _town.Streets.PairedCourts ? T("Linked courts", "雙院街鎮") : T("Civic circuit", "環街鎮");
+        string type = _reference ? T("Reference street", "建築樣本街") : _town.Streets.PairedCourts ? T("Linked courts", "雙院街鎮") : T("Civic circuit", "環街鎮");
         _summary.Text = T(
             $"{type} · {_town.Streets.Blocks.Count} blocks · {_town.Layout.Parcels.Count} lots · {buildings} buildings · {rooms} rooms · 32 px grid",
             $"{type}　{_town.Streets.Blocks.Count} 街廓　{_town.Layout.Parcels.Count} 地塊　{buildings} 建築　{rooms} 房間　32 px 格線");
-        var flags = ProceduralTownAudit.ReviewFlags(_town);
+        var flags = _reference ? Array.Empty<string>() : ProceduralTownAudit.ReviewFlags(_town);
         _status.Text = issues.Count > 0
             ? T($"{issues.Count} structural issues · {issues[0]}", $"{issues.Count} 項結構問題 · {issues[0]}")
             : flags.Count > 0
@@ -215,10 +234,10 @@ public partial class ProceduralTownLaboratory : Control
         if (_town is null) return;
         _layer = layer;
         ImageTexture texture = GetLayerTexture(layer);
-        _image.TextureFilter = layer == TownLabLayer.PixelArt
+        _image.TextureFilter = layer is TownLabLayer.PixelArt or TownLabLayer.Massing
             ? TextureFilterEnum.Nearest : TextureFilterEnum.Linear;
-        _image.Texture = layer == TownLabLayer.PixelArt
-            ? new AtlasTexture { Atlas = texture, Region = ProceduralTownPixelArt.PreviewBounds(_town, _walkArt!.GroundOrigin) }
+        _image.Texture = layer is TownLabLayer.PixelArt or TownLabLayer.Massing
+            ? new AtlasTexture { Atlas = texture, Region = ProceduralTownPixelArt.PreviewBounds(_town, _renderOrigin) }
             : texture;
         var key = Layers[(int)layer];
         _legend.Text = T(key.EnglishKey, key.ChineseKey);
@@ -229,7 +248,8 @@ public partial class ProceduralTownLaboratory : Control
         if (!_layerTextures.TryGetValue(layer, out var texture))
         {
             using var image = layer == TownLabLayer.PixelArt
-                ? ProceduralTownPixelArt.Render(_town!, out _walkArt, retainWalkArt: true)
+                ? ProceduralTownPixelArt.Render(_town!, out _walkArt, out _renderOrigin, retainWalkArt: true)
+                : layer == TownLabLayer.Massing ? ProceduralTownPixelArt.Render(_town!, out _, out _renderOrigin, massingOnly: true)
                 : ProceduralTownDiagram.Rasterize(_town!, layer);
             _layerTextures[layer] = texture = ImageTexture.CreateFromImage(image);
         }
@@ -246,6 +266,7 @@ public partial class ProceduralTownLaboratory : Control
         _walk = walk;
         _layout.Hide();
         AddChild(walk);
+        if (_layer == TownLabLayer.Massing) walk.SetMassing(true);
     }
 
     private void CloseArtWalk()
@@ -262,9 +283,11 @@ public partial class ProceduralTownLaboratory : Control
         if (_town is null) return;
         string directory = ProjectSettings.GlobalizePath("user://town-lab");
         Directory.CreateDirectory(directory);
-        bool art = _layer == TownLabLayer.PixelArt;
-        string path = Path.Combine(directory, art ? $"town-{_town.Streets.Seed}-art.png" : $"town-{_town.Streets.Seed}-full.png");
-        using var image = art ? GetLayerTexture(TownLabLayer.PixelArt).GetImage()
+        bool art = _layer is TownLabLayer.PixelArt or TownLabLayer.Massing;
+        string label = _reference ? "reference" : "town";
+        string suffix = _layer switch { TownLabLayer.PixelArt => "art", TownLabLayer.Massing => "massing", _ => "full" };
+        string path = Path.Combine(directory, $"{label}-{_town.Streets.Seed}-{suffix}.png");
+        using var image = art ? GetLayerTexture(_layer).GetImage()
             : ProceduralTownDiagram.Rasterize(_town, TownLabLayer.FinalRender, ProceduralTownExperiment.TilePixels);
         Error error = image.SavePng(path);
         if (error == Error.Ok) ExportLastPath = path;
@@ -296,13 +319,13 @@ public partial class ProceduralTownLaboratory : Control
         for (int i = 0; i < count; i++)
         {
             int seed = unchecked(start + i);
-            var town = ProceduralTownExperiment.Generate(seed);
+            var town = args.Contains("--reference") ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
             var issues = ProceduralTownAudit.Verify(town);
-            var reviewFlags = ProceduralTownAudit.ReviewFlags(town);
+            var reviewFlags = town.IsReferenceStreet ? Array.Empty<string>() : ProceduralTownAudit.ReviewFlags(town);
             string fingerprint = town.GeometryFingerprint();
-            bool deterministic = fingerprint == ProceduralTownExperiment.Generate(seed).GeometryFingerprint();
+            bool deterministic = fingerprint == (town.IsReferenceStreet ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed)).GeometryFingerprint();
             bool unique = maps.Add(town.GeometryFingerprint(includeTerrain: false));
-            passed &= deterministic && unique && issues.Count == 0;
+            passed &= deterministic && (town.IsReferenceStreet || unique) && issues.Count == 0;
             using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _)
                 : ProceduralTownDiagram.Rasterize(town, TownLabLayer.FinalRender, 12);
             if (image.SavePng(Path.Combine(directory, $"seed-{seed}.png")) != Error.Ok)
@@ -311,7 +334,7 @@ public partial class ProceduralTownLaboratory : Control
             {
                 seed, deterministic, unique, issues, reviewFlags, fingerprint,
                 topologyCounters = town.Layout.Validation,
-                layout = town.Streets.PairedCourts ? "linked_courts" : "civic_circuit",
+                layout = town.IsReferenceStreet ? "reference_street" : town.Streets.PairedCourts ? "linked_courts" : "civic_circuit",
                 blocks = town.Streets.Blocks.Count,
                 parcels = town.Layout.Parcels.Count,
                 buildings = town.Layout.Buildings.Count,
@@ -321,6 +344,8 @@ public partial class ProceduralTownLaboratory : Control
                 openLots = town.Layout.Parcels.Where(parcel => parcel.IsPublicSpace).GroupBy(parcel => parcel.PublicUse)
                     .ToDictionary(group => group.Key, group => group.Count()),
                 districts = town.Layout.Parcels.GroupBy(parcel => parcel.District.ToString())
+                    .ToDictionary(group => group.Key, group => group.Count()),
+                useShapes = town.Layout.Buildings.GroupBy(building => $"{building.Use}-{building.Shape}")
                     .ToDictionary(group => group.Key, group => group.Count()),
                 shapes = town.Layout.Buildings.GroupBy(building => building.Shape.ToString())
                     .ToDictionary(group => group.Key, group => group.Count()),

@@ -256,6 +256,53 @@ internal static class ProceduralTownStreets
             }
         }
 
+        // Where the front of a market building faces a nearby street, shoppers
+        // share one paved apron across the run of doors and display windows.
+        // Only complete, unobstructed strips that actually meet the road qualify.
+        foreach (var building in town.Layout.Buildings.Where(b => b.Use is Layout.BuildingUse.Shop
+                     or Layout.BuildingUse.Inn or Layout.BuildingUse.Workshop))
+        {
+            var access = building.Entrance;
+            if (access.RouteToRoad.Count == 0) continue;
+            var outward = access.RouteToRoad[0] - access.DoorCell;
+            var across = new Vector2I(-outward.Y, outward.X);
+            var footprint = building.FootprintCells.ToHashSet();
+            var front = access.DoorCell;
+            while (footprint.Contains(front - across) && !footprint.Contains(front - across + outward))
+                front -= across;
+            for (; footprint.Contains(front) && !footprint.Contains(front + outward); front += across)
+            {
+                var strip = new List<Vector2I>(5);
+                for (int step = 1; step <= 6; step++)
+                {
+                    var cell = front + outward * step;
+                    if (!Inside(cell, town.Streets.Width, town.Streets.Height) || buildings.Contains(cell)
+                        || town.Streets.TerrainCost[cell.Y * town.Streets.Width + cell.X] >= 20f) break;
+                    if (roads.Contains(cell))
+                    {
+                        pavedFrontages.UnionWith(strip);
+                        break;
+                    }
+                    strip.Add(cell);
+                }
+            }
+
+            // The smith's work court gets a continuous stone surface up to the
+            // threshold. Clip to the recess between two real side wings.
+            if (building.Shape != Layout.FootprintShape.U || building.Use != Layout.BuildingUse.Workshop) continue;
+            foreach (var row in footprint.GroupBy(cell => cell.Y))
+            {
+                int left = row.Min(cell => cell.X), right = row.Max(cell => cell.X);
+                for (int x = left + 1; x < right; x++)
+                {
+                    var cell = new Vector2I(x, row.Key);
+                    if (!buildings.Contains(cell) && !roads.Contains(cell)
+                        && town.Streets.TerrainCost[cell.Y * town.Streets.Width + x] < 20f)
+                        pavedFrontages.Add(cell);
+                }
+            }
+        }
+
         // Exclude isolated leftover cells. A doorstep is always painted from the
         // real entrance route, so a stray paving square has no purpose here.
         var continuous = pavedFrontages.Where(cell => Neighbors.Any(n => pavedFrontages.Contains(cell + n)))

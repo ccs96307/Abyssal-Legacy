@@ -10,6 +10,8 @@ namespace AbyssalLegacy;
 internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vector2I> Cells,
     int Storeys, string RoofMaterial, string WallMaterial, int Style)
 {
+    public IReadOnlySet<(Vector2I Cell, Vector2I Direction)> SharedEdges { get; init; } =
+        new HashSet<(Vector2I Cell, Vector2I Direction)>();
     public const int GroundStorey = 84;
     public const int UpperStorey = 50;
 
@@ -21,13 +23,22 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
     {
         "timber" => "chestnut_board",
         "stone" => Building.Use == Layout.BuildingUse.Guardhouse ? "rubble" : "limestone",
+        _ when Style % 6 == 5 => "lime_worn",
         _ => (Style % 4) switch { 1 => "lime_rose", 2 => "lime_sage", _ => "lime_cream" },
     };
-    public string RoofFinish => RoofMaterial switch
+    public string RoofFinish => Building.Use switch
     {
+        Layout.BuildingUse.Inn => Style % 2 == 0 ? "clay_burnished" : "clay_rose",
+        Layout.BuildingUse.Workshop => "shake_ash",
+        Layout.BuildingUse.Shop when RoofMaterial == "terracotta" => Style % 2 == 0 ? "clay_rose" : "clay_burnished",
+        Layout.BuildingUse.Shop when RoofMaterial == "slate" => Style % 2 == 0 ? "slate_marine" : "roof_worn_slate",
+        _ => RoofMaterial switch
+        {
+        "slate" when Style % 5 == 4 => "roof_worn_slate",
         "terracotta" => Style % 2 == 0 ? "clay_burnished" : "clay_rose",
         "shingle" => Style % 2 == 0 ? "shake_ash" : "shake_chestnut",
         _ => Style % 2 == 0 ? "slate_marine" : "slate_lichen",
+        },
     };
     public int WallHeight => GroundStorey + (Storeys - 1) * UpperStorey;
     public int DoorHeight => Civic ? 59 : 54;
@@ -53,13 +64,23 @@ internal static class ProceduralTownArchitecture
     internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town)
     {
         return town.Layout.Buildings.Where(building => building.FootprintCells.Count > 0)
-            .Select(building => PlanBuilding(building, town.Layout.Seed))
+            .Select(building =>
+            {
+                var otherCells = town.Layout.Buildings.Where(other => other.Id != building.Id)
+                    .SelectMany(other => other.FootprintCells).ToHashSet();
+                var declaredShared = building.SharedWallCells.ToHashSet();
+                var sharedEdges = declaredShared.SelectMany(cell => Cardinal
+                    .Where(direction => otherCells.Contains(cell + direction))
+                    .Select(direction => (Cell: cell, Direction: direction))).ToHashSet();
+                return PlanBuilding(building, town.Layout.Seed, sharedEdges);
+            })
             .OrderBy(building => building.Elevation.GroundY)
             .ThenBy(building => building.Structure.Building.Id, StringComparer.Ordinal)
             .ToArray();
     }
 
-    private static TownConstruction PlanBuilding(Layout.Building building, int seed)
+    private static TownConstruction PlanBuilding(Layout.Building building, int seed,
+        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges)
     {
         uint hash = unchecked((uint)seed * 16777619);
         foreach (char character in building.Id) hash = unchecked((hash ^ character) * 16777619);
@@ -75,17 +96,26 @@ internal static class ProceduralTownArchitecture
         string wall = building.Use switch
         {
             Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine or Layout.BuildingUse.Guardhouse => "stone",
-            Layout.BuildingUse.Farmhouse or Layout.BuildingUse.Storehouse => "timber",
+            Layout.BuildingUse.Workshop or Layout.BuildingUse.Farmhouse or Layout.BuildingUse.Storehouse => "timber",
             _ => "plaster",
         };
+        bool sharesWestPartyWall = sharedEdges.Any(edge => edge.Direction == Vector2I.Left);
+        bool sharesEastPartyWall = sharedEdges.Any(edge => edge.Direction == Vector2I.Right);
         string roof = building.Use switch
         {
             Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine => "terracotta",
             Layout.BuildingUse.Guardhouse => "slate",
+            Layout.BuildingUse.Inn => "terracotta",
+            Layout.BuildingUse.Workshop => "shingle",
+            Layout.BuildingUse.Shop when sharesWestPartyWall && !sharesEastPartyWall => "slate",
+            Layout.BuildingUse.Shop when sharesEastPartyWall && !sharesWestPartyWall => "terracotta",
+            Layout.BuildingUse.Shop => (style % 2 == 0 ? "slate" : "terracotta"),
+            Layout.BuildingUse.Storehouse => style % 3 == 0 ? "slate" : "shingle",
             _ => (style % 5) switch { 0 or 1 => "slate", 2 or 3 => "terracotta", _ => "shingle" },
         };
         var cells = building.FootprintCells.ToHashSet();
-        var structure = new TownStructure(building, cells, stories, roof, wall, style);
+        var structure = new TownStructure(building, cells, stories, roof, wall, style)
+            { SharedEdges = sharedEdges };
         int left = cells.Min(cell => cell.X) * Tile - 28;
         int right = (cells.Max(cell => cell.X) + 1) * Tile + 28;
         int top = cells.Min(cell => cell.Y) * Tile - structure.WallHeight - 112;
@@ -96,18 +126,33 @@ internal static class ProceduralTownArchitecture
         return new TownConstruction(structure, elevation, PlanVolumes(structure));
     }
 
+    private static readonly Vector2I[] Cardinal =
+        [Vector2I.Left, Vector2I.Right, Vector2I.Up, Vector2I.Down];
+
     // The ground plan remains the source of truth for the interior and every entrance.
     // A cut along a bearing wall gives a street shop or side hall its own eaves height.
     private static IReadOnlyList<TownStructure> PlanVolumes(TownStructure house)
     {
         var cells = house.Cells;
         if (house.Storeys < 2 || cells.Count < 30) return [house];
+        // A U plan already has three strong wings around a real court. Splitting
+        // it into a bar and an annex would roof over the court and erase the
+        // workshop's most useful silhouette.
+        if (house.Building.Shape == Layout.FootprintShape.U) return [house];
         int west = cells.Min(c => c.X), east = cells.Max(c => c.X);
         int north = cells.Min(c => c.Y), south = cells.Max(c => c.Y);
-        bool streetWing = house.Building.Use is Layout.BuildingUse.Shop or Layout.BuildingUse.Inn;
+        // Inns with L footprints get a low street wing; the taller arm remains
+        // a clear, readable principal volume. Shops instead use a narrow front
+        // shop range joined to the taller rear rooms.
         Vector2I side = house.Style % 2 == 0 ? Vector2I.Left : Vector2I.Right;
-        Vector2I[] proposals = streetWing && house.Style % 3 != 0
-            ? [Vector2I.Down, side, -side] : [side, -side, Vector2I.Down];
+        Vector2I[] proposals = house.Building.Use switch
+        {
+            Layout.BuildingUse.Shop => [Vector2I.Down, side, -side],
+            Layout.BuildingUse.Inn when house.Building.Shape == Layout.FootprintShape.L =>
+                [Vector2I.Down, side, -side],
+            Layout.BuildingUse.Inn => house.Style % 3 != 0 ? [side, -side, Vector2I.Down] : Array.Empty<Vector2I>(),
+            _ => [side, -side, Vector2I.Down],
+        };
         foreach (var direction in proposals)
         {
             int span = direction.Y != 0 ? south - north + 1 : east - west + 1;
@@ -197,7 +242,8 @@ internal static class ProceduralTownArchitecture
         }
     }
 
-    internal static Image Assemble(TownConstruction building, TownBuildingMaterials materials)
+    internal static Image Assemble(TownConstruction building, TownBuildingMaterials materials,
+        bool massingOnly = false)
     {
         var bounds = building.Elevation.Destination;
         var art = Image.CreateEmpty(bounds.Size.X, bounds.Size.Y, false, Image.Format.Rgba8);
@@ -205,9 +251,9 @@ internal static class ProceduralTownArchitecture
         {
             foreach (var volume in building.Volumes)
             {
-                ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials);
-                ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials);
-                PaintEntranceFitting(art, volume, bounds.Position, materials);
+                ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
+                ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
+                PaintEntranceFitting(art, volume, bounds.Position, materials, massingOnly);
             }
             return art;
         }
@@ -219,23 +265,52 @@ internal static class ProceduralTownArchitecture
     }
 
     private static void PaintEntranceFitting(Image canvas, TownStructure volume, Vector2I origin,
-        TownBuildingMaterials materials)
+        TownBuildingMaterials materials, bool massingOnly)
     {
         var door = volume.Building.Entrance.DoorCell;
         if (!volume.Cells.Contains(door)) return;
         var facing = volume.Facing;
         Vector2I threshold = (Vector2I)volume.Threshold - origin;
-        if (facing.X != 0 && materials.Get("alley_hood") is { } hood)
+        if (facing.X != 0)
         {
-            // The wall post sits two pixels inside the sill. The return, lamp and
-            // projecting canopy remain visible from the alley on either side.
-            using var side = (Image)hood.Duplicate();
-            if (facing.X > 0) side.FlipX();
-            int x = facing.X > 0 ? threshold.X - 2 : threshold.X - side.GetWidth() + 2;
-            canvas.BlendRect(side, new Rect2I(Vector2I.Zero, side.GetSize()),
-                new Vector2I(x, threshold.Y - side.GetHeight()));
+            int ground = (door.Y + 1) * Tile - origin.Y;
+            // The walk map projects side walls into their narrow return at the
+            // footprint edge, so fit this jamb to that projected wall plane.
+            int openingWidth = 8;
+            int openingHeight = Math.Min(volume.DoorHeight - 8, Tile + 4);
+            int openingX = facing.X > 0 ? threshold.X - openingWidth : threshold.X;
+            int openingY = ground - openingHeight;
+            if (massingOnly)
+            {
+                Fill(new Rect2I(openingX, openingY, openingWidth, openingHeight), TownMassingPalette.Shadow);
+                Fill(new Rect2I(openingX, ground - 3, openingWidth, 3), TownMassingPalette.Ridge);
+                return;
+            }
+            // Side portals sit at the true outward cell edge and row baseline.
+            // The dark recess remains visible under the projecting alley hood.
+            if (materials.Get("alley_hood") is { } hood)
+            {
+                using var side = (Image)hood.Duplicate();
+                if (facing.X > 0) side.FlipX();
+                canvas.BlendRect(side, new Rect2I(Vector2I.Zero, side.GetSize()),
+                    new Vector2I(threshold.X - side.GetWidth() / 2, ground - side.GetHeight()));
+            }
+            Fill(new Rect2I(openingX, openingY, openingWidth, openingHeight), new Color("#302c2b"));
+            // A narrow leaf held on its hinge leaves most of the opening clear;
+            // the hinge side follows the route-facing hand.
+            if (materials.Get("door_oak") is { } doorArt && doorArt.GetWidth() >= 32)
+            {
+                int leafWidth = 6;
+                int leafHeight = Math.Min(openingHeight - 7, doorArt.GetHeight() - 12);
+                using var leaf = doorArt.GetRegion(new Rect2I(19, 7, Math.Min(leafWidth, doorArt.GetWidth() - 19), leafHeight));
+                leaf.Resize(leafWidth, leafHeight, Image.Interpolation.Nearest);
+                int leafX = facing.X > 0 ? openingX + openingWidth - leafWidth : openingX;
+                canvas.BlendRect(leaf, new Rect2I(Vector2I.Zero, leaf.GetSize()),
+                    new Vector2I(leafX, ground - leafHeight - 4));
+            }
+            Fill(new Rect2I(openingX, ground - 2, openingWidth, 2), new Color("#765e43"));
         }
-        else if (facing == Vector2I.Down && volume.Building.Use is Layout.BuildingUse.Inn
+        else if (!massingOnly && facing == Vector2I.Down && volume.Building.Use is Layout.BuildingUse.Inn
                  && materials.Get("key_sign") is { } sign)
         {
             // The innkeeper's key hangs beside the door on an existing wall bay.
@@ -243,9 +318,19 @@ internal static class ProceduralTownArchitecture
             if (!left && !volume.Cells.Contains(door + Vector2I.Right)) return;
             using var bracket = (Image)sign.Duplicate();
             if (!left) bracket.FlipX();
-            int x = left ? threshold.X - 39 - bracket.GetWidth() : threshold.X + 39;
+            bracket.Resize(bracket.GetWidth() * 3 / 2, bracket.GetHeight() * 3 / 2,
+                Image.Interpolation.Nearest);
+            int x = left ? threshold.X - 32 - bracket.GetWidth() : threshold.X + 32;
             canvas.BlendRect(bracket, new Rect2I(Vector2I.Zero, bracket.GetSize()),
                 new Vector2I(x, threshold.Y - volume.DoorHeight - 2));
+        }
+
+        void Fill(Rect2I area, Color color)
+        {
+            area = area.Intersection(new Rect2I(Vector2I.Zero, canvas.GetSize()));
+            if (!area.HasArea()) return;
+            for (int y = area.Position.Y; y < area.End.Y; y++)
+            for (int x = area.Position.X; x < area.End.X; x++) canvas.SetPixel(x, y, color);
         }
     }
 }
@@ -260,6 +345,9 @@ internal sealed class TownBuildingMaterials
         ["door_arch"] = "door", ["door_oak"] = "door", ["window_stone"] = "window", ["window_oak"] = "window",
         ["shop_window"] = "flower_window", ["window_bay"] = "roof_bay", ["awning"] = "awning", ["lamp"] = "street_lamp",
         ["dormer"] = "roof_dormer", ["chimney"] = "chimney", ["gable"] = "gable", ["turret"] = "roof_turret",
+        ["lime_worn"] = "wall_plaster", ["roof_worn_slate"] = "roof_slate", ["casement_leaded"] = "window",
+        ["market_bay_fitting"] = "window_bay", ["portal_oak_carved"] = "door_arch",
+        ["workshop_double_door"] = "door_oak", ["gable_timbers_carved"] = "gable",
     };
 
     private readonly Dictionary<string, Image?> _loaded = new(StringComparer.Ordinal);
