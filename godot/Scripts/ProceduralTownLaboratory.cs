@@ -73,9 +73,10 @@ public partial class ProceduralTownLaboratory : Control
         var profile = Argument(args, "town-profile");
         ulong started = Time.GetTicksMsec();
         Regenerate(initialSeed);
-        if (capture is not null || profile is not null || args.Contains("--walk"))
+        if (capture is not null || profile is not null || args.Contains("--walk") || args.Contains("--dock"))
         {
             OpenArtWalk();
+            if (args.Contains("--dock")) _walk!.StartAtDock();
             if (capture is not null) _walk!.BeginStudyCapture(capture);
             else if (profile is not null)
             {
@@ -83,6 +84,7 @@ public partial class ProceduralTownLaboratory : Control
                 var art = _walkArt!;
                 long Pixels(Texture2D t) => (long)t.GetWidth() * t.GetHeight();
                 long bytes = 4 * (Pixels(art.Ground) + Pixels(_layerTextures[TownLabLayer.PixelArt])
+                    + art.Boats.Sum(b => Pixels(b.Texture))
                     + art.Elevations.Sum(e => Pixels(e.Texture))
                     + art.StreetProps.Select(p => p.AssetKey).Distinct()
                         .Sum(key => Pixels(ProceduralTownPixelArt.SpriteTexture(key))));
@@ -342,7 +344,8 @@ public partial class ProceduralTownLaboratory : Control
             var issues = ProceduralTownAudit.Verify(town).ToList();
             var reviewFlags = town.IsReferenceStreet ? Array.Empty<string>() : ProceduralTownAudit.ReviewFlags(town);
             string fingerprint = town.GeometryFingerprint();
-            bool deterministic = fingerprint == (town.IsReferenceStreet ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed)).GeometryFingerprint();
+            var repeat = town.IsReferenceStreet ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
+            bool deterministic = fingerprint == repeat.GeometryFingerprint() && town.Docks.SequenceEqual(repeat.Docks);
             string layoutFingerprint = town.GeometryFingerprint(includeTerrain: false);
             bool unique = maps.Add(layoutFingerprint);
             Dictionary<string, int>? furniture = null;
@@ -366,6 +369,10 @@ public partial class ProceduralTownLaboratory : Control
             report.Add(new
             {
                 seed, deterministic, unique, issues, reviewFlags, fingerprint, layoutFingerprint, furniture,
+                docks = town.Docks.Select(d => new {
+                    start = new[] { d.Start.X, d.Start.Y }, end = new[] { d.End.X, d.End.Y },
+                    width = d.Width, boat = TownSkiff.Moor(town.Streets, d).HasValue }),
+                checkedPaving = renderArt,
                 checkedInteriors = auditOnly || renderArt,
                 topologyCounters = town.Layout.Validation,
                 layout = town.IsReferenceStreet ? "reference_street" : town.Streets.PairedCourts ? "linked_courts" : "civic_circuit",

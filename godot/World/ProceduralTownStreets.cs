@@ -18,7 +18,7 @@ internal static class ProceduralTownStreets
     /// <summary>Paint the land, open spaces and actual routed street surfaces into a 32px/cell canvas.</summary>
     internal static IReadOnlyList<TownPropBody> Render(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, List<TownStreetProp> props,
-        IReadOnlyList<TownConstruction> structures)
+        IReadOnlyList<TownConstruction> structures, bool audit = false)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(town);
@@ -31,7 +31,15 @@ internal static class ProceduralTownStreets
         var rng = new Random(town.Streets.Seed ^ 0x43D2B91);
         var built = town.Layout.Buildings.SelectMany(b => b.FootprintCells).ToHashSet();
         var roadCells = town.Layout.RoadCells;
-        var reserved = town.Layout.ReservedCells;
+        var alleys = TownCourtPaving.Routes(town, built).ToArray();
+        var reserved = town.Layout.ReservedCells.Concat(alleys.SelectMany(a => a)).ToHashSet();
+        foreach (var dock in town.Docks)
+        {
+            var zone = dock.Deck.Expand(dock.Approach).Grow(7);
+            for (int y = zone.Position.Y / 32; y <= zone.End.Y / 32; y++)
+            for (int x = zone.Position.X / 32; x <= zone.End.X / 32; x++)
+                reserved.Add(new(x, y));
+        }
         var publicCells = town.Layout.Parcels.Where(p => p.IsPublicSpace).SelectMany(p => p.Cells).ToHashSet();
         var solidPropAnchors = new HashSet<Vector2I>();
         var fountainCourtKeepout = new HashSet<Vector2I>();
@@ -56,7 +64,8 @@ internal static class ProceduralTownStreets
         }
         PaintShoreline(canvas, town, textures);
 
-        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, out var includesCurb);
+        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, alleys, out var includesCurb);
+        if (audit) CheckPaving(town, built, alleys, isPaved);
 
         foreach (var parcel in town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza"))
         {
@@ -184,20 +193,7 @@ internal static class ProceduralTownStreets
                 }
             }
 
-            // The smith's work court gets a continuous stone surface up to the
-            // threshold. Clip to the recess between two real side wings.
-            if (building.Shape != Layout.FootprintShape.U || building.Use != Layout.BuildingUse.Workshop) continue;
-            foreach (var row in footprint.GroupBy(cell => cell.Y))
-            {
-                int left = row.Min(cell => cell.X), right = row.Max(cell => cell.X);
-                for (int x = left + 1; x < right; x++)
-                {
-                    var cell = new Vector2I(x, row.Key);
-                    if (!buildings.Contains(cell) && !roads.Contains(cell)
-                        && town.Streets.TerrainCost[cell.Y * town.Streets.Width + x] < 20f)
-                        pavedFrontages.Add(cell);
-                }
-            }
+
         }
 
         return pavedFrontages;
@@ -207,7 +203,7 @@ internal static class ProceduralTownStreets
     // each edge a rounded curb, including bends, without drawing seams through
     // intersections or repeating the curb across a door or a plaza.
     private static Func<int, int, bool> PaintStreetNetwork(Image canvas, ProceduralTownExperiment town, Image stone,
-        HashSet<Vector2I> buildings, out Func<int, int, bool> includesCurb)
+        HashSet<Vector2I> buildings, Vector2I[][] alleys, out Func<int, int, bool> includesCurb)
     {
         int width = canvas.GetWidth(), height = canvas.GetHeight(), stride = width + 1;
         var area = new int[stride * (height + 1)];
@@ -258,7 +254,20 @@ internal static class ProceduralTownStreets
             Segment(previous, NearestRoadPoint(previous, town.Streets.Roads), 18f);
         }
 
-        ClosePavingSlivers(area, width, height);
+        foreach (var alley in alleys)
+        {
+            Vector2 previous = CellCenter(alley[0]);
+            foreach (var c in alley)
+            {
+                Vector2 center = CellCenter(c);
+                Segment(previous, center, 20f);
+                previous = center;
+            }
+            Segment(previous, NearestRoadPoint(previous, town.Streets.Roads), 20f);
+        }
+        foreach (var dock in town.Docks)
+            Segment(dock.Approach, dock.Start + dock.Axis * 8, Math.Min(28, dock.Width / 2));
+        var pattern = TownCourtPaving.Fill(area, town, buildings);
         for (int y = 1; y <= height; y++)
         {
             int rowTotal = 0;
@@ -300,7 +309,7 @@ internal static class ProceduralTownStreets
             }
             else
             {
-                color = stone.GetPixel(x % stone.GetWidth(), y % stone.GetHeight());
+                color = TownCourtPaving.Finish(stone, pattern, width / TownCourtPaving.Step, x, y);
                 if (amount < .67f) color = color.Lerp(shadow, (.67f - amount) * 1.6f);
             }
             canvas.SetPixel(x, y, color);
@@ -313,43 +322,37 @@ internal static class ProceduralTownStreets
             && Coverage(x, y) >= .58f;
     }
 
-    // The basin sits inside a single stone inlay. Leave the underlying paving
-    // continuous and draw only a complete ring, never a broken arc on grass.
-    // Remove only small enclosed holes where several walks almost meet.
-    // A coarse flood keeps large gardens and the exterior intact. Water is
-    // still clipped by the dry-ground mask when the finished street is drawn.
-    private static void ClosePavingSlivers(int[] mask, int width, int height)
+    // Check the final rounded stone, excluding walls and grass. Unlike the
+    // walk audit this flood cannot take a shortcut through a lawn.
+    private static void CheckPaving(ProceduralTownExperiment town, HashSet<Vector2I> built,
+        Vector2I[][] alleys, Func<int, int, bool> paved)
     {
         const int step = 4;
-        int w = width / step, h = height / step, stride = width + 1;
+        int w = town.Streets.Width * PixelsPerCell / step, h = town.Streets.Height * PixelsPerCell / step;
         var seen = new bool[w * h];
-        var queue = new List<int>();
-        void Visit(int x, int y)
+        var queue = new Queue<int>();
+        void Reach(int x, int y)
         {
-            if ((uint)x >= w || (uint)y >= h) return;
-            int index = y * w + x;
-            if (seen[index]) return;
-            seen[index] = true;
-            if (mask[(y * step + 3) * stride + x * step + 3] == 0) queue.Add(index);
+            if ((uint)x >= w || (uint)y >= h || seen[y * w + x]) return;
+            var point = new Vector2I(x * step, y * step);
+            if (built.Contains(point / PixelsPerCell)
+                || (!paved(point.X, point.Y) && !town.OnDeck(point))) return;
+            seen[y * w + x] = true;
+            queue.Enqueue(y * w + x);
         }
-        for (int start = 0; start < seen.Length; start++)
+        var gates = town.Layout.Buildings.Select(b => (Vector2I)CellCenter(b.Entrance.RouteToRoad[0]))
+            .Concat(alleys.Select(a => (Vector2I)CellCenter(a[0])))
+            .Concat(town.Docks.Select(d => d.End - d.Axis * 16)).ToArray();
+        Reach(gates[0].X / step, gates[0].Y / step);
+        while (queue.TryDequeue(out int i))
         {
-            if (seen[start]) continue;
-            queue.Clear();
-            Visit(start % w, start / w);
-            bool open = false;
-            for (int i = 0; i < queue.Count; i++)
-            {
-                int x = queue[i] % w, y = queue[i] / w;
-                open |= x == 0 || y == 0 || x == w - 1 || y == h - 1;
-                Visit(x - 1, y); Visit(x + 1, y);
-                Visit(x, y - 1); Visit(x, y + 1);
-            }
-            if (open || queue.Count * step * step >= 2 * PixelsPerCell * PixelsPerCell) continue;
-            foreach (int at in queue)
-            for (int dy = 0; dy < step; dy++)
-                Array.Fill(mask, 1, (at / w * step + dy + 1) * stride + at % w * step + 1, step);
+            int x = i % w, y = i / w;
+            Reach(x-1, y); Reach(x+1, y); Reach(x, y-1); Reach(x, y+1);
         }
+        foreach (var p in gates)
+            if (!seen[p.Y / step * w + p.X / step])
+                throw new InvalidOperationException($"Unpaved approach at {p} in seed {town.Streets.Seed}.");
+        GD.Print($"TOWN_PAVING seed={town.Streets.Seed} court_cells={alleys.Length} docks={town.Docks.Length} checked={gates.Length}");
     }
 
     private static void DrawFountainSetting(Image canvas, Vector2I center, Func<int, int, bool> isPaved,

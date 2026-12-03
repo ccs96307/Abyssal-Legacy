@@ -90,6 +90,18 @@ internal static class TownWalkAudit
         if (unreachableRoads > 0)
             errors.Add($"Outdoor movement cannot reach {unreachableRoads} of {roadCells.Length} road centers (first: {firstUnreachableRoad}).");
 
+        foreach (var dock in town.Docks)
+        {
+            for (int t = 0; t <= dock.Length - 16; t += StepPixels)
+                if (!IsReached(dock.Start + dock.Axis * t))
+                {
+                    errors.Add($"Pier at {dock.Start} is disconnected at {t}px.");
+                    break;
+                }
+            if (IsOutdoorWalkable(dock.End, town, blockedBuildingCells, bodiesByCell))
+                errors.Add($"Unprotected pier end at {dock.End}.");
+        }
+
         int unreachableAccess = 0;
         string firstUnreachableAccess = "";
         foreach (var building in town.Layout.Buildings.OrderBy(item => item.Id, StringComparer.Ordinal))
@@ -203,7 +215,7 @@ internal static class TownWalkAudit
             int y = Mathf.FloorToInt(sample.Y / CellPixels);
             if ((uint)x >= (uint)town.Streets.Width || (uint)y >= (uint)town.Streets.Height) return false;
             int cellIndex = y * town.Streets.Width + x;
-            if (town.Streets.TerrainCost[cellIndex] >= 20f || buildingCells.Contains(new Vector2I(x, y))) return false;
+            if ((town.Streets.TerrainCost[cellIndex] >= 20f && !town.OnDeck(sample)) || buildingCells.Contains(new Vector2I(x, y))) return false;
         }
 
         var bodyCell = new Vector2I(Mathf.FloorToInt(center.X / CellPixels), Mathf.FloorToInt(center.Y / CellPixels));

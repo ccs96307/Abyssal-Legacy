@@ -33,6 +33,8 @@ public partial class ProceduralTownArtWalk : Control
         set => _hero.Position = TownProjection.Ground(value);
     }
     private Vector2 _cameraCenter;
+    private float _topMargin;
+    private PanelContainer _hud = null!;
     private Vector2? _studyCameraTarget;
     private IReadOnlyList<TownWalkElevation> _elevations = [];
     private bool _massing;
@@ -69,6 +71,7 @@ public partial class ProceduralTownArtWalk : Control
     internal void Initialize(ProceduralTownExperiment town, TownWalkArt art, bool traditionalChinese, Action exit)
     {
         _town = town;
+        _topMargin = art.GroundOrigin.Y;
         _elevations = art.Elevations;
         _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
         _outdoorObstacles = art.Obstacles;
@@ -91,6 +94,14 @@ public partial class ProceduralTownArtWalk : Control
         AddChild(_world);
         var map = new Sprite2D { Name = "RenderedTown", Texture = art.Ground, Position = art.GroundOrigin, Centered = false };
         _world.AddChild(map);
+        foreach (var boat in art.Boats)
+        {
+            var bob = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/TownSkiff.gdshader") };
+            var hull = new Sprite2D { Texture = boat.Texture, Position = boat.Position, Material = bob, ZIndex = 1 };
+            hull.SetMeta("asset_key", "moored_skiff");
+            _world.AddChild(hull);
+            _ambient[hull] = bob;
+        }
         var breeze = GD.Load<Shader>("res://World/TownBreeze.gdshader");
         var effects = new Dictionary<int, ShaderMaterial>();
         foreach (var prop in art.StreetProps)
@@ -164,7 +175,7 @@ public partial class ProceduralTownArtWalk : Control
 
         var ui = new CanvasLayer { Name = "WalkHud", Layer = 10 };
         AddChild(ui);
-        var box = new PanelContainer { Name = "WalkControls", Position = new Vector2(14, 14), MouseFilter = MouseFilterEnum.Ignore };
+        var box = _hud = new PanelContainer { Name = "WalkControls", Position = new Vector2(14, 14), MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#18201ddd"), new Color("#bca876"), 3));
         ui.AddChild(box);
         var labels = new VBoxContainer();
@@ -242,6 +253,7 @@ public partial class ProceduralTownArtWalk : Control
         _previousOcclusionPosition = feet;
         foreach (var prop in _ambient.Keys)
         {
+            if (prop.ZIndex < _hero.ZIndex) continue;
             var local = (feet - prop.Position - Vector2.Down * (AdventurerHeight * .6f)) / prop.Scale;
             bool obscured = prop.Position.Y >= feet.Y && prop.GetRect().HasPoint(local)
                 && prop.IsPixelOpaque(local);
@@ -277,8 +289,23 @@ public partial class ProceduralTownArtWalk : Control
         _cameraCenter = _studyCameraTarget ?? _cameraCenter.Lerp(target, follow);
         // A canvas transform keeps the exported view independent of the parent scene's camera.
         float x = Math.Clamp(_cameraCenter.X, half.X, Math.Max(half.X, bounds.X - half.X));
-        float y = Math.Clamp(_cameraCenter.Y, half.Y, Math.Max(half.Y, bounds.Y - half.Y));
+        float y = Math.Clamp(_cameraCenter.Y, half.Y + _topMargin, Math.Max(half.Y, bounds.Y - half.Y));
         _world.Position = (Size * .5f - new Vector2(x, y) * Zoom).Round();
+        // Keep north-west landings visible when the camera reaches its limit.
+        var feet = _world.Position + _hero.Position * Zoom;
+        _hud.Position = new Vector2(14, feet.X < _hud.Size.X + 42 && feet.Y < _hud.Size.Y + 90
+            ? Math.Max(14, Size.Y - _hud.Size.Y - 14) : 14);
+    }
+
+    internal void StartAtDock()
+    {
+        if (_town.Docks.FirstOrDefault() is not { } dock) return;
+        HeroPlanPosition = dock.Start;
+        _cameraCenter = _hero.Position;
+        SetMeta("dock_start", (Vector2)dock.Start);
+        SetMeta("dock_end", (Vector2)dock.End);
+        SetMeta("dock_width", dock.Width);
+        UpdateCamera(1f);
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -353,7 +380,7 @@ public partial class ProceduralTownArtWalk : Control
         {
             var cell = new Vector2I(Mathf.FloorToInt(point.X / CellPixels), Mathf.FloorToInt(point.Y / CellPixels));
             if (cell.X < 0 || cell.Y < 0 || cell.X >= _town.Streets.Width || cell.Y >= _town.Streets.Height
-                || _town.Streets.TerrainCost[cell.Y * _town.Streets.Width + cell.X] >= 20f
+                || (_town.Streets.TerrainCost[cell.Y * _town.Streets.Width + cell.X] >= 20f && !_town.OnDeck(point))
                 || _buildingCells.Contains(cell)) return false;
         }
         return true;

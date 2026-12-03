@@ -8,7 +8,8 @@ namespace AbyssalLegacy;
 
 internal sealed record TownWalkElevation(TownElevation Placement, Texture2D Texture, Lazy<Texture2D> Massing);
 internal sealed record TownWalkArt(Texture2D Ground, Vector2I GroundOrigin, IReadOnlyList<TownWalkElevation> Elevations,
-    IReadOnlyList<TownStreetProp> StreetProps, IReadOnlyList<TownPropBody> Obstacles);
+    IReadOnlyList<TownStreetProp> StreetProps, IReadOnlyList<TownPropBody> Obstacles,
+    IReadOnlyList<(Vector2I Position, Texture2D Texture)> Boats);
 
 internal static class ProceduralTownPixelArt
 {
@@ -45,7 +46,7 @@ internal static class ProceduralTownPixelArt
             var materials = Textures.Value;
             var props = new List<TownStreetProp>();
             var placements = ProceduralTownArchitecture.Plan(town);
-            var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props, placements);
+            var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props, placements, inspect is not null);
             inspect?.Invoke(obstacles, props);
             ProceduralTownArchitecture.PaintShadows(canvas, placements);
             // Roof crests and trees can project north of a perfectly valid edge parcel.
@@ -61,6 +62,8 @@ internal static class ProceduralTownPixelArt
             }
             var size = new Vector2I(canvas.GetWidth(), town.Streets.Height * ProjectedTileDepth);
             var bounds = new Rect2I(Vector2I.Zero, size);
+            if (town.Docks.Any(d => d.End.Y < 80))
+                bounds = bounds.Expand(new Vector2I(0, -3 * ProjectedTileDepth));
             foreach (var prop in props) bounds = bounds.Merge(prop.Destination);
             foreach (var placement in placements) bounds = bounds.Merge(placement.Elevation.Destination);
             var startCell = new Vector2I(Mathf.FloorToInt((float)bounds.Position.X / Tile),
@@ -75,7 +78,26 @@ internal static class ProceduralTownPixelArt
                 canvas = ExtendLand(land, startCell * Tile, endCell * Tile, town, materials);
             }
             canvas.Resize(canvas.GetWidth(), (endCell.Y - startCell.Y) * ProjectedTileDepth, Image.Interpolation.Nearest);
+            var boats = new List<TownSkiff>();
+            var boatSprites = new List<(Vector2I, Texture2D)>();
+            foreach (var dock in town.Docks)
+            {
+                var offset = startCell * Tile;
+                TownDockArt.Paint(canvas, dock with { Start = dock.Start - offset, End = dock.End - offset }, materials["civic_lamp"]);
+                if (TownSkiff.Moor(town.Streets, dock) is { } boat)
+                {
+                    boat.PaintRope(canvas, start);
+                    boats.Add(boat);
+                }
+            }
             var ground = retainWalkArt ? ImageTexture.CreateFromImage(canvas) : null;
+            foreach (var boat in boats)
+            {
+                using var hull = boat.Draw();
+                canvas.BlendRect(hull, new Rect2I(Vector2I.Zero, hull.GetSize()),
+                    boat.Position - start - hull.GetSize() / 2);
+                if (retainWalkArt) boatSprites.Add((boat.Position, ImageTexture.CreateFromImage(hull)));
+            }
             var elevations = new List<TownWalkElevation>();
             var orderedProps = props.OrderBy(prop => prop.Destination.End.Y).ToArray();
             int next = 0;
@@ -95,7 +117,7 @@ internal static class ProceduralTownPixelArt
                 }
             }
             while (next < orderedProps.Length) PaintProp(canvas, orderedProps[next++], materials, start);
-            walkArt = ground is null ? null : new TownWalkArt(ground, start, elevations, props, obstacles);
+            walkArt = ground is null ? null : new TownWalkArt(ground, start, elevations, props, obstacles, boatSprites);
             return canvas;
         }
         catch

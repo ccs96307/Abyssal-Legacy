@@ -14,7 +14,14 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;
-    public const int GeneratorVersion = 6;
+    public const int GeneratorVersion = 7;
+    public TownDock[] Docks { get; private init; } = [];
+    public bool OnDeck(Vector2 point)
+    {
+        foreach (var dock in Docks)
+            if (dock.Supports(point)) return true;
+        return false;
+    }
     public bool IsReferenceStreet { get; init; }
 
     /// <summary>Canonical four-road block used to review the house grammar at 32px per cell.</summary>
@@ -55,7 +62,10 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
             var candidate = new ProceduralTownExperiment(streets, ProceduralTownParcels.Generate(streets));
             if (ProceduralTownAudit.ReviewFlags(candidate).Count == 0
                 && ProceduralTownAudit.Verify(candidate).Count == 0)
-                return attempt == 0 ? candidate : PreserveSeed(candidate, seed);
+            {
+                var accepted = attempt == 0 ? candidate : PreserveSeed(candidate, seed);
+                return accepted with { Docks = TownDock.Plan(accepted) };
+            }
         }
         throw new InvalidOperationException($"Could not find a valid town for seed {seed}.");
     }

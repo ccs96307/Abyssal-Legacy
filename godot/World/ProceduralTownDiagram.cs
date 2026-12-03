@@ -107,6 +107,14 @@ internal static class ProceduralTownDiagram
                     svg.Append($"<rect x='{x}' y='{y}' width='1' height='1' fill='#557c8a'/>");
         }
 
+        if (layer != TownLabLayer.Terrain)
+            foreach (var dock in town.Docks)
+            {
+                Line(svg, new[] { (Vector2)dock.Approach / 32, (Vector2)dock.Start / 32 }, "#ede0c1", 1.45f);
+                var rect = dock.Deck;
+                svg.Append(FormattableString.Invariant($"<rect x='{rect.Position.X / 32f}' y='{rect.Position.Y / 32f}' width='{rect.Size.X / 32f}' height='{rect.Size.Y / 32f}' fill='#ad8056'/>"));
+            }
+
         if (layer is TownLabLayer.Entrances or TownLabLayer.Collision || final)
             foreach (var building in town.Layout.Buildings)
             {

@@ -520,6 +520,12 @@ At 1080p on an RTX 5070 Ti Laptop, both squares averaged 60 FPS with motion enab
 - Rechecked south entrances against neighboring roofs. Fitted inn signs to free wall bays, closed small paving holes and placed lamps along continuous runs. Prop bases block their visible width and tall props fade over the traveller. Indoor furniture respects projected depth and rugs fit inside the room.
 - The Linux build passed 1,088 paired seeds and furnished-interior checks for 16,231 buildings. Checked outdoor clearance in 34 rendered towns, replayed entry and collisions, and measured 60 FPS at the local capped square. Static rear doors can still be obscured. [Images, measurements and limits](../art/town-audit/README.md)
 
+## 2026-12-03 — Town laboratory v7, alleys and piers
+
+Recessed workshop alleys now connect to the visible street paving. Small enclosed gaps fill automatically and larger courtyards can receive seeded brickwork. Suitable waterfront street ends gain walkable timber piers with rope rails, lanterns and, when space permits, a gently rocking boat. Campaign terrain and saves are unchanged.
+
+All 1,088 paired layouts matched v6. Paving and collision checks passed on 40 rendered towns, with four directional pier walks and a repeat PNG export. [Comparison, test seeds and Linux launch instructions](../art/town-harbor/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

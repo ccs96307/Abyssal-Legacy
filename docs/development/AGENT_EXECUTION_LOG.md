@@ -847,3 +847,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Integrated and reviewed changes. Implemented prop contact shapes, occlusion, street runs, pavement cleanup, sign placement, south sightline review, batch tooling and input regression tests. Compared 1,088 paired seeds, verified 34 furnished streets, ran headless and real X11 scene tests, six GPU motion checks, the Linux three-building study and a capped ABBA timing run. The changed seed 1012 no longer guarantees a workshop. The test now uses the fixed workshop plus explicit corner bays and checks shared walls across six generated towns. |
 
 [Evidence, commands and limits](../art/town-audit/README.md)
+
+## 2026-12-03 — Town laboratory v7
+
+| Agent | Model | Contribution |
+|---|---|---|
+| /root/courts | GPT-6 Luna | Drafted court routing and paving. Primary removed the orientation and distance restrictions and used the visible street outline for filling. |
+| /root/dockart | GPT-6 Luna | Drafted deck rendering. Primary aligned projection and added ropes, lamps, pilings and animated skiffs. |
+| /root/reproduce | GPT-6 Luna | Investigated comparable seeds and independently inspected four directional walk captures. The help panel covers some scenery in the upper left. |
+| /root | Primary | Implemented site selection, collision, diagram and walk integration, strict pavement reachability, input tests and Linux export. Compared 1,088 layouts and checked 40 full renders. |
+
+[Evidence and limits](../art/town-harbor/README.md)
