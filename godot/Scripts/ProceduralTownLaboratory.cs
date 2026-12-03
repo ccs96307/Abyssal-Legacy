@@ -57,7 +57,12 @@ public partial class ProceduralTownLaboratory : Control
         var args = OS.GetCmdlineUserArgs();
         if (args.Any(arg => arg == "--town-lab-batch"))
         {
-            RunBatch(args);
+            try { RunBatch(args); }
+            catch (Exception error)
+            {
+                GD.PushError(error.ToString());
+                GetTree().Quit(1);
+            }
             return;
         }
         if (args.Contains("--english")) TraditionalChinese = false;
@@ -334,19 +339,34 @@ public partial class ProceduralTownLaboratory : Control
         {
             int seed = unchecked(start + i);
             var town = args.Contains("--reference") ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
-            var issues = ProceduralTownAudit.Verify(town);
+            var issues = ProceduralTownAudit.Verify(town).ToList();
             var reviewFlags = town.IsReferenceStreet ? Array.Empty<string>() : ProceduralTownAudit.ReviewFlags(town);
             string fingerprint = town.GeometryFingerprint();
             bool deterministic = fingerprint == (town.IsReferenceStreet ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed)).GeometryFingerprint();
-            bool unique = maps.Add(town.GeometryFingerprint(includeTerrain: false));
-            passed &= deterministic && (town.IsReferenceStreet || unique) && issues.Count == 0;
-            using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _)
-                : ProceduralTownDiagram.Rasterize(town, TownLabLayer.FinalRender, 12);
-            if (image.SavePng(Path.Combine(directory, $"seed-{seed}.png")) != Error.Ok)
-                throw new IOException($"Could not write map {seed}.");
+            string layoutFingerprint = town.GeometryFingerprint(includeTerrain: false);
+            bool unique = maps.Add(layoutFingerprint);
+            Dictionary<string, int>? furniture = null;
+            bool auditOnly = args.Contains("--audit-only");
+            void Inspect(IReadOnlyList<TownPropBody> bodies, IReadOnlyList<TownStreetProp> props)
+            {
+                furniture = props.GroupBy(p => p.AssetKey).ToDictionary(g => g.Key, g => g.Count());
+                if (!town.IsReferenceStreet && furniture.GetValueOrDefault("civic_basin") != 1)
+                    issues.Add("Square is missing its fountain.");
+                issues.AddRange(TownWalkAudit.Validate(town, bodies));
+            }
+            if (auditOnly && !renderArt) TownWalkAudit.ValidateInteriors(town, issues);
+            else
+            {
+                using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _, out _, inspect: Inspect)
+                    : ProceduralTownDiagram.Rasterize(town, TownLabLayer.FinalRender, 12);
+                if (!auditOnly && image.SavePng(Path.Combine(directory, $"seed-{seed}.png")) != Error.Ok)
+                    throw new IOException($"Could not write map {seed}.");
+            }
+            passed &= deterministic && (town.IsReferenceStreet || unique) && issues.Count == 0 && reviewFlags.Count == 0;
             report.Add(new
             {
-                seed, deterministic, unique, issues, reviewFlags, fingerprint,
+                seed, deterministic, unique, issues, reviewFlags, fingerprint, layoutFingerprint, furniture,
+                checkedInteriors = auditOnly || renderArt,
                 topologyCounters = town.Layout.Validation,
                 layout = town.IsReferenceStreet ? "reference_street" : town.Streets.PairedCourts ? "linked_courts" : "civic_circuit",
                 blocks = town.Streets.Blocks.Count,

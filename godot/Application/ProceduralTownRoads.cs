@@ -24,7 +24,7 @@ public static class ProceduralTownRoads
         // The primary street is a deliberately irregular closed ring around the civic core.
         // Unlike a planning boundary, this is a real street and every segment is walkable.
         int centerCell = CellIndex((int)MathF.Round(center.X), (int)MathF.Round(center.Y), width, height);
-        var ring = TryCreateStreetLoop(center, width, height, costs, rng, 12, 0.36f, 0.10f);
+        var ring = TryCreateStreetLoop(center, width, height, costs, rng, 12, 0.40f, 0.10f);
         if (ring.Count == 0)
             ring = TryCreateStreetLoop(center, width, height, costs, rng, 8, 0.27f, 0.08f);
         foreach (var segment in ring) routes.Add(segment);
@@ -47,8 +47,11 @@ public static class ProceduralTownRoads
         for (int i = 0; i + 1 < spokes.Count && i < 3; i += 2)
         {
             Vector2 a = PointAtFraction(spokes[i].Points, 0.58f), b = PointAtFraction(spokes[i + 1].Points, 0.58f);
-            int aCell = CellIndex((int)MathF.Round(a.X), (int)MathF.Round(a.Y), width, height);
-            int bCell = CellIndex((int)MathF.Round(b.X), (int)MathF.Round(b.Y), width, height);
+            // A cross-street must end on an existing street vertex. Rounding an
+            // interpolated point can place its endpoint beside the spoke and make
+            // a visually plausible, but disconnected, junction.
+            int aCell = NearestRouteVertex(spokes[i], a, width, height);
+            int bCell = NearestRouteVertex(spokes[i + 1], b, width, height);
             if (Manhattan(aCell, bCell, width) >= 5)
                 AddRoute(routes, FindBentPath(aCell, bCell, width, height, costs, rng), i == 0 ? TownRoadClass.Lane : TownRoadClass.Secondary, width);
         }
@@ -90,8 +93,8 @@ public static class ProceduralTownRoads
         float offset = (float)(rng.NextDouble() - .5) * height * .12f;
         Vector2 leftCenter = new(Math.Clamp(center.X - width * .19f, margin, width - 1 - margin), center.Y - offset);
         Vector2 rightCenter = new(Math.Clamp(center.X + width * .19f, margin, width - 1 - margin), center.Y + offset);
-        var leftLoop = TryCreateStreetLoop(leftCenter, width, height, costs, rng, 10, .21f, .14f);
-        var rightLoop = TryCreateStreetLoop(rightCenter, width, height, costs, rng, 10, .19f, .14f);
+        var leftLoop = TryCreateStreetLoop(leftCenter, width, height, costs, rng, 10, .23f, .14f);
+        var rightLoop = TryCreateStreetLoop(rightCenter, width, height, costs, rng, 10, .22f, .14f);
         if(leftLoop.Count==0||rightLoop.Count==0) return Generate(seed,width,height,terrainCost);
         routes.AddRange(leftLoop); routes.AddRange(rightLoop);
 
@@ -100,7 +103,10 @@ public static class ProceduralTownRoads
         int y=throughY/width;
         int westX = Math.Max(2, Mathf.RoundToInt(leftLoop.Min(route => route.Points[0].X)) - 6);
         int eastX = Math.Min(width - 3, Mathf.RoundToInt(rightLoop.Max(route => route.Points[0].X)) + 6);
-        int west=FindNearestBuildable(westX,y,width,height,costs,4),east=FindNearestBuildable(eastX,y,width,height,costs,4);
+        // Attach the through-street to actual courtyard vertices. The previous
+        // nearest-buildable endpoints could be several cells away from either loop.
+        int west=FindNearestRouteCell(leftLoop,CellIndex(westX,y,width,height),width,height);
+        int east=FindNearestRouteCell(rightLoop,CellIndex(eastX,y,width,height),width,height);
         if(west<0||east<0)return Generate(seed,width,height,terrainCost);
         var through=FindBentPath(west,east,width,height,costs,rng);
         if(through.Count<2)return Generate(seed,width,height,terrainCost);
@@ -113,7 +119,8 @@ public static class ProceduralTownRoads
         int crossX=Math.Clamp((int)MathF.Round(rightCenter.X+2f),3,width-4);
         int northY = Math.Max(2, Mathf.RoundToInt(rightLoop.Min(route => route.Points[0].Y)) - 6);
         int southY = Math.Min(height - 3, Mathf.RoundToInt(rightLoop.Max(route => route.Points[0].Y)) + 6);
-        int north=FindNearestBuildable(crossX,northY,width,height,costs,5),south=FindNearestBuildable(crossX,southY,width,height,costs,5);
+        int north=FindNearestRouteCell(rightLoop,CellIndex(crossX,northY,width,height),width,height);
+        int south=FindNearestRouteCell(rightLoop,CellIndex(crossX,southY,width,height),width,height);
         if(north>=0&&south>=0)
         {
             var cross=FindBentPath(north,south,width,height,costs,rng);
@@ -135,6 +142,18 @@ public static class ProceduralTownRoads
             int a=CellIndex((int)MathF.Round(top.X),(int)MathF.Round(top.Y),width,height);
             int b=CellIndex((int)MathF.Round(bottom.X),(int)MathF.Round(bottom.Y),width,height);
             AddRoute(routes,FindBentPath(a,b,width,height,costs,rng),TownRoadClass.Lane,width);
+        }
+        // A gate on a loop is a junction. Carry its approach out of the
+        // precinct instead of marking a through-traffic corner as an exit.
+        foreach (var (side, anchor) in new[] { (0, west), (1, east), (2, north), (3, south) })
+        {
+            if (anchor < 0 || side >= exits.Count) continue;
+            int gate = FindGateTerminus(side, anchor, width, height, costs);
+            if (gate < 0 || SideDistance(side, gate, width, height) >= SideDistance(side, anchor, width, height)) continue;
+            var path = FindBentPath(anchor, gate, width, height, costs, rng);
+            if (path.Count < 2) continue;
+            AddRoute(routes, path, TownRoadClass.Secondary, width);
+            exits[side] = new TownExit(SideName(side), new Vector2(gate % width, gate / width));
         }
         SmoothRoutes(routes,costs,width,height);
         var graph=BuildPlanarGraph(routes,width,height);
@@ -203,7 +222,12 @@ public static class ProceduralTownRoads
             double localCosts = costPrefix[y1 * stride + x1] - costPrefix[y0 * stride + x1] - costPrefix[y1 * stride + x0] + costPrefix[y0 * stride + x0];
             int clearanceDistance = Math.Min(clearance, hardDistance[i]);
             float hardBufferPenalty = (clearance - clearanceDistance) * 0.2f;
-            float neighborhood = costs[i] + hardCount * 2.5f + (float)localCosts * 0.001f + hardBufferPenalty;
+            // Compare means, not sums. A clipped survey window at the map
+            // edge used to win simply because it contained fewer cells.
+            float mean = (float)localCosts / ((x1 - x0) * (y1 - y0));
+            float dx = (x + .5f) / width - .5f, dy = (y + .5f) / height - .5f;
+            float neighborhood = costs[i] + hardCount * 2.5f + mean + hardBufferPenalty
+                + 24f * (dx * dx + dy * dy);
             if (neighborhood < bestCost) { bestCost = neighborhood; best = i; }
         }
         if (best < 0)
@@ -224,7 +248,7 @@ public static class ProceduralTownRoads
             // When cliffs/water split the terrain, contract the loop toward its chosen
             // buildable center until it fits inside that connected component.
             float contraction = MathF.Pow(0.88f, Math.Max(0, attempt - 5));
-            float rx = Math.Max(2.5f, Math.Min(width, height) * radiusScale * contraction);
+            float rx = Math.Max(2.5f, (vertexCount == 12 ? (width + height) * .5f : Math.Min(width, height)) * radiusScale * contraction);
             float ry = Math.Max(2.5f, Math.Min(width, height) * radiusScale * contraction);
             bool valid = true;
             for (int i = 0; i < vertexCount; i++)
@@ -466,6 +490,13 @@ public static class ProceduralTownRoads
             if (d < bestD) { bestD = d; best = CellIndex(x, y, width, height); }
         }
         return best;
+    }
+
+    private static int NearestRouteVertex(Route route, Vector2 target, int width, int height)
+    {
+        if (route.Points.Count == 0) return -1;
+        Vector2 nearest = route.Points.OrderBy(point => point.DistanceSquaredTo(target)).First();
+        return CellIndex(Mathf.RoundToInt(nearest.X), Mathf.RoundToInt(nearest.Y), width, height);
     }
 
     private static PlanarGraph BuildPlanarGraph(List<Route> routes, int width, int height)

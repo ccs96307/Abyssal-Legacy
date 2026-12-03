@@ -10,12 +10,12 @@ public partial class TownFacadeDoorProbe : RefCounted
     public string Check()
     {
         const int tile = ProceduralTownExperiment.TilePixels;
-        var town = ProceduralTownExperiment.Generate(1012);
+        var town = ProceduralTownExperiment.ReferenceStreet(1012);
         var construction = ProceduralTownArchitecture.Plan(town)
             .FirstOrDefault(plan => plan.Structure.Building.Use == ProceduralTownParcels.BuildingUse.Workshop
                 && plan.Structure.Facing == Vector2I.Down
                 && plan.Structure.Cells.Contains(plan.Structure.Building.Entrance.DoorCell));
-        if (construction is null) return "Seed 1012 has no street-facing workshop entrance";
+        if (construction is null) return "Reference has no street-facing workshop entrance";
 
         TownStructure volume = construction.Volumes.FirstOrDefault(candidate =>
             candidate.Cells.Contains(construction.Structure.Building.Entrance.DoorCell))!;
@@ -23,7 +23,7 @@ public partial class TownFacadeDoorProbe : RefCounted
         var frontCells = volume.Cells.Where(cell => cell.Y == doorCell.Y
             && !volume.Cells.Contains(cell + Vector2I.Down)).Select(cell => cell.X).OrderBy(x => x).ToArray();
         int doorIndex = System.Array.IndexOf(frontCells, doorCell.X);
-        if (doorIndex < 0) return "Seed 1012 workshop door is not on the volume frontage";
+        if (doorIndex < 0) return "Reference workshop door is not on the volume frontage";
 
         int first = doorIndex, last = doorIndex;
         while (first > 0 && frontCells[first - 1] == frontCells[first] - 1) first--;
@@ -45,14 +45,14 @@ public partial class TownFacadeDoorProbe : RefCounted
         int leftJamb = module.Position.X - runX;
         int rightJamb = runX + runWidth - module.End.X;
         if (leftJamb < jambClearance || rightJamb < jambClearance)
-            return $"Seed 1012 workshop surround clips at the frontage edge ({leftJamb}px/{rightJamb}px jambs)";
+            return $"Reference workshop surround clips at the frontage edge ({leftJamb}px/{rightJamb}px jambs)";
         if (thresholdX < module.Position.X || thresholdX >= module.End.X)
-            return "Seed 1012 routed threshold no longer falls inside the door module";
+            return "Reference routed threshold no longer falls inside the door module";
         int projectedHeight = ProceduralTownFacades.PortalModuleHeight(
             64, sourceWidth, module.Size.X, volume.DoorHeight,
             TownProjection.ScreenHeight(TownStructure.GroundStorey));
         if (projectedHeight < TownProjection.ScreenHeight(volume.DoorHeight))
-            return "Seed 1012 edge fitting reduced the character-height doorway";
+            return "Reference edge fitting reduced the character-height doorway";
 
         // A one-cell edge frontage must still leave a usable, clearly framed
         // opening while its 32px run constrains the 64px double-door art.

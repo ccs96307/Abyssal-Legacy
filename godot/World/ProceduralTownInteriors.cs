@@ -35,7 +35,8 @@ internal static class ProceduralTownInteriors
         foreach (var cell in footprint.OrderBy(c => c.Y).ThenBy(c => c.X))
         {
             string function = roomByCell.GetValueOrDefault(cell, NormalizeFunction(building.Use.ToString()));
-            bool stone = function is "service" or "workshop" or "storage" or "sanctuary" or "barracks";
+            bool stone = function is "service" or "workshop" or "storage" or "storehouse"
+                or "hall" or "sanctuary" or "shrine" or "barracks" or "guardhouse";
             Texture2D source = stone ? cleanFlagstoneFloor ?? legacyStone ?? legacyOak
                 : cleanOakFloor ?? legacyOak;
             Texture2D floorTile = source is not null
@@ -117,6 +118,9 @@ internal static class ProceduralTownInteriors
         var blocked = new HashSet<Vector2I>();
         int furnitureCount = Furnish(root, building, footprint, bounds, blocked, elevation.Facing);
         root.SetMeta("furniture_count", furnitureCount);
+        int reachableCount = ReachableCells(footprint, blocked, building.Entrance.InteriorCell).Count;
+        root.SetMeta("reachable_floor_cell_count", reachableCount);
+        root.SetMeta("unreachable_floor_cell_count", Math.Max(0, footprint.Count - blocked.Count - reachableCount));
         Vector2 doorIn = Center(building.Entrance.InteriorCell);
         Vector2 doorOutside = building.Entrance.RouteToRoad.Count > 0
             ? Center(building.Entrance.RouteToRoad[0]) : TownProjection.UnprojectGround(elevation.Portal);
@@ -145,6 +149,7 @@ internal static class ProceduralTownInteriors
             ? building.Rooms.Select(room => (room.Function, Cells: room.Cells.ToHashSet())).ToList()
             : new List<(string Function, HashSet<Vector2I> Cells)> { (building.Use.ToString(), footprint) };
         int placed = 0;
+        bool rugPlaced = false;
         foreach (var room in rooms)
         {
             var roomCells = room.Cells;
@@ -164,41 +169,52 @@ internal static class ProceduralTownInteriors
                 "barracks" => ["bed", "bed", "chest", "bench"],
                 _ => rolePieces,
             };
-            bool wallStorage = building.Use == ProceduralTownParcels.BuildingUse.Storehouse
-                && (NormalizeFunction(room.Function) is "storage" or "service");
             var candidateQuery = room.Cells.Where(cell => footprint.Contains(cell)
-                    && (wallStorage || (cell.X > bounds.Position.X && cell.X < bounds.End.X - 1
-                    && cell.Y > bounds.Position.Y && cell.Y < bounds.End.Y - 1))
                     && cell != door && !OnClearApproach(cell));
-            var candidates = (wallStorage
-                    ? candidateQuery.OrderBy(cell => Math.Min(Math.Min(cell.X - bounds.Position.X,
-                        bounds.End.X - 1 - cell.X), Math.Min(cell.Y - bounds.Position.Y, bounds.End.Y - 1 - cell.Y)))
-                    : candidateQuery.OrderByDescending(cell => 0))
+            // Favor wall-adjacent anchors so narrow arms of L/U footprints can
+            // be furnished. OccupiedCells still rejects any sprite that would
+            // extend through a missing cell or outside its room.
+            var candidates = candidateQuery
+                .OrderBy(cell => Math.Min(Math.Min(cell.X - bounds.Position.X,
+                    bounds.End.X - 1 - cell.X), Math.Min(cell.Y - bounds.Position.Y, bounds.End.Y - 1 - cell.Y)))
                 .ThenByDescending(cell => Math.Abs(cell.X - door.X) + Math.Abs(cell.Y - door.Y))
                 .ThenBy(cell => cell.Y).ThenBy(cell => cell.X).ToList();
 
+            int roomPieceLimit = Math.Clamp(roomCells.Count / 5, 1, 5);
+            int roomPiecesPlaced = 0;
             foreach (string id in pieces)
             {
                 if (id == "rug")
                 {
                     var rug = GD.Load<Texture2D>(Art + "Furniture/rug.png");
-                    if (rug is not null && candidates.Count > 0)
+                    if (!rugPlaced && rug is not null && candidates.Count > 0)
                     {
-                        var cell = candidates[candidates.Count / 2];
+                        // A loose rug belongs on the floor, including its fringe.
+                        // Center it in the room and shrink only for a narrow wing.
+                        var middle = roomCells.Aggregate(Vector2.Zero, (v, c) => v + (Vector2)c) / roomCells.Count;
+                        bool Wide(Vector2I c) => roomCells.Contains(c + Vector2I.Left)
+                            && roomCells.Contains(c + Vector2I.Right);
+                        var cell = roomCells.OrderBy(c => blocked.Contains(c)).ThenByDescending(Wide)
+                            .ThenBy(c => middle.DistanceSquaredTo(c)).ThenBy(c => c.Y).ThenBy(c => c.X).First();
+                        float fit = Math.Min(.8f, Math.Min((Wide(cell) ? 3 * Cell - 2 : Cell - 2) / (float)rug.GetWidth(),
+                            (Cell - 2) / (float)rug.GetHeight()));
                         root.AddChild(new Sprite2D { Name = "Interior_rug", Texture = rug,
-                        Position = TownProjection.Ground(Center(cell)),
-                        Scale = new Vector2(.68f, .68f * TownProjection.DepthScale), ZIndex = -1,
+                            Position = TownProjection.Ground(Center(cell)),
+                            Scale = new Vector2(fit, fit * TownProjection.DepthScale), ZIndex = -1,
                             TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
                         placed++;
+                        rugPlaced = true;
                     }
                     continue;
                 }
+                if (roomPiecesPlaced >= roomPieceLimit) continue;
                 string collection = id is "farmer_drying_rack" or "farmer_grain_bin" or "cartographer_map_cabinet" ? "Professions" : "Furniture";
                 var furniture = GD.Load<Texture2D>(Art + $"{collection}/{id}.png");
                 if (furniture is null) continue;
                 float scale = building.Use == ProceduralTownParcels.BuildingUse.Storehouse && id == "bookshelf" ? .68f
-                    : id == "bed" ? .88f : id is "workbench" or "hearth" or "bookshelf" ? .78f : .82f;
-                Vector2 size = (Vector2)furniture.GetSize() * scale;
+                    : id == "bed" ? .84f : id is "workbench" or "hearth" or "bookshelf" ? .78f : .82f;
+                Vector2 size = furniture.GetSize() * scale;
+                size.Y *= TownProjection.HeightScale / TownProjection.DepthScale;
                 Vector2I? selected = null;
                 HashSet<Vector2I>? occupancy = null;
                 foreach (var candidate in candidates)
@@ -221,6 +237,7 @@ internal static class ProceduralTownInteriors
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
                 blocked.UnionWith(occupancy);
                 placed++;
+                roomPiecesPlaced++;
             }
         }
         return placed;
@@ -229,17 +246,26 @@ internal static class ProceduralTownInteriors
     private static bool KeepsAisleOpen(HashSet<Vector2I> floor, HashSet<Vector2I> blocked,
         HashSet<Vector2I> furniture, Vector2I entrance)
     {
-        var reached = new HashSet<Vector2I> { entrance };
+        var reached = ReachableCells(floor, blocked.Concat(furniture).ToHashSet(), entrance);
+        return reached.Count == floor.Count - blocked.Count - furniture.Count;
+    }
+
+    private static HashSet<Vector2I> ReachableCells(HashSet<Vector2I> floor,
+        HashSet<Vector2I> blocked, Vector2I entrance)
+    {
+        var reached = new HashSet<Vector2I>();
+        if (!floor.Contains(entrance) || blocked.Contains(entrance)) return reached;
+        reached.Add(entrance);
         var queue = new Queue<Vector2I>();
         queue.Enqueue(entrance);
         while (queue.TryDequeue(out var cell))
         foreach (var direction in Cardinal)
         {
             var next = cell + direction;
-            if (floor.Contains(next) && !blocked.Contains(next) && !furniture.Contains(next) && reached.Add(next))
+            if (floor.Contains(next) && !blocked.Contains(next) && reached.Add(next))
                 queue.Enqueue(next);
         }
-        return reached.Count == floor.Count - blocked.Count - furniture.Count;
+        return reached;
     }
 
     private static string NormalizeFunction(string value) => value.Trim().ToLowerInvariant().Replace(' ', '_');
@@ -305,9 +331,7 @@ internal static class ProceduralTownInteriors
             root.AddChild(new Sprite2D { Name = "RoomThreshold",
                 Texture = FloorTileTexture(threshold, opening.A),
                 Centered = true, Position = TownProjection.Ground(Center(opening.A).Lerp(Center(opening.B), .5f)),
-                Scale = opening.B.X != opening.A.X
-                    ? new Vector2(.35f, TownProjection.DepthScale)
-                    : new Vector2(1, .35f * TownProjection.DepthScale),
+                Scale = new Vector2(1, TownProjection.DepthScale),
                 Modulate = new Color(1, 1, 1, .8f), ZIndex = -1,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
     }

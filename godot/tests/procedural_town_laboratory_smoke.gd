@@ -22,6 +22,27 @@ func photograph(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(capture_dir.path_join(name + ".png"))
 
+# Test the visible ends (off the anchor tile), not just the center.
+func bump_prop(street: Node2D, hero: Node2D, key: String, side: int) -> bool:
+	for child in street.get_children():
+		if child.get_meta("asset_key", "") != key: continue
+		var prop := child as Sprite2D
+		var size := prop.texture.get_size() * prop.scale
+		var edge := prop.position.x + (size.x if side == 1 else 0.0)
+		var depth := 7.5 if key == "civic_lamp" else 0.22 * size.y
+		hero.position = Vector2(edge + side * 17.0, prop.position.y - depth)
+		var event := InputEventKey.new()
+		event.keycode = KEY_A if side == 1 else KEY_D
+		event.pressed = true
+		root.push_input(event, true)
+		await tick(20)
+		event.pressed = false
+		root.push_input(event, true)
+		var gap := (hero.position.x - edge) * side
+		if gap >= 14: continue # This approach had no run-up.
+		return check(gap >= 0 and gap <= 10, "%s side %d missed the visual edge by %.1f px" % [key, side, gap])
+	return check(false, "No clear approach to " + key)
+
 func use_setting(session: Node, id: String) -> bool:
 	var ui := session.get_node("GameUI/UIRoot")
 	(ui.get_node("SettingsGear") as Button).pressed.emit()
@@ -130,6 +151,9 @@ func _run() -> void:
 			break
 	if not check(hero.position.distance_to(start) > 3.0, "Adventurer could not walk near the plaza"): return
 	await photograph("town-walk")
+	for asset in ["oak_bench", "civic_lamp", "civic_basin"]:
+		for side in [-1, 1]:
+			if not await bump_prop(street, hero, asset, side): return
 	hero.position = front_door + Vector2(0, 14)
 	await tick(40)
 	await photograph("town-frontage")

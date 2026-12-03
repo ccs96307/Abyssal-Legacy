@@ -514,6 +514,12 @@ In the walk view, V toggles crown and flower movement, fabric ripples, lantern l
 
 At 1080p on an RTX 5070 Ti Laptop, both squares averaged 60 FPS with motion enabled under a 60 FPS cap. One of 1,920 measured intervals exceeded 20 ms. Building the preview and walk scene took about one second. [Screenshots, animation, hardware and measurements](../art/town-motion/README.md)
 
+## 2026-12-03 · Town Laboratory v6 generation and collision audit
+
+- Rebalanced site selection, enlarged street loops and linked gates to real junctions. Dry-road connectivity, valid lots, building diversity and an open fountain site are required. The lab tries alternative deterministic routes before changing study terrain. Existing campaign saves are unchanged.
+- Rechecked south entrances against neighboring roofs. Fitted inn signs to free wall bays, closed small paving holes and placed lamps along continuous runs. Prop bases block their visible width and tall props fade over the traveller. Indoor furniture respects projected depth and rugs fit inside the room.
+- The Linux build passed 1,088 paired seeds and furnished-interior checks for 16,231 buildings. Checked outdoor clearance in 34 rendered towns, replayed entry and collisions, and measured 60 FPS at the local capped square. Static rear doors can still be obscured. [Images, measurements and limits](../art/town-audit/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

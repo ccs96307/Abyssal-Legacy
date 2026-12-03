@@ -8,7 +8,7 @@ namespace AbyssalLegacy;
 
 internal sealed record TownWalkElevation(TownElevation Placement, Texture2D Texture, Lazy<Texture2D> Massing);
 internal sealed record TownWalkArt(Texture2D Ground, Vector2I GroundOrigin, IReadOnlyList<TownWalkElevation> Elevations,
-    IReadOnlyList<TownStreetProp> StreetProps, IReadOnlySet<Vector2I> Obstacles);
+    IReadOnlyList<TownStreetProp> StreetProps, IReadOnlyList<TownPropBody> Obstacles);
 
 internal static class ProceduralTownPixelArt
 {
@@ -36,7 +36,8 @@ internal static class ProceduralTownPixelArt
         => Render(town, out walkArt, out _, retainWalkArt, massingOnly);
 
     internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt,
-        out Vector2I renderOrigin, bool retainWalkArt = false, bool massingOnly = false)
+        out Vector2I renderOrigin, bool retainWalkArt = false, bool massingOnly = false,
+        Action<IReadOnlyList<TownPropBody>, IReadOnlyList<TownStreetProp>>? inspect = null)
     {
         var canvas = Image.CreateEmpty(town.Streets.Width * Tile, town.Streets.Height * Tile, false, Image.Format.Rgba8);
         try
@@ -45,6 +46,7 @@ internal static class ProceduralTownPixelArt
             var props = new List<TownStreetProp>();
             var placements = ProceduralTownArchitecture.Plan(town);
             var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props, placements);
+            inspect?.Invoke(obstacles, props);
             ProceduralTownArchitecture.PaintShadows(canvas, placements);
             // Roof crests and trees can project north of a perfectly valid edge parcel.
             // Expand the artwork in world pixels and carry the origin into the walk view.

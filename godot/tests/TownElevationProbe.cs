@@ -195,7 +195,8 @@ public partial class TownElevationProbe : RefCounted
 
     private static string CheckSeededSouthGables(TownBuildingMaterials materials, int tile)
     {
-        foreach (int seed in new[] { 1010, 1011 })
+        int sharedExamples = 0;
+        foreach (int seed in new[] { 1009, 1010, 1011, 1012, 1013, 1014 })
         {
             bool checkedSouthGable = false, checkedSharedWall = false;
             foreach (TownConstruction plan in ProceduralTownArchitecture.Plan(
@@ -248,14 +249,17 @@ public partial class TownElevationProbe : RefCounted
                         };
                         Color expected = edge.Direction.Y == 0
                             ? TownMassingPalette.Side : TownMassingPalette.Wall;
-                        if (assembled.GetPixel(px, top + 8).ToHtml(false) == expected.ToHtml(false))
+                        Color shared = assembled.GetPixel(px, top + 8);
+                        if (shared.A < .99f) return $"Seed {seed} exposes terrain through shared edge {edge}";
+                        if (shared.ToHtml(false) == expected.ToHtml(false))
                             checkedSharedWall = true;
                     }
                 }
             }
             if (!checkedSouthGable) return $"Seed {seed} has no closed south gable on its actual frontage runs";
-            if (!checkedSharedWall) return $"Seed {seed} loses its shared wall when the neighbor is hidden";
+            if (checkedSharedWall) sharedExamples++;
         }
+        if (sharedExamples < 2) return "Expected exposed shared walls in at least two generated towns";
         return "";
     }
 

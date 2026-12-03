@@ -1,0 +1,365 @@
+{
+  "schema": 1,
+  "benchmark": "town_ambient_shader_abba",
+  "createdUtc": "2026-12-03T07:45:37.8204229+00:00",
+  "display": {
+    "driver": "X11",
+    "vsyncDisabled": true,
+    "maxFps": 60,
+    "adapterVendor": "NVIDIA",
+    "adapterName": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+    "adapterType": "Other",
+    "adapterApiVersion": "3.3.0 NVIDIA 595.99.02",
+    "driverInfo": [
+      "",
+      ""
+    ],
+    "logicalViewportPixels": [
+      960,
+      540
+    ],
+    "renderedPixels": [
+      1920,
+      1080
+    ],
+    "windowPixels": [
+      1920,
+      1080
+    ]
+  },
+  "town": {
+    "seed": 1010,
+    "reference": false,
+    "cameraTargetProjected": [
+      1281,
+      748
+    ],
+    "visibleAnimatedProps": 5,
+    "visibleAnimatedPropsByAsset": {
+      "civic_basin": 1,
+      "civic_linden": 2,
+      "civic_lamp": 2
+    }
+  },
+  "renderMetrics": {
+    "drawCalls": "Godot Performance.RenderTotalDrawCallsInFrame (final sample of phase)",
+    "videoMemoryBytes": "Godot Performance.RenderVideoMemUsed (final sample of phase)",
+    "textureMemoryBytes": "Godot Performance.RenderTextureMemUsed (final sample of phase)",
+    "cpuGpuSamplingEveryFrames": 30,
+    "zeroRenderTimeSamplesAreReportedAsUnsupported": true
+  },
+  "phases": [
+    {
+      "order": 1,
+      "repeat": 1,
+      "condition": "ambient_off",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.665000000000596,
+        "p95": 16.68499999999984,
+        "p99": 16.69400000000021,
+        "mean": 16.66605833333333
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 92,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.13699999451637268,
+        "p95": 0.21299999952316284,
+        "p99": 0.21299999952316284
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.10599999874830246,
+        "p95": 0.11900000274181366,
+        "p99": 0.11900000274181366
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 394125312,
+        "p95": 399147008,
+        "p99": 399147008,
+        "mean": 396636160
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 2,
+      "repeat": 1,
+      "condition": "ambient_on",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.664999999999708,
+        "p95": 16.6839999999997,
+        "p99": 16.70000000000016,
+        "mean": 16.66603749999999
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 89,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.20000000298023224,
+        "p95": 1.843999981880188,
+        "p99": 1.843999981880188
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.10899999737739563,
+        "p95": 0.12099999934434891,
+        "p99": 0.12099999934434891
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 399540224,
+        "p95": 399630336,
+        "p99": 399630336,
+        "mean": 399585280
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 3,
+      "repeat": 1,
+      "condition": "ambient_on",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.666000000000736,
+        "p95": 16.683000000000447,
+        "p99": 16.7079999999995,
+        "mean": 16.66591666666666
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 82,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.19099999964237213,
+        "p95": 0.2240000069141388,
+        "p99": 0.2240000069141388
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.10700000077486038,
+        "p95": 0.11999999731779099,
+        "p99": 0.11999999731779099
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 399659008,
+        "p95": 399675392,
+        "p99": 399675392,
+        "mean": 399667200
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 4,
+      "repeat": 1,
+      "condition": "ambient_off",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.666000000000736,
+        "p95": 16.687000000001007,
+        "p99": 16.716000000002396,
+        "mean": 16.66610416666666
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 80,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.19099999964237213,
+        "p95": 0.20499999821186066,
+        "p99": 0.20499999821186066
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.11900000274181366,
+        "p95": 0.12200000137090683,
+        "p99": 0.12200000137090683
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 399720448,
+        "p95": 399728640,
+        "p99": 399728640,
+        "mean": 399724544
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 5,
+      "repeat": 2,
+      "condition": "ambient_off",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.666000000000736,
+        "p95": 16.683000000000447,
+        "p99": 16.69899999999913,
+        "mean": 16.666029166666664
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 74,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.1420000046491623,
+        "p95": 0.18799999356269836,
+        "p99": 0.18799999356269836
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.11100000143051147,
+        "p95": 0.11900000274181366,
+        "p99": 0.11900000274181366
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 399740928,
+        "p95": 399745024,
+        "p99": 399745024,
+        "mean": 399742976
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 6,
+      "repeat": 2,
+      "condition": "ambient_on",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.666000000000736,
+        "p95": 16.68899999999951,
+        "p99": 16.70299999999969,
+        "mean": 16.665933333333307
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 73,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.16099999845027924,
+        "p95": 0.19099999964237213,
+        "p99": 0.19099999964237213
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.11999999731779099,
+        "p95": 0.12099999934434891,
+        "p99": 0.12099999934434891
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 399716352,
+        "p95": 399798272,
+        "p99": 399798272,
+        "mean": 399757312
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 7,
+      "repeat": 2,
+      "condition": "ambient_on",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.666000000000736,
+        "p95": 16.684000000005028,
+        "p99": 16.707000000003802,
+        "mean": 16.665899999999954
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 67,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.14000000059604645,
+        "p95": 0.20000000298023224,
+        "p99": 0.20000000298023224
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.10700000077486038,
+        "p95": 0.11999999731779099,
+        "p99": 0.11999999731779099
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 399785984,
+        "p95": 399790080,
+        "p99": 399790080,
+        "mean": 399788032
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    },
+    {
+      "order": 8,
+      "repeat": 2,
+      "condition": "ambient_off",
+      "frames": 240,
+      "frameIntervalMs": {
+        "samples": 240,
+        "median": 16.66500000000326,
+        "p95": 16.685000000002503,
+        "p99": 16.708999999998753,
+        "mean": 16.66598333333332
+      },
+      "frameIntervalsOver20ms": 0,
+      "frameIntervalsOver16_67ms": 83,
+      "cpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.18400000035762787,
+        "p95": 0.2370000034570694,
+        "p99": 0.2370000034570694
+      },
+      "gpuRenderMs": {
+        "supported": true,
+        "samples": 8,
+        "median": 0.11900000274181366,
+        "p95": 0.12099999934434891,
+        "p99": 0.12099999934434891
+      },
+      "workingSetBytes": {
+        "samples": 2,
+        "median": 400433152,
+        "p95": 400625664,
+        "p99": 400625664,
+        "mean": 400529408
+      },
+      "drawCalls": 30,
+      "videoMemoryBytes": 84510623,
+      "textureMemoryBytes": 78099991
+    }
+  ]
+}

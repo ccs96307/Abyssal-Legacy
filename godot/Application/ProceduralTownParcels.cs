@@ -102,6 +102,8 @@ public static class ProceduralTownParcels
         int buildingsOnRoads = 0, buildingsOnBlockedTerrain = 0, strandedBuildings = 0, roadCrossings = 0;
         var roadCells = BuildRoadMask(input.Roads, input.TerrainWidth, input.TerrainHeight);
         var blockedTerrain = BuildBlockedTerrainMask(input);
+        foreach (var c in blockedTerrain)
+            if (input.TerrainCost![c.Y * input.TerrainWidth + c.X] >= 20f) roadCells.Remove(c);
 
         var validBlocks = input.Blocks
             .Where(block => block.Polygon.Count >= 3 && block.Polygon.All(point => float.IsFinite(point.X) && float.IsFinite(point.Y))
@@ -154,10 +156,9 @@ public static class ProceduralTownParcels
 
             // A town square is a planned open space, not a failed building lot.
             LotDraft? plaza = piece.Prefix == plazaPiece.Prefix
-                ? drafts.Where(draft => TouchesRoad(draft.Cells, roadCells) && draft.Cells.Count >= 40)
-                    .OrderBy(draft => Distance(draft.Cells, input.Center)).FirstOrDefault()
-                    ?? drafts.Where(draft => TouchesRoad(draft.Cells, roadCells))
-                        .OrderBy(draft => Distance(draft.Cells, input.Center)).FirstOrDefault()
+                ? drafts.Where(draft => TouchesRoad(draft.Cells, roadCells) && HasRectangle(draft.Cells, 4, 4))
+                    .OrderByDescending(draft => draft.Cells.Count >= 40)
+                    .ThenBy(draft => Distance(draft.Cells, input.Center)).FirstOrDefault()
                 : null;
             LotDraft? fringeLot = fringePieces.Contains(piece.Prefix)
                 ? drafts.OrderByDescending(draft => Distance(draft.Cells, input.Center)).FirstOrDefault()
@@ -237,7 +238,20 @@ public static class ProceduralTownParcels
                 ownerByCell.TryGetValue(neighbor, out int other) && other != i
                 && blockForParcel.GetValueOrDefault(buildings[other].ParcelId) == blockId))
                 .OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
-            buildings[i] = building with { SharedWallCells = shared };
+            // The neighboring roofs are unknown during parcel subdivision.
+            // Recheck the south sightline once every footprint is fixed.
+            var entrance = building.Entrance;
+            if (RoofRisk(entrance.DoorCell, occupiedFootprints) > 0)
+            {
+                var yards = parcels.First(p => p.Id == building.ParcelId).Cells
+                    .Where(c => !occupiedFootprints.Contains(c)).ToHashSet();
+                var alternative = MakeEntrance(yards, building.FootprintCells.ToHashSet(),
+                    roadCells, building.ParcelId, occupiedFootprints);
+                if (alternative is not null && RoofRisk(alternative.DoorCell, occupiedFootprints)
+                        < RoofRisk(entrance.DoorCell, occupiedFootprints))
+                    entrance = alternative with { Id = entrance.Id };
+            }
+            buildings[i] = building with { SharedWallCells = shared, Entrance = entrance };
         }
 
         return new Plan(input.Seed, parcels, buildings, input.Roads,
@@ -252,7 +266,8 @@ public static class ProceduralTownParcels
         {
             RoadCells = roadCells.Keys.ToHashSet(),
             BlockedTerrainCells = blockedTerrain,
-            ReservedCells = occupied,
+            ReservedCells = occupiedFootprints.Concat(buildings.SelectMany(b =>
+                b.Entrance.RouteToRoad.SkipLast(1))).ToHashSet(),
         };
     }
 
@@ -412,6 +427,21 @@ public static class ProceduralTownParcels
 
     private static bool TouchesRoad(IEnumerable<Vector2I> cells, IReadOnlyDictionary<Vector2I, string> roadCells) =>
         cells.Any(cell => Neighbors(cell).Any(roadCells.ContainsKey));
+
+    internal static bool HasRectangle(IEnumerable<Vector2I> cells, int width, int height)
+    {
+        var set = cells.ToHashSet();
+        if (set.Count < width * height) return false;
+        foreach (var cell in set)
+        {
+            bool fits = true;
+            for (int y = 0; y < height && fits; y++)
+            for (int x = 0; x < width; x++)
+                if (!set.Contains(cell + new Vector2I(x, y))) { fits = false; break; }
+            if (fits) return true;
+        }
+        return false;
+    }
 
     private static District AssignDistrict(Vector2 blockCenter, Vector2 center, int seed, string blockId)
     {
@@ -583,8 +613,22 @@ public static class ProceduralTownParcels
                 part.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray()))).ToList();
     }
 
+    private static int RoofRisk(Vector2I door, HashSet<Vector2I> roofs)
+    {
+        // Six projected rows cover most two-storey walls and their ridge.
+        int risk = 0;
+        for (int x = -1; x <= 1; x++)
+        for (int y = 1; y <= 6; y++)
+            if (roofs.Contains(door + new Vector2I(x, y)))
+            {
+                risk += (x == 0 ? 5 : 1) * (7 - y);
+                break;
+            }
+        return risk;
+    }
+
     private static Entrance? MakeEntrance(HashSet<Vector2I> parcelCells, HashSet<Vector2I> footprint,
-        IReadOnlyDictionary<Vector2I, string> roadCells, string id)
+        IReadOnlyDictionary<Vector2I, string> roadCells, string id, HashSet<Vector2I>? roofs = null)
     {
         if (roadCells.Count == 0) return null;
         // Multi-source flood from every point where this parcel touches a road.
@@ -656,7 +700,8 @@ public static class ProceduralTownParcels
         // so entrances stay centered on blank frontages instead of hugging edges.
         int shortestSouthRoute = candidates.Min(candidate => candidate.Length);
         var best = candidates.Where(candidate => candidate.Length <= shortestSouthRoute + 2)
-            .OrderBy(candidate => candidate.CenterOffset).ThenBy(candidate => candidate.Length)
+            .OrderBy(candidate => roofs is null ? 0 : RoofRisk(candidate.Door, roofs))
+            .ThenBy(candidate => candidate.CenterOffset).ThenBy(candidate => candidate.Length)
             .ThenBy(candidate => candidate.Door.X).ThenBy(candidate => candidate.Door.Y).First();
         var chosen = best;
         var terminal = routeRoad[chosen.Outside];
@@ -712,12 +757,20 @@ public static class ProceduralTownParcels
     private static HashSet<Vector2I> Rasterize(IReadOnlyList<Vector2> polygon)
     {
         var cells = new HashSet<Vector2I>();
+        Vector2[] vertices = polygon.ToArray();
         int left = (int)MathF.Floor(polygon.Min(p => p.X)), right = (int)MathF.Ceiling(polygon.Max(p => p.X));
         int top = (int)MathF.Floor(polygon.Min(p => p.Y)), bottom = (int)MathF.Ceiling(polygon.Max(p => p.Y));
         if ((long)(right - left) * (bottom - top) > 1_000_000) return cells;
         for (int y = top; y < bottom; y++)
         for (int x = left; x < right; x++)
-            if (PointInPolygon(new Vector2(x + .5f, y + .5f), polygon)) cells.Add(new Vector2I(x, y));
+        {
+            var center = new Vector2(x + .5f, y + .5f);
+            // Use the same strict point-in-polygon convention as the independent
+            // town audit. Cells whose centers lie exactly on a face boundary are
+            // excluded rather than being inconsistently accepted by one rasterizer.
+            if (PointInPolygon(center, polygon) && Geometry2D.IsPointInPolygon(center, vertices))
+                cells.Add(new Vector2I(x, y));
+        }
         return cells;
     }
 

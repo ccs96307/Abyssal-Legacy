@@ -19,7 +19,7 @@ public partial class ProceduralTownArtWalk : Control
     internal const float AdventurerWidth = 30f * AdventurerScale;
     private ProceduralTownExperiment _town = null!;
     private HashSet<Vector2I> _buildingCells = [];
-    private IReadOnlySet<Vector2I>? _outdoorObstacles;
+    private IReadOnlyList<TownPropBody> _outdoorObstacles = [];
     private Action _exit = null!;
     private bool _chinese, _ready;
     private Node2D _world = null!;
@@ -240,6 +240,14 @@ public partial class ProceduralTownArtWalk : Control
         var feet = _hero.Position;
         if (feet == _previousOcclusionPosition) return;
         _previousOcclusionPosition = feet;
+        foreach (var prop in _ambient.Keys)
+        {
+            var local = (feet - prop.Position - Vector2.Down * (AdventurerHeight * .6f)) / prop.Scale;
+            bool obscured = prop.Position.Y >= feet.Y && prop.GetRect().HasPoint(local)
+                && prop.IsPixelOpaque(local);
+            if (obscured != (prop.SelfModulate.A < 1f))
+                prop.SelfModulate = new Color(1, 1, 1, obscured ? .28f : 1f);
+        }
         foreach (var building in _buildingSprites.Values)
         {
             Vector2 chest = feet - building.Position - Vector2.Down * (AdventurerHeight * .52f);
@@ -330,7 +338,7 @@ public partial class ProceduralTownArtWalk : Control
     {
         if (_inside && _interior is { } interior)
         {
-            Vector2[] insideChecks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
+            ReadOnlySpan<Vector2> insideChecks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
             foreach (var point in insideChecks)
             {
                 var cell = new Vector2I(Mathf.FloorToInt(point.X / CellPixels), Mathf.FloorToInt(point.Y / CellPixels));
@@ -338,13 +346,15 @@ public partial class ProceduralTownArtWalk : Control
             }
             return true;
         }
-        Vector2[] checks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
+        for (int i = 0; i < _outdoorObstacles.Count; i++)
+            if (_outdoorObstacles[i].Blocks(position)) return false;
+        ReadOnlySpan<Vector2> checks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
         foreach (var point in checks)
         {
             var cell = new Vector2I(Mathf.FloorToInt(point.X / CellPixels), Mathf.FloorToInt(point.Y / CellPixels));
             if (cell.X < 0 || cell.Y < 0 || cell.X >= _town.Streets.Width || cell.Y >= _town.Streets.Height
                 || _town.Streets.TerrainCost[cell.Y * _town.Streets.Width + cell.X] >= 20f
-                || _buildingCells.Contains(cell) || _outdoorObstacles?.Contains(cell) == true) return false;
+                || _buildingCells.Contains(cell)) return false;
         }
         return true;
     }

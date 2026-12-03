@@ -14,7 +14,7 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;
-    public const int GeneratorVersion = 5;
+    public const int GeneratorVersion = 6;
     public bool IsReferenceStreet { get; init; }
 
     /// <summary>Canonical four-road block used to review the house grammar at 32px per cell.</summary>
@@ -42,15 +42,43 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public static ProceduralTownExperiment Generate(int seed)
     {
         float[] terrain = AnalyzeTerrain(seed);
-        if (new Random(seed ^ 0x2A3518B).Next(2) == 0)
+        // Repair the street plan on the same site first. Only move the study
+        // site if the available terrain repeatedly prevents a viable town.
+        for (int attempt = 0; attempt < 32; attempt++)
         {
-            TownPlan courts = ProceduralTownRoads.GenerateCourtyardVariant(seed, Width, Height, terrain);
-            var candidate = new ProceduralTownExperiment(courts, ProceduralTownParcels.Generate(courts));
-            if (!courts.PairedCourts || (candidate.Layout.Buildings.Count >= 8 && ProceduralTownAudit.Verify(candidate).Count == 0))
-                return candidate;
+            int routeSeed = attempt == 0 ? seed : SaltSeed(seed, attempt);
+            if (attempt >= 4) terrain = AnalyzeTerrain(routeSeed);
+            bool paired = new Random(routeSeed ^ 0x2A3518B).Next(2) == 0;
+            var streets = paired
+                ? ProceduralTownRoads.GenerateCourtyardVariant(routeSeed, Width, Height, terrain)
+                : ProceduralTownRoads.Generate(routeSeed, Width, Height, terrain);
+            var candidate = new ProceduralTownExperiment(streets, ProceduralTownParcels.Generate(streets));
+            if (ProceduralTownAudit.ReviewFlags(candidate).Count == 0
+                && ProceduralTownAudit.Verify(candidate).Count == 0)
+                return attempt == 0 ? candidate : PreserveSeed(candidate, seed);
         }
-        TownPlan streets = ProceduralTownRoads.Generate(seed, Width, Height, terrain);
-        return new ProceduralTownExperiment(streets, ProceduralTownParcels.Generate(streets));
+        throw new InvalidOperationException($"Could not find a valid town for seed {seed}.");
+    }
+
+    private static int SaltSeed(int seed, int attempt)
+    {
+        unchecked
+        {
+            uint value = (uint)seed + (uint)attempt * 0x9E3779B9u;
+            value ^= value >> 16; value *= 0x7FEB352Du;
+            value ^= value >> 15; value *= 0x846CA68Bu;
+            value ^= value >> 16;
+            return (int)value;
+        }
+    }
+
+    private static ProceduralTownExperiment PreserveSeed(ProceduralTownExperiment candidate, int seed)
+    {
+        var original = candidate.Streets;
+        var streets = new TownPlan(seed, original.Center, original.Width, original.Height,
+            original.TerrainCost, original.Nodes, original.Roads, original.Blocks, original.Exits)
+        { PairedCourts = original.PairedCourts };
+        return new ProceduralTownExperiment(streets, candidate.Layout with { Seed = seed });
     }
 
     // Low-lying shore and higher ground alter the buildable outline. The
@@ -158,10 +186,12 @@ internal static class ProceduralTownAudit
         var assigned = new HashSet<Vector2I>();
         var footprints = new HashSet<Vector2I>();
         var roadCells = StreetCells(streets);
+        if (!Connected(roadCells)) errors.Add("Street paving has disconnected walkable cells");
         if (!roadCells.SetEquals(plan.Layout.RoadCells))
             errors.Add("Parcel and road geometry disagree about street occupancy");
-        if (parcels.Values.Count(parcel => parcel.PublicUse == "central_plaza") != 1)
-            errors.Add("Plan must contain one public square");
+        var plazas = parcels.Values.Where(parcel => parcel.PublicUse == "central_plaza").ToArray();
+        if (plazas.Length != 1 || !Layout.HasRectangle(plazas[0].Cells.Where(c => !plan.Layout.ReservedCells.Contains(c)), 4, 4))
+            errors.Add("Plan must contain one public square with a clear 4x4 fountain pad");
         foreach (var parcel in parcels.Values)
         {
             if (!blocks.TryGetValue(parcel.BlockId, out var block))
@@ -225,6 +255,8 @@ internal static class ProceduralTownAudit
         if (town.Layout.Buildings.Count < 8) flags.Add("Fewer than eight buildings in the study area");
         if (town.Layout.Buildings.Select(building => building.Shape).Distinct().Count() < 2)
             flags.Add("Fewer than two footprint families");
+        if (town.Layout.Buildings.Select(building => building.Use).Distinct().Count() < 3)
+            flags.Add("Fewer than three building uses");
         var privateLots = town.Layout.Parcels.Where(parcel => !parcel.IsPublicSpace && parcel.PublicUse.Length == 0).ToArray();
         int privateArea = privateLots.Sum(parcel => parcel.Cells.Count);
         int builtArea = town.Layout.Buildings.Sum(building => building.FootprintCells.Count);
@@ -326,7 +358,8 @@ internal static class ProceduralTownAudit
             for (int x = Math.Max(0, (int)MathF.Floor(Math.Min(a.X, b.X) - reach)); x < Math.Min(streets.Width, MathF.Ceiling(Math.Max(a.X, b.X) + reach)); x++)
             {
                 Vector2 center = new(x + .5f, y + .5f);
-                if (Geometry2D.GetClosestPointToSegment(center, a, b).DistanceSquaredTo(center) <= reach * reach)
+                if (streets.TerrainCost[y * streets.Width + x] < 20f
+                    && Geometry2D.GetClosestPointToSegment(center, a, b).DistanceSquaredTo(center) <= reach * reach)
                     cells.Add(new Vector2I(x, y));
             }
         }

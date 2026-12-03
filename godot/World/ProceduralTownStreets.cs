@@ -16,7 +16,7 @@ internal static class ProceduralTownStreets
     private static readonly Vector2I[] Neighbors = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
 
     /// <summary>Paint the land, open spaces and actual routed street surfaces into a 32px/cell canvas.</summary>
-    internal static IReadOnlySet<Vector2I> Render(Image canvas, ProceduralTownExperiment town,
+    internal static IReadOnlyList<TownPropBody> Render(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, List<TownStreetProp> props,
         IReadOnlyList<TownConstruction> structures)
     {
@@ -47,26 +47,6 @@ internal static class ProceduralTownStreets
             Vector2 top = TownProjection.Ground(min) + Vector2.Up * TownProjection.ScreenHeight(volume.WallHeight + ridge);
             return new Rect2(top, TownProjection.Ground(max) - top).Grow(5);
         }).ToArray();
-        var coastCells = new bool[width * height];
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
-        {
-            int index = y * width + x;
-            if (town.Streets.TerrainCost[index] >= 20f) continue;
-            for (int oy = -1; oy <= 1 && !coastCells[index]; oy++)
-            for (int ox = -1; ox <= 1; ox++)
-            {
-                if (ox == 0 && oy == 0) continue;
-                int nx = x + ox, ny = y + oy;
-                if (Inside(new Vector2I(nx, ny), width, height)
-                    && town.Streets.TerrainCost[ny * width + nx] >= 20f)
-                {
-                    coastCells[index] = true;
-                    break;
-                }
-            }
-        }
-
         // Sample full material images in map coordinates so their grain continues across cell borders.
 
         for (int y = 0; y < height; y++)
@@ -76,7 +56,7 @@ internal static class ProceduralTownStreets
         }
         PaintShoreline(canvas, town, textures);
 
-        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, coastCells, out var includesCurb);
+        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, out var includesCurb);
 
         foreach (var parcel in town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza"))
         {
@@ -96,7 +76,7 @@ internal static class ProceduralTownStreets
                 int topY = baseY - drawHeight;
                 // Basin water sits low in the module; the apron follows the visible bowl,
                 // while the upper fountain sculpture stays clear against the square.
-                var settingCenter = new Vector2I(pixelX, topY + Mathf.RoundToInt(drawHeight * .76f));
+                var settingCenter = new Vector2I(pixelX, baseY - Mathf.RoundToInt(drawHeight * .215f / TownProjection.DepthScale));
                 fountainSettingCenter = settingCenter;
                 int apronRadiusX = drawWidth / 2 + 19;
                 int apronRadiusY = Mathf.RoundToInt(drawHeight * .32f) + 19;
@@ -137,20 +117,8 @@ internal static class ProceduralTownStreets
                         }
                     }
                 }
-                if (AddProp(textures, canvas, props, fountainKey, pixelX - drawWidth / 2,
-                        topY, drawWidth, drawHeight))
-                {
-                    // The sculpture can be walked around. Only the lower bowl footprint
-                    // blocks movement, leaving the entire outer apron and ring traversable.
-                    float bowlRx = drawWidth * .39f, bowlRy = drawHeight * .20f;
-                    float bowlCenterY = baseY - drawHeight * .20f;
-                    foreach (var cell in cells)
-                    {
-                        Vector2 p = ((Vector2)cell + Vector2.One * .5f) * PixelsPerCell;
-                        float x = (p.X - pixelX) / bowlRx, y = (p.Y - bowlCenterY) / bowlRy;
-                        if (x * x + y * y <= 1f) solidPropAnchors.Add(cell);
-                    }
-                }
+                AddProp(textures, canvas, props, fountainKey, pixelX - drawWidth / 2,
+                    topY, drawWidth, drawHeight);
             }
         }
 
@@ -167,7 +135,7 @@ internal static class ProceduralTownStreets
             if (prop.AssetKey == "civic_lamp") lamps++; else benches++;
         }
         GD.Print($"TOWN_FURNITURE seed={town.Streets.Seed} lamps={lamps} benches={benches}");
-        return solidPropAnchors;
+        return props.Select(p => TownPropBody.From(p.AssetKey, p.Destination)).ToArray();
     }
 
     private static HashSet<Vector2I> PavedCourts(ProceduralTownExperiment town, HashSet<Vector2I> buildings)
@@ -239,14 +207,14 @@ internal static class ProceduralTownStreets
     // each edge a rounded curb, including bends, without drawing seams through
     // intersections or repeating the curb across a door or a plaza.
     private static Func<int, int, bool> PaintStreetNetwork(Image canvas, ProceduralTownExperiment town, Image stone,
-        HashSet<Vector2I> buildings, bool[] coast, out Func<int, int, bool> includesCurb)
+        HashSet<Vector2I> buildings, out Func<int, int, bool> includesCurb)
     {
         int width = canvas.GetWidth(), height = canvas.GetHeight(), stride = width + 1;
         var area = new int[stride * (height + 1)];
         void Mark(int x, int y)
         {
             int index = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
-            if (!coast[index] && town.Streets.TerrainCost[index] < 20f)
+            if (town.Streets.TerrainCost[index] < 20f)
                 area[(y + 1) * stride + x + 1] = 1;
         }
         void Segment(Vector2 a, Vector2 b, float radius)
@@ -290,6 +258,7 @@ internal static class ProceduralTownStreets
             Segment(previous, NearestRoadPoint(previous, town.Streets.Roads), 18f);
         }
 
+        ClosePavingSlivers(area, width, height);
         for (int y = 1; y <= height; y++)
         {
             int rowTotal = 0;
@@ -318,7 +287,7 @@ internal static class ProceduralTownStreets
             float amount = Coverage(x, y);
             if (amount < .18f) continue;
             int index = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
-            if (town.Streets.TerrainCost[index] >= 20f || coast[index]) continue;
+            if (town.Streets.TerrainCost[index] >= 20f) continue;
             Color color;
             if (amount < .35f)
                 color = canvas.GetPixel(x, y).Lerp(shadow, (amount - .18f) * 2.3f);
@@ -337,15 +306,52 @@ internal static class ProceduralTownStreets
             canvas.SetPixel(x, y, color);
         }
         includesCurb = (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
-            && !coast[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell]
+            && town.Streets.TerrainCost[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell] < 20f
             && Coverage(x, y) >= .35f;
         return (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
-            && !coast[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell]
+            && town.Streets.TerrainCost[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell] < 20f
             && Coverage(x, y) >= .58f;
     }
 
     // The basin sits inside a single stone inlay. Leave the underlying paving
     // continuous and draw only a complete ring, never a broken arc on grass.
+    // Remove only small enclosed holes where several walks almost meet.
+    // A coarse flood keeps large gardens and the exterior intact. Water is
+    // still clipped by the dry-ground mask when the finished street is drawn.
+    private static void ClosePavingSlivers(int[] mask, int width, int height)
+    {
+        const int step = 4;
+        int w = width / step, h = height / step, stride = width + 1;
+        var seen = new bool[w * h];
+        var queue = new List<int>();
+        void Visit(int x, int y)
+        {
+            if ((uint)x >= w || (uint)y >= h) return;
+            int index = y * w + x;
+            if (seen[index]) return;
+            seen[index] = true;
+            if (mask[(y * step + 3) * stride + x * step + 3] == 0) queue.Add(index);
+        }
+        for (int start = 0; start < seen.Length; start++)
+        {
+            if (seen[start]) continue;
+            queue.Clear();
+            Visit(start % w, start / w);
+            bool open = false;
+            for (int i = 0; i < queue.Count; i++)
+            {
+                int x = queue[i] % w, y = queue[i] / w;
+                open |= x == 0 || y == 0 || x == w - 1 || y == h - 1;
+                Visit(x - 1, y); Visit(x + 1, y);
+                Visit(x, y - 1); Visit(x, y + 1);
+            }
+            if (open || queue.Count * step * step >= 2 * PixelsPerCell * PixelsPerCell) continue;
+            foreach (int at in queue)
+            for (int dy = 0; dy < step; dy++)
+                Array.Fill(mask, 1, (at / w * step + dy + 1) * stride + at % w * step + 1, step);
+        }
+    }
+
     private static void DrawFountainSetting(Image canvas, Vector2I center, Func<int, int, bool> isPaved,
         int radiusX, int radiusY)
     {
@@ -413,6 +419,15 @@ internal static class ProceduralTownStreets
                 y = point.Y + 10 - size.Y;
             }
             var sprite = new Rect2I(x, y, size.X, size.Y);
+            var body = TownPropBody.From(key, sprite);
+            Vector2I first = (Vector2I)(body.Bounds.Position / PixelsPerCell).Floor();
+            Vector2I last = (Vector2I)(body.Bounds.End / PixelsPerCell).Floor();
+            for (int cy = first.Y; cy <= last.Y; cy++)
+            for (int cx = first.X; cx <= last.X; cx++)
+            {
+                var c = new Vector2I(cx, cy);
+                if (body.Blocks(CellCenter(c), PixelsPerCell / 2f) && !Available(c)) return false;
+            }
             if (key is "civic_lamp" or "oak_bench"
                 && !FurnitureFits(key, sprite, town, includesCurb, dedicatedPlaza)) return false;
             var projected = ProjectedPropRect(x, y, size.X, size.Y);
@@ -459,7 +474,7 @@ internal static class ProceduralTownStreets
                 PlaceNear("civic_cherry", edges, center + new Vector2(162, 12), 95);
             foreach (int side in new[] { -1, 1 })
             {
-                PlaceNear("oak_bench", edges, center + new Vector2(side * 124, -55), 68);
+                PlaceNear("oak_bench", plaza.Cells, center + new Vector2(side * 124, -55), 100);
                 PlaceNear("civic_flowers", edges, center + new Vector2(side * 110, 88), 64);
             }
         }
@@ -485,6 +500,17 @@ internal static class ProceduralTownStreets
                 PlaceNear("barrels", frontage, center, 130);
         }
 
+        // If the basin took the only seating bay, use an unpaved public court.
+        if (!props.Any(p => p.AssetKey == "oak_bench"))
+        {
+            Vector2 center = town.Streets.Center * PixelsPerCell;
+            if (!PlaceNear("oak_bench", publicCells, center, 900))
+            {
+                var verge = roads.SelectMany(c => Neighbors.Select(n => c + 2 * n)).Distinct();
+                PlaceNear("oak_bench", verge, center, 1200);
+            }
+        }
+
         PlaceRegularStreetLamps(town, (point, preview) =>
             Place("civic_lamp", point / PixelsPerCell, 12, point, preview));
 
@@ -503,12 +529,56 @@ internal static class ProceduralTownStreets
         }
     }
 
+    // Graph edges split at every bend and junction. Join shallow turns before
+    // measuring stations so a tiny edge cannot reset spacing or swap verges.
+    private static IEnumerable<TownRoad> LampRuns(TownPlan streets)
+    {
+        var edges = streets.Roads.Where(r => r.Class != TownRoadClass.Boundary)
+            .OrderBy(r => r.Class).ThenByDescending(r => r.Points[0].DistanceSquaredTo(r.Points[^1])).ToArray();
+        var used = new HashSet<TownRoad>();
+        foreach (var road in edges)
+        {
+            if (!used.Add(road)) continue;
+            var points = road.Points.ToList();
+            int Extend(int node)
+            {
+                while (true)
+                {
+                    Vector2 tangent = (points[^1] - points[^2]).Normalized();
+                    TownRoad? next = null;
+                    int to = -1;
+                    float alignment = .74f;
+                    foreach (var edge in edges)
+                    {
+                        if (edge.Class != road.Class || used.Contains(edge)) continue;
+                        int neighbor = edge.StartNode == node ? edge.EndNode : edge.EndNode == node ? edge.StartNode : -1;
+                        if (neighbor < 0) continue;
+                        float dot = tangent.Dot((streets.Nodes[neighbor] - points[^1]).Normalized());
+                        if (dot <= alignment) continue;
+                        alignment = dot;
+                        next = edge;
+                        to = neighbor;
+                    }
+                    if (next is null) return node;
+                    used.Add(next);
+                    points.Add(streets.Nodes[to]);
+                    node = to;
+                }
+            }
+            int end = Extend(road.EndNode);
+            points.Reverse();
+            int start = Extend(road.StartNode);
+            points.Reverse();
+            yield return new TownRoad(road.Class, start, end, points);
+        }
+    }
+
     // Place lamps at regular arc-length stations on a consistent road side.
     // Their entire projected ground foot stays on the verge beyond curb paving.
     private static void PlaceRegularStreetLamps(ProceduralTownExperiment town, Func<Vector2I, bool, bool> place)
     {
         const float spacing = 9 * PixelsPerCell;
-        foreach (var road in town.Streets.Roads.OrderBy(r => r.Class))
+        foreach (var road in LampRuns(town.Streets))
         {
             if (road.Class == TownRoadClass.Boundary) continue;
             var segments = new List<(Vector2 A, Vector2 Tangent, float Start)>();

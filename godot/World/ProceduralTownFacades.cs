@@ -174,6 +174,7 @@ internal static class ProceduralTownFacades
         int sill = ground - TownProjection.ScreenHeight(12);
         var use = building.Building.Use;
         Rect2I? portalOpening = null;
+        Rect2I? signBay = null;
         if (portal is int center)
         {
             var door = materials.Get(use == Use.Workshop && width >= 2 * Tile
@@ -191,8 +192,20 @@ internal static class ProceduralTownFacades
             portalOpening = doorZone;
             int leftEnd = Math.Max(x, doorZone.Position.X);
             int rightStart = Math.Min(x + width, doorZone.End.X);
+            // Fit the inn key to a real ground-floor bay. Reserve its
+            // silhouette before placing windows and let the eave cover it.
+            var key = use == Use.Inn ? materials.Get("key_sign") : null;
+            bool leftKey = leftEnd - x >= 40;
+            if (key is not null && (leftKey || x + width - rightStart >= 40))
+                signBay = new Rect2I(leftKey ? leftEnd - 34 : rightStart + 6, lowerTop + 10, 28, 23);
             PaintCourse(x, leftEnd, lowerTop, sill, 0);
             PaintCourse(rightStart, x + width, lowerTop, sill, 0);
+            if (key is not null && signBay is { } bay)
+            {
+                using var sign = (Image)key.Duplicate();
+                if (!leftKey) sign.FlipX();
+                StampProjected(canvas, sign, bay.Position, bay.Size.Y, bay.Size.X);
+            }
             Plinth(x, leftEnd);
             Plinth(rightStart, x + width);
             StampProjected(canvas, door, doorZone.Position, portalHeight, portalWidth);
@@ -302,6 +315,7 @@ internal static class ProceduralTownFacades
                 int openingHeight = Math.Min(ProjectedHeight(opening) * windowWidth / opening.GetWidth(), courseHeight - 4);
                 var aperture = new Rect2I(center - windowWidth / 2,
                     y + (courseHeight - openingHeight) / 2, windowWidth, openingHeight);
+                if (floor == 0 && signBay is { } sign && sign.Grow(3).Intersects(aperture)) continue;
                 if (reserved.HasArea() && aperture.Intersects(reserved)) continue;
                 if (aperture.Position.X < left + pier + openingMargin ||
                     aperture.End.X > right - pier - openingMargin) continue;

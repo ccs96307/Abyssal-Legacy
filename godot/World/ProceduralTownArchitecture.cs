@@ -260,7 +260,6 @@ internal static class ProceduralTownArchitecture
             {
                 ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
                 ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
-                PaintEntranceFitting(art, volume, bounds.Position, materials, massingOnly);
             }
             return art;
         }
@@ -271,31 +270,6 @@ internal static class ProceduralTownArchitecture
         }
     }
 
-    private static void PaintEntranceFitting(Image canvas, TownStructure volume, Vector2I origin,
-        TownBuildingMaterials materials, bool massingOnly)
-    {
-        var door = volume.Building.Entrance.DoorCell;
-        if (!volume.Cells.Contains(door)) return;
-        var facing = volume.Facing;
-        Vector2 projectedThreshold = TownProjection.Ground(volume.Threshold);
-        Vector2I threshold = new(Mathf.RoundToInt(projectedThreshold.X) - origin.X,
-            Mathf.RoundToInt(projectedThreshold.Y) - origin.Y);
-        if (!massingOnly && facing == Vector2I.Down && volume.Building.Use is Layout.BuildingUse.Inn
-                 && materials.Get("key_sign") is { } sign)
-        {
-            // The innkeeper's key hangs beside the door on an existing wall bay.
-            bool left = volume.Cells.Contains(door + Vector2I.Left);
-            if (!left && !volume.Cells.Contains(door + Vector2I.Right)) return;
-            using var bracket = (Image)sign.Duplicate();
-            if (!left) bracket.FlipX();
-            bracket.Resize(bracket.GetWidth() * 3 / 2, bracket.GetHeight() * 3 / 2,
-                Image.Interpolation.Nearest);
-            int x = left ? threshold.X - 32 - bracket.GetWidth() : threshold.X + 32;
-            canvas.BlendRect(bracket, new Rect2I(Vector2I.Zero, bracket.GetSize()),
-                new Vector2I(x, threshold.Y - volume.DoorHeight - 2));
-        }
-
-    }
 }
 
 internal sealed class TownBuildingMaterials

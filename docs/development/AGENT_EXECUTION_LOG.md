@@ -836,3 +836,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Implemented the shared wind and light shader, V toggle, and rendered-pixel checks. Removed side portals, integrated agent work and tested in Linux. Fixed a headless sampler error and corrected doubled viewport texture dimensions with a post-benchmark readback. Measured two squares in capped and uncapped conditions, verified all 20 plans and replayed the reference doors and collision. |
 
 [Captures, measurements and limits](../art/town-motion/README.md)
+
+## 2026-12-03 · Town Laboratory generation audit v6
+
+| Contributor | Model requested | Ownership, review and integration |
+| --- | --- | --- |
+| /root/layoutfix | GPT-6 Luna | Drafted junction, parcel mask and deterministic candidate repairs in Application/ProceduralTownRoads, Parcels and Experiment. The primary restored the 52-cell split target, enlarged loops, corrected edge-biased site scores and extended court gates. The initial four-candidate fallback still admitted sparse towns and seed 961 lacked a fountain site. Replaced that fallback with strict validation and bounded retries. |
+| /root/indoor | GPT-6 Luna | Updated World/ProceduralTownInteriors and drafted TownWalkAudit. The primary corrected rug bounds and furniture projection, added doorway distance and empty-interior checks, and aligned outdoor samples to the 32px grid. |
+| /root/architecturefix | GPT-6 Luna | Independent read-only art QA of roof and facade crops, three reference interiors and town exports. Rechecked the final inn sign, 1010 frontage, 155 court and normal-zoom inn capture. No significant remaining defect identified in those crops. |
+| /root | Primary | Integrated and reviewed changes. Implemented prop contact shapes, occlusion, street runs, pavement cleanup, sign placement, south sightline review, batch tooling and input regression tests. Compared 1,088 paired seeds, verified 34 furnished streets, ran headless and real X11 scene tests, six GPU motion checks, the Linux three-building study and a capped ABBA timing run. The changed seed 1012 no longer guarantees a workshop. The test now uses the fixed workshop plus explicit corner bays and checks shared walls across six generated towns. |
+
+[Evidence, commands and limits](../art/town-audit/README.md)
