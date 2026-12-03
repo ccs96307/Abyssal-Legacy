@@ -11,6 +11,11 @@ internal static class TownGardenArt
     private static readonly Color Stem = new("426345"), Leaf = new("779853"), Tip = new("b6c970");
     internal static void PaintClump(Image canvas, Vector2I anchor, Random rng)
     {
+        if (rng.Next(4) == 0)
+        {
+            RoseBriar(canvas, anchor, rng);
+            return;
+        }
         int kind = rng.Next(6) % 4;
         Color bloom = Bloom[kind];
         int count = rng.Next(3, 8);
@@ -36,6 +41,43 @@ internal static class TownGardenArt
                 }
             if (kind == 1) { Dot(x, y - r - 2, bloom); Dot(x, y - r - 1, bloom); }
             else { Dot(x, y, new Color("e29830")); Dot(x, y + 1, new Color("ffbf4b")); }
+        }
+    }
+
+    // Small flowering mounds stay inside the same verified patch of grass as
+    // the loose blossoms. Stagger shaded lobes instead of outlining a plot.
+    private static void RoseBriar(Image canvas, Vector2I center, Random rng)
+    {
+        Color shadow = new("254633"), deep = new("295644"), green = new("588344"),
+            sun = new("a8c862");
+        Color rose = rng.Next(3) switch
+        {
+            0 => new("eb7777"),
+            1 => new("ffcb76"),
+            _ => new("ffafc0")
+        };
+        void Dot(int x, int y, Color c) => canvas.SetPixel(center.X + x, center.Y + y, c);
+        for (int y = -5; y <= 13; y++)
+            for (int x = -16; x <= 20; x++)
+                if ((x - 2) * (x - 2) + 4 * (y - 4) * (y - 4) < 320)
+                    Dot(x, y, canvas.GetPixel(center.X + x, center.Y + y).Lerp(shadow, .48f));
+        for (int i = 0; i < 9; i++)
+        {
+            int px = (i % 3 - 1) * 9 + rng.Next(-2, 3);
+            int py = i / 3 * 5 - 10 + rng.Next(4) + (i % 3 == 1 ? -2 : 1);
+            int r = rng.Next(5, 9);
+            for (int y = -r; y <= r; y++)
+                for (int x = -r; x <= r; x++)
+                {
+                    if (x * x + y * y > r * r) continue;
+                    int slope = x + 2 * y + (x / 2 % 3) * 2;
+                    Dot(px + x, py + y, slope < -r ? sun : slope > r ? deep : green);
+                }
+            if (rng.Next(4) == 0) continue;
+            for (int y = -3; y <= 3; y++)
+                for (int x = -2; x <= 2; x++)
+                    if (x * x + y * y < 11) Dot(px + x, py - 2 + y, y < -1 ? rose.Lightened(.4f) : y > 1 ? rose.Darkened(.32f) : rose);
+            Dot(px, py - 2, new Color("fff1ac"));
         }
     }
 }

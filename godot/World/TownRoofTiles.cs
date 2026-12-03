@@ -15,13 +15,13 @@ internal readonly struct TownRoofTiles
         round = material == "terracotta";
         field = new Color(material switch
         {
-            "slate" => style % 2 == 0 ? "407682" : "4c698b",
-            "terracotta" => style % 3 == 0 ? "ae5350" : "bc6647",
-            _ => style % 2 == 0 ? "946342" : "806045"
+            "slate" => (style % 3) switch { 0 => "377882", 1 => "416585", _ => "4a798c" },
+            "terracotta" => (style % 3) switch { 0 => "ab4d46", 1 => "bc633e", _ => "a65144" },
+            _ => (style % 3) switch { 0 => "915d42", 1 => "745042", _ => "8c6345" }
         });
         Cap = field.Lerp(new Color("e2b76e"), .5f);
     }
-    internal const int Width = 16, Height = 14, Bias = 2400;
+    internal const int Width = 13, Height = 12, Bias = 2400;
 
     internal Color At(int u, int v, bool receding)
     {
@@ -32,15 +32,21 @@ internal readonly struct TownRoofTiles
         int offset = u + (row & 1) * (w / 2);
         int col = offset / w, xx = offset % w;
         int edge = Math.Min(xx, w - 1 - xx);
-        if (receding) return field.Darkened(yy > h - 4 ? .16f : .06f);
+        // Compressed rear pitches need low-contrast seams, not a flat color bar.
+        if (receding) return field.Darkened(xx == 0 ? .30f : yy > h - 4 ? .12f : .19f);
         int toe = h - 1 - Math.Max(0, 2 - edge);
         if (yy > toe || xx == w - 1) return field.Darkened(.38f);
         if (yy == toe) return field.Darkened(.22f);
         if (yy == toe - 1) return field.Lightened(.19f);
         if (yy <= 1) return field.Darkened(.23f);
-        int shift = (col * 11 + row * 31 + row * col * 19) % 9 - 4;
-        float gain = 1 + shift * .012f + (round ? .13f * (1 - Math.Abs(xx - 5) / 8f)
-            : xx == 1 ? .13f : xx < 6 ? .04f : 0);
-        return new Color(field.R * gain, field.G * gain, field.B * gain);
+        uint batch = unchecked((uint)(col * 73856093 ^ row * 19349663));
+        batch ^= batch >> 13;
+        float gain = .81f + batch % 11 * .014f + yy * .022f;
+        gain += round ? .24f * (1 - Math.Abs(xx - 4) / 5f)
+            : xx == 1 ? .19f : xx < 5 ? .04f : -.02f;
+        var c = new Color(field.R * gain, field.G * gain, field.B * gain);
+        if (yy == toe - 2 && xx < 5 && batch % 5 < 2)
+            c = c.Lerp(new Color(1f, .88f, .65f), .24f);
+        return c;
     }
 }

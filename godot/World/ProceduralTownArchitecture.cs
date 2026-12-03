@@ -16,6 +16,7 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
     public const int UpperStorey = 50;
 
     public int BackClearance { get; init; } = 99;
+    public int Glaze { get; init; }
     public bool HasLowWing { get; init; }
     public Vector2I HigherWall { get; init; }
     /// <summary>Available high-side rise for a lean-to roof, after keeping a clear window reveal.</summary>
@@ -57,7 +58,7 @@ internal static class ProceduralTownArchitecture
 
     internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town)
     {
-        var finishes = new Dictionary<Vector2I, string>();
+        var finishes = new Dictionary<Vector2I, TownStructure>();
         return town.Layout.Buildings.Where(building => building.FootprintCells.Count > 0)
             .OrderByDescending(b => b.IsPlazaFront).ThenBy(b => b.Id, StringComparer.Ordinal)
             .Select(building =>
@@ -72,17 +73,16 @@ internal static class ProceduralTownArchitecture
                 foreach (var cell in building.FootprintCells)
                     for (int dy = 1; dy <= Math.Min(12, clearance); dy++)
                         if (otherCells.Contains(cell + Vector2I.Up * dy)) clearance = dy - 1;
-                // Adjacent roof masses of one color can read as a single house
-                // even without pixel overlap. Keep the civic landmark first.
-                var neighbors = new HashSet<string>();
-                if (!town.IsReferenceStreet)
-                    foreach (var cell in building.FootprintCells)
-                        for (int y = -3; y <= 3; y++)
-                            for (int x = -1; x <= 1; x += 2)
-                                if (finishes.TryGetValue(cell + new Vector2I(x, y), out string? neighbor))
-                                    neighbors.Add(neighbor);
-                var house = PlanBuilding(building, town.Layout.Seed, sharedEdges, clearance, neighbors);
-                foreach (var cell in building.FootprintCells) finishes[cell] = house.Structure.RoofMaterial;
+                // Shared walls carry the local roofing tradition. Exclude
+                // civic landmarks and prefer the longest actual wall, not
+                // nearby houses on the opposite side of an alley.
+                var adjoining = sharedEdges.Select(e => finishes.GetValueOrDefault(e.Cell + e.Direction))
+                    .Where(h => h is { Civic: false }).GroupBy(h => h!.Building.Id)
+                    .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                    .FirstOrDefault()?.First();
+                var house = PlanBuilding(building, town.Layout.Seed, sharedEdges, clearance,
+                    adjoining, town.IsReferenceStreet);
+                foreach (var cell in building.FootprintCells) finishes[cell] = house.Structure;
                 return house;
             })
             .OrderBy(building => building.Elevation.GroundY)
@@ -91,7 +91,7 @@ internal static class ProceduralTownArchitecture
     }
 
     private static TownConstruction PlanBuilding(Layout.Building building, int seed,
-        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges, int clearance, HashSet<string> neighbors)
+        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges, int clearance, TownStructure? adjoining, bool reference)
     {
         uint hash = unchecked((uint)seed * 16777619);
         foreach (char character in building.Id) hash = unchecked((hash ^ character) * 16777619);
@@ -125,11 +125,23 @@ internal static class ProceduralTownArchitecture
             Layout.BuildingUse.Storehouse => style % 3 == 0 ? "slate" : "shingle",
             _ => (style % 5) switch { 0 or 1 => "slate", 2 or 3 => "terracotta", _ => "shingle" },
         };
-        if (neighbors.Contains(roof))
-            roof = new[] { "slate", "terracotta", "shingle" }.FirstOrDefault(k => !neighbors.Contains(k)) ?? roof;
+        // Give the town a dominant tile family while preserving functional
+        // exceptions (wood yards, inns, public buildings).
+        int glaze = style;
+        if (!reference && building.Use is not (Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine))
+        {
+            string local = (uint)seed % 3 == 0 ? "terracotta" : "slate";
+            if (wall == "plaster" && style % 4 != 0 && building.Use != Layout.BuildingUse.Inn)
+                roof = local;
+            if (adjoining != null)
+            {
+                roof = adjoining.RoofMaterial;
+                glaze = (adjoining.Glaze + 1 + style % 2) % 3;
+            }
+        }
         var cells = building.FootprintCells.ToHashSet();
         var structure = new TownStructure(building, cells, stories, roof, wall, style)
-            { SharedEdges = sharedEdges, BackClearance = clearance };
+        { SharedEdges = sharedEdges, BackClearance = clearance, Glaze = glaze };
         Vector2[] corners =
         [
             TownProjection.Ground(new Vector2(cells.Min(cell => cell.X) * Tile, cells.Min(cell => cell.Y) * Tile)),
@@ -227,7 +239,7 @@ internal static class ProceduralTownArchitecture
         foreach (TownConstruction building in buildings)
         {
             var cells = building.Structure.Cells;
-            int length = 10 + building.Structure.Storeys * 5;
+            int length = 19 + building.Structure.Storeys * 11;
             int x0 = cells.Min(c => c.X) * Tile;
             int y0 = cells.Min(c => c.Y) * Tile;
             int w = (cells.Max(c => c.X) + 1) * Tile - x0 + length + 1;
@@ -236,7 +248,7 @@ internal static class ProceduralTownArchitecture
             foreach (var volume in building.Volumes)
             foreach (var cell in volume.Cells)
             {
-                int projection = 10 + volume.Storeys * 5;
+                    int projection = 19 + volume.Storeys * 11;
                 int cornerX = (cell.X + 1) * Tile - x0;
                 int cornerY = (cell.Y + 1) * Tile - y0;
                 bool south = !cells.Contains(cell + Vector2I.Down);
@@ -245,8 +257,8 @@ internal static class ProceduralTownArchitecture
                 for (int d = 0; d < projection; d++)
                 {
                     int dx = d * 3 / 4;
-                    byte density = (byte)(42 + 62 * (1f - (float)d / projection));
-                    if (projection - d < 4) density = (byte)(density * (projection - d) / 4);
+                        float distance = (float)d / projection;
+                        byte density = (byte)(130 * (1 - distance) * (1 - .23f * distance));
                     for (int i = 0; i < Tile; i++)
                     {
                         if (south) Mark(cornerX - Tile + i + dx, cornerY + d, density);
@@ -312,6 +324,35 @@ internal sealed class TownBuildingMaterials
     };
 
     private readonly Dictionary<string, Image?> _loaded = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<int, Image> _lime = [];
+
+    internal Image? Wall(TownStructure house)
+    {
+        var wall = Get(house.WallFinish);
+        if (wall is null || house.WallMaterial != "plaster") return wall;
+        int tone = house.Style % 4;
+        if (_lime.TryGetValue(tone, out var paint)) return paint;
+        // Dye the lime, preserving the relief. Use the identical finish
+        // on gables and wall returns so the joins don't change color.
+        Color wash = tone switch
+        {
+            0 => new("ffe6d3"),
+            1 => new("e0edeb"),
+            2 => new("fff1db"),
+            _ => new("f5dfc2")
+        };
+        paint = (Image)wall.Duplicate();
+        for (int y = 0; y < paint.GetHeight(); y++)
+            for (int x = 0; x < paint.GetWidth(); x++)
+            {
+                Color c = wall.GetPixel(x, y);
+                float gain = .23f + .84f * (c.R * .30f + c.G * .59f + c.B * .11f);
+                paint.SetPixel(x, y, new Color(Math.Min(1, wash.R * gain), Math.Min(1, wash.G * gain),
+                    Math.Min(1, wash.B * gain), c.A));
+            }
+        return _lime[tone] = paint;
+    }
 
     internal Image? Get(string key)
     {

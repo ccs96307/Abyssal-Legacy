@@ -143,17 +143,19 @@ internal static class ProceduralTownFacades
         for (int floor = structure.Storeys - 1; floor >= 1; floor--)
         {
             int courseHeight = TownProjection.ScreenHeight(TownStructure.UpperStorey);
-            int count = Math.Max(1, width / 126);
+            int count = Math.Max(1, width / 60);
+            TownCarvedBays.Finish(canvas, structure, new Rect2I(x, upperFloorTop, width, courseHeight), false);
             string key = structure.Civic || structure.WallMaterial == "stone" ? "lancet_glass" : "clean_casement";
             var opening = materials.Get(key) ?? materials.Get("casement_herb")!;
             for (int i = 0; i < count; i++)
             {
-                int center = x + width * (i + 1) / (count + 1);
-                int openingHeight = Math.Min(ProjectedHeight(opening), courseHeight - 4);
-                var aperture = new Rect2I(center - opening.GetWidth() / 2,
-                    upperFloorTop + (courseHeight - openingHeight) / 2,
-                    opening.GetWidth(), openingHeight);
-                StampProjected(canvas, opening, aperture.Position, aperture.Size.Y);
+                int center = x + width * (2 * i + 1) / (2 * count);
+                int ww = Math.Min(opening.GetWidth(), width / count - 16);
+                if (ww < 19) continue;
+                int openingHeight = Math.Min(ProjectedHeight(opening) * ww / opening.GetWidth(), courseHeight - 7);
+                var aperture = new Rect2I(center - ww / 2,
+                    upperFloorTop + 2 + (courseHeight - openingHeight) / 2, ww, openingHeight);
+                StampProjected(canvas, opening, aperture.Position, openingHeight, ww);
                 Shade(canvas, new Rect2I(aperture.Position.X, aperture.Position.Y,
                     aperture.Size.X, 2), .24f);
             }
@@ -177,8 +179,11 @@ internal static class ProceduralTownFacades
 
         if (portal is int center)
         {
-            var door = materials.Get(use == Use.Workshop && width >= 2 * Tile
-                ? "civic_workshop_door" : "civic_door")!;
+            // Retain the established portal asset envelope; ordinary door character
+            // comes from the stain on the leaf inside that envelope.
+            string doorKey = use == Use.Workshop && width >= 2 * Tile
+                ? "civic_workshop_door" : "civic_door";
+            var door = materials.Get(doorKey) ?? materials.Get("civic_door")!;
             // Keep the entire frame within this frontage run. The door remains
             // usable at an edge threshold by shifting its visual frame inward;
             // the routed threshold itself stays fixed and falls under a leaf.
@@ -208,6 +213,8 @@ internal static class ProceduralTownFacades
             Plinth(x, leftEnd);
             Plinth(rightStart, x + width);
             StampProjected(canvas, door, doorZone.Position, portalHeight, portalWidth);
+            if (!building.Civic && use != Use.Workshop)
+                DressHouseDoor(canvas, building, doorZone, ground);
         }
         else
         {
@@ -221,19 +228,21 @@ internal static class ProceduralTownFacades
             PaintCourse(x, x + width, bottom - upperStoreyHeight, bottom, floor);
             Shade(canvas, new Rect2I(x, bottom, width, 4), .17f);
         }
-        Shade(canvas, new Rect2I(x, top + 3, width, 4), .15f);
+        for (int d = 0; d < 15; d++)
+            Shade(canvas, new Rect2I(x, top + d, width, 1), .40f * (15 - d) / 15);
 
         void Plinth(int left, int right)
         {
             if (right <= left) return;
             var area = new Rect2I(left, sill, right - left, ground - sill);
-            Color stone = building.WallMaterial == "stone" ? new Color("#c5b28d")
-                : building.WallMaterial == "timber" ? new Color("#a77b4a")
-                : new Color("#d8c9a9");
-            Fill(canvas, area, stone);
-            if (!building.Civic)
-                Fill(canvas, new Rect2I(left, sill, right - left, 2), new Color("#f4dfb2"));
-            Shade(canvas, new Rect2I(left, ground - 2, right - left, 2), .1f);
+            Fill(canvas, area, new Color("#766057"));
+            for (int u = left; u < right; u += 18)
+            {
+                int w = Math.Min(17, right - u);
+                Color block = (u / 18 % 3 == 0) ? new("#b59980") : new("#c1ab8d");
+                Fill(canvas, new Rect2I(u, sill + 1, w, ground - sill - 3), block);
+                Fill(canvas, new Rect2I(u, sill + 1, w, 1), new Color("#e9d1ac"));
+            }
         }
 
         void PaintCourse(int left, int right, int y, int bottom, int floor)
@@ -279,23 +288,49 @@ internal static class ProceduralTownFacades
             }
             if (!building.Building.IsPlazaFront)
                 TownCarvedBays.Finish(canvas,building,courseArea,floor == 0);
-            int spacing = floor == 0 ? 122 : 136;
-            int count = Math.Max(1, span / spacing);
-            const int openingWidth = 52;
-            count = Math.Min(count, Math.Max(1, span / (openingWidth + 34)));
+            if (floor == 0 && signBay is { } hanging && courseArea.Intersects(hanging))
+            {
+                if (hanging.GetCenter().X > left + span / 2) right = hanging.Position.X - 3;
+                else left = hanging.End.X + 3;
+                span = right - left;
+            }
+            int count = Math.Max(1, span / (floor == 0 ? 88 : 76));
             // Portal pixels belong only to the ground course. Upper windows remain clear.
             int portalHalf = use == Use.Workshop ? 28 : 24;
             var reserved = floor == 0 && portal is int p
                 ? new Rect2I(p - portalHalf, y, portalHalf * 2, courseHeight) : new Rect2I();
             for (int i = 0; i < count; i++)
             {
-                int center = left + span * (i + 1) / (count + 1);
-                string key = floor == 0 && use == Use.Shop ? "civic_shop" :
+                int center = left + span * (2 * i + 1) / (2 * count);
+                string key = floor == 0 && use == Use.Shop
+                    ? (center > portal && portal - x >= 70 ? "casement_herb" : "civic_shop") :
                     building.Civic || building.WallMaterial == "stone" ? "civic_lancet" :
-                    use is Use.Workshop or Use.Storehouse ? "clean_casement" : "civic_window";
+                    use is Use.Workshop or Use.Storehouse ? "clean_casement" :
+                    use == Use.Inn ? "casement_herb" :
+                    use == Use.Farmhouse ? "casement_herb" : (building.Style % 3) switch
+                    {
+                        0 => "clean_casement",
+                        1 => "casement_indigo",
+                        _ => "casement_herb",
+                    };
+                // Keep complete shop displays in broad bays. Small frontages and
+                // upper stories get lighter openings with their original surrounds.
+                if (span / count >= 62 && floor == 0 && !building.Civic)
+                {
+                    key = use switch
+                    {
+                        Use.Shop when portal.HasValue && (center > portal.Value || i != 0) => "bay_apothecary",
+                        Use.Shop => building.Style % 2 == 0 ? "market_bay_fitting" : "herbal_loggia",
+                        Use.Inn => "bay_oriel",
+                        Use.Storehouse => center > portal || i != 0 ? "clean_casement" : "bay_loading",
+                        Use.Workshop => building.Style % 2 == 0 ? "bay_apothecary" : "bay_oriel",
+                        Use.Guardhouse => "bay_tracery",
+                        _ => (building.Style % 3) switch { 0 => "bay_shutters", 1 => "bay_flowers", _ => "bay_oriel" },
+                    };
+                }
                 var opening = materials.Get(key) ?? materials.Get("casement_indigo")!;
                 int openingMargin = floor == 0 && use == Use.Shop ? 1 : 5;
-                int windowWidth = Math.Min(opening.GetWidth(), span - 2 * (pier + openingMargin));
+                int windowWidth = Math.Min(Math.Min(72, opening.GetWidth()), span / count - 2 * (pier + openingMargin));
                 if (windowWidth < (key == "civic_shop" ? 40 : 26)) continue;
                 int openingHeight = Math.Min(ProjectedHeight(opening) * windowWidth / opening.GetWidth(), courseHeight - 4);
                 var aperture = new Rect2I(center - windowWidth / 2,
@@ -304,6 +339,7 @@ internal static class ProceduralTownFacades
                 if (reserved.HasArea() && aperture.Intersects(reserved)) continue;
                 if (aperture.Position.X < left + pier + openingMargin ||
                     aperture.End.X > right - pier - openingMargin) continue;
+                Shade(canvas, new Rect2I(aperture.Position + new Vector2I(2, 3), aperture.Size), .21f);
                 StampProjected(canvas, opening, aperture.Position, aperture.Size.Y, aperture.Size.X);
                 // A narrow dressed sill anchors each opening. The tiny colored
                 // end caps carry the shop, inn, or workshop identity at street scale.
@@ -327,6 +363,27 @@ internal static class ProceduralTownFacades
                 }
             }
         }
+    }
+
+    private static void DressHouseDoor(Image canvas, TownStructure building, Rect2I door, int ground)
+    {
+        // Stain the wood only. Preserve the transom, limestone arch and bright ironwork.
+        int finish = building.Style % 4;
+        for (int y = door.Position.Y + door.Size.Y * 2 / 5; y < ground; y++)
+            for (int x = door.Position.X + door.Size.X / 4; x < door.End.X - door.Size.X / 4; x++)
+            {
+                var c = canvas.GetPixel(x, y);
+                if (c.G > c.R * .57f) continue;
+                canvas.SetPixel(x, y, finish switch
+                {
+                    0 => new Color(c.B * .84f, c.R * .66f, c.R * .69f, c.A),
+                    1 => new Color(c.R * .77f, c.G * .66f, c.B * 1.18f, c.A),
+                    2 => new Color(c.G * .75f, c.R * .54f, c.B * 1.32f, c.A),
+                    _ => c,
+                });
+            }
+        Fill(canvas, new Rect2I(door.Position.X, ground - 2, door.Size.X, 1), new Color("#e0d2b5"));
+        Fill(canvas, new Rect2I(door.Position.X, ground - 1, door.Size.X, 1), new Color("#806756"));
     }
 
     internal static Rect2I PortalModuleBounds(int center, int runX, int runWidth, int assetWidth, int clearance)
@@ -357,7 +414,7 @@ internal static class ProceduralTownFacades
 
     private static void PaintWall(Image canvas, TownBuildingMaterials materials, TownStructure structure, Rect2I area)
     {
-        Image? wall = materials.Get(structure.WallFinish);
+        Image? wall = materials.Wall(structure);
         if (wall is not null) Repeat(canvas, wall, area);
     }
 

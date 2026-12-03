@@ -100,6 +100,9 @@ internal static class ProceduralTownRoofs
                     if (CanExpandUp(sx, sy, sw)) { sy--; sd++; expanded = true; }
                     if (CanExpandDown(sy, sx, sw, sd)) { sd++; expanded = true; }
                 } while (expanded);
+                    // A transverse connector extended over a deep side wing must
+                    // pitch along its span, or a clipped rear hip splits the front pediment.
+                    if (crossGable && sw > ww && ww >= wh) crossGable = false;
                 wings.Add(new RoofWing(wx, wy, ww, wh, hipped, crossGable, sx, sy, sw, sd));
 
                 bool CanExpandLeft(int x, int y, int h)
@@ -207,7 +210,7 @@ internal static class ProceduralTownRoofs
                 }
             }
         }
-        Image? gable = materials.Get(structure.WallFinish);
+        Image? gable = materials.Wall(structure);
         // Close each exposed north/south gable edge directly from the completed
         // roof silhouette. Occupancy clipping keeps courts and recesses open.
         if (!structure.LowWing)
@@ -217,7 +220,7 @@ internal static class ProceduralTownRoofs
             PaintLowWingEdgeWalls(canvas, gable, distances, stride, wingAtPixel, wings,
                 width, depth, left, top, origin, wallRise, Lift, structure.Style, massingOnly);
 
-        var tiles = new TownRoofTiles(structure.RoofMaterial,structure.Style);
+        var tiles = new TownRoofTiles(structure.RoofMaterial, structure.Glaze);
         Color ridgeCap = tiles.Cap;
         int planeBase = roof?.ReservePlanes(wings.Count * 4) ?? 0;
         Vector3 sun = new Vector3(-.52f, -.38f, .76f).Normalized();
@@ -288,7 +291,10 @@ internal static class ProceduralTownRoofs
             int v = Mathf.RoundToInt((localX * slopeX + localY * slopeY) * textureSlopeLength);
             Vector3 normal = new Vector3(-gradientX, -gradientY, 1f).Normalized();
             float incidence = Mathf.Max(0f, normal.Dot(sun));
-            float light = .70f + .62f * incidence;
+                float light = .63f + .69f * incidence;
+                // Broad enamel highlight toward the ridge, deep lower courses.
+                float crest = Math.Clamp(level * 2f / (ridgeEastWest ? supportDepth : supportWidth), 0, 1);
+                light *= .77f + .38f * crest;
             var source = tiles.At(u,v, gradientY > .35f);
             if (structure.LowWing)
             {
@@ -323,7 +329,7 @@ internal static class ProceduralTownRoofs
                     // Overlapping cap tiles turn the two roof planes into one
                     // legible ridge. Keep joint marks at cap intervals only.
                     int along = ridgeEastWest ? localX : localY;
-                    float crown = seam <= 2 ? 1.12f : seam <= 4 ? 1.01f : .87f;
+                        float crown = seam <= 2 ? 1.26f : seam <= 4 ? 1.04f : .62f;
                     if (Mathf.PosMod(along, 16) == 0) crown *= .9f;
                     color = Light(ridgeCap, crown);
                 }
@@ -345,6 +351,15 @@ internal static class ProceduralTownRoofs
             else if (massingOnly && (x > 1 && wingAtPixel[(y - 1) * width + x - 2] != wingIndex
                 || y > 1 && wingAtPixel[(y - 2) * width + x - 1] != wingIndex))
                 color = TownMassingPalette.Shadow;
+                // Draw the verge in the sampled plane itself. Stamping the west
+                // edge early lets the following tile columns overwrite its trim.
+                if (!massingOnly)
+                {
+                    int offset = (x - 1) % Tile;
+                    int rim = offset < 4 && distances[i - offset - 1] == 0 ? offset
+                        : Tile - 1 - offset < 4 && distances[i + Tile - offset] == 0 ? Tile - 1 - offset : -1;
+                    if (rim >= 0) color = TownRoofTiles.Fascia[rim];
+                }
             for (int screenY = first; screenY <= sy; screenY++)
             {
                 Put(canvas, sx, screenY, color);
@@ -379,7 +394,7 @@ internal static class ProceduralTownRoofs
                 for (int trim = 0; trim < 4; trim++)
                 for (int overhang = 0; overhang < 4; overhang++)
                     Put(canvas, sx - outward * overhang, sy + trim,
-                        massingOnly ? fascia : Light(fascia, trim == 0 ? 1.04f : .94f));
+                                massingOnly ? fascia : TownRoofTiles.Fascia[overhang]);
             }
 
         }
@@ -457,16 +472,57 @@ internal static class ProceduralTownRoofs
             }
             int peakRise = TownProjection.ScreenHeight(lift(peakLevel));
             if (peakRise <= 0) continue;
+            // L-shaped wings can step down abruptly immediately beside the
+            // highest point. Fit the whole window under the actual eave profile.
+            int paneHeight = 0;
+            for (int h = Math.Min(38, peakRise - 18); h >= 20 && paneHeight == 0; h -= 2)
+            {
+                int half = h / 2 + 1;
+                int best = -1;
+                for (int candidate = Math.Max(startX + half, peakX - half);
+                     candidate <= Math.Min(endX - half, peakX + half); candidate++)
+                {
+                    bool fits = true;
+                    for (int p = candidate - half; p <= candidate + half; p++)
+                        if (TownProjection.ScreenHeight(lift(roofLevels[mapY * stride + p + 1])) < h + 11)
+                        { fits = false; break; }
+                    if (fits && (best < 0 || Math.Abs(candidate - peakX) < Math.Abs(best - peakX)))
+                        best = candidate;
+                }
+                if (best < 0) continue;
+                peakX = best;
+                paneHeight = h;
+            }
             Vector2 ground = TownProjection.Ground(new Vector2(left + peakX, top + edgeY));
             int centerX = Mathf.RoundToInt(ground.X) - origin.X;
             int wallTop = Mathf.RoundToInt(ground.Y) - origin.Y - wallRise;
             int roofTop = wallTop - peakRise;
             int runWidth = endX - startX + 1;
 
-            if (peakRise >= 38 && attic is not null)
+            if (!structure.Civic && peakRise >= 22)
+            {
+                // Splayed half-timber braces follow the true gable height,
+                // including asymmetric wings. Leave the vent bay clear.
+                int bay = peakRise >= 38 ? Math.Min(25, peakRise / 3 + 10) : 19;
+                for (int dx = startX; dx <= endX; dx++)
+                {
+                    int dist = Math.Abs(dx - peakX) - bay;
+                    int rise = TownProjection.ScreenHeight(lift(roofLevels[mapY * stride + dx + 1]));
+                    if (dist < 0 || rise < 6) continue;
+                    int topY = wallTop - rise + 4;
+                    int joint = dist % 29;
+                    int brace = wallTop - 3 - joint;
+                    for (int yy = topY; yy < wallTop; yy++)
+                    {
+                        int offset = joint < 4 ? joint : yy - brace;
+                        if (offset >= 0 && offset < 4)
+                            Put(canvas, centerX + dx - peakX, yy, TownRoofTiles.Fascia[offset == 0 ? 2 : offset == 3 ? 4 : 3]);
+                    }
+                }
+            }
+            if (paneHeight > 0 && attic is not null)
             {
                 using var casement = (Image)attic.Duplicate();
-                int paneHeight = Math.Min(38, peakRise - 18);
                 int paneWidth = Mathf.RoundToInt(paneHeight * .8f);
                 casement.Resize(paneWidth, paneHeight, Image.Interpolation.Bilinear);
                 // Frame the attic bay under the actual sloping rafters.
@@ -483,8 +539,11 @@ internal static class ProceduralTownRoofs
                 }
                 int windowX = centerX - casement.GetWidth() / 2;
                 int windowY = wallTop - paneHeight - 5;
-                canvas.BlendRect(casement, new Rect2I(Vector2I.Zero, casement.GetSize()),
-                    new Vector2I(windowX, windowY));
+                if (!structure.Civic && structure.Style % 3 == 1)
+                    PaintRoseWindow(canvas, centerX, wallTop - 5 - paneHeight / 2, paneHeight / 2);
+                else
+                    canvas.BlendRect(casement, new Rect2I(Vector2I.Zero, casement.GetSize()),
+                        new Vector2I(windowX, windowY));
                 // A continuous timber tie closes the base of the integrated
                 // gable and keeps the centered window seated in the wall.
                 for (int dx = startX; dx <= endX; dx++)
@@ -500,8 +559,15 @@ internal static class ProceduralTownRoofs
                 int ventCenterY = wallTop - Math.Max(8, peakRise * 45 / 100);
                 bool paired = runWidth >= 68;
                 int spacing = paired ? 10 : 0;
-                Stamp(canvas, vent, centerX - spacing, ventCenterY + vent.GetHeight() / 2);
-                if (paired) Stamp(canvas, vent, centerX + spacing, ventCenterY + vent.GetHeight() / 2);
+                for (int offset = -spacing; offset <= spacing; offset += 20)
+                {
+                    int cx = peakX + offset;
+                    if (cx - 7 < startX || cx + 7 > endX) continue;
+                    if (Enumerable.Range(cx - 1, 3).Any(col =>
+                        TownProjection.ScreenHeight(lift(roofLevels[mapY * stride + col + 1]))
+                        < wallTop - ventCenterY + vent.GetHeight() / 2)) continue;
+                    Stamp(canvas, vent, centerX + offset, ventCenterY + vent.GetHeight() / 2);
+                }
             }
             int kingPostX = Mathf.RoundToInt(TownProjection.Ground(
                 new Vector2(left + peakX, top + edgeY)).X) - origin.X;
@@ -511,6 +577,23 @@ internal static class ProceduralTownRoofs
                     Put(canvas, Mathf.RoundToInt(TownProjection.Ground(
                         new Vector2(left + dx, top + edgeY)).X) - origin.X,
                         wallTop - 1, new Color("#63452f"));
+        }
+    }
+
+    private static void PaintRoseWindow(Image canvas, int cx, int cy, int radius)
+    {
+        Color ink = new("503841"), rim = new("ffe6ac"), shade = new("b07545"), gold = new("edba68"),
+            glass = new("20506a"), light = new("5db4bb"), ruby = new("bf4f56");
+        for (int y = -radius; y <= radius; y++)
+            for (int x = -radius; x <= radius; x++)
+            {
+                float r = MathF.Sqrt(x * x + y * y);
+                if (r > radius) continue;
+                float petal = (.67f + .27f * MathF.Cos(6 * MathF.Atan2(y, x))) * (radius - 4);
+                Color c = r > radius - 1 ? ink : r > radius - 3 ? (x + y < 0 ? rim : shade)
+                    : r > radius - 4 ? gold : r <= 2 ? ruby : r <= 3 ? rim
+                    : Math.Abs(r - petal) < .9f ? gold : r < petal ? light : glass;
+                Put(canvas, cx + x, cy + y, c);
         }
     }
 
@@ -598,6 +681,8 @@ internal static class ProceduralTownRoofs
             // ridge the visible architectural face is the street gable, handled
             // separately with seated attic vents.
             if (!ridgeEastWest || structure.Building.IsPlazaFront) feature = null;
+            if (feature == "civic_dormer" && w >= 128 && d >= 96 && structure.Style % 3 != 0)
+                feature = "shop_crossgable";
             if (feature is not null && materials.Get(feature) is { } part && w >= part.GetWidth() + 8)
             {
                 if (feature != "long_clerestory" || d >= part.GetHeight() * 2 + 32)
@@ -606,11 +691,12 @@ internal static class ProceduralTownRoofs
                 // are scaled down so they read as dormers, not a second storey
                 // laid across the front pitch.
                 using var fitted = (Image)part.Duplicate();
-                int featureWidth = Math.Max(1, part.GetWidth() * 3 / 4);
-                int featureHeight = Math.Max(1, TownProjection.ScreenHeight(part.GetHeight() * 3 / 4));
-                fitted.Resize(featureWidth, featureHeight, feature == "civic_dormer"
+                    bool broadPitch = w >= 192 && d >= 128 && feature is "shop_crossgable" or "civic_dormer";
+                    int featureWidth = Math.Max(1, broadPitch ? part.GetWidth() : part.GetWidth() * 3 / 4);
+                    int featureHeight = Math.Max(1, TownProjection.ScreenHeight(broadPitch ? part.GetHeight() : part.GetHeight() * 3 / 4));
+                    fitted.Resize(featureWidth, featureHeight, feature is "civic_dormer" or "shop_crossgable"
                     ? Image.Interpolation.Bilinear : Image.Interpolation.Nearest);
-                if (feature == "civic_dormer")
+                    if (feature == "civic_dormer" || feature == "shop_crossgable")
                 {
                     // Match the little roof to its parent pitch, leaving the brass and
                     // lit glass alone. Each slate tone keeps its relative brightness.
@@ -623,7 +709,9 @@ internal static class ProceduralTownRoofs
                     for (int x = 0; x < featureWidth; x++)
                     {
                         Color tile = fitted.GetPixel(x, y);
-                        if (tile.B < tile.R + .06f) continue;
+                                if (feature == "shop_crossgable"
+                                    ? tile.R < tile.G * 1.42f || y > featureHeight * .65f
+                                    : tile.B < tile.R + .06f) continue;
                         Color tint = dark.Lerp(bright, tile.G);
                         tint.A = tile.A;
                         fitted.SetPixel(x, y, tint);
@@ -631,16 +719,17 @@ internal static class ProceduralTownRoofs
                 }
                 int sideRoom = Math.Max(8, Math.Min(d / 4, 24));
                 int uphill = Math.Clamp(d / 2 + sideRoom, 1, d - 2);
+                    if (feature is "civic_dormer" or "shop_crossgable")
+                        uphill = Math.Min(d - 9, d * 4 / 5);
                 Place(fitted, w / 2, uphill);
                 }
             }
-            if (main && w >= 86 && materials.Get("clean_chimney") is { } chimney)
+            if (main && w >= 86 && !structure.Building.IsPlazaFront)
             {
-                using var projected = (Image)chimney.Duplicate();
-                projected.Resize(projected.GetWidth(), TownProjection.ScreenHeight(projected.GetHeight()), Image.Interpolation.Nearest);
+                using var projected = TownRoofStack.Draw(structure);
                 int chimneyX = ridgeEastWest ? w * (structure.Style % 2 == 0 ? 4 : 1) / 5
                     : w * (structure.Style % 2 == 0 ? 3 : 1) / 4;
-                int chimneyY = ridgeEastWest ? d * 3 / 4 : d / 2;
+                int chimneyY = ridgeEastWest ? d * 3 / 5 : d * (2 + structure.Style % 3) / 7;
                 Place(projected, chimneyX, chimneyY);
             }
 
@@ -654,7 +743,7 @@ internal static class ProceduralTownRoofs
                     - TownProjection.ScreenHeight(lift(distances[(py + 1) * stride + px + 1]));
                 int rear = (top + wing.Y * Tile) * 22 / 32;
                 if (y + origin.Y - part.GetHeight() < rear - structure.BackClearance * 22 + 6) return;
-                PaintChimneyShadow(canvas, x + 3, y);
+                TownRoofStack.Seat(canvas, part, x, y);
                 Stamp(canvas, part, x, y);
             }
         }
@@ -665,19 +754,6 @@ internal static class ProceduralTownRoofs
         if (part is null || baseline <= 0) return;
         Vector2I size = part.GetSize();
         canvas.BlendRect(part, new Rect2I(Vector2I.Zero, size), new Vector2I(x - size.X / 2, baseline - size.Y));
-    }
-
-    private static void PaintChimneyShadow(Image canvas, int centerX, int centerY)
-    {
-        for (int y = -3; y <= 3; y++)
-        for (int x = -8; x <= 8; x++)
-        {
-            if (x * x * 9 + y * y * 64 > 64 * 9) continue;
-            int px = centerX + x, py = centerY + y;
-            if ((uint)px >= (uint)canvas.GetWidth() || (uint)py >= (uint)canvas.GetHeight()) continue;
-            Color roof = canvas.GetPixel(px, py);
-            canvas.SetPixel(px, py, roof.Lerp(new Color("#211e1a"), .25f));
-        }
     }
 
     private static Color Sample(Image? material, int x, int y, Color fallback) =>

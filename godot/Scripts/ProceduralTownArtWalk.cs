@@ -109,7 +109,7 @@ public partial class ProceduralTownArtWalk : Control
         var effects = new Dictionary<int, ShaderMaterial>();
         foreach (var prop in art.StreetProps)
         {
-            var texture = ProceduralTownPixelArt.SpriteTexture(prop.AssetKey);
+            var texture = ProceduralTownPixelArt.SpriteTexture(prop.AssetKey, prop.Destination);
             var rect = prop.Destination;
             var scale = (Vector2)rect.Size / texture.GetSize();
             var placed = new Sprite2D

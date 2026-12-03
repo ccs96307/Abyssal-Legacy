@@ -85,6 +85,18 @@ internal sealed record TownDock(Vector2I Approach, Vector2I Start, Vector2I End,
                     var site = candidate.Deck.Expand(tip - side * 24).Expand(tip + side * 24);
                     if (!map.Encloses(site) || Wet(start) || docks.Any(d => d.Deck.Grow(40).Intersects(site))
                         || houses.Any(c => site.Intersects(new Rect2I(c * tile, Vector2I.One * tile)))) continue;
+                    // The landward edge must support the full traveller, including
+                    // the 8px walk grid's rounding. A dry center can sit exactly
+                    // on a wet tile corner (seed 480038). Try another span/axis.
+                    bool landingClear = true;
+                    for (int back = 1; back <= 12; back++)
+                    for (int lateral = -12; lateral <= 12; lateral += 12)
+                    {
+                        var foot = start - axis * back + side * lateral;
+                        if (!map.HasPoint(foot) || Wet(foot) || houses.Contains(foot / tile))
+                            landingClear = false;
+                    }
+                    if (!landingClear) continue;
                     dock = candidate;
                     break;
                 }

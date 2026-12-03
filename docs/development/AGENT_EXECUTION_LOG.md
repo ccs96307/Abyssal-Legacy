@@ -897,3 +897,13 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 
 - /root/roof_review · GPT-6 Luna · Read-only review of three original towns, three revised towns and X11 images. Flagged dark voids and repetitive bright rafters. Primary reduced the damaged area, added sheathing and varied depth. Final review noted straight cuts on a few roofs and busy scaffolding. Existing façade scaffolding remains unchanged.
 - /root · Primary · Implemented roof-plane sampling, mask generation and repair rendering in World, the equal-severity probe in tests, X11 checks, exported Linux trial and [comparison](../art/town-roof-damage/README.md).
+
+## 2026-12-04 · Town streets and squares
+
+Requested GPT-6 Luna for the following native specialists. Separate thread IDs unavailable.
+
+- `/root/civic_paving` supplied the conditional fountain apron in TownForecourt. Primary connected the renderer and reviewed seed 1010.
+- `/root/thresholds` proposed doors and shutters in ProceduralTownFacades. Primary replaced flat panels with stained leaves, reworked bay selection and reserved space for signs.
+- `/root/trees` implemented groves in ProceduralTownStreets and palette support in ProceduralTownPixelArt, TownPropBody and ProceduralTownArtWalk. Primary separated TownFoliagePalette, shared the cached artwork, adjusted highlights, sizing, spacing and contact shadows.
+- `/root/atelier_review` independently reviewed five third-pass seeds and sampled walk captures. Flagged hard shadows, apparent building overlap and dense woods. Rechecked 2 and 23009 after corrections, finding improved shadows and tree spacing but residual visual merging and a pale upper-storey strip. Primary added framed upper windows there and inspected the final render.
+- Primary implemented roof, paving and façade changes and corrected the failed paired vent test without changing the assertion. Fresh seed 480038 exposed a blocked pier entrance. Corrected the landing search, retained the pier and passed the input-driven boarding test. Local build had zero warnings/errors. Final X11 suites passed for procedural_town_laboratory_smoke, town_roof_breach, town_aftermath, town_motion_pixels, town_pier_walk and town_plaza_walk. Linux seed 1010 matched the source-build PNG byte for byte. [Visual evidence and batch commands](../art/town-atelier/README.md).

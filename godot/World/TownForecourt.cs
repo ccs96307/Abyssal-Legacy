@@ -5,6 +5,56 @@ namespace AbyssalLegacy;
 
 internal static class TownForecourt
 {
+    // Radial cut-stone apron around the basin. Paint only when the whole
+    // ellipse fits on paving, so the motif never ends in clipped fragments.
+    internal static void PaintFountainApron(Image canvas, Vector2I center, int basinRadiusX,
+        int basinRadiusY, Func<int, int, bool> paved)
+    {
+        int outerX = basinRadiusX + 62, outerY = basinRadiusY + 48;
+        int innerX = basinRadiusX + 12, innerY = basinRadiusY + 10;
+
+        // Validate the full footprint at pixel spacing, including the outside
+        // edge where a partial plaza would otherwise cut through the stones.
+        for (int y = -outerY; y <= outerY; y++)
+            for (int x = -outerX; x <= outerX; x++)
+            {
+                float nx = x / (float)outerX, ny = y / (float)outerY;
+                if (nx * nx + ny * ny <= 1f && !paved(center.X + x, center.Y + y)) return;
+            }
+
+        Color joint = new("66594b"), limestone = new("e8d2a0"), teal = new("46777a");
+        Color warmStone = new("bd9c72"), gold = new("c8a05a");
+        for (int y = -outerY; y <= outerY; y++)
+            for (int x = -outerX; x <= outerX; x++)
+            {
+                float nx = x / (float)outerX, ny = y / (float)outerY;
+                float r = MathF.Sqrt(nx * nx + ny * ny);
+                if (r > 1f) continue;
+                float inner = MathF.Sqrt(x * x / (float)(innerX * innerX) + y * y / (float)(innerY * innerY));
+                if (inner < 1f) continue;
+
+                float angle = MathF.Atan2(y / (float)outerY, x / (float)outerX);
+                float spokes = MathF.Abs(MathF.Sin(angle * 12f));
+                Color tile = canvas.GetPixel(center.X + x, center.Y + y);
+                Color color;
+                if (r > .965f || r < .36f) color = joint;
+                else if (Math.Abs(r - .88f) < .012f || Math.Abs(r - .54f) < .014f) color = limestone;
+                else if (Math.Abs(r - .72f) < .012f) color = teal;
+                else if (spokes < .035f) color = gold;
+                else if (spokes < .075f) color = limestone;
+                else
+                {
+                    // Subtle alternating wedge stones, with a short staggered cut
+                    // joint in each panel to read as laid masonry rather than rays.
+                    int sector = (int)MathF.Floor((angle + Mathf.Pi) * 6f / Mathf.Pi);
+                    float phase = (angle + Mathf.Pi) * 6f / Mathf.Pi - sector;
+                    bool cut = phase < .018f || (r > .60f && r < .63f && sector % 2 == 0);
+                    color = cut ? joint : (sector % 2 == 0 ? warmStone : tile.Lerp(limestone, .24f));
+                }
+                canvas.SetPixel(center.X + x, center.Y + y, color.Lerp(tile, .12f));
+            }
+    }
+
     // Inlaid compass rose between the threshold and basin. Omit short or
     // obstructed panels entirely, rather than clipping the motif into grass.
     internal static void Paint(Image canvas, Vector2 door, Vector2 basin, int radius, Func<int, int, bool> paved)

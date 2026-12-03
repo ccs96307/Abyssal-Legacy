@@ -549,6 +549,12 @@ Verified 1,088 deterministic plans, 40 full Linux renders, the hall walk, four p
 - Replaced the repeated diamond-shaped breach with damage following each roof slope and its tile courses. Vary exposed sheathing, broken rafters and repair boards. Keep the same impact sites as damage recedes.
 - Compared 69 distinct cropped masks at equal severity across four seeds. Checked 40 siege and rebuilding renders, X11 door interaction and exported seed 1010. Intact and collapsed town PNGs for that seed match the preceding build. [Comparison](../art/town-roof-damage/README.md)
 
+## 2026-12-04 — Town Lab streets and squares
+
+Refined connected roof wings, tile courses, storefronts, upper windows, plinths, tree groves, rose sprays and fountain paving. The lab checks dry footing across the pier entrance and retries another alignment. Campaign saves and house plans are unchanged.
+
+[Review and reproduction](../art/town-atelier/README.md) covers 69 layouts, 942 buildings, 1,926 rooms and 19 piers. All passed access and static visibility checks. Lab movement, interiors, plaza, animation, damage and pier tests passed, including pier 480038. Linux export matched the development PNG for 1010. Some attached homes still look like a single building at a distance.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

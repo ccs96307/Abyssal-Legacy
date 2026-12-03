@@ -98,8 +98,9 @@ internal static class TownCourtPaving
             float tiles = pending.Count / (float)(scale * scale);
             if (open || frontage == 0 || tiles > 22) continue;
             // Finish slivers automatically. Choose larger court floors by seed.
-            if (tiles >= 3 && (frontage < scale || rng.NextDouble() > (walls > 0 ? .58 : .36))) continue;
-            byte pattern = tiles < 3 ? (byte)0 : (byte)rng.Next(1, 3);
+            bool sliver = 2f * pending.Count / Math.Max(1, frontage + walls) < scale * 1.1f;
+            if (!sliver && tiles >= 3 && (frontage < scale || rng.NextDouble() > (walls > 0 ? .58 : .36))) continue;
+            byte pattern = sliver || tiles < 3 ? (byte)0 : (byte)rng.Next(1, 3);
             foreach (int i in pending)
             {
                 finish[i] = pattern;
@@ -115,7 +116,7 @@ internal static class TownCourtPaving
     {
         int i = y / Step * w + x / Step;
         byte kind = pattern[i];
-        if (kind == 0) return stone.GetPixel(x % stone.GetWidth(), y % stone.GetHeight());
+        if (kind == 0) return stone.GetPixel(x * 4 / 3 % stone.GetWidth(), y * 4 / 3 % stone.GetHeight());
         if (pattern[i-1] != kind || pattern[i+1] != kind || pattern[i-w] != kind || pattern[i+w] != kind)
             return new Color(.79f, .71f, .59f);
         int u = kind == 1 ? x : y, v = kind == 1 ? y : x;

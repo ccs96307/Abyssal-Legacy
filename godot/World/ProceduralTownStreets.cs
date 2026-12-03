@@ -113,6 +113,7 @@ internal static class ProceduralTownStreets
                     TownForecourt.Paint(canvas,avenue.Door,settingCenter,Math.Max(apronRadiusX,Mathf.RoundToInt(drawHeight * .87f / TownProjection.DepthScale)),isPaved);
                 DrawFountainSetting(canvas, settingCenter, isPaved,
                     apronRadiusX, apronRadiusY);
+                TownForecourt.PaintFountainApron(canvas, settingCenter, apronRadiusX, apronRadiusY, isPaved);
                 // Keep trees, planters and furniture out of the fountain's visible setting.
                 // This reservation affects decoration placement, not walk collision.
                 foreach (var cell in cells)
@@ -473,6 +474,11 @@ internal static class ProceduralTownStreets
         {
             if (!Available(cell)) return false;
             var size = textures[key].GetSize();
+            if (key == "civic_linden")
+            {
+                uint variation = unchecked((uint)(cell.X * 73856093 ^ cell.Y * 19349663 ^ town.Layout.Seed));
+                size = (Vector2I)((Vector2)size * (1f + (variation % 9) * .08f));
+            }
             int x = cell.X * PixelsPerCell + (PixelsPerCell - size.X) / 2;
             int y = (cell.Y + 1) * PixelsPerCell - size.Y - 3;
             if (lampBase is { } point)
@@ -499,6 +505,9 @@ internal static class ProceduralTownStreets
                 var d = other.Destination;
                 var rect = ProjectedPropRect(d.Position.X, d.Position.Y, d.Size.X, d.Size.Y);
                 int gap = other.AssetKey == "civic_basin" ? 28 : clearance;
+                // Only crowns may overlap. Protect the trunks and every street furnishing.
+                if (key == "civic_linden" && other.AssetKey == key)
+                    gap = -(int)Math.Min(projected.Size.X, rect.Size.X) / 3;
                 if (projected.Grow(gap).Intersects(rect)) return false;
                 if (key == other.AssetKey)
                 {
@@ -573,9 +582,13 @@ internal static class ProceduralTownStreets
         PlaceRegularStreetLamps(town, (point, preview) =>
             Place("civic_lamp", point / PixelsPerCell, 12, point, preview));
 
-        // The settlement has tended gardens. Random woodland begins beyond
-        // the surveyed parcels, and cannot spill over the plaza or entrances.
+        // The settlement has tended gardens. Woodland beyond the surveyed
+        // parcels grows in irregular clumps, with broad breaks between them
+        // and occasional trees standing alone. Keep all candidates on the same
+        // outer/wooded ground as before; Place still enforces every footprint,
+        // road, roof and prop clearance rule.
         var lots = town.Layout.Parcels.SelectMany(p => p.Cells).ToHashSet();
+        var woodlandCells = new List<Vector2I>();
         for (int y = 1; y < height - 1; y++)
         for (int x = 1; x < width - 1; x++)
         {
@@ -583,9 +596,49 @@ internal static class ProceduralTownStreets
             if (lots.Contains(c) || !Available(c)) continue;
             bool woodland = town.Streets.TerrainCost[y * width + x] > 2.35f;
             bool nearEdge = x < 6 || y < 6 || x >= width - 6 || y >= height - 6;
-            if ((woodland || nearEdge) && rng.Next(woodland ? 9 : 19) == 0)
-                Place("civic_linden", c, 9);
+                if (woodland || nearEdge || Neighbors.All(n => !roads.Contains(c + n))) woodlandCells.Add(c);
         }
+
+        if (woodlandCells.Count == 0) return;
+        int groveCount = Math.Clamp((width * height + 449) / 450, 3, 16);
+        var groveCenters = new List<Vector2I>();
+        for (int grove = 0; grove < groveCount; grove++)
+        {
+            var center = woodlandCells[rng.Next(woodlandCells.Count)];
+            if (groveCenters.Any(c => (center - c).LengthSquared() < 100)) continue;
+            groveCenters.Add(center);
+            int radiusX = rng.Next(5, 11), radiusY = rng.Next(6, 14);
+            float aspect = .68f + (float)rng.NextDouble() * .64f;
+            int targetTrees = rng.Next(4, 9);
+            // A skipped wedge opens a view through each grove. Varying its
+            // direction and width keeps the edges from reading as circles.
+            float vistaAngle = (float)rng.NextDouble() * Mathf.Tau;
+            float vistaHalfWidth = .18f + (float)rng.NextDouble() * .22f;
+            var sites = woodlandCells
+                .Select(c =>
+                {
+                    float dx = c.X - center.X, dy = (c.Y - center.Y) * aspect;
+                    float angle = Mathf.Atan2(dy, dx);
+                    float angleDelta = Mathf.Abs(Mathf.Wrap(angle - vistaAngle, -Mathf.Pi, Mathf.Pi));
+                    float distance = dx * dx / (radiusX * radiusX) + dy * dy / (radiusY * radiusY);
+                    return (Cell: c, Distance: distance, AngleDelta: angleDelta);
+                })
+                .Where(s => s.Distance <= 1f && (s.AngleDelta > vistaHalfWidth || rng.NextDouble() > .82))
+                .OrderBy(s => s.Distance + (float)rng.NextDouble() * .24f)
+                .ToArray();
+            int planted = 0;
+            foreach (var site in sites)
+            {
+                if (rng.NextDouble() < .16) continue;
+                if (!Place("civic_linden", site.Cell, 9)) continue;
+                if (++planted >= targetTrees) break;
+            }
+        }
+
+        // A small number of independent trees soften the open ground between
+        // groves without restoring a uniform scatter.
+        foreach (var cell in woodlandCells.OrderBy(_ => rng.Next()).Take(woodlandCells.Count / 34))
+            if (rng.NextDouble() < .42) Place("civic_linden", cell, 9);
     }
 
     // Graph edges split at every bend and junction. Join shallow turns before
@@ -870,27 +923,17 @@ internal static class ProceduralTownStreets
             Math.Max(1, Mathf.RoundToInt(imageHeight * best.Scale)));
     }
 
-    internal static void PaintProps(Image canvas, IReadOnlyList<TownStreetProp> props,
-        IReadOnlyDictionary<string, Image> textures)
+    internal static void PaintProp(Image canvas, Rect2I dest, Image source)
     {
-        ArgumentNullException.ThrowIfNull(canvas);
-        ArgumentNullException.ThrowIfNull(props);
-        ArgumentNullException.ThrowIfNull(textures);
-        foreach (TownStreetProp prop in props)
-        {
-            Image? source = Find(textures, prop.AssetKey);
-            if (source is null) continue;
-            Rect2I dest = prop.Destination;
-            for (int py = 0; py < dest.Size.Y; py++)
+        for (int py = 0; py < dest.Size.Y; py++)
             for (int px = 0; px < dest.Size.X; px++)
-            {
+        {
                 int dx = dest.Position.X + px, dy = dest.Position.Y + py;
                 if (dx < 0 || dy < 0 || dx >= canvas.GetWidth() || dy >= canvas.GetHeight()) continue;
                 Color c = source.GetPixel(px * source.GetWidth() / dest.Size.X, py * source.GetHeight() / dest.Size.Y);
                 if (c.A <= .08f) continue;
                 Color opaque = new(c.R, c.G, c.B);
                 canvas.SetPixel(dx, dy, c.A < .99f ? canvas.GetPixel(dx, dy).Lerp(opaque, c.A) : opaque);
-            }
         }
     }
 
@@ -920,7 +963,7 @@ internal static class ProceduralTownStreets
         for (int row = 0; row < length; row++)
         {
             float elevation = (row + .5f) / length;
-            int py = foot + row - 2;
+            int py = foot + row - Math.Max(2, height / 14);
             if ((uint)py >= (uint)ground.GetHeight()) continue;
             int sy = Math.Clamp((int)((1f - elevation) * cutout.GetHeight()), 0, cutout.GetHeight() - 1);
             int drift = (int)(elevation * height * .34f);

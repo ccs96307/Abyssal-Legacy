@@ -25,12 +25,27 @@ internal static class ProceduralTownPixelArt
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> Textures = new(LoadTextures);
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> RuinTextures = new(LoadRuinTextures);
     private static readonly Dictionary<string, Texture2D> SpriteTextures = new();
+    private static readonly Dictionary<TownFoliageHue, Image> FoliageImages = new();
+    private static readonly Dictionary<TownFoliageHue, Texture2D> FoliageSprites = new();
     private static readonly TownBuildingMaterials ArchitectureMaterials = new();
 
     internal static Texture2D SpriteTexture(string key)
     {
         if (!SpriteTextures.TryGetValue(key, out Texture2D? texture))
             SpriteTextures[key] = texture = ImageTexture.CreateFromImage((key.StartsWith("ruined_", StringComparison.Ordinal) ? RuinTextures : Textures).Value[key]);
+        return texture;
+    }
+
+    internal static Texture2D SpriteTexture(string key, Rect2I destination)
+    {
+        if (key != "civic_linden") return SpriteTexture(key);
+        var hue = TownFoliagePalette.At(destination.Position);
+        if (hue == TownFoliageHue.SunlitLinden) return SpriteTexture(key);
+        if (!FoliageSprites.TryGetValue(hue, out Texture2D? texture))
+        {
+            var tinted = TreeImage(hue);
+            FoliageSprites[hue] = texture = ImageTexture.CreateFromImage(tinted);
+        }
         return texture;
     }
 
@@ -167,10 +182,20 @@ internal static class ProceduralTownPixelArt
 
     private static void PaintProp(Image canvas, TownStreetProp prop, IReadOnlyDictionary<string, Image> materials, Vector2I start, TownVisibility? visibility)
     {
-        visibility?.AddProp(prop.Destination,materials[prop.AssetKey]);
+        Image source = materials[prop.AssetKey];
+        visibility?.AddProp(prop.Destination, source);
         var area = prop.Destination;
         area.Position -= start;
-        ProceduralTownStreets.PaintProps(canvas, [prop with { Destination = area }], materials);
+        if (prop.AssetKey == "civic_linden")
+            source = TreeImage(TownFoliagePalette.At(prop.Destination.Position));
+        ProceduralTownStreets.PaintProp(canvas, area, source);
+    }
+
+    private static Image TreeImage(TownFoliageHue hue)
+    {
+        if (!FoliageImages.TryGetValue(hue, out Image? tinted))
+            FoliageImages[hue] = tinted = TownFoliagePalette.RecolorLeaves(Textures.Value["civic_linden"], hue);
+        return tinted;
     }
 
     public static Rect2I PreviewBounds(ProceduralTownExperiment town, Vector2I origin)
