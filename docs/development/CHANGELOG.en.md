@@ -506,6 +506,14 @@ Routes, thresholds, public squares and workshop courts share continuous limeston
 
 Checked the six reported views in seeds 1010–1013, reproduced all fourteen modules, ran the laboratory regression tests and replayed shop, inn and workshop entry, collision and exit in Linux. All twenty plan fingerprints match the last release across 237 buildings and 487 rooms. Campaign saves and world generation are unchanged. [Screenshots and test reports](../art/town-civic/README.md)
 
+### 2026-12-03 · South-facing doors and animated streets
+
+Version 5 of the laboratory generator requires all exterior doors to open south onto a reachable route. Direct street entrances are allowed. This changes the plans for existing seeds. The campaign and its saves are unchanged. Lamp rows follow each street at nine-cell stations along one verge. Bench clearance includes both ends and the backrest.
+
+In the walk view, V toggles crown and flower movement, fabric ripples, lantern light and flowing water. Six GPU pixel tests confirmed movement with fixed bases. Laboratory controls and collision passed. Twenty seeds yielded 217 reachable south-facing entrances, 237 lamps and 30 benches. Seed 1007 retained a low-density warning and five towns had no suitable bench site.
+
+At 1080p on an RTX 5070 Ti Laptop, both squares averaged 60 FPS with motion enabled under a 60 FPS cap. One of 1,920 measured intervals exceeded 20 ms. Building the preview and walk scene took about one second. [Screenshots, animation, hardware and measurements](../art/town-motion/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

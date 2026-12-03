@@ -76,7 +76,7 @@ internal static class ProceduralTownStreets
         }
         PaintShoreline(canvas, town, textures);
 
-        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, coastCells);
+        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, coastCells, out var includesCurb);
 
         foreach (var parcel in town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza"))
         {
@@ -155,8 +155,18 @@ internal static class ProceduralTownStreets
         }
 
         PlaceStreetProps(canvas, town, textures, built, roadCells, reserved, publicCells,
-            fountainCourtKeepout, solidPropAnchors, fountainSettingCenter, props, rng, projectedRoofs);
-        ProceduralTownInteriors.PaintSideEntranceThresholds(canvas, town.Layout.Buildings);
+            fountainCourtKeepout, solidPropAnchors, fountainSettingCenter, props, rng, projectedRoofs,
+            includesCurb);
+        var plazaCells = town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza")
+            .SelectMany(p => p.Cells).ToHashSet();
+        int lamps = 0, benches = 0;
+        foreach (var prop in props.Where(p => p.AssetKey is "civic_lamp" or "oak_bench"))
+        {
+            if (!FurnitureFits(prop.AssetKey, prop.Destination, town, includesCurb, plazaCells))
+                throw new InvalidOperationException($"Street furniture crosses pavement in seed {town.Streets.Seed}.");
+            if (prop.AssetKey == "civic_lamp") lamps++; else benches++;
+        }
+        GD.Print($"TOWN_FURNITURE seed={town.Streets.Seed} lamps={lamps} benches={benches}");
         return solidPropAnchors;
     }
 
@@ -229,7 +239,7 @@ internal static class ProceduralTownStreets
     // each edge a rounded curb, including bends, without drawing seams through
     // intersections or repeating the curb across a door or a plaza.
     private static Func<int, int, bool> PaintStreetNetwork(Image canvas, ProceduralTownExperiment town, Image stone,
-        HashSet<Vector2I> buildings, bool[] coast)
+        HashSet<Vector2I> buildings, bool[] coast, out Func<int, int, bool> includesCurb)
     {
         int width = canvas.GetWidth(), height = canvas.GetHeight(), stride = width + 1;
         var area = new int[stride * (height + 1)];
@@ -326,6 +336,9 @@ internal static class ProceduralTownStreets
             }
             canvas.SetPixel(x, y, color);
         }
+        includesCurb = (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
+            && !coast[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell]
+            && Coverage(x, y) >= .35f;
         return (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
             && !coast[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell]
             && Coverage(x, y) >= .58f;
@@ -376,21 +389,32 @@ internal static class ProceduralTownStreets
     private static void PlaceStreetProps(Image canvas, ProceduralTownExperiment town, IReadOnlyDictionary<string, Image> textures,
         HashSet<Vector2I> buildings, IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved,
         HashSet<Vector2I> publicCells, HashSet<Vector2I> fountainCourtKeepout, HashSet<Vector2I> solidPropAnchors,
-        Vector2I? settingCenter, List<TownStreetProp> props, Random rng, IReadOnlyList<Rect2> projectedRoofs)
+        Vector2I? settingCenter, List<TownStreetProp> props, Random rng, IReadOnlyList<Rect2> projectedRoofs,
+        Func<int, int, bool> includesCurb)
     {
         int width = town.Streets.Width, height = town.Streets.Height;
+        var dedicatedPlaza = town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza")
+            .SelectMany(p => p.Cells).ToHashSet();
         bool Available(Vector2I c) => Inside(c, width, height) && !buildings.Contains(c) && !roads.Contains(c)
             && !reserved.Contains(c) && !solidPropAnchors.Contains(c) && !fountainCourtKeepout.Contains(c)
             && town.Streets.TerrainCost[c.Y * width + c.X] < 20f;
 
         // Check full projected crowns, signs and canopies as well as their
         // footprints. Apply the same sightline rule to every district.
-        bool Place(string key, Vector2I cell, int clearance = 12)
+        bool Place(string key, Vector2I cell, int clearance = 12, Vector2I? lampBase = null, bool preview = false)
         {
             if (!Available(cell)) return false;
             var size = textures[key].GetSize();
             int x = cell.X * PixelsPerCell + (PixelsPerCell - size.X) / 2;
             int y = (cell.Y + 1) * PixelsPerCell - size.Y - 3;
+            if (lampBase is { } point)
+            {
+                x = point.X - size.X / 2;
+                y = point.Y + 10 - size.Y;
+            }
+            var sprite = new Rect2I(x, y, size.X, size.Y);
+            if (key is "civic_lamp" or "oak_bench"
+                && !FurnitureFits(key, sprite, town, includesCurb, dedicatedPlaza)) return false;
             var projected = ProjectedPropRect(x, y, size.X, size.Y);
             if (projectedRoofs.Any(roof => projected.Intersects(roof))) return false;
             foreach (var other in props)
@@ -409,6 +433,7 @@ internal static class ProceduralTownStreets
                     if (projected.GetCenter().DistanceTo(rect.GetCenter()) < spacing) return false;
                 }
             }
+            if (preview) return true;
             if (!AddProp(textures, canvas, props, key, x, y, size.X, size.Y)) return false;
             solidPropAnchors.Add(cell);
             return true;
@@ -436,7 +461,6 @@ internal static class ProceduralTownStreets
             {
                 PlaceNear("oak_bench", edges, center + new Vector2(side * 124, -55), 68);
                 PlaceNear("civic_flowers", edges, center + new Vector2(side * 110, 88), 64);
-                PlaceNear("civic_lamp", edges, center + new Vector2(side * 142, 50), 70);
             }
         }
 
@@ -459,8 +483,10 @@ internal static class ProceduralTownStreets
                 PlaceNear("civic_stall", frontage, center, 200);
             if (lot.District == Layout.District.Craft)
                 PlaceNear("barrels", frontage, center, 130);
-            PlaceNear("civic_lamp", frontage, center, 210);
         }
+
+        PlaceRegularStreetLamps(town, (point, preview) =>
+            Place("civic_lamp", point / PixelsPerCell, 12, point, preview));
 
         // The settlement has tended gardens. Random woodland begins beyond
         // the surveyed parcels, and cannot spill over the plaza or entrances.
@@ -475,6 +501,70 @@ internal static class ProceduralTownStreets
             if ((woodland || nearEdge) && rng.Next(woodland ? 9 : 19) == 0)
                 Place("civic_linden", c, 9);
         }
+    }
+
+    // Place lamps at regular arc-length stations on a consistent road side.
+    // Their entire projected ground foot stays on the verge beyond curb paving.
+    private static void PlaceRegularStreetLamps(ProceduralTownExperiment town, Func<Vector2I, bool, bool> place)
+    {
+        const float spacing = 9 * PixelsPerCell;
+        foreach (var road in town.Streets.Roads.OrderBy(r => r.Class))
+        {
+            if (road.Class == TownRoadClass.Boundary) continue;
+            var segments = new List<(Vector2 A, Vector2 Tangent, float Start)>();
+            float length = 0;
+            for (int i = 1; i < road.Points.Count; i++)
+            {
+                Vector2 a = road.Points[i - 1] * PixelsPerCell;
+                Vector2 ab = road.Points[i] * PixelsPerCell - a;
+                if (ab.Length() < .01f) continue;
+                segments.Add((a, ab.Normalized(), length));
+                length += ab.Length();
+            }
+            if (length < 120) continue;
+            // Move the whole row, never individual poles. Score both verges and
+            // four phases so doors and street corners leave fewer missing lamps.
+            var best = new List<Vector2I>();
+            foreach (int side in new[] { 1, -1 })
+            for (int phase = 0; phase < 4; phase++)
+            {
+                var row = new List<Vector2I>();
+                float start = length < spacing ? length / 2 : 52 + phase * spacing / 4;
+                for (float station = start; station <= length - 40; station += spacing)
+                {
+                    var segment = segments.Last(s => s.Start <= station);
+                    Vector2 normal = new(-segment.Tangent.Y, segment.Tangent.X);
+                    var target = segment.A + segment.Tangent * (station - segment.Start)
+                        + side * normal * (road.Width * PixelsPerCell * .5f + 27f);
+                    var point = (Vector2I)target.Round();
+                    if (place(point, true)) row.Add(point);
+                }
+                if (row.Count > best.Count) best = row;
+            }
+            foreach (var point in best) place(point, false);
+        }
+    }
+
+    private static bool FurnitureFits(string key, Rect2I d, ProceduralTownExperiment town,
+        Func<int, int, bool> includesCurb, IReadOnlySet<Vector2I> plaza)
+    {
+        // Back-project the entire bench (including backrest and both ends) or
+        // the stone plinth of a lamp onto the road mask. Add 3 px for rounding.
+        bool bench = key == "oak_bench";
+        int top = d.End.Y - Mathf.CeilToInt((bench ? d.Size.Y : 15) / TownProjection.DepthScale);
+        bool plazaSeat = bench && plaza.Contains(new Vector2I(d.GetCenter().X, d.End.Y - 1) / PixelsPerCell);
+        for (int y = top - 3; y < d.End.Y + 3; y++)
+        for (int x = d.Position.X - 3; x < d.End.X + 3; x++)
+        {
+            if ((uint)x >= (uint)(town.Streets.Width * PixelsPerCell)
+                || (uint)y >= (uint)(town.Streets.Height * PixelsPerCell)) return false;
+            var cell = new Vector2I(x, y) / PixelsPerCell;
+            if (town.Streets.TerrainCost[cell.Y * town.Streets.Width + cell.X] >= 20f
+                || town.Layout.ReservedCells.Contains(cell)) return false;
+            if (plazaSeat ? !plaza.Contains(cell) || town.Layout.RoadCells.Contains(cell)
+                : includesCurb(x, y)) return false;
+        }
+        return true;
     }
 
     private static Image? Find(IReadOnlyDictionary<string, Image> textures, string key) =>

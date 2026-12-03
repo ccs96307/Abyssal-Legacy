@@ -325,41 +325,6 @@ internal static class ProceduralTownInteriors
         return new AtlasTexture { Atlas = atlas, Region = region };
     }
 
-    internal static void PaintSideEntranceThresholds(Image canvas,
-        IReadOnlyList<ProceduralTownParcels.Building> buildings)
-    {
-        var texture = GD.Load<Texture2D>(Modular + "foundation.png");
-        if (texture is null) return;
-        using var course = texture.GetImage();
-        if (course.IsEmpty()) return;
-        foreach (var building in buildings)
-        {
-            if (building.Entrance.RouteToRoad.Count == 0) continue;
-            Vector2I facing = building.Entrance.RouteToRoad[0] - building.Entrance.DoorCell;
-            if (facing == Vector2I.Down || facing == Vector2I.Zero) continue;
-            Vector2I tangent = facing.X == 0 ? Vector2I.Right : Vector2I.Down;
-            int width = building.Use is ProceduralTownParcels.BuildingUse.Hall
-                or ProceduralTownParcels.BuildingUse.Shrine or ProceduralTownParcels.BuildingUse.Guardhouse ? 44 : 40;
-            int depth = Math.Min(14, course.GetHeight());
-            int centerX = Mathf.RoundToInt((building.Entrance.DoorCell.X + .5f + facing.X * .5f) * Cell);
-            int centerY = Mathf.RoundToInt((building.Entrance.DoorCell.Y + .5f + facing.Y * .5f) * Cell);
-            for (int u = -width / 2; u < (width + 1) / 2; u++)
-            for (int v = -depth / 2; v < (depth + 1) / 2; v++)
-            {
-                int x = centerX + tangent.X * u + facing.X * v;
-                int y = centerY + tangent.Y * u + facing.Y * v;
-                if (x < 0 || y < 0 || x >= canvas.GetWidth() || y >= canvas.GetHeight()) continue;
-                int along = u + width / 2;
-                int sourceX = tangent.X != 0 ? Mathf.PosMod(along, course.GetWidth())
-                    : Mathf.PosMod(course.GetWidth() - 1 - along, course.GetWidth());
-                int sourceY = Mathf.PosMod(v + depth / 2, course.GetHeight());
-                Color sill = course.GetPixel(sourceX, sourceY);
-                if (sill.A <= 0) continue;
-                canvas.SetPixel(x, y, canvas.GetPixel(x, y).Lerp(sill, sill.A));
-            }
-        }
-    }
-
     private static IEnumerable<Vector2I> OccupiedCells(Vector2I anchor, Vector2 size)
     {
         float left = (anchor.X + .5f) * Cell - size.X * .5f;

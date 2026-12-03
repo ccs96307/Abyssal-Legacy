@@ -616,45 +616,48 @@ public static class ProceduralTownParcels
             }
         }
 
-        var candidates = new List<(Vector2I Door, Vector2I Interior, Vector2I Outside, int Length,
-            bool South, float CenterOffset)>();
+        var candidates = new List<(Vector2I Door, Vector2I Interior, Vector2I Outside, int Length, float CenterOffset)>();
         var southRows = footprint.Where(cell => !footprint.Contains(cell + Vector2I.Down))
             .GroupBy(cell => cell.Y)
             .ToDictionary(group => group.Key, group => group.Select(cell => cell.X).Order().ToArray());
         foreach (var door in footprint.OrderBy(p => p.Y).ThenBy(p => p.X))
-        foreach (var outward in CardinalSteps)
         {
+            Vector2I outward = Vector2I.Down;
             var outside = door + outward;
             var interior = door - outward;
-            if (!footprint.Contains(interior) || !next.ContainsKey(outside)) continue;
+            if (!footprint.Contains(interior)) continue;
+            // Streetfront buildings can open directly onto the road, without
+            // sacrificing an extra row of lot cells for an artificial setback.
+            if (roadCells.TryGetValue(outside, out var street)) routeRoad[outside] = (outside, street);
+            else if (!next.ContainsKey(outside)) continue;
             int length = 0;
             var cursor = outside;
             while (next.TryGetValue(cursor, out var following) && !roadCells.ContainsKey(cursor))
             { length++; cursor = following; if (length > parcelCells.Count) break; }
             if (length > parcelCells.Count) continue;
-            bool south = outward == Vector2I.Down;
             float centerOffset = 0f;
-            if (south && southRows.TryGetValue(door.Y, out var row))
+            if (southRows.TryGetValue(door.Y, out var row))
             {
                 int left = door.X, right = door.X;
                 while (Array.BinarySearch(row, left - 1) >= 0) left--;
                 while (Array.BinarySearch(row, right + 1) >= 0) right++;
                 centerOffset = Math.Abs(door.X - (left + right) * .5f);
             }
-            // A southern entrance is preferred, but it must stay close to the
-            // shortest viable approach. Within that short-route band, center
-            // it on the actual contiguous south wall run rather than the
-            // footprint's bounding box (which is misleading for L and U forms).
-            candidates.Add((door, interior, outside, length, south, centerOffset));
+            // Keep the actual contiguous south wall run available for centering;
+            // the footprint's bounding box is misleading for L and U forms.
+            candidates.Add((door, interior, outside, length, centerOffset));
         }
-        var southCandidates = candidates.Where(candidate => candidate.South).ToArray();
-        var best = southCandidates.Length > 0
-            ? southCandidates.Where(candidate => candidate.Length <= southCandidates.Min(item => item.Length) + 2)
-                .OrderBy(candidate => candidate.CenterOffset).ThenBy(candidate => candidate.Length)
-                .ThenBy(candidate => candidate.Door.X).ThenBy(candidate => candidate.Door.Y).First()
-            : candidates.OrderBy(candidate => candidate.Length).ThenBy(candidate => candidate.Door.X)
-                .ThenBy(candidate => candidate.Door.Y).FirstOrDefault();
+        // Exterior doors always open south (+Y). If a legal south wall cannot
+        // reach a street through this lot, reject this placement so the caller
+        // can try another footprint or anchor instead of rotating the entrance.
         if (candidates.Count == 0) return null;
+        // Prefer the shortest street approach first, then center the doorway on
+        // its contiguous south wall run, but allow a two-cell route tolerance
+        // so entrances stay centered on blank frontages instead of hugging edges.
+        int shortestSouthRoute = candidates.Min(candidate => candidate.Length);
+        var best = candidates.Where(candidate => candidate.Length <= shortestSouthRoute + 2)
+            .OrderBy(candidate => candidate.CenterOffset).ThenBy(candidate => candidate.Length)
+            .ThenBy(candidate => candidate.Door.X).ThenBy(candidate => candidate.Door.Y).First();
         var chosen = best;
         var terminal = routeRoad[chosen.Outside];
         var route = new List<Vector2I> { chosen.Outside };
@@ -670,6 +673,8 @@ public static class ProceduralTownParcels
         footprint.Contains(entrance.InteriorCell) && footprint.Contains(entrance.DoorCell)
         && entrance.DoorCell != entrance.InteriorCell
         && entrance.RouteToRoad.Count >= 1
+        && entrance.InteriorCell == entrance.DoorCell + Vector2I.Up
+        && entrance.RouteToRoad[0] == entrance.DoorCell + Vector2I.Down
         && Neighbors(entrance.DoorCell).Contains(entrance.InteriorCell)
         && Neighbors(entrance.DoorCell).Contains(entrance.RouteToRoad[0])
         && entrance.RouteToRoad.Zip(entrance.RouteToRoad.Skip(1), (a, b) => a.DistanceTo(b) == 1f).All(adjacent => adjacent);
@@ -876,7 +881,6 @@ public static class ProceduralTownParcels
 
     private static IEnumerable<Vector2I> Neighbors(Vector2I p)
     { yield return p + Vector2I.Up; yield return p + Vector2I.Right; yield return p + Vector2I.Down; yield return p + Vector2I.Left; }
-    private static readonly Vector2I[] CardinalSteps = [Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left];
     private static HashSet<Vector2I> Rectangle(int x, int y, int w, int h)
     { var cells = new HashSet<Vector2I>(); for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + w; xx++) cells.Add(new Vector2I(xx, yy)); return cells; }
     private static float Distance(IEnumerable<Vector2I> cells, Vector2 point)

@@ -166,9 +166,19 @@ public partial class TownElevationProbe : RefCounted
         using var facadeProbe = new TownFacadeDoorProbe();
         string doorFailure = facadeProbe.Check();
         if (doorFailure.Length > 0) return doorFailure;
+        var referenceEntranceErrors = ProceduralTownAudit.Verify(
+            ProceduralTownExperiment.ReferenceStreet(1010));
+        if (referenceEntranceErrors.Count > 0)
+            return $"Reference street: {referenceEntranceErrors[0]}";
         foreach (int seed in new[] { 1009, 1010, 1011, 1012, 4103 })
         {
-            var seedPlan = ProceduralTownArchitecture.Plan(ProceduralTownExperiment.Generate(seed))
+            var generatedTown = ProceduralTownExperiment.Generate(seed);
+            var entranceErrors = ProceduralTownAudit.Verify(generatedTown);
+            if (entranceErrors.Count > 0)
+                return $"Seed {seed}: {entranceErrors[0]}";
+            if (generatedTown.Layout.Buildings.Count < 8)
+                return $"Seed {seed}: south-facing entrances reduced the town below eight buildings";
+            var seedPlan = ProceduralTownArchitecture.Plan(generatedTown)
                 .FirstOrDefault(plan => plan.Volumes.Count > 1);
             if (seedPlan is null) continue;
             string northGableFailure = CheckNorthGableCoverage(seedPlan, materials, tile);

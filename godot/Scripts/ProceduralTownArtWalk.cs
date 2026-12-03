@@ -37,6 +37,16 @@ public partial class ProceduralTownArtWalk : Control
     private IReadOnlyList<TownWalkElevation> _elevations = [];
     private bool _massing;
 
+    private readonly Dictionary<Sprite2D, ShaderMaterial> _ambient = new();
+    private bool _motion = true;
+
+    internal void SetAmbientMotion(bool enabled)
+    {
+        _motion = enabled;
+        foreach (var (sprite, material) in _ambient)
+            sprite.Material = enabled ? material : null;
+    }
+
     internal void SetMassing(bool enabled)
     {
         _massing = enabled;
@@ -81,6 +91,8 @@ public partial class ProceduralTownArtWalk : Control
         AddChild(_world);
         var map = new Sprite2D { Name = "RenderedTown", Texture = art.Ground, Position = art.GroundOrigin, Centered = false };
         _world.AddChild(map);
+        var breeze = GD.Load<Shader>("res://World/TownBreeze.gdshader");
+        var effects = new Dictionary<int, ShaderMaterial>();
         foreach (var prop in art.StreetProps)
         {
             var texture = ProceduralTownPixelArt.SpriteTexture(prop.AssetKey);
@@ -92,10 +104,27 @@ public partial class ProceduralTownArtWalk : Control
                 Position = new Vector2(rect.Position.X, rect.End.Y),
                 Offset = new Vector2(0, -texture.GetHeight()),
             };
-            if (prop.AssetKey == "civic_basin")
+            placed.SetMeta("asset_key", prop.AssetKey);
+            int kind = prop.AssetKey switch
             {
-                placed.Name = "MarketFountain";
-                placed.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/TownFountainWater.gdshader") };
+                "civic_linden" or "civic_cherry" => 0,
+                "civic_flowers" => 1, "civic_stall" => 2,
+                "civic_lamp" => 3, "civic_basin" => 4, _ => -1
+            };
+            if (kind >= 0)
+            {
+                if (kind == 4) placed.Name = "MarketFountain";
+                if (!effects.TryGetValue(kind, out var material))
+                {
+                    material = new ShaderMaterial { Shader = kind == 4
+                        ? GD.Load<Shader>("res://World/TownFountainWater.gdshader") : breeze };
+                    if (kind != 4) material.SetShaderParameter("kind", kind);
+                    effects[kind] = material;
+                }
+                placed.Material = material;
+                if (kind != 4)
+                    placed.SetInstanceShaderParameter("phase", rect.Position.X * .012f + rect.End.Y * .007f);
+                _ambient[placed] = material;
             }
             _world.AddChild(placed);
         }
@@ -143,7 +172,7 @@ public partial class ProceduralTownArtWalk : Control
         box.AddChild(labels);
         var title = _town.IsReferenceStreet
             ? TextLabel("Reference street · Tab changes building materials", "建築樣本街 · Tab 切換量體與像素", 16)
-            : TextLabel("Town Walk · Tab changes building materials", "城鎮漫遊 · Tab 切換量體與像素", 16);
+            : TextLabel("Town Walk · Tab materials · V ambient motion", "城鎮漫遊 · Tab 量體與像素 · V 環境動畫", 16);
         labels.AddChild(title);
         _prompt = TextLabel("WASD / arrows to walk · E inspect a door · Esc return", "WASD／方向鍵移動 · E 查看門牌 · Esc 返回", 12);
         labels.AddChild(_prompt);
@@ -203,6 +232,7 @@ public partial class ProceduralTownArtWalk : Control
             _noticeTime -= (float)delta;
             if (_noticeTime <= 0) _notice.Visible = false;
         }
+        TickTownProfile();
     }
 
     private void UpdateRoofCover()
@@ -248,6 +278,13 @@ public partial class ProceduralTownArtWalk : Control
         if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
         Key code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
         if (code == Key.Escape) { GetViewport().SetInputAsHandled(); _exit(); }
+        else if (code == Key.V)
+        {
+            GetViewport().SetInputAsHandled();
+            SetAmbientMotion(!_motion);
+            ShowNotice(_motion ? (_chinese ? "環境動畫已開啟" : "Ambient motion on")
+                : (_chinese ? "環境動畫已關閉" : "Ambient motion off"));
+        }
         else if (code == Key.Tab)
         {
             GetViewport().SetInputAsHandled();
@@ -312,8 +349,12 @@ public partial class ProceduralTownArtWalk : Control
         return true;
     }
 
+    private Vector2 _previousPromptPosition = Vector2.Inf;
+
     private void UpdateDoorPrompt()
     {
+        if (_hero.Position == _previousPromptPosition) return;
+        _previousPromptPosition = _hero.Position;
         if (_inside && _interiorBuildingId is { } insideId)
         {
             _nearbyDoor = _interior is { } room && room.DoorInside.DistanceTo(HeroPlanPosition) < 25f

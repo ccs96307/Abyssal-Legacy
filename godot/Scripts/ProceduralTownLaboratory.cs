@@ -65,11 +65,25 @@ public partial class ProceduralTownLaboratory : Control
         _reference = args.Contains("--reference") || capture is not null;
         BuildInterface();
         int initialSeed = int.TryParse(Argument(args, "seed"), out int seed) ? seed : DefaultSeed;
+        var profile = Argument(args, "town-profile");
+        ulong started = Time.GetTicksMsec();
         Regenerate(initialSeed);
-        if (capture is not null || args.Contains("--walk"))
+        if (capture is not null || profile is not null || args.Contains("--walk"))
         {
             OpenArtWalk();
             if (capture is not null) _walk!.BeginStudyCapture(capture);
+            else if (profile is not null)
+            {
+                ulong elapsed = Time.GetTicksMsec() - started;
+                var art = _walkArt!;
+                long Pixels(Texture2D t) => (long)t.GetWidth() * t.GetHeight();
+                long bytes = 4 * (Pixels(art.Ground) + Pixels(_layerTextures[TownLabLayer.PixelArt])
+                    + art.Elevations.Sum(e => Pixels(e.Texture))
+                    + art.StreetProps.Select(p => p.AssetKey).Distinct()
+                        .Sum(key => Pixels(ProceduralTownPixelArt.SpriteTexture(key))));
+                GD.Print($"TOWN_LOAD plan_preview_walk_ms={elapsed} rgba_texture_bytes={bytes} props={art.StreetProps.Count}");
+                _walk!.BeginTownProfile(profile);
+            }
         }
     }
 
@@ -338,6 +352,8 @@ public partial class ProceduralTownLaboratory : Control
                 blocks = town.Streets.Blocks.Count,
                 parcels = town.Layout.Parcels.Count,
                 buildings = town.Layout.Buildings.Count,
+                southDoors = town.Layout.Buildings.Count(b => b.Entrance.RouteToRoad.Count > 0
+                    && b.Entrance.RouteToRoad[0] == b.Entrance.DoorCell + Vector2I.Down),
                 rooms = town.Layout.Buildings.Sum(building => building.Rooms.Count),
                 streetLengthTiles = Math.Round(town.Layout.Roads.Sum(road => road.A.DistanceTo(road.B)), 1),
                 sharedWallBuildings = town.Layout.Buildings.Count(building => building.SharedWallCells.Count > 0),

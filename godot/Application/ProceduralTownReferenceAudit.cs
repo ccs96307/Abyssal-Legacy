@@ -63,6 +63,8 @@ internal static class ProceduralTownReferenceAudit
             var path = entrance.RouteToRoad;
             if (!own.Contains(entrance.DoorCell) || !own.Contains(entrance.InteriorCell)
                 || !Adjacent(entrance.DoorCell, entrance.InteriorCell) || path.Count < 2
+                || entrance.InteriorCell != entrance.DoorCell + Vector2I.Up
+                || path[0] != entrance.DoorCell + Vector2I.Down
                 || !Adjacent(entrance.DoorCell, path[0]) || !plan.Layout.RoadCells.Contains(path[^1])
                 || path.Take(path.Count - 1).Any(plan.Layout.RoadCells.Contains)
                 || path.Any(allFootprints.Contains)

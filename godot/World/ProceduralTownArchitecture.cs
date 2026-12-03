@@ -280,48 +280,7 @@ internal static class ProceduralTownArchitecture
         Vector2 projectedThreshold = TownProjection.Ground(volume.Threshold);
         Vector2I threshold = new(Mathf.RoundToInt(projectedThreshold.X) - origin.X,
             Mathf.RoundToInt(projectedThreshold.Y) - origin.Y);
-        if (facing.X != 0)
-        {
-            int ground = Mathf.RoundToInt(TownProjection.Ground(
-                new Vector2((door.X + .5f) * Tile, (door.Y + 1) * Tile)).Y) - origin.Y;
-            // The walk map projects side walls into their narrow return at the
-            // footprint edge, so fit this jamb to that projected wall plane.
-            int openingWidth = 8;
-            int openingHeight = Math.Min(TownProjection.ScreenHeight(volume.DoorHeight - 8),
-                TownProjection.ScreenHeight(Tile + 4));
-            int openingX = facing.X > 0 ? threshold.X - openingWidth : threshold.X;
-            int openingY = ground - openingHeight;
-            if (massingOnly)
-            {
-                Fill(new Rect2I(openingX, openingY, openingWidth, openingHeight), TownMassingPalette.Shadow);
-                Fill(new Rect2I(openingX, ground - 3, openingWidth, 3), TownMassingPalette.Ridge);
-                return;
-            }
-            // Side portals sit at the true outward cell edge and row baseline.
-            // The dark recess remains visible under the projecting alley hood.
-            if (materials.Get("alley_hood") is { } hood)
-            {
-                using var side = (Image)hood.Duplicate();
-                if (facing.X > 0) side.FlipX();
-                canvas.BlendRect(side, new Rect2I(Vector2I.Zero, side.GetSize()),
-                    new Vector2I(threshold.X - side.GetWidth() / 2, ground - side.GetHeight()));
-            }
-            Fill(new Rect2I(openingX, openingY, openingWidth, openingHeight), new Color("#302c2b"));
-            // A narrow leaf held on its hinge leaves most of the opening clear;
-            // the hinge side follows the route-facing hand.
-            if (materials.Get("door_oak") is { } doorArt && doorArt.GetWidth() >= 32)
-            {
-                int leafWidth = 6;
-                int leafHeight = Math.Min(openingHeight - 7, doorArt.GetHeight() - 12);
-                using var leaf = doorArt.GetRegion(new Rect2I(19, 7, Math.Min(leafWidth, doorArt.GetWidth() - 19), leafHeight));
-                leaf.Resize(leafWidth, leafHeight, Image.Interpolation.Nearest);
-                int leafX = facing.X > 0 ? openingX + openingWidth - leafWidth : openingX;
-                canvas.BlendRect(leaf, new Rect2I(Vector2I.Zero, leaf.GetSize()),
-                    new Vector2I(leafX, ground - leafHeight - 4));
-            }
-            Fill(new Rect2I(openingX, ground - 2, openingWidth, 2), new Color("#765e43"));
-        }
-        else if (!massingOnly && facing == Vector2I.Down && volume.Building.Use is Layout.BuildingUse.Inn
+        if (!massingOnly && facing == Vector2I.Down && volume.Building.Use is Layout.BuildingUse.Inn
                  && materials.Get("key_sign") is { } sign)
         {
             // The innkeeper's key hangs beside the door on an existing wall bay.
@@ -336,13 +295,6 @@ internal static class ProceduralTownArchitecture
                 new Vector2I(x, threshold.Y - volume.DoorHeight - 2));
         }
 
-        void Fill(Rect2I area, Color color)
-        {
-            area = area.Intersection(new Rect2I(Vector2I.Zero, canvas.GetSize()));
-            if (!area.HasArea()) return;
-            for (int y = area.Position.Y; y < area.End.Y; y++)
-            for (int x = area.Position.X; x < area.End.X; x++) canvas.SetPixel(x, y, color);
-        }
     }
 }
 

@@ -825,3 +825,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Matched six reports to original render coordinates. Integrated the facade and roof work, generated and packed three modular art sheets, rebuilt paving and planting, tuned attic bays and dormer colors, aligned fountain animation, and checked the grass gaps in the final renders. Replayed doors and movement on the Linux reference street, checked 20 plan fingerprints, and verified the lab smoke including campaign save isolation. |
 
 [Native comparisons and reports](../art/town-civic/README.md)
+
+## 2026-12-03 · South-facing streets and ambient motion
+
+| Contributor | Model requested | Ownership and integration |
+| --- | --- | --- |
+| /root/south | GPT-6 Luna | Updated Application/ProceduralTownParcels, Experiment, ReferenceAudit and the elevation probe. Kept the two-cell centering tolerance. The primary added direct street connections and an explicit two-sided corner regression when the new 1012 street changed the sampled workshop. |
+| /root/street | GPT-6 Luna | Drafted curb-aware furniture placement and arc-length sampling in World/ProceduralTownStreets. Handed off before a clean build. The primary replaced approximate seat and plinth checks with projected pixel coverage and selected a single regular lamp row per road. |
+| /root/measure | GPT-6 Luna | Built the opt-in ArtWalk.Profile sampler. Independently reviewed two seed renders and GPU animation frames. Flagged a bench near the verge and partial occlusion of closely spaced entrances. The primary checked the bench at native scale and verified the existing roof cutaway and entrance in the lab smoke. |
+| /root | Primary | Implemented the shared wind and light shader, V toggle, and rendered-pixel checks. Removed side portals, integrated agent work and tested in Linux. Fixed a headless sampler error and corrected doubled viewport texture dimensions with a post-benchmark readback. Measured two squares in capped and uncapped conditions, verified all 20 plans and replayed the reference doors and collision. |
+
+[Captures, measurements and limits](../art/town-motion/README.md)

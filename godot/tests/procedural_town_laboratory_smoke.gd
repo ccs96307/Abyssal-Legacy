@@ -75,6 +75,20 @@ func _run() -> void:
 	var hero_height := 48.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.y
 	var hero_width := 30.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.x
 	var front_dist := INF
+	var effects := {}
+	for decoration in street.get_children():
+		if decoration.has_meta("asset_key") and decoration.material is ShaderMaterial:
+			effects[decoration] = decoration.material
+	if not check(effects.size() > 0, "No environment effects loaded"): return
+	for enabled in [false, true]:
+		var toggle := InputEventKey.new()
+		toggle.keycode = KEY_V
+		toggle.pressed = true
+		root.push_input(toggle, true)
+		await tick(2)
+		for decoration in effects:
+			if not check(decoration.material == (effects[decoration] if enabled else null),
+				"V must detach or restore every environment material"): return
 	var front_door := Vector2.ZERO
 	var selected_frontage: Sprite2D
 	var door_count := 0
@@ -90,7 +104,8 @@ func _run() -> void:
 		if not check(ratio >= 1.26 and ratio <= 1.55, "A doorway is out of scale with the hero"): return
 		if not check(float(elevation.get_meta("portal_width")) > hero_width,
 			"A doorway is narrower than the hero's shoulder span"): return
-		if not elevation.get_meta("portal_faces_route"): continue
+		if not check(elevation.get_meta("portal_faces_route") and elevation.get_meta("portal_facing") == Vector2i.DOWN,
+			"Generated portal must open south onto its route"): return
 		var portal := elevation.get_meta("portal_position") as Vector2
 		var outside := portal + Vector2(0, 14)
 		if frontage_obscured(street, outside, hero_height): continue
@@ -160,7 +175,7 @@ func _run() -> void:
 	await tick(5)
 	if not check(street.get_node_or_null("TownInterior") == null and selected_frontage.visible,
 		"E failed to return to the street and restore the elevation"): return
-	# The camera looks southward across rear/side alleys. Walk up to a real
+	# A front entrance can still lie across a narrow alley. Walk up to a real
 	# threshold hidden by a nearer roof, then use the ordinary door interaction.
 	var found_covered_door := false
 	for entry in street.get_children():

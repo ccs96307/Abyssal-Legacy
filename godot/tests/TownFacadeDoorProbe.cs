@@ -34,8 +34,14 @@ public partial class TownFacadeDoorProbe : RefCounted
         const int sourceWidth = 64, jambClearance = 4;
         Rect2I module = ProceduralTownFacades.PortalModuleBounds(
             thresholdX, runX, runWidth, sourceWidth, jambClearance);
-        if (module.Position.X == thresholdX - module.Size.X / 2)
-            return "Seed 1012 no longer exercises an edge-fitted workshop doorway";
+        // A new plan may center this portal. Also replay the old two-cell
+        // corner bay explicitly, so its edge-fitting regression stays covered.
+        foreach (int edge in new[] { 16, 48 })
+        {
+            var fitted = ProceduralTownFacades.PortalModuleBounds(edge, 0, 64, sourceWidth, jambClearance);
+            if (fitted.Position.X != 4 || fitted.End.X != 60)
+                return "Workshop corner surround no longer fits its full bay";
+        }
         int leftJamb = module.Position.X - runX;
         int rightJamb = runX + runWidth - module.End.X;
         if (leftJamb < jambClearance || rightJamb < jambClearance)

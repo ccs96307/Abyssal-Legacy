@@ -14,7 +14,7 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;
-    public const int GeneratorVersion = 4;
+    public const int GeneratorVersion = 5;
     public bool IsReferenceStreet { get; init; }
 
     /// <summary>Canonical four-road block used to review the house grammar at 32px per cell.</summary>
@@ -204,7 +204,9 @@ internal static class ProceduralTownAudit
             var entrance = building.Entrance;
             var path = entrance.RouteToRoad;
             if (path.Count == 0 || !Adjacent(entrance.DoorCell, path[0])
+                || path[0] != entrance.DoorCell + Vector2I.Down
                 || !Adjacent(entrance.DoorCell, entrance.InteriorCell)
+                || entrance.InteriorCell != entrance.DoorCell + Vector2I.Up
                 || !building.FootprintCells.Contains(entrance.InteriorCell)
                 || !building.FootprintCells.Contains(entrance.DoorCell)
                 || !roadCells.Contains(path[^1])
