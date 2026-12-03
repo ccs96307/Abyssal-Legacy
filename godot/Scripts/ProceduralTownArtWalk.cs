@@ -68,10 +68,12 @@ public partial class ProceduralTownArtWalk : Control
     private Vector2 _previousOcclusionPosition = Vector2.Inf;
     private bool _inside;
     private float _noticeTime;
+    private TownAftermath? _aftermath;
 
     internal void Initialize(ProceduralTownExperiment town, TownWalkArt art, bool traditionalChinese, Action exit)
     {
         _town = town;
+        _aftermath = art.Aftermath;
         _topMargin = art.GroundOrigin.Y;
         _elevations = art.Elevations;
         _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
@@ -119,7 +121,7 @@ public partial class ProceduralTownArtWalk : Control
             placed.SetMeta("asset_key", prop.AssetKey);
             int kind = prop.AssetKey switch
             {
-                "civic_linden" or "civic_cherry" => 0,
+                "civic_linden" or "civic_cherry" or "ruined_civic_linden" or "ruined_civic_cherry" => 0,
                 "civic_flowers" => 1, "civic_stall" => 2,
                 "civic_lamp" => 3, "civic_basin" => 4, _ => -1
             };
@@ -159,6 +161,7 @@ public partial class ProceduralTownArtWalk : Control
             building.SetMeta("portal_faces_route", elevation.PortalFacesRoute);
             building.SetMeta("portal_facing", elevation.Facing);
             building.SetMeta("building_id", elevation.BuildingId);
+            building.SetMeta("condition", _aftermath?.Buildings[elevation.BuildingId].Condition.ToString() ?? "Sound");
             building.SetMeta("storeys", elevation.Storeys);
             building.SetMeta("floor_area", elevation.FloorArea);
             _world.AddChild(building, forceReadableName: true);
@@ -430,7 +433,9 @@ public partial class ProceduralTownArtWalk : Control
             .Select(building => (Building: building, Distance: EntranceDistance(building)))
             .Where(item => item.Distance < 25f).OrderBy(item => item.Distance).FirstOrDefault();
         _nearbyDoor = door.Building;
-        if (_nearbyDoor is { } building)
+        if (_nearbyDoor is { } site && _aftermath?.Buildings[site.Id] is {Closed:true} closed)
+            _prompt.Text = UseName(site.Use, _chinese) + " · " + Closure(closed);
+        else if (_nearbyDoor is { } building)
             _prompt.Text = _chinese ? $"WASD／方向鍵移動 · E {(_inside ? "離開" : "進入")}{UseName(building.Use, true)} · Esc 返回"
                 : $"WASD / arrows to walk · E {(_inside ? "leave" : "enter")} {UseName(building.Use, false)} · Esc return";
         else _prompt.Text = _chinese ? "WASD／方向鍵移動 · 靠近門口按 E · Esc 返回" : "WASD / arrows to walk · E near a door · Esc return";
@@ -451,8 +456,17 @@ public partial class ProceduralTownArtWalk : Control
         return threshold.DistanceTo(HeroPlanPosition);
     }
 
+    private string Closure(TownLoss site) => site.Condition==BuildingCondition.Ruined
+        ? (_chinese ? "建築倒塌 · 瓦礫封住入口" : "Collapsed · entrance buried")
+        : (_chinese ? "修復中 · 暫停進入" : "Closed for repairs");
+
     private void EnterBuilding(ProceduralTownParcels.Building building)
     {
+        if (_aftermath?.Buildings[building.Id] is {Closed:true} site)
+        {
+            ShowNotice(Closure(site));
+            return;
+        }
         if (!_buildingSprites.TryGetValue(building.Id, out var elevation))
         {
             ShowNotice(_chinese ? "找不到建築入口。" : "This entrance is unavailable.");

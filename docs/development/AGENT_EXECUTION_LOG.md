@@ -880,3 +880,15 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Integrated setbacks, roof and hall profiles, trim and pixel visibility checks. Compared 40 pairs and 60 additional scenes. Verified the Linux build against the seed 1010 export and replayed doors and piers. |
 
 [Evidence and limits](../art/town-meadow/README.md)
+
+## 2026-12-04 · Town damage and reconstruction
+
+| Agent | Model | Work and integration |
+|---|---|---|
+| /root/repair_art | GPT-6 Luna | Drafted World/TownRepairArt.cs. Primary clipped the scaffolding to opaque architecture and localized painter state. |
+| /root/fountain | GPT-6 Luna | Drafted World/TownBrokenFountain.cs. Primary removed the upper tiers and reconstructed the exposed basin and plinth. |
+| /root/ruin_ground | GPT-6 Luna | Drafted World/TownRuinGround.cs. Primary reduced scattered marks and added broken paving and a gradual change in ground color. |
+| /root/critique | GPT-6 Luna | Read-only visual review of 1007, 1010 and walking captures. Flagged an abrupt outer road spur and a narrow green gap near the hall. The existing town geometry was retained. |
+| /root | Primary | Implemented TownAftermath, TownRuinArt, laboratory controls, exports, walk integration and tests. Inspected X11 captures and revised the initially uniform roofless ruins to retain gables and fallen roof panels. |
+
+[Checks, reproduction and limits](../art/town-aftermath/README.md)

@@ -9,7 +9,7 @@ namespace AbyssalLegacy;
 internal sealed record TownWalkElevation(TownElevation Placement, Texture2D Texture, Lazy<Texture2D> Massing);
 internal sealed record TownWalkArt(Texture2D Ground, Vector2I GroundOrigin, IReadOnlyList<TownWalkElevation> Elevations,
     IReadOnlyList<TownStreetProp> StreetProps, IReadOnlyList<TownPropBody> Obstacles,
-    IReadOnlyList<(Vector2I Position, Texture2D Texture)> Boats);
+    IReadOnlyList<(Vector2I Position, Texture2D Texture)> Boats, TownAftermath? Aftermath);
 
 internal static class ProceduralTownPixelArt
 {
@@ -23,13 +23,14 @@ internal static class ProceduralTownPixelArt
         "civic_linden", "civic_flowers", "civic_lamp", "civic_stall",
     ];
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> Textures = new(LoadTextures);
+    private static readonly Lazy<IReadOnlyDictionary<string, Image>> RuinTextures = new(LoadRuinTextures);
     private static readonly Dictionary<string, Texture2D> SpriteTextures = new();
     private static readonly TownBuildingMaterials ArchitectureMaterials = new();
 
     internal static Texture2D SpriteTexture(string key)
     {
         if (!SpriteTextures.TryGetValue(key, out Texture2D? texture))
-            SpriteTextures[key] = texture = ImageTexture.CreateFromImage(Textures.Value[key]);
+            SpriteTextures[key] = texture = ImageTexture.CreateFromImage((key.StartsWith("ruined_", StringComparison.Ordinal) ? RuinTextures : Textures).Value[key]);
         return texture;
     }
 
@@ -39,15 +40,25 @@ internal static class ProceduralTownPixelArt
     internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt,
         out Vector2I renderOrigin, bool retainWalkArt = false, bool massingOnly = false,
         Action<IReadOnlyList<TownPropBody>, IReadOnlyList<TownStreetProp>>? inspect = null,
-        Action<TownVisibility.Sample[]>? inspectVisibility = null)
+        Action<TownVisibility.Sample[]>? inspectVisibility = null, TownAftermath? aftermath = null)
     {
         var canvas = Image.CreateEmpty(town.Streets.Width * Tile, town.Streets.Height * Tile, false, Image.Format.Rgba8);
         try
         {
-            var materials = Textures.Value;
+            var materials = aftermath is { Active: true } ? RuinTextures.Value : Textures.Value;
             var props = new List<TownStreetProp>();
             var placements = ProceduralTownArchitecture.Plan(town);
             var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props, placements, inspect is not null);
+            if (aftermath is { Active: true })
+            {
+                for (int i = 0; i < props.Count; i++)
+                {
+                    var p = props[i];
+                    var foot = new Vector2I(p.Destination.GetCenter().X, p.Destination.End.Y - 1);
+                    if (aftermath.At(foot / Tile) >= 60)
+                        props[i] = p with { AssetKey = "ruined_" + p.AssetKey };
+                }
+            }
             inspect?.Invoke(obstacles, props);
             ProceduralTownArchitecture.PaintShadows(canvas, placements);
             // Roof crests and trees can project north of a perfectly valid edge parcel.
@@ -91,6 +102,7 @@ internal static class ProceduralTownPixelArt
                     boats.Add(boat);
                 }
             }
+            if (aftermath is { Active: true }) TownRuinGround.Paint(canvas, town, start, aftermath);
             var ground = retainWalkArt ? ImageTexture.CreateFromImage(canvas) : null;
             foreach (var boat in boats)
             {
@@ -108,6 +120,7 @@ internal static class ProceduralTownPixelArt
                 while (next < orderedProps.Length && orderedProps[next].Destination.End.Y <= building.Elevation.GroundY)
                     PaintProp(canvas, orderedProps[next++], materials, start, visibility);
                 using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials, massingOnly);
+                if (aftermath is { Active: true }) TownRuinArt.Paint(facade, building, aftermath.Buildings[building.Elevation.BuildingId]);
                 visibility?.Add(building.Elevation,facade);
                 canvas.BlendRect(facade, new Rect2I(Vector2I.Zero, facade.GetSize()), building.Elevation.Destination.Position - start);
                 if (retainWalkArt)
@@ -121,7 +134,7 @@ internal static class ProceduralTownPixelArt
             }
             while (next < orderedProps.Length) PaintProp(canvas, orderedProps[next++], materials, start, visibility);
             if (visibility != null) inspectVisibility!(visibility.Results());
-            walkArt = ground is null ? null : new TownWalkArt(ground, start, elevations, props, obstacles, boatSprites);
+            walkArt = ground is null ? null : new TownWalkArt(ground, start, elevations, props, obstacles, boatSprites, aftermath);
             return canvas;
         }
         catch
@@ -181,6 +194,27 @@ internal static class ProceduralTownPixelArt
             if (image is null || image.IsEmpty())
                 throw new InvalidOperationException($"Missing procedural town art: {name}.png");
             textures.Add(name, image);
+        }
+        return textures;
+    }
+
+    private static IReadOnlyDictionary<string, Image> LoadRuinTextures()
+    {
+        var textures = new Dictionary<string, Image>(Textures.Value);
+        foreach (string key in new[] { "civic_basin", "oak_bench", "civic_cherry", "civic_linden", "civic_lamp", "civic_stall", "civic_flowers", "barrels" })
+        {
+            var original = textures[key];
+            var aged = key == "civic_basin" ? TownBrokenFountain.Create(original) : (Image)original.Duplicate();
+            for (int y = 0; y < aged.GetHeight(); y++)
+                for (int x = 0; x < aged.GetWidth(); x++)
+                {
+                    var c = aged.GetPixel(x, y);
+                    if (c.A == 0) continue;
+                    float v = (c.R * .3f + c.G * .6f + c.B * .1f) * (key == "civic_lamp" ? .28f : .78f);
+                    var sepia = new Color(v * 1.12f + .04f, v, v * .76f + .035f, c.A);
+                    aged.SetPixel(x, y, c.Lerp(sepia, key == "civic_lamp" ? 1f : .76f));
+                }
+            textures["ruined_" + key] = aged;
         }
         return textures;
     }

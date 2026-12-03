@@ -538,6 +538,12 @@ Verified 1,088 deterministic plans, 40 full Linux renders, the hall walk, four p
 - Reserve space in front of south-facing façades and adjust roof profiles and heights to protect sightlines. The same 40 seeds now have 597 houses instead of 686. Lighting and campaign saves are unchanged.
 - Checked 1,088 plans and 100 full renders. None of 1,447 doors were covered in the static views. Two houses lost eight exterior pixels in total. Checked hall entry at four plazas, four pier orientations, roof fading and workshop return. [Visual comparison and trial](../art/town-meadow/README.md)
 
+## 2026-12-04 · Town Laboratory raids and reconstruction
+
+- Seven scenarios and four assault directions reuse the version 9 plan. Original lots determine breached roof slopes, wall remnants, fallen tiles, timbers and scaffolding. Fountain, lamps and paving also show damage.
+- Ruined and rebuilding houses close their entrances. Damaged standing houses retain the original interior. Docks and water remain intact. The laboratory does not advance the campaign or modify saves.
+- Verified attack and recovery ordering in four directions on 320 seeds, 64 complete scenario renders and input-driven collision, closure and reopening. Intact seed 1010 matches the previous PNG exactly. [Screenshots, trial and limits](../art/town-aftermath/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -46,6 +46,22 @@ public partial class ProceduralTownLaboratory : Control
     private ProceduralTownArtWalk? _walk;
     private TownWalkArt? _walkArt;
     private Vector2I _renderOrigin;
+    private static readonly (string Id,string Zh,string En,int Attack,int Repair)[] States =
+    [
+        ("intact","完好","Intact",0,0),
+        ("raid","邊區受襲","Raid",32,0),
+        ("siege","魔物破城","Siege",55,0),
+        ("ruin","全城廢墟","Ruins",100,0),
+        ("rebuild","廢墟重建","Rebuild ruins",100,48),
+        ("restore","修復尾聲","Late repairs",100,70),
+        ("mend","破城後修復","Siege repairs",55,47)
+    ];
+    private int _state;
+    private AttackSide _side = AttackSide.West;
+    private TownAftermath? _aftermath;
+    private TownAftermath Snapshot(ProceduralTownExperiment town) =>
+        new(town,States[_state].Attack,States[_state].Repair,_side);
+
     private bool _reference;
     private Button _referenceButton = null!;
 
@@ -55,6 +71,14 @@ public partial class ProceduralTownLaboratory : Control
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Stop;
         var args = OS.GetCmdlineUserArgs();
+        string id = Argument(args,"state") ?? "intact";
+        _state = Array.FindIndex(States,s=>s.Id==id);
+        if (_state<0 || !Enum.TryParse(Argument(args,"from") ?? "West",true,out _side) || !Enum.IsDefined(_side))
+        {
+            GD.PushError("Unknown town --state or --from.");
+            GetTree().Quit(1);
+            return;
+        }
         if (args.Any(arg => arg == "--town-lab-batch"))
         {
             try { RunBatch(args); }
@@ -129,6 +153,17 @@ public partial class ProceduralTownLaboratory : Control
             _reference = !_reference;
             Regenerate(_town?.Streets.Seed ?? DefaultSeed);
         });
+        var states = new OptionButton { Name = "TownCondition", FocusMode=FocusModeEnum.None };
+        foreach (var s in States) states.AddItem(T(s.En,s.Zh));
+        states.Select(_state);
+        states.ItemSelected += i => { _state=(int)i; RefreshCondition(); };
+        header.AddChild(states);
+        var directions = new OptionButton { Name="AttackSide", FocusMode=FocusModeEnum.None };
+        foreach(var side in Enum.GetValues<AttackSide>())
+            directions.AddItem(T("From "+side, "從"+"北東南西"[(int)side]+"攻入"));
+        directions.Select((int)_side);
+        directions.ItemSelected += i => { _side=(AttackSide)i; RefreshCondition(); };
+        header.AddChild(directions);
         header.AddChild(_referenceButton);
         header.AddChild(ExitRequested is null
             ? NewButton("LeaveTownLab", "Close", "關閉", Exit)
@@ -232,6 +267,7 @@ public partial class ProceduralTownLaboratory : Control
         _seedField.Text = seed.ToString(CultureInfo.InvariantCulture);
         _referenceButton.Text = _reference ? T("Seeded town", "切回生成城鎮") : T("Reference street", "建築樣本街");
         _town = _reference ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
+        _aftermath = Snapshot(_town);
         var issues = ProceduralTownAudit.Verify(_town);
         _layerTextures.Clear();
         _walkArt = null;
@@ -251,6 +287,16 @@ public partial class ProceduralTownLaboratory : Control
         ChangeLayer(_layer);
     }
 
+    private void RefreshCondition()
+    {
+        if (_town is null) return;
+        _aftermath = Snapshot(_town);
+        _layerTextures.Remove(TownLabLayer.PixelArt);
+        _walkArt = null;
+        FindChild("TownLayerPixelArt",true,false).Set("button_pressed",true);
+        ChangeLayer(TownLabLayer.PixelArt);
+    }
+
     private void ChangeLayer(TownLabLayer layer)
     {
         if (_town is null) return;
@@ -263,6 +309,15 @@ public partial class ProceduralTownLaboratory : Control
             : texture;
         var key = Layers[(int)layer];
         _legend.Text = T(key.EnglishKey, key.ChineseKey);
+        if (_aftermath is {Active:true} state)
+        {
+            var labels = new[]{"完好","破損","施工","倒塌"};
+            _legend.Text = layer != TownLabLayer.PixelArt
+                ? T("Original plan · ","原始配置 · ") + _legend.Text
+                : string.Join("  ·  ", Enum.GetValues<BuildingCondition>().Select(condition =>
+                    T(condition.ToString(),labels[(int)condition])+" "+ state.Buildings.Values.Count(b=>b.Condition==condition)))
+                  + T("   /   Rebuilding and ruined lots are closed","　／　施工與倒塌的房屋暫停進入");
+        }
     }
 
     private ImageTexture GetLayerTexture(TownLabLayer layer)
@@ -270,7 +325,7 @@ public partial class ProceduralTownLaboratory : Control
         if (!_layerTextures.TryGetValue(layer, out var texture))
         {
             using var image = layer == TownLabLayer.PixelArt
-                ? ProceduralTownPixelArt.Render(_town!, out _walkArt, out _renderOrigin, retainWalkArt: true)
+                ? ProceduralTownPixelArt.Render(_town!, out _walkArt, out _renderOrigin, retainWalkArt: true, aftermath: _aftermath)
                 : layer == TownLabLayer.Massing ? ProceduralTownPixelArt.Render(_town!, out _, out _renderOrigin, massingOnly: true)
                 : ProceduralTownDiagram.Rasterize(_town!, layer);
             _layerTextures[layer] = texture = ImageTexture.CreateFromImage(image);
@@ -308,6 +363,7 @@ public partial class ProceduralTownLaboratory : Control
         bool art = _layer is TownLabLayer.PixelArt or TownLabLayer.Massing;
         string label = _reference ? "reference" : "town";
         string suffix = _layer switch { TownLabLayer.PixelArt => "art", TownLabLayer.Massing => "massing", _ => "full" };
+        if (_layer==TownLabLayer.PixelArt && _state!=0) suffix += $"-{States[_state].Id}-{_side}";
         string path = Path.Combine(directory, $"{label}-{_town.Streets.Seed}-{suffix}.png");
         using var image = art ? GetLayerTexture(_layer).GetImage()
             : ProceduralTownDiagram.Rasterize(_town, TownLabLayer.FinalRender, ProceduralTownExperiment.TilePixels);
@@ -342,7 +398,9 @@ public partial class ProceduralTownLaboratory : Control
         {
             int seed = unchecked(start + i);
             var town = args.Contains("--reference") ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
+            var state = Snapshot(town);
             var issues = ProceduralTownAudit.Verify(town).ToList();
+            if (args.Contains("--audit-damage")) TownAftermathAudit.Verify(town,issues);
             var reviewFlags = town.IsReferenceStreet ? Array.Empty<string>() : ProceduralTownAudit.ReviewFlags(town);
             string fingerprint = town.GeometryFingerprint();
             var repeat = town.IsReferenceStreet ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
@@ -355,14 +413,14 @@ public partial class ProceduralTownLaboratory : Control
             void Inspect(IReadOnlyList<TownPropBody> bodies, IReadOnlyList<TownStreetProp> props)
             {
                 furniture = props.GroupBy(p => p.AssetKey).ToDictionary(g => g.Key, g => g.Count());
-                if (!town.IsReferenceStreet && furniture.GetValueOrDefault("civic_basin") != 1)
+                if (!town.IsReferenceStreet && furniture.GetValueOrDefault("civic_basin")+furniture.GetValueOrDefault("ruined_civic_basin") != 1)
                     issues.Add("Square is missing its fountain.");
                 issues.AddRange(TownWalkAudit.Validate(town, bodies));
             }
             if (auditOnly && !renderArt) TownWalkAudit.ValidateInteriors(town, issues);
             else
             {
-                using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _, out _, inspect: Inspect, inspectVisibility: samples => visibility = samples)
+                using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _, out _, inspect: Inspect, inspectVisibility: samples => visibility = samples, aftermath: state)
                     : ProceduralTownDiagram.Rasterize(town, TownLabLayer.FinalRender, 12);
                 if (!auditOnly && image.SavePng(Path.Combine(directory, $"seed-{seed}.png")) != Error.Ok)
                     throw new IOException($"Could not write map {seed}.");
@@ -374,6 +432,8 @@ public partial class ProceduralTownLaboratory : Control
             passed &= deterministic && (town.IsReferenceStreet || unique) && issues.Count == 0 && reviewFlags.Count == 0;
             report.Add(new
             {
+                condition = States[_state].Id, from = _side.ToString(),
+                losses = state.Buildings.ToDictionary(p=>p.Key,p=>new { p.Value.Damage, condition=p.Value.Condition.ToString() }),
                 seed, deterministic, unique, issues, reviewFlags, fingerprint, layoutFingerprint, furniture, visibility,
                 civicAxis = town.Axis is { } axis ? new { hall = axis.Hall,
                     door = new[] { axis.Door.X, axis.Door.Y }, court = new[] { axis.Court.X, axis.Court.Y } } : null,
