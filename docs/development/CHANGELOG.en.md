@@ -526,6 +526,12 @@ Recessed workshop alleys now connect to the visible street paving. Small enclose
 
 All 1,088 paired layouts matched v6. Paving and collision checks passed on 40 rendered towns, with four directional pier walks and a repeat PNG export. [Comparison, test seeds and Linux launch instructions](../art/town-harbor/README.md)
 
+## 2026-12-03 — Civic square and gardens in Town Laboratory v8
+
+A south-facing clock hall anchors the north side of the square. The generator keeps an approach clear, centers the basin where possible and fits an octagonal compass inlay and paired flower boxes. Unused inner lots become contoured gardens with walking clearance. Z switches outdoor framing. Lighting and campaign saves are unchanged. Some old seeds now produce different street and dock layouts.
+
+Verified 1,088 deterministic plans, 40 full Linux renders, the hall walk, four pier directions and workshop integration. [Comparison, limits and trial](../art/town-square/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

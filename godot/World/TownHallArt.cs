@@ -1,0 +1,106 @@
+using System;
+using Godot;
+
+namespace AbyssalLegacy;
+
+/// <summary>Clock bay built above the original south portal in projected pixels.</summary>
+internal static class TownHallArt
+{
+    internal static void Paint(Image image, TownStructure structure, Vector2I origin, Image door)
+    {
+        var p = (Vector2I)TownProjection.LocalGround(structure.Threshold, origin).Round();
+        Color ink = new("433640"), shade = new("947359"), stone = new("dab681"), cream = new("ffe8b5"),
+            bronze = new("805037"), gold = new("efbb57"), teal = new("347784"), blue = new("21445a");
+        void Box(int x, int height, int w, int h, Color c) =>
+            image.FillRect(new Rect2I(p.X + x, p.Y - height, w, h), c);
+        void Band(int z, int half)
+        {
+            Box(-half, z, half * 2 + 1, 8, ink);
+            Box(1 - half, z - 1, half * 2 - 1, 5, bronze);
+            Box(1 - half, z - 1, half * 2 - 1, 2, cream);
+            Box(2 - half, z - 3, half * 2 - 3, 2, gold);
+        }
+        void Disc(int x, int z, int radius, Color c)
+        {
+            for (int y = -radius; y <= radius; y++)
+            {
+                int w = (int)Math.Sqrt(radius * radius - y * y);
+                Box(x - w, z + y, 2 * w + 1, 1, c);
+            }
+        }
+        // Recessed portal stays visible underneath the upper gallery.
+        // A segmented hall can put the entrance at the edge of one roof bay.
+        // Reframe that portal across the combined facade, on the true axis.
+        Box(-32, 78, 65, 78, stone);
+        for (int z = 8; z < 77; z += 9) Box(-32, z, 65, 1, stone.Lerp(shade, .4f));
+        using var portal = (Image)door.Duplicate();
+        portal.Resize(44, TownProjection.ScreenHeight(structure.DoorHeight), Image.Interpolation.Bilinear);
+        image.BlendRect(portal, new Rect2I(Vector2I.Zero, portal.GetSize()),
+            p - new Vector2I(22, portal.GetHeight()));
+        Box(-39, 206, 79, 131, ink);
+        Box(-36, 206, 73, 130, stone);
+        for (int z = 84; z < 202; z += 9) Box(-34, z, 69, 1, stone.Lerp(shade, .35f));
+        foreach (int side in new[] { -1, 1 })
+        {
+            int x = side * 34;
+            Box(x - 6, 201, 13, 200, ink);
+            Box(x - 5, 201, 10, 198, shade);
+            Box(x - 4, 201, 7, 196, stone);
+            Box(x - 4, 201, 2, 196, cream);
+            for (int z = 14; z < 199; z += 14) Box(x - 4, z, 8, 1, shade);
+            foreach (int z in new[] { 12, 70, 139, 195 })
+            {
+                Box(x - 7, z, 15, 7, bronze); Box(x - 7, z, 15, 2, cream); Box(x - 6, z - 2, 12, 3, stone);
+            }
+            // Hanging swallowtail standards on the lower buttresses.
+            for (int k = -6; k <= 6; k++)
+            {
+                int len = 36 + Math.Abs(k);
+                Box(x + k, 63, 1, len, Math.Abs(k) == 6 ? gold : k < -2 ? teal : blue);
+                Box(x + k, 65 - len, 1, 2, gold);
+                if (Math.Abs(k) <= 4) Box(x + k, 51 - Math.Abs(k), 1, 9 - 2 * Math.Abs(k), gold);
+            }
+            Box(x - 8, 64, 17, 2, bronze);
+        }
+        Band(81, 43); Band(137, 42);
+        // Three round-headed gallery windows beneath the dial.
+        foreach (int x in new[] { -18, 0, 18 })
+        {
+            Disc(x, 113, 9, cream); Box(x - 9, 113, 19, 26, cream);
+            Disc(x, 113, 7, ink); Box(x - 7, 113, 15, 26, ink);
+            Box(x - 5, 111, 10, 21, blue); Box(x - 4, 109, 3, 16, teal);
+            Box(x, 115, 1, 27, gold); Box(x - 6, 107, 13, 1, stone);
+            Box(x - 8, 89, 17, 3, shade);
+        }
+        const int dial = 166;
+        foreach (var (size, c) in new[] { (28, shade), (27, ink), (25, gold), (23, bronze), (22, cream), (20, blue) })
+            Disc(0, dial, size, c);
+        for (int i = 0; i < 12; i++)
+        {
+            double a = i * Math.PI / 6;
+            Disc((int)Math.Round(16 * Math.Sin(a)), dial + (int)Math.Round(16 * Math.Cos(a)), i % 3 == 0 ? 2 : 1, gold);
+        }
+        for (int i = -8; i <= 12; i++) Box(i, dial + Math.Abs(i) * 3 / 4, 2, 2, cream);
+        Disc(0, dial, 3, gold);
+        // Copper pyramid, with separately shaded hips and staggered courses.
+        for (int row = 0; row <= 76; row++)
+        {
+            int half = 3 + row / 2 + Math.Max(0, row - 62) / 2;
+            for (int x = -half; x <= half; x++)
+            {
+                int hip = half * 2 / 3;
+                Color c = x < -hip ? new Color("56a3a1") : x > hip ? blue : teal;
+                int course = row + (Math.Max(0, Math.Abs(x) - hip) * 2);
+                if (course % 9 == 0 || (x + 100 + (course / 9 % 2) * 5) % 10 == 0) c = c.Darkened(.25f);
+                else if (course % 9 == 1) c = c.Lightened(.17f);
+                if (Math.Abs(x) == hip) c = gold;
+                if (Math.Abs(x) == half) c = ink;
+                Box(x, 277 - row, 1, 1, c);
+            }
+        }
+        Band(203, 49);
+        Box(-2, 296, 5, 20, bronze); Box(-1, 296, 2, 20, gold);
+        Disc(0, 282, 5, bronze); Disc(0, 283, 4, gold); Disc(-1, 284, 1, cream);
+        Box(2, 296, 17, 10, blue); Box(2, 295, 14, 1, gold); Disc(10, 291, 3, gold);
+    }
+}

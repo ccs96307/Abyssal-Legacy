@@ -18,7 +18,7 @@ Set up the Linux x86_64 toolchain in the [build guide](BUILD.md). Run the first 
 ./release/linux/PlayCampaign.sh
 ```
 
-試玩程序化城鎮可執行 `./release/linux/PlayTownLab.sh`。輸入種子後選「進入城鎮」，WASD 行走，E 進出房屋。The town laboratory opens seed 1010 by default. [第 7 版巷道與港口 · Alleys and piers](docs/art/town-harbor/README.md) · [第 6 版城鎮審查與試玩 · Town audit and gallery](docs/art/town-audit/README.md)
+試玩程序化城鎮可執行 `./release/linux/PlayTownLab.sh`。輸入種子後選「進入城鎮」，WASD 行走，E 進出房屋。The town laboratory opens seed 1010 by default. [第 8 版鐘樓廣場與庭園 · Civic square and gardens](docs/art/town-square/README.md) · [第 7 版巷道與港口 · Alleys and piers](docs/art/town-harbor/README.md) · [第 6 版城鎮審查與試玩 · Town audit and gallery](docs/art/town-audit/README.md)
 
 [南向街屋、環境動畫與效能實測 · Town animation and benchmark](docs/art/town-motion/README.md)
 

@@ -858,3 +858,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Implemented site selection, collision, diagram and walk integration, strict pavement reachability, input tests and Linux export. Compared 1,088 layouts and checked 40 full renders. |
 
 [Evidence and limits](../art/town-harbor/README.md)
+
+## 2026-12-03 — Civic square and gardens
+
+| Agent | Model | Work and review |
+|---|---|---|
+| /root/garden_art | GPT-6 Luna | Drafted the shaped-bed painter in World/TownGardenArt.cs. Primary enlarged the tiny blooms into rosettes, added foliage bands and revised the coping after checking the first export. |
+| /root/hall_art | GPT-6 Luna | Drafted World/TownHallArt.cs and the architecture assembly hook. Primary replaced the initial tower projection, inverted roof and flags, then reframed the segmented portal and flanking windows. |
+| /root/civic_review | GPT-6 Luna | Read-only comparison and two passes over real walk captures. Flagged a narrow rectangle resembling a selection box and crowded roofs. Rechecked the octagonal panel and wider framing. Neighboring roofs remain prominent. |
+| /root | Primary | Implemented Application/TownCivicAxis, forecourt, contour planning and collision, camera modes and tests. Bench collision regression led to a wider furniture setback. Build, Linux export, 1,088 plan checks, 40 art audits, workshop regression, four pier walks and X11 hall entry and return passed. |
+
+[Evidence and limits](../art/town-square/README.md)

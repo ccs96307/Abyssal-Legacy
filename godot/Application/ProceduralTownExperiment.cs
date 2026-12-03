@@ -14,7 +14,8 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;
-    public const int GeneratorVersion = 7;
+    public const int GeneratorVersion = 8;
+    public TownCivicAxis? Axis { get; private init; }
     public TownDock[] Docks { get; private init; } = [];
     public bool OnDeck(Vector2 point)
     {
@@ -51,7 +52,7 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
         float[] terrain = AnalyzeTerrain(seed);
         // Repair the street plan on the same site first. Only move the study
         // site if the available terrain repeatedly prevents a viable town.
-        for (int attempt = 0; attempt < 32; attempt++)
+        for (int attempt = 0; attempt < 128; attempt++)
         {
             int routeSeed = attempt == 0 ? seed : SaltSeed(seed, attempt);
             if (attempt >= 4) terrain = AnalyzeTerrain(routeSeed);
@@ -64,6 +65,9 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
                 && ProceduralTownAudit.Verify(candidate).Count == 0)
             {
                 var accepted = attempt == 0 ? candidate : PreserveSeed(candidate, seed);
+                if (TownCivicAxis.Select(accepted.Layout) is not { } axis) continue;
+                accepted = accepted with { Layout = axis.Assign(accepted.Layout), Axis = axis };
+                if (ProceduralTownAudit.ReviewFlags(accepted).Count != 0) continue;
                 return accepted with { Docks = TownDock.Plan(accepted) };
             }
         }

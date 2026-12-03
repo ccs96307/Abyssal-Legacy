@@ -118,8 +118,9 @@ internal static class ProceduralTownArchitecture
         ];
         int left = Mathf.FloorToInt(corners.Min(point => point.X)) - 28;
         int right = Mathf.CeilToInt(corners.Max(point => point.X)) + 28;
+        int towerRise = building.IsPlazaFront ? 80 : 0;
         int top = Mathf.FloorToInt(corners.Min(point => point.Y))
-            - TownProjection.ScreenHeight(structure.WallHeight) - 112;
+            - TownProjection.ScreenHeight(structure.WallHeight) - 112 - towerRise;
         int bottom = Mathf.CeilToInt(corners.Max(point => point.Y));
         var elevation = new TownElevation(building.Id, $"{wall}_{roof}", new Rect2I(left, top, right - left, bottom - top),
             TownProjection.Ground(structure.Threshold), TownProjection.ScreenHeight(structure.DoorHeight),
@@ -261,6 +262,8 @@ internal static class ProceduralTownArchitecture
                 ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
                 ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
             }
+            if (!massingOnly && building.Structure.Building.IsPlazaFront)
+                TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!);
             return art;
         }
         catch

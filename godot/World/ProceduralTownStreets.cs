@@ -73,7 +73,7 @@ internal static class ProceduralTownStreets
             const string fountainKey = "civic_basin";
             Image fountainImage = Find(textures, fountainKey)!;
             var placement = FindFountainPlacement(cells, roadCells, reserved,
-                built, width, height, fountainImage.GetWidth(), fountainImage.GetHeight(), projectedRoofs);
+                built, width, height, fountainImage.GetWidth(), fountainImage.GetHeight(), projectedRoofs, town.Axis);
             if (placement is { } fountain)
             {
                 int pixelX = fountain.Anchor.X * PixelsPerCell + fountain.Footprint.X * PixelsPerCell / 2;
@@ -83,12 +83,34 @@ internal static class ProceduralTownStreets
                 int drawWidth = fountain.Width;
                 int drawHeight = fountain.Height;
                 int topY = baseY - drawHeight;
+                if (town.Axis is { } front && Math.Abs(front.Door.X - pixelX) <= 48)
+                {
+                    int aligned = (int)front.Door.X;
+                    var sprite = new Rect2I(aligned - drawWidth/2,topY,drawWidth,drawHeight);
+                    var body = TownPropBody.From("civic_basin",sprite);
+                    var view = ProjectedPropRect(sprite.Position.X,topY,drawWidth,drawHeight);
+                    bool clear = !projectedRoofs.Any(r => r.Intersects(view));
+                    // The sculpture can project over a street, but the basin
+                    // must sit entirely on stone and leave road centers clear.
+                    var bounds = body.Bounds.Grow(10);
+                    for (int y=(int)bounds.Position.Y; y<=bounds.End.Y && clear; y+=4)
+                    for (int x=(int)bounds.Position.X; x<=bounds.End.X && clear; x+=4)
+                    {
+                        Vector2I c = new(x/32,y/32);
+                        if (!body.Blocks(new(x,y),8)) continue;
+                        clear = Inside(c,width,height) && isPaved(x,y) && !reserved.Contains(c)
+                            && !(roadCells.Contains(c) && body.Blocks(CellCenter(c),11));
+                    }
+                    if (clear) pixelX = aligned;
+                }
                 // Basin water sits low in the module; the apron follows the visible bowl,
                 // while the upper fountain sculpture stays clear against the square.
                 var settingCenter = new Vector2I(pixelX, baseY - Mathf.RoundToInt(drawHeight * .215f / TownProjection.DepthScale));
                 fountainSettingCenter = settingCenter;
                 int apronRadiusX = drawWidth / 2 + 19;
                 int apronRadiusY = Mathf.RoundToInt(drawHeight * .32f) + 19;
+                if (town.Axis is { } avenue)
+                    TownForecourt.Paint(canvas,avenue.Door,settingCenter,Math.Max(apronRadiusX,Mathf.RoundToInt(drawHeight * .87f / TownProjection.DepthScale)),isPaved);
                 DrawFountainSetting(canvas, settingCenter, isPaved,
                     apronRadiusX, apronRadiusY);
                 // Keep trees, planters and furniture out of the fountain's visible setting.
@@ -131,6 +153,36 @@ internal static class ProceduralTownStreets
             }
         }
 
+        if (town.Axis is { } frontage && fountainSettingCenter is { } basin)
+        {
+            // A matched pair of planters frames the civic entrance. Require
+            // clearance on both sides before placing either one.
+            var pot = textures["civic_flowers"].GetSize();
+            var pair = new[] { -1,1 }.Select(sign =>
+                new Rect2I((Vector2I)frontage.Door + new Vector2I(sign*58-pot.X/2,44-pot.Y),pot)).ToArray();
+            bool Fits(Rect2I sprite)
+            {
+                var bounds = TownPropBody.From("civic_flowers",sprite).Bounds.Grow(7);
+                if (props.Any(p => TownPropBody.From(p.AssetKey,p.Destination).Bounds.Grow(24).Intersects(bounds))) return false;
+                for (int y=(int)bounds.Position.Y/32;y<=bounds.End.Y/32;y++)
+                for (int x=(int)bounds.Position.X/32;x<=bounds.End.X/32;x++)
+                {
+                    Vector2I c = new(x,y);
+                    if (!Inside(c,width,height) || built.Contains(c) || town.Layout.BlockedTerrainCells.Contains(c)
+                        || ((reserved.Contains(c) || roadCells.Contains(c)) && bounds.HasPoint(CellCenter(c)))) return false;
+                }
+                return true;
+            }
+            if (pair.All(Fits))
+                foreach (var p in pair) props.Add(new("civic_flowers",p));
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                Vector2 point = CellCenter(new(x,y));
+                if (Geometry2D.GetClosestPointToSegment(point, frontage.Door, basin).DistanceTo(point) < 62)
+                    fountainCourtKeepout.Add(new(x,y));
+            }
+        }
         PlaceStreetProps(canvas, town, textures, built, roadCells, reserved, publicCells,
             fountainCourtKeepout, solidPropAnchors, fountainSettingCenter, props, rng, projectedRoofs,
             includesCurb);
@@ -144,7 +196,10 @@ internal static class ProceduralTownStreets
             if (prop.AssetKey == "civic_lamp") lamps++; else benches++;
         }
         GD.Print($"TOWN_FURNITURE seed={town.Streets.Seed} lamps={lamps} benches={benches}");
-        return props.Select(p => TownPropBody.From(p.AssetKey, p.Destination)).ToArray();
+        var bodies = props.Select(p => TownPropBody.From(p.AssetKey, p.Destination)).ToList();
+        reserved.UnionWith(built);
+        TownGardens.Plant(canvas, town, includesCurb, reserved, bodies);
+        return bodies;
     }
 
     private static HashSet<Vector2I> PavedCourts(ProceduralTownExperiment town, HashSet<Vector2I> buildings)
@@ -164,7 +219,7 @@ internal static class ProceduralTownStreets
         // Where the front of a market building faces a nearby street, shoppers
         // share one paved apron across the run of doors and display windows.
         // Only complete, unobstructed strips that actually meet the road qualify.
-        foreach (var building in town.Layout.Buildings.Where(b => b.Use is Layout.BuildingUse.Shop
+        foreach (var building in town.Layout.Buildings.Where(b => b.IsPlazaFront || b.Use is Layout.BuildingUse.Shop
                      or Layout.BuildingUse.Inn or Layout.BuildingUse.Workshop))
         {
             var access = building.Entrance;
@@ -267,6 +322,7 @@ internal static class ProceduralTownStreets
         }
         foreach (var dock in town.Docks)
             Segment(dock.Approach, dock.Start + dock.Axis * 8, Math.Min(28, dock.Width / 2));
+        if (town.Axis is { } axis) Segment(axis.Door, axis.Court, 46f);
         var pattern = TownCourtPaving.Fill(area, town, buildings);
         for (int y = 1; y <= height; y++)
         {
@@ -369,8 +425,11 @@ internal static class ProceduralTownStreets
         for (int x = -radiusX; x <= radiusX; x++)
         {
             float distance = (1f - new Vector2(x / (float)radiusX, y / (float)radiusY).Length()) * radiusX;
-            if (distance < 0 || distance > 6) continue;
-            Color inset = distance < 1.6f || distance > 4.6f ? new("#997858") : new("#edd69d");
+            if (distance < 0 || distance > 12) continue;
+            float a = MathF.Atan2(y/(float)radiusY,x/(float)radiusX) * (24 / MathF.PI);
+            Color inset = distance < 1.6f || distance > 10.6f ? new("#997858")
+                : distance < 3.5f || distance > 8.5f ? new("#f8dda0")
+                : Math.Abs(a - MathF.Round(a)) < .12f ? new("#ebbc6b") : new("#54757c");
             canvas.SetPixel(center.X + x, center.Y + y, inset);
         }
     }
@@ -743,7 +802,7 @@ internal static class ProceduralTownStreets
 
     private static FountainPlacement? FindFountainPlacement(HashSet<Vector2I> plaza, IReadOnlySet<Vector2I> roads,
         IReadOnlySet<Vector2I> reserved, HashSet<Vector2I> buildings, int width, int height,
-        int imageWidth, int imageHeight, IReadOnlyList<Rect2> projectedRoofs)
+        int imageWidth, int imageHeight, IReadOnlyList<Rect2> projectedRoofs, TownCivicAxis? axis)
     {
         // Restrict choices to the part of the open square reachable from a road frontage.
         var reachable = new HashSet<Vector2I>();
@@ -794,7 +853,14 @@ internal static class ProceduralTownStreets
                         ? intersection.Size.X * intersection.Size.Y : 0f;
                 });
                 Vector2 center = (Vector2)cell + new Vector2(cellsX * .5f, cellsY * .5f);
-                candidates.Add((cell, footprint, scale, center.DistanceSquaredTo(centroid), roofOverlap));
+                float score = center.DistanceSquaredTo(centroid);
+                if (axis != null)
+                {
+                    float separation = (baseY - axis.Door.Y) * TownProjection.DepthScale - drawHeight;
+                    score += 6 * Math.Abs(baseX - axis.Door.X) / PixelsPerCell
+                        + 1.5f * Math.Max(0, 44 - separation);
+                }
+                candidates.Add((cell, footprint, scale, score, roofOverlap));
             }
         }
         if (candidates.Count == 0) return null;

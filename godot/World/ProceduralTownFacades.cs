@@ -294,6 +294,20 @@ internal static class ProceduralTownFacades
                 Shade(canvas, new Rect2I(right - pier, y, pier, courseHeight), .08f);
             }
 
+            if (building.Building.IsPlazaFront && portal is int gate)
+            {
+                // Keep the same flanking window axes on all floors. Never
+                // stamp half an aperture behind the clock pilasters.
+                var glass = materials.Get("civic_lancet")!;
+                foreach (var (l,r) in new[] { (x + 4, gate - 45), (gate + 45, x + width - 4) })
+                {
+                    if (l < left || r > right || r - l < 24) continue;
+                    int ww = Math.Min(36, r-l-2);
+                    int hh = Math.Min(courseHeight - 5, 39);
+                    StampProjected(canvas,glass,new((l+r-ww)/2,y+(courseHeight-hh)/2),hh,ww);
+                }
+                return;
+            }
             int spacing = floor == 0 ? 122 : 136;
             int count = Math.Max(1, span / spacing);
             const int openingWidth = 52;

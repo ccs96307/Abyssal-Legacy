@@ -223,7 +223,7 @@ internal static class TownWalkAudit
         return !nearby.Any(body => body.Blocks(center, ActorRadius));
     }
 
-    private static Dictionary<Vector2I, List<TownPropBody>> IndexBodies(
+    internal static Dictionary<Vector2I, List<TownPropBody>> IndexBodies(
         IReadOnlyList<TownPropBody> bodies, int width, int height)
     {
         var index = new Dictionary<Vector2I, List<TownPropBody>>();

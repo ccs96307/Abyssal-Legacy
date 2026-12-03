@@ -73,10 +73,11 @@ public partial class ProceduralTownLaboratory : Control
         var profile = Argument(args, "town-profile");
         ulong started = Time.GetTicksMsec();
         Regenerate(initialSeed);
-        if (capture is not null || profile is not null || args.Contains("--walk") || args.Contains("--dock"))
+        if (capture is not null || profile is not null || args.Contains("--walk") || args.Contains("--dock") || args.Contains("--plaza"))
         {
             OpenArtWalk();
             if (args.Contains("--dock")) _walk!.StartAtDock();
+            else if (args.Contains("--plaza")) _walk!.StartAtPlaza();
             if (capture is not null) _walk!.BeginStudyCapture(capture);
             else if (profile is not null)
             {
@@ -345,7 +346,7 @@ public partial class ProceduralTownLaboratory : Control
             var reviewFlags = town.IsReferenceStreet ? Array.Empty<string>() : ProceduralTownAudit.ReviewFlags(town);
             string fingerprint = town.GeometryFingerprint();
             var repeat = town.IsReferenceStreet ? ProceduralTownExperiment.ReferenceStreet(seed) : ProceduralTownExperiment.Generate(seed);
-            bool deterministic = fingerprint == repeat.GeometryFingerprint() && town.Docks.SequenceEqual(repeat.Docks);
+            bool deterministic = fingerprint == repeat.GeometryFingerprint() && town.Docks.SequenceEqual(repeat.Docks) && town.Axis == repeat.Axis;
             string layoutFingerprint = town.GeometryFingerprint(includeTerrain: false);
             bool unique = maps.Add(layoutFingerprint);
             Dictionary<string, int>? furniture = null;
@@ -369,6 +370,8 @@ public partial class ProceduralTownLaboratory : Control
             report.Add(new
             {
                 seed, deterministic, unique, issues, reviewFlags, fingerprint, layoutFingerprint, furniture,
+                civicAxis = town.Axis is { } axis ? new { hall = axis.Hall,
+                    door = new[] { axis.Door.X, axis.Door.Y }, court = new[] { axis.Court.X, axis.Court.Y } } : null,
                 docks = town.Docks.Select(d => new {
                     start = new[] { d.Start.X, d.Start.Y }, end = new[] { d.End.X, d.End.Y },
                     width = d.Width, boat = TownSkiff.Moor(town.Streets, d).HasValue }),

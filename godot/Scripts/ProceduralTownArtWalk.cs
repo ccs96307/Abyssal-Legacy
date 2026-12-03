@@ -12,14 +12,15 @@ public partial class ProceduralTownArtWalk : Control
 {
     private const float CellPixels = ProceduralTownExperiment.TilePixels;
     private const float WalkSpeed = 116f;
-    private const float Zoom = 1.25f;
+    private bool _wide;
+    private float Zoom => _wide && !_inside ? .8f : 1.25f;
     internal const float AdventurerScale = .82f;
     // The tallest occupied LPC idle frame is 48px in its 128px source cell.
     internal const float AdventurerHeight = 48f * AdventurerScale;
     internal const float AdventurerWidth = 30f * AdventurerScale;
     private ProceduralTownExperiment _town = null!;
     private HashSet<Vector2I> _buildingCells = [];
-    private IReadOnlyList<TownPropBody> _outdoorObstacles = [];
+    private Dictionary<Vector2I, List<TownPropBody>> _obstaclesByCell = [];
     private Action _exit = null!;
     private bool _chinese, _ready;
     private Node2D _world = null!;
@@ -74,7 +75,7 @@ public partial class ProceduralTownArtWalk : Control
         _topMargin = art.GroundOrigin.Y;
         _elevations = art.Elevations;
         _buildingCells = town.Layout.Buildings.SelectMany(building => building.FootprintCells).ToHashSet();
-        _outdoorObstacles = art.Obstacles;
+        _obstaclesByCell = TownWalkAudit.IndexBodies(art.Obstacles, town.Streets.Width, town.Streets.Height);
         _placements = art.Elevations.Select(item => item.Placement)
             .ToDictionary(item => item.BuildingId, StringComparer.Ordinal);
         _chinese = traditionalChinese;
@@ -183,7 +184,7 @@ public partial class ProceduralTownArtWalk : Control
         box.AddChild(labels);
         var title = _town.IsReferenceStreet
             ? TextLabel("Reference street · Tab changes building materials", "建築樣本街 · Tab 切換量體與像素", 16)
-            : TextLabel("Town Walk · Tab materials · V ambient motion", "城鎮漫遊 · Tab 量體與像素 · V 環境動畫", 16);
+            : TextLabel("Tab materials · V motion · Z zoom", "Tab 量體與像素 · V 動畫 · Z 遠近", 16);
         labels.AddChild(title);
         _prompt = TextLabel("WASD / arrows to walk · E inspect a door · Esc return", "WASD／方向鍵移動 · E 查看門牌 · Esc 返回", 12);
         labels.AddChild(_prompt);
@@ -283,9 +284,10 @@ public partial class ProceduralTownArtWalk : Control
 
     private void UpdateCamera(float follow)
     {
+        _world.Scale = Vector2.One * Zoom;
         Vector2 half = Size / (2f * Zoom);
         Vector2 bounds = TownProjection.Ground(new Vector2(_town.Streets.Width, _town.Streets.Height) * CellPixels);
-        Vector2 target = _studyCameraTarget ?? (_hero.Position + new Vector2(0, 8));
+        Vector2 target = _studyCameraTarget ?? (_hero.Position + new Vector2(0, _wide && !_inside ? -92 : 8));
         _cameraCenter = _studyCameraTarget ?? _cameraCenter.Lerp(target, follow);
         // A canvas transform keeps the exported view independent of the parent scene's camera.
         float x = Math.Clamp(_cameraCenter.X, half.X, Math.Max(half.X, bounds.X - half.X));
@@ -295,6 +297,22 @@ public partial class ProceduralTownArtWalk : Control
         var feet = _world.Position + _hero.Position * Zoom;
         _hud.Position = new Vector2(14, feet.X < _hud.Size.X + 42 && feet.Y < _hud.Size.Y + 90
             ? Math.Max(14, Size.Y - _hud.Size.Y - 14) : 14);
+    }
+
+    internal void StartAtPlaza()
+    {
+        if (_town.Axis is not { } axis) return;
+        _wide = true;
+        SetMeta("hall_door",axis.Door);
+        for (int offset=126;offset>=10;offset-=4)
+        {
+            var point = axis.Door + Vector2.Down * offset;
+            if (!IsWalkable(point)) continue;
+            HeroPlanPosition = point;
+            _cameraCenter = _hero.Position;
+            UpdateCamera(1f);
+            return;
+        }
     }
 
     internal void StartAtDock()
@@ -313,6 +331,12 @@ public partial class ProceduralTownArtWalk : Control
         if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
         Key code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
         if (code == Key.Escape) { GetViewport().SetInputAsHandled(); _exit(); }
+        else if (code == Key.Z && !_inside)
+        {
+            GetViewport().SetInputAsHandled();
+            _wide = !_wide;
+            UpdateCamera(1f);
+        }
         else if (code == Key.V)
         {
             GetViewport().SetInputAsHandled();
@@ -373,8 +397,9 @@ public partial class ProceduralTownArtWalk : Control
             }
             return true;
         }
-        for (int i = 0; i < _outdoorObstacles.Count; i++)
-            if (_outdoorObstacles[i].Blocks(position)) return false;
+        if (_obstaclesByCell.TryGetValue((Vector2I)(position / CellPixels).Floor(), out var neighbors))
+            foreach (var obstacle in neighbors)
+                if (obstacle.Blocks(position)) return false;
         ReadOnlySpan<Vector2> checks = [position, position + new Vector2(-7, -7), position + new Vector2(7, -7), position + new Vector2(-7, 7), position + new Vector2(7, 7)];
         foreach (var point in checks)
         {
