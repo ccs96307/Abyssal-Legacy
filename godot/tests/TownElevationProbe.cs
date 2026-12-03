@@ -163,11 +163,175 @@ public partial class TownElevationProbe : RefCounted
         if (roofFeatureFailure.Length > 0) return roofFeatureFailure;
         string gableVentFailure = CheckNorthSouthRidgeVent(example, materials, tile);
         if (gableVentFailure.Length > 0) return gableVentFailure;
+        using var facadeProbe = new TownFacadeDoorProbe();
+        string doorFailure = facadeProbe.Check();
+        if (doorFailure.Length > 0) return doorFailure;
+        foreach (int seed in new[] { 1009, 1010, 1011, 1012, 4103 })
+        {
+            var seedPlan = ProceduralTownArchitecture.Plan(ProceduralTownExperiment.Generate(seed))
+                .FirstOrDefault(plan => plan.Volumes.Count > 1);
+            if (seedPlan is null) continue;
+            string northGableFailure = CheckNorthGableCoverage(seedPlan, materials, tile);
+            if (northGableFailure.Length > 0) return $"Seed {seed}: {northGableFailure}";
+        }
+        string seededSouthFailure = CheckSeededSouthGables(materials, tile);
+        if (seededSouthFailure.Length > 0) return seededSouthFailure;
         GD.Print($"PASS: {count} compound buildings preserve floor/portal; L/U depth and four lean-to directions project cleanly");
         return "";
 
         float MeanProjectedRow(HashSet<Vector2I> cells, int row) => cells.Where(c => c.Y == row)
             .Average(c => TownProjection.Ground(new Vector2((c.X + .5f) * tile, (c.Y + .5f) * tile)).Y);
+    }
+
+    private static string CheckSeededSouthGables(TownBuildingMaterials materials, int tile)
+    {
+        foreach (int seed in new[] { 1010, 1011 })
+        {
+            bool checkedSouthGable = false, checkedSharedWall = false;
+            foreach (TownConstruction plan in ProceduralTownArchitecture.Plan(
+                ProceduralTownExperiment.Generate(seed)))
+            {
+                using var assembled = ProceduralTownArchitecture.Assemble(plan, materials, massingOnly: true);
+                Vector2I origin = plan.Elevation.Destination.Position;
+                foreach (TownStructure volume in plan.Volumes)
+                {
+                    var cells = volume.Cells;
+                    int minX = cells.Min(c => c.X), maxX = cells.Max(c => c.X);
+                    int minY = cells.Min(c => c.Y), maxY = cells.Max(c => c.Y);
+                    for (int row = minY; row <= maxY; row++)
+                    for (int x = minX; x <= maxX;)
+                    {
+                        Vector2I cell = new(x, row);
+                        if (!cells.Contains(cell) || cells.Contains(cell + Vector2I.Down))
+                        {
+                            x++;
+                            continue;
+                        }
+                        int start = x++;
+                        while (x <= maxX && cells.Contains(new Vector2I(x, row))
+                            && !cells.Contains(new Vector2I(x, row) + Vector2I.Down)) x++;
+                        int end = x - 1;
+                        if (end - start + 1 < 2) continue;
+                        int worldX = (start + end + 1) * tile / 2;
+                        int worldY = (row + 1) * tile;
+                        Vector2 ground = TownProjection.Ground(new Vector2(worldX, worldY));
+                        int px = Mathf.RoundToInt(ground.X) - origin.X;
+                        int wallTop = Mathf.RoundToInt(ground.Y) - origin.Y
+                            - TownProjection.ScreenHeight(volume.WallHeight);
+                        Color pixel = assembled.GetPixel(px, wallTop - 4);
+                        if (pixel.ToHtml(false) == TownMassingPalette.Wall.ToHtml(false))
+                            checkedSouthGable = true;
+                    }
+
+                    foreach (var edge in volume.SharedEdges)
+                    {
+                        if (!cells.Contains(edge.Cell) || cells.Contains(edge.Cell + edge.Direction)
+                            || edge.Direction == Vector2I.Up) continue;
+                        int ground = Mathf.RoundToInt(TownProjection.Ground(
+                            new Vector2(0, (edge.Cell.Y + 1) * tile)).Y) - origin.Y;
+                        int top = ground - TownProjection.ScreenHeight(volume.WallHeight);
+                        int px = edge.Direction switch
+                        {
+                            { X: < 0 } => edge.Cell.X * tile - origin.X + 4,
+                            { X: > 0 } => (edge.Cell.X + 1) * tile - origin.X - 5,
+                            _ => edge.Cell.X * tile - origin.X + tile / 2,
+                        };
+                        Color expected = edge.Direction.Y == 0
+                            ? TownMassingPalette.Side : TownMassingPalette.Wall;
+                        if (assembled.GetPixel(px, top + 8).ToHtml(false) == expected.ToHtml(false))
+                            checkedSharedWall = true;
+                    }
+                }
+            }
+            if (!checkedSouthGable) return $"Seed {seed} has no closed south gable on its actual frontage runs";
+            if (!checkedSharedWall) return $"Seed {seed} loses its shared wall when the neighbor is hidden";
+        }
+        return "";
+    }
+
+    private static string CheckNorthGableCoverage(TownConstruction template,
+        TownBuildingMaterials materials, int tile)
+    {
+        // Reuse generated material/style/elevation data from seeded plans while
+        // isolating a tall north–south gable. Its peak must be a closed wall.
+        var source = template.Structure;
+        var cells = new HashSet<Vector2I>();
+        for (int row = 0; row < 4; row++)
+        for (int column = 0; column < 3; column++) cells.Add(new Vector2I(column, row));
+        var door = new Vector2I(1, 3);
+        var entrance = source.Building.Entrance with
+        {
+            DoorCell = door, InteriorCell = door + Vector2I.Up,
+            RouteToRoad = new[] { door + Vector2I.Down },
+        };
+        var building = source.Building with
+        {
+            Use = ProceduralTownParcels.BuildingUse.Shop,
+            Shape = ProceduralTownParcels.FootprintShape.Rectangle,
+            FootprintCells = cells.ToArray(), Entrance = entrance,
+        };
+        var structure = source with
+        {
+            Building = building, Cells = cells, Storeys = 1, RoofMaterial = "slate",
+            HigherWall = Vector2I.Zero, HasLowWing = false,
+            SharedEdges = new HashSet<(Vector2I, Vector2I)>(),
+        };
+        int wallRise = TownProjection.ScreenHeight(structure.WallHeight);
+        var origin = new Vector2I(-28, -wallRise - 112);
+        int projectedDepth = Mathf.RoundToInt(4 * tile * TownProjection.DepthScale);
+        using var image = Image.CreateEmpty(3 * tile + 56, wallRise + projectedDepth + 116,
+            false, Image.Format.Rgba8);
+        ProceduralTownRoofs.Paint(image, structure, origin, structure.WallHeight, materials, massingOnly: true);
+
+        int localCenter = 3 * tile / 2;
+        int lift = Mathf.RoundToInt(Math.Min(localCenter, 3 * tile - 1 - localCenter) * .64f);
+        Vector2 ground = TownProjection.Ground(new Vector2(localCenter, 0));
+        int x = Mathf.RoundToInt(ground.X) - origin.X;
+        int y = Mathf.RoundToInt(ground.Y) - origin.Y - wallRise - TownProjection.ScreenHeight(lift);
+        Color actual = image.GetPixel(x, y + 4);
+        Color expected = TownMassingPalette.Wall;
+        if (Mathf.Abs(actual.R - expected.R) + Mathf.Abs(actual.G - expected.G)
+            + Mathf.Abs(actual.B - expected.B) + Mathf.Abs(actual.A - expected.A) > .01f)
+            return "The north ridge silhouette has an open gable peak";
+
+        var sharedStructure = structure with
+        {
+            SharedEdges = new HashSet<(Vector2I, Vector2I)>
+            {
+                (Vector2I.Zero, Vector2I.Left),
+            },
+        };
+        using var shared = Image.CreateEmpty(3 * tile + 56, wallRise + projectedDepth + 116,
+            false, Image.Format.Rgba8);
+        ProceduralTownFacades.Paint(shared, sharedStructure, origin,
+            sharedStructure.WallHeight, materials, massingOnly: true);
+        int sharedX = -origin.X;
+        int sharedGround = Mathf.RoundToInt(TownProjection.Ground(new Vector2(0, tile)).Y) - origin.Y;
+        if (shared.GetPixel(sharedX, sharedGround - wallRise + 1)
+            .ToHtml(false) != TownMassingPalette.Side.ToHtml(false))
+            return "A shared wall disappeared when its neighboring building was hidden";
+
+        var courtCells = new HashSet<Vector2I>
+        {
+            new(0, 0), new(1, 0), new(2, 0), new(0, 1), new(2, 1),
+            new(0, 2), new(1, 2), new(2, 2),
+        };
+        var courtBuilding = building with
+        {
+            Shape = ProceduralTownParcels.FootprintShape.U,
+            FootprintCells = courtCells.ToArray(),
+        };
+        var courtStructure = structure with { Building = courtBuilding, Cells = courtCells };
+        using var court = Image.CreateEmpty(3 * tile + 56, wallRise + projectedDepth + 116,
+            false, Image.Format.Rgba8);
+        ProceduralTownRoofs.Paint(court, courtStructure, origin, courtStructure.WallHeight,
+            materials, massingOnly: true);
+        Vector2 courtGround = TownProjection.Ground(new Vector2(3 * tile / 2f, 3 * tile / 2f));
+        int courtX = Mathf.RoundToInt(courtGround.X) - origin.X;
+        int courtY = Mathf.RoundToInt(courtGround.Y) - origin.Y - 4;
+        if (court.GetPixel(courtX, courtY).A > .01f)
+            return "Roof support filled the open courtyard of a U-shaped footprint";
+        return "";
     }
 
     private static string CheckProjectedRidgeFeature(TownConstruction template,

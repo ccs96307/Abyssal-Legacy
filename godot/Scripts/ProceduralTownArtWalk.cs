@@ -92,7 +92,7 @@ public partial class ProceduralTownArtWalk : Control
                 Position = new Vector2(rect.Position.X, rect.End.Y),
                 Offset = new Vector2(0, -texture.GetHeight()),
             };
-            if (prop.AssetKey == "market_basin")
+            if (prop.AssetKey == "civic_basin")
             {
                 placed.Name = "MarketFountain";
                 placed.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/TownFountainWater.gdshader") };

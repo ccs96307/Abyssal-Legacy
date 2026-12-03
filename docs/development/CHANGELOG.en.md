@@ -498,6 +498,14 @@ The town laboratory and reference street now draw a 32 × 32 plan cell as 32 × 
 
 The Linux build exercised entry and exit at the shops, inn and workshop, along with wall collision and walking into the court. Twenty seeds produced 237 buildings and 487 rooms. All twenty plan fingerprints matched the previous release. Native-pixel before/after pairs, massing, exterior and interior views, and town overviews are available for visual comparison. [Daylight architecture and screenshots](../art/town-daylight/README.md)
 
+### 2026-12-03 · Civic streets and complete house fronts
+
+The town laboratory now fills gables to the actual roof line and retains party walls behind lower roofs. Workshop door frames fit within their wall bays without relocating the entrance. New arched attic windows, storefronts and roof-colored dormers give the assembled houses clearer details.
+
+Routes, thresholds, public squares and workshop courts share continuous limestone paving and an outer curb. Planting follows the purpose of each space. Fountain placement accounts for projected roof heights, with clear approaches, a fitted stone ring and animated water. Random trees stay outside the parcels.
+
+Checked the six reported views in seeds 1010–1013, reproduced all fourteen modules, ran the laboratory regression tests and replayed shop, inn and workshop entry, collision and exit in Linux. All twenty plan fingerprints match the last release across 237 buildings and 487 rooms. Campaign saves and world generation are unchanged. [Screenshots and test reports](../art/town-civic/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

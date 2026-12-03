@@ -814,3 +814,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Connected plan and projection coordinates across walk input, world textures, props, interior furnishing anchors and occlusion. Corrected the direction of roof lighting and shingle overlap, tuned a separate six-color ramp for each roof, and integrated gable posts, ridge caps, eave shadows and full board textures. Replayed normal controls in the exported game, checked the original actor scale, compared the three reference models and both twenty-seed reports, and exercised the lab and persistence checks. |
 
 [Play and compare the two builds](../art/town-daylight/README.md)
+
+## 2026-12-03 · Town laboratory streets and house fronts
+
+| Contributor | Model requested | Ownership and review |
+| --- | --- | --- |
+| /root/sealed | GPT-6 Luna | Repaired roof silhouette and shared wall coverage in ProceduralTownRoofs and ProceduralTownFacades. Extended TownElevationProbe for actual seeds, north gables and open courts. Initial smoke stopped on an unpacked fountain asset. The primary reran it successfully after all modules were imported. |
+| /root/portals | GPT-6 Luna | Fitted the portal inside its wall run and added TownFacadeDoorProbe for seed 1012 and narrow frontage. Integrated into the elevation suite. |
+| /root/gardens | GPT-6 Luna | Contributed fountain placement and roof checks in ProceduralTownStreets and the native comparison script. Reviewed the integrated exports and final comparisons independently. Flagged the concentration of fixtures at the far edge of the square and found the final basin and inlay unobscured. |
+| /root | Primary | Matched six reports to original render coordinates. Integrated the facade and roof work, generated and packed three modular art sheets, rebuilt paving and planting, tuned attic bays and dormer colors, aligned fountain animation, and checked the grass gaps in the final renders. Replayed doors and movement on the Linux reference street, checked 20 plan fingerprints, and verified the lab smoke including campaign save isolation. |
+
+[Native comparisons and reports](../art/town-civic/README.md)

@@ -27,11 +27,9 @@ internal static class ProceduralTownFacades
             int top = ground - projectedWallHeight;
             foreach (var cell in row)
             {
-                if (!structure.Cells.Contains(cell + Vector2I.Left)
-                    && !structure.SharedEdges.Contains((cell, Vector2I.Left)))
+                if (!structure.Cells.Contains(cell + Vector2I.Left))
                     Return(cell.X * Tile - origin.X, false);
-                if (!structure.Cells.Contains(cell + Vector2I.Right)
-                    && !structure.SharedEdges.Contains((cell, Vector2I.Right)))
+                if (!structure.Cells.Contains(cell + Vector2I.Right))
                     Return((cell.X + 1) * Tile - origin.X - 9, true);
             }
 
@@ -43,9 +41,9 @@ internal static class ProceduralTownFacades
             }
 
             var footprint = structure.Building.FootprintCells;
-            var frontage = row.Where(c => !structure.Cells.Contains(c + Vector2I.Down)
-                && !structure.SharedEdges.Contains((c, Vector2I.Down)))
-                .Select(c => (X: c.X, Join: footprint.Contains(c + Vector2I.Down)))
+            var frontage = row.Where(c => !structure.Cells.Contains(c + Vector2I.Down))
+                .Select(c => (X: c.X, Join: footprint.Contains(c + Vector2I.Down)
+                    || structure.SharedEdges.Contains((c, Vector2I.Down))))
                 .OrderBy(item => item.X).ToArray();
             for (int i = 0; i < frontage.Length;)
             {
@@ -79,16 +77,13 @@ internal static class ProceduralTownFacades
             int top = ground - wallHeight;
             foreach (var cell in row)
             {
-                if (!structure.Cells.Contains(cell + Vector2I.Left)
-                    && !structure.SharedEdges.Contains((cell, Vector2I.Left)))
+                if (!structure.Cells.Contains(cell + Vector2I.Left))
                     Fill(new Rect2I(cell.X * Tile - origin.X, top, 9, wallHeight), TownMassingPalette.Side);
-                if (!structure.Cells.Contains(cell + Vector2I.Right)
-                    && !structure.SharedEdges.Contains((cell, Vector2I.Right)))
+                if (!structure.Cells.Contains(cell + Vector2I.Right))
                     Fill(new Rect2I((cell.X + 1) * Tile - origin.X - 9, top, 9, wallHeight), TownMassingPalette.Side);
             }
 
-            var frontage = row.Where(c => !structure.Cells.Contains(c + Vector2I.Down)
-                && !structure.SharedEdges.Contains((c, Vector2I.Down))).OrderBy(c => c.X).ToArray();
+            var frontage = row.Where(c => !structure.Cells.Contains(c + Vector2I.Down)).OrderBy(c => c.X).ToArray();
             foreach (var cell in frontage)
             {
                 int x = cell.X * Tile - origin.X;
@@ -178,23 +173,29 @@ internal static class ProceduralTownFacades
         int lowerTop = ground - groundStoreyHeight;
         int sill = ground - TownProjection.ScreenHeight(12);
         var use = building.Building.Use;
+        Rect2I? portalOpening = null;
         if (portal is int center)
         {
             var door = materials.Get(use == Use.Workshop && width >= 2 * Tile
-                ? "clean_workshop_door" : "clean_door_oak")!;
-            int portalWidth = Math.Min(width, door.GetWidth());
-            int portalX = center - portalWidth / 2;
-            int portalHeight = Math.Clamp(TownProjection.ScreenHeight(door.GetHeight() * portalWidth / (float)door.GetWidth()),
-                Math.Min(TownProjection.ScreenHeight(building.DoorHeight), groundStoreyHeight - 2),
-                groundStoreyHeight - 2);
+                ? "civic_workshop_door" : "civic_door")!;
+            // Keep the entire frame within this frontage run. The door remains
+            // usable at an edge threshold by shifting its visual frame inward;
+            // the routed threshold itself stays fixed and falls under a leaf.
+            int portalClearance = width <= Tile ? 2 : 4;
+            Rect2I module = PortalModuleBounds(center, x, width, door.GetWidth(), portalClearance);
+            int portalWidth = module.Size.X;
+            int portalX = module.Position.X;
+            int portalHeight = PortalModuleHeight(door.GetHeight(), door.GetWidth(), portalWidth,
+                building.DoorHeight, groundStoreyHeight);
             var doorZone = new Rect2I(portalX, ground - portalHeight, portalWidth, portalHeight);
+            portalOpening = doorZone;
             int leftEnd = Math.Max(x, doorZone.Position.X);
             int rightStart = Math.Min(x + width, doorZone.End.X);
             PaintCourse(x, leftEnd, lowerTop, sill, 0);
             PaintCourse(rightStart, x + width, lowerTop, sill, 0);
             Plinth(x, leftEnd);
             Plinth(rightStart, x + width);
-            PaintPortal(door, doorZone, x, width);
+            StampProjected(canvas, door, doorZone.Position, portalHeight, portalWidth);
         }
         else
         {
@@ -212,8 +213,8 @@ internal static class ProceduralTownFacades
         {
             // Upright corner posts carry the wall plate. Keep the plaster bays
             // open so the frame, portal and windows read from walking distance.
-            DrawBeam(canvas, new Rect2I(x, top, 4, sill - top));
-            DrawBeam(canvas, new Rect2I(x + width - 4, top, 4, sill - top));
+            CornerPost(x);
+            CornerPost(x + width - 4);
             DrawBeam(canvas, new Rect2I(x, top, width, 4));
             if (building.Storeys > 1)
                 DrawBeam(canvas, new Rect2I(x, lowerTop - 2, width, 4));
@@ -221,22 +222,25 @@ internal static class ProceduralTownFacades
         Shade(canvas, new Rect2I(x, top + 3, width, 4), .21f);
         Shade(canvas, new Rect2I(x, top + 7, width, 3), .08f);
 
-        void PaintPortal(Image porch, Rect2I zone, int wallLeft, int wallWidth)
+        void CornerPost(int postX)
         {
-            using (var panel = (Image)porch.Duplicate())
+            var post = new Rect2I(postX, top, 4, sill - top);
+            if (portalOpening is not Rect2I opening || !post.Intersects(opening))
             {
-                panel.Resize(zone.Size.X, zone.Size.Y, Image.Interpolation.Nearest);
-                // Keep the opening centered on the routed threshold, but crop the
-                // outer surround to the real wall run when a door is near a corner.
-                var visible = zone.Intersection(new Rect2I(wallLeft, zone.Position.Y,
-                    wallWidth, zone.Size.Y));
-                if (visible.HasArea())
-                {
-                    var source = new Rect2I(visible.Position.X - zone.Position.X, 0,
-                        visible.Size.X, visible.Size.Y);
-                    canvas.BlendRect(panel, source, visible.Position);
-                }
+                DrawBeam(canvas, post);
+                return;
             }
+            // The portal's own jamb is the ground-floor frame where it meets a
+            // corner post. Stop the post at the lintel instead of painting over
+            // the routed doorway's surround.
+            int upperEnd = Math.Min(post.End.Y, opening.Position.Y);
+            if (upperEnd > post.Position.Y)
+                DrawBeam(canvas, new Rect2I(post.Position.X, post.Position.Y,
+                    post.Size.X, upperEnd - post.Position.Y));
+            int lowerStart = Math.Max(post.Position.Y, opening.End.Y);
+            if (post.End.Y > lowerStart)
+                DrawBeam(canvas, new Rect2I(post.Position.X, lowerStart,
+                    post.Size.X, post.End.Y - lowerStart));
         }
 
         void Plinth(int left, int right)
@@ -288,29 +292,38 @@ internal static class ProceduralTownFacades
             for (int i = 0; i < count; i++)
             {
                 int center = left + span * (i + 1) / (count + 1);
-                string key = building.Civic || building.WallMaterial == "stone" ? "lancet_glass" :
-                    floor == 0 && use == Use.Shop ? "clean_shop_window" : "clean_casement";
+                string key = floor == 0 && use == Use.Shop ? "civic_shop" :
+                    building.Civic || building.WallMaterial == "stone" ? "civic_lancet" :
+                    use is Use.Workshop or Use.Storehouse ? "clean_casement" : "civic_window";
                 var opening = materials.Get(key) ?? materials.Get("casement_indigo")!;
                 int openingMargin = floor == 0 && use == Use.Shop ? 1 : 5;
-                int windowWidth = floor == 0 && use == Use.Shop
-                    ? Math.Min(opening.GetWidth(), span - 2 * (pier + openingMargin)) : opening.GetWidth();
-                if (windowWidth < (floor == 0 && use == Use.Shop ? 40 : 1)) continue;
-                int openingHeight = Math.Min(ProjectedHeight(opening), courseHeight - 4);
+                int windowWidth = Math.Min(opening.GetWidth(), span - 2 * (pier + openingMargin));
+                if (windowWidth < (key == "civic_shop" ? 40 : 26)) continue;
+                int openingHeight = Math.Min(ProjectedHeight(opening) * windowWidth / opening.GetWidth(), courseHeight - 4);
                 var aperture = new Rect2I(center - windowWidth / 2,
                     y + (courseHeight - openingHeight) / 2, windowWidth, openingHeight);
                 if (reserved.HasArea() && aperture.Intersects(reserved)) continue;
                 if (aperture.Position.X < left + pier + openingMargin ||
                     aperture.End.X > right - pier - openingMargin) continue;
                 StampProjected(canvas, opening, aperture.Position, aperture.Size.Y, aperture.Size.X);
-                if (floor == 0 && use == Use.Shop)
-                    PaintShopCanopy(canvas, aperture.Position.X - 4, aperture.Position.Y - 7,
-                        aperture.Size.X + 8, 8);
-                // Recess shadow touches the frame edge; no detached ornamental strips.
-                Shade(canvas, new Rect2I(aperture.Position.X, aperture.Position.Y, aperture.Size.X, 2), .24f);
-                Shade(canvas, new Rect2I(aperture.Position.X, aperture.End.Y - 2, aperture.Size.X, 2), .12f);
             }
         }
     }
+
+    internal static Rect2I PortalModuleBounds(int center, int runX, int runWidth, int assetWidth, int clearance)
+    {
+        int moduleWidth = Math.Min(assetWidth, Math.Max(1, runWidth - 2 * clearance));
+        int minimumX = runX + clearance;
+        int maximumX = runX + runWidth - moduleWidth - clearance;
+        int moduleX = Mathf.Clamp(center - moduleWidth / 2, minimumX, maximumX);
+        return new Rect2I(moduleX, 0, moduleWidth, 0);
+    }
+
+    internal static int PortalModuleHeight(int sourceHeight, int sourceWidth, int moduleWidth,
+        int requestedDoorHeight, int groundStoreyHeight) => Math.Clamp(
+            TownProjection.ScreenHeight(sourceHeight * moduleWidth / (float)sourceWidth),
+            Math.Min(TownProjection.ScreenHeight(requestedDoorHeight), groundStoreyHeight - 2),
+            groundStoreyHeight - 2);
 
     private static void Repeat(Image canvas, Image texture, Rect2I area)
     {
@@ -340,25 +353,6 @@ internal static class ProceduralTownFacades
             Fill(canvas, new Rect2I(area.End.X - 1, area.Position.Y, 1, area.Size.Y), new Color("#67452f"));
     }
 
-    private static void PaintShopCanopy(Image canvas, int x, int y, int width, int height)
-    {
-        if (width <= 0 || height < 4) return;
-        const int stripe = 8;
-        Fill(canvas, new Rect2I(x, y, width, height), new Color("#f2e3c4"));
-        for (int offset = 0, index = 0; offset < width; offset += stripe, index++)
-        {
-            if ((index & 1) == 0)
-                Fill(canvas, new Rect2I(x + offset, y, Math.Min(stripe, width - offset), height),
-                    new Color("#c35a3f"));
-            int scallopWidth = Math.Min(stripe, width - offset);
-            if (height >= 6)
-                Fill(canvas, new Rect2I(x + offset, y + height - 2, scallopWidth, 2),
-                    (index & 1) == 0 ? new Color("#a74733") : new Color("#ddceb0"));
-        }
-        Fill(canvas, new Rect2I(x, y, width, 1), new Color("#b77a42"));
-        Shade(canvas, new Rect2I(x, y + height, width, 2), .17f);
-    }
-
     private static void Fill(Image canvas, Rect2I area, Color color)
     {
         area = area.Intersection(new Rect2I(Vector2I.Zero, canvas.GetSize()));
@@ -386,7 +380,7 @@ internal static class ProceduralTownFacades
             return;
         }
         using var projected = (Image)texture.Duplicate();
-        projected.Resize(width, height, Image.Interpolation.Nearest);
+        projected.Resize(width, height, Image.Interpolation.Bilinear);
         StampNative(canvas, projected, position);
     }
 

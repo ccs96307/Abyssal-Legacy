@@ -15,16 +15,11 @@ internal static class ProceduralTownPixelArt
     private const int ProjectedTileDepth = (int)(Tile * TownProjection.DepthScale);
     private const string Folder = "res://Assets/Art/ProceduralTown/";
     private const int Tile = ProceduralTownExperiment.TilePixels;
-    private static readonly string[] MaterialNames =
-    [
-        "ground_grass", "ground_woodland", "water", "road_ashlar", "road_cobble", "road_gravel", "plaza_stone",
-        "tree", "tree_small", "fountain", "planter", "market_stall", "barrels", "street_lamp", "flower_bed",
-        "city_fountain", "city_planter", "city_statue", "city_market", "city_paving", "city_border", "city_cobble",
-    ];
+    private static readonly string[] MaterialNames = ["water", "barrels"];
     private static readonly string[] StreetcraftNames =
     [
-        "market_basin", "square_lime", "square_plum", "oak_bench", "guild_lamp", "herbal_stall", "bakery_stall",
-        "rose_bed", "shrine_statue", "square_ashlar", "street_setts", "verge_gravel", "meadow",
+        "oak_bench", "civic_stone", "civic_lawn", "civic_basin", "civic_cherry",
+        "civic_linden", "civic_flowers", "civic_lamp", "civic_stall",
     ];
     private static readonly Lazy<IReadOnlyDictionary<string, Image>> Textures = new(LoadTextures);
     private static readonly Dictionary<string, Texture2D> SpriteTextures = new();
@@ -48,8 +43,8 @@ internal static class ProceduralTownPixelArt
         {
             var materials = Textures.Value;
             var props = new List<TownStreetProp>();
-            var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props);
             var placements = ProceduralTownArchitecture.Plan(town);
+            var obstacles = ProceduralTownStreets.Render(canvas, town, materials, props, placements);
             ProceduralTownArchitecture.PaintShadows(canvas, placements);
             // Roof crests and trees can project north of a perfectly valid edge parcel.
             // Expand the artwork in world pixels and carry the origin into the walk view.

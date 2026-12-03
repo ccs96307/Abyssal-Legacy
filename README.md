@@ -20,6 +20,8 @@ Set up the Linux x86_64 toolchain in the [build guide](BUILD.md). Run the first 
 
 試玩程序化城鎮可執行 `./release/linux/PlayTownLab.sh`。輸入種子後選「進入城鎮」，WASD 行走，E 進出房屋。The town laboratory opens seed 1010 by default. [城鎮街景與種子比較 · Town gallery](docs/art/market-quarter/README.md)
 
+[城鎮廣場與房屋的六處實機對照 · Civic streets and facades](docs/art/town-civic/README.md)
+
 直接試走建築樣本街可執行 `./release/linux/PlayArchitectureStudy.sh`。按 Tab 在像素材質與建築量體之間切換，走到門前按 E 進出。 [日光下的建築與同尺度前後對照 · Daylight architecture](docs/art/town-daylight/README.md) · [前版建築研究 · Earlier study](docs/art/town-architecture-study/README.md)
 
 若全螢幕啟動時看不到視窗，可用 `./release/linux/PlayCampaign.sh --safe-windowed`。Use the same option to start the exported game in windowed mode.
