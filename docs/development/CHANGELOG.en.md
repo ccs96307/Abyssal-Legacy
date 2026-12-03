@@ -544,6 +544,11 @@ Verified 1,088 deterministic plans, 40 full Linux renders, the hall walk, four p
 - Ruined and rebuilding houses close their entrances. Damaged standing houses retain the original interior. Docks and water remain intact. The laboratory does not advance the campaign or modify saves.
 - Verified attack and recovery ordering in four directions on 320 seeds, 64 complete scenario renders and input-driven collision, closure and reopening. Intact seed 1010 matches the previous PNG exactly. [Screenshots, trial and limits](../art/town-aftermath/README.md)
 
+## 2026-12-04 · Broken tiles and roof repairs
+
+- Replaced the repeated diamond-shaped breach with damage following each roof slope and its tile courses. Vary exposed sheathing, broken rafters and repair boards. Keep the same impact sites as damage recedes.
+- Compared 69 distinct cropped masks at equal severity across four seeds. Checked 40 siege and rebuilding renders, X11 door interaction and exported seed 1010. Intact and collapsed town PNGs for that seed match the preceding build. [Comparison](../art/town-roof-damage/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using AbyssalLegacy.Application;
+using Godot;
+
+namespace AbyssalLegacy.Tests;
+
+public partial class TownRoofBreachProbe : RefCounted
+{
+    // Force equal damage so variation cannot come only from severity. Hash
+    // cropped binary masks, ignoring position, roof color and exposed wood.
+    public string Check()
+    {
+        int count = 0;
+        var shapes = new HashSet<string>();
+        var materials = new TownBuildingMaterials();
+        foreach (int seed in new[] { 1001, 1007, 1010, 1018 })
+        {
+            var town = ProceduralTownExperiment.Generate(seed);
+            var state = new TownAftermath(town, 55, 0, AttackSide.West);
+            foreach (var house in ProceduralTownArchitecture.Plan(town))
+            {
+                string id = house.Elevation.BuildingId;
+                var damage = new TownLoss(56, state.Buildings[id].Salt, BuildingCondition.Damaged);
+                var surface = new TownRoofBreach(house.Elevation.Destination.Size);
+                using var image = ProceduralTownArchitecture.Assemble(house, materials, roof: surface);
+                byte[] src = image.GetData();
+                byte[] Draw(TownLoss loss) => surface.Paint(src, (byte[])src.Clone(), house.Structure.RoofMaterial, loss);
+                var mask = Draw(damage);
+                var smaller = Draw(damage with { Damage = 31, Condition = BuildingCondition.Rebuilding });
+                if (!mask.SequenceEqual(Draw(damage with { Condition = BuildingCondition.Rebuilding })))
+                    return $"Repair site changed for {seed}/{id}";
+                var coords = new List<Vector2I>();
+                int width = image.GetWidth();
+                for (int i = 0; i < mask.Length; i++)
+                {
+                    if (smaller[i] != 0 && mask[i] == 0) return $"Repair expanded the breach for {seed}/{id}";
+                    if (mask[i] == 0) continue;
+                    if (src[i * 4 + 3] != 255) return $"Breach outside elevation for {seed}/{id}";
+                    coords.Add(new(i % width, i / width));
+                }
+                if (coords.Count < 50) return $"Missing breach for {seed}/{id}";
+                int x = coords.Min(c => c.X), y = coords.Min(c => c.Y);
+                int stride = coords.Max(c => c.X) - x + 1;
+                var cropped = new byte[stride * (coords.Max(c => c.Y) - y + 1)];
+                foreach (var p in coords) cropped[(p.Y - y) * stride + p.X - x] = 1;
+                shapes.Add(stride + "/" + Convert.ToHexString(SHA256.HashData(cropped)));
+                count++;
+            }
+        }
+        GD.Print($"ROOF_MASKS lots={count} different={shapes.Count}");
+        return shapes.Count == count ? "" : "Duplicate cropped breach masks";
+    }
+}

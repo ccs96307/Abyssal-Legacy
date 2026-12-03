@@ -16,7 +16,7 @@ internal static class ProceduralTownRoofs
         bool FrontCrossGable, int SupportX, int SupportY, int SupportWidth, int SupportDepth);
 
     internal static void Paint(Image canvas, TownStructure structure, Vector2I origin, int wallHeight,
-        TownBuildingMaterials materials, bool massingOnly = false)
+        TownBuildingMaterials materials, bool massingOnly = false, TownRoofBreach? roof = null)
     {
         int left = structure.Cells.Min(cell => cell.X) * Tile;
         int top = structure.Cells.Min(cell => cell.Y) * Tile;
@@ -219,6 +219,7 @@ internal static class ProceduralTownRoofs
 
         var tiles = new TownRoofTiles(structure.RoofMaterial,structure.Style);
         Color ridgeCap = tiles.Cap;
+        int planeBase = roof?.ReservePlanes(wings.Count * 4) ?? 0;
         Vector3 sun = new Vector3(-.52f, -.38f, .76f).Normalized();
         for (int y = 1; y <= depth; y++)
         for (int x = 1; x <= width; x++)
@@ -344,7 +345,17 @@ internal static class ProceduralTownRoofs
             else if (massingOnly && (x > 1 && wingAtPixel[(y - 1) * width + x - 2] != wingIndex
                 || y > 1 && wingAtPixel[(y - 2) * width + x - 1] != wingIndex))
                 color = TownMassingPalette.Shadow;
-            for (int screenY = first; screenY <= sy; screenY++) Put(canvas, sx, screenY, color);
+            for (int screenY = first; screenY <= sy; screenY++)
+            {
+                Put(canvas, sx, screenY, color);
+                if (roof != null)
+                {
+                    int face = slopeY > 0 ? 1 : slopeX > 0 ? 2 : slopeX < 0 ? 3 : 4;
+                    int plane = seam <= 7 || valley || joinsWing || gradientY > .35f
+                        ? 0 : planeBase + wingIndex * 4 + face;
+                    roof.Record(sx,screenY,plane,u,v,color);
+                }
+            }
 
             bool southEave = distances[i + stride] == 0;
             bool westEave = distances[i - 1] == 0;

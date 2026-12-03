@@ -21,11 +21,13 @@ internal readonly struct TownRoofTiles
         });
         Cap = field.Lerp(new Color("e2b76e"), .5f);
     }
+    internal const int Width = 16, Height = 14, Bias = 2400;
+
     internal Color At(int u, int v, bool receding)
     {
-        const int w = 16, h = 14;
+        const int w = Width, h = Height;
         // Positive translation preserves the running bond on opposing planes.
-        u += 2400; v += 2400;
+        u += Bias; v += Bias;
         int row = v / h, yy = v % h;
         int offset = u + (row & 1) * (w / 2);
         int col = offset / w, xx = offset % w;

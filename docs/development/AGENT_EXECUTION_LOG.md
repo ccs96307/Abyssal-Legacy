@@ -892,3 +892,8 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Implemented TownAftermath, TownRuinArt, laboratory controls, exports, walk integration and tests. Inspected X11 captures and revised the initially uniform roofless ruins to retain gables and fallen roof panels. |
 
 [Checks, reproduction and limits](../art/town-aftermath/README.md)
+
+## 2026-12-04 · Roof breach variation
+
+- /root/roof_review · GPT-6 Luna · Read-only review of three original towns, three revised towns and X11 images. Flagged dark voids and repetitive bright rafters. Primary reduced the damaged area, added sheathing and varied depth. Final review noted straight cuts on a few roofs and busy scaffolding. Existing façade scaffolding remains unchanged.
+- /root · Primary · Implemented roof-plane sampling, mask generation and repair rendering in World, the equal-severity probe in tests, X11 checks, exported Linux trial and [comparison](../art/town-roof-damage/README.md).

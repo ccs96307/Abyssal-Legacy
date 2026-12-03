@@ -18,12 +18,12 @@ internal sealed class TownRuinArt
         w = art.GetWidth(); h = art.GetHeight();
         src = art.GetData(); dst = new byte[src.Length]; rng = new Random(salt);
     }
-    internal static void Paint(Image art, TownConstruction house, TownLoss loss)
+    internal static void Paint(Image art, TownConstruction house, TownLoss loss, TownRoofBreach? roof)
     {
         if (loss.Condition == BuildingCondition.Sound) return;
         var painter = new TownRuinArt(art, loss.Salt);
         if (loss.Condition == BuildingCondition.Ruined) painter.Collapse(house, loss.Salt);
-        else painter.Breach(house, loss.Damage, loss.Condition == BuildingCondition.Rebuilding);
+        else painter.Breach(house, loss, roof ?? throw new ArgumentNullException(nameof(roof)));
         art.SetData(painter.w, painter.h, false, Image.Format.Rgba8, painter.dst);
         if (loss.Condition == BuildingCondition.Rebuilding) TownRepairArt.Paint(art, house, loss.Salt);
     }
@@ -85,39 +85,18 @@ internal sealed class TownRuinArt
         }
     }
 
-    private void Breach(TownConstruction b, int damage, bool worksite)
+    private void Breach(TownConstruction b, TownLoss loss, TownRoofBreach roof)
     {
         Array.Copy(src, dst, src.Length);
         var door = (Vector2I)b.Elevation.Portal - b.Elevation.Destination.Position;
-        // Find an actual roof surface, even on recessed or multi-wing lots.
         var picks = b.Structure.Cells.OrderBy(p => p.X).ThenBy(p => p.Y).ToArray();
-        int cx = picks[rng.Next(picks.Length)].X * 32 + 16 - b.Elevation.Destination.Position.X;
-        int cy = 0;
-        while (cy < h && !Solid(cx, cy)) cy++;
-        cy += rng.Next(33, 82);
-        int rx = 19 + damage / 2, ry = 17 + damage / 3;
-        int skew = rng.Next(-4, 5);
+        // Preserve the established facade cracks and rubble sequence.
+        rng.Next(picks.Length);
+        rng.Next(33, 82);
+        rng.Next(-4, 5);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
-        {
-            if (!Solid(x, y)) continue;
-            int u = (x - cx) / 5 * 5, v = (y - cy) / 5 * 5;
-            int d = Math.Abs(u + skew * v / 8) * 80 / rx + Math.Abs(v) * 85 / ry + Math.Abs((u * 7 + v * 3) % 29);
-            int c = Aged(x, y, Math.Clamp(155 - d / 2, damage / 3, 97));
-            if (d < 95 && (Math.Abs(x - door.X) > 28 || y < door.Y - b.Elevation.DoorHeight - 5))
-            {
-                int across = x + y * skew / 10 + 2 * w;
-                int rib = across % 18;
-                if ((across / 18) % 3 == 0 && v > 4) rib = 8;
-                c = d > 83 ? 0x5b3b36 : rib == 2 ? 0xe0a568 : rib < 6 ? 0x915b39 :
-                    y % 22 == 1 ? 0xb58353 : y % 22 < 5 ? 0x6a4035 : 0x29212d;
-                if (worksite && y < cy && x > cx - rx / 2)
-                {
-                    int plank = (x + y / 6) % 12;
-                    c = plank == 0 ? 0x563635 : plank == 1 ? 0xffdc90 : plank < 5 ? 0xd89b56 : 0xbe7947;
-                }
-            }
-            Dot(x, y, c);
-        }
+            if (Solid(x, y)) Dot(x, y, Aged(x, y, loss.Damage / 3));
+        roof.Paint(src, dst, b.Structure.RoofMaterial, loss);
         foreach (var cell in picks.Where(p => !b.Structure.Cells.Contains(p + Vector2I.Down)))
         {
             int x = cell.X * 32 + 13 - b.Elevation.Destination.Position.X;

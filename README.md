@@ -18,7 +18,7 @@ Set up the Linux x86_64 toolchain in the [build guide](BUILD.md). Run the first 
 ./release/linux/PlayCampaign.sh
 ```
 
-可用 `./release/linux/PlayTownRuins.sh` 直接進入廢墟廣場。按 Esc 切換城鎮狀態與魔物攻入方向。[襲擊與重建 · Town ruins and repairs](docs/art/town-aftermath/README.md)
+可用 `./release/linux/PlayTownRuins.sh` 直接進入廢墟廣場。按 Esc 切換城鎮狀態與魔物攻入方向。[瓦面破損對照 · Roof damage](docs/art/town-roof-damage/README.md) · [襲擊與重建 · Town ruins and repairs](docs/art/town-aftermath/README.md)
 
 試玩程序化城鎮可執行 `./release/linux/PlayTownLab.sh`。輸入種子後選「進入城鎮」，WASD 行走，E 進出房屋。The town laboratory opens seed 1010 by default. [第 9 版街屋與野花 · Town façades and wildflowers](docs/art/town-meadow/README.md) · [第 8 版鐘樓廣場與庭園 · Civic square and gardens](docs/art/town-square/README.md) · [第 7 版巷道與港口 · Alleys and piers](docs/art/town-harbor/README.md) · [第 6 版城鎮審查與試玩 · Town audit and gallery](docs/art/town-audit/README.md)
 

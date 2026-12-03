@@ -272,7 +272,7 @@ internal static class ProceduralTownArchitecture
     }
 
     internal static Image Assemble(TownConstruction building, TownBuildingMaterials materials,
-        bool massingOnly = false)
+        bool massingOnly = false, TownRoofBreach? roof = null)
     {
         var bounds = building.Elevation.Destination;
         var art = Image.CreateEmpty(bounds.Size.X, bounds.Size.Y, false, Image.Format.Rgba8);
@@ -281,7 +281,7 @@ internal static class ProceduralTownArchitecture
             foreach (var volume in building.Volumes)
             {
                 ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
-                ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
+                ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly, roof);
             }
             if (!massingOnly && building.Structure.Building.IsPlazaFront)
                 TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!);

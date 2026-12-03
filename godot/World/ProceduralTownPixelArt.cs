@@ -119,8 +119,11 @@ internal static class ProceduralTownPixelArt
             {
                 while (next < orderedProps.Length && orderedProps[next].Destination.End.Y <= building.Elevation.GroundY)
                     PaintProp(canvas, orderedProps[next++], materials, start, visibility);
-                using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials, massingOnly);
-                if (aftermath is { Active: true }) TownRuinArt.Paint(facade, building, aftermath.Buildings[building.Elevation.BuildingId]);
+                var loss = aftermath?.Buildings[building.Elevation.BuildingId];
+                var roof = loss?.Condition is BuildingCondition.Damaged or BuildingCondition.Rebuilding
+                    ? new TownRoofBreach(building.Elevation.Destination.Size) : null;
+                using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials, massingOnly, roof);
+                if (loss != null) TownRuinArt.Paint(facade, building, loss, roof);
                 visibility?.Add(building.Elevation,facade);
                 canvas.BlendRect(facade, new Rect2I(Vector2I.Zero, facade.GetSize()), building.Elevation.Destination.Position - start);
                 if (retainWalkArt)
