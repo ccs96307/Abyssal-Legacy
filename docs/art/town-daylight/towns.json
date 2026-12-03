@@ -1,0 +1,1106 @@
+{
+  "schema": 2,
+  "generatorVersion": 4,
+  "tilePixels": 32,
+  "passed": true,
+  "report": [
+    {
+      "seed": 1001,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "5466DCB876B91094E7986BF06520CB54265A4318F39DECD10CC4B6A25F3FCBEF",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 2,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 7,
+      "parcels": 14,
+      "buildings": 11,
+      "rooms": 22,
+      "streetLengthTiles": 267.6,
+      "sharedWallBuildings": 9,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 2,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Residential": 3,
+        "Fringe": 2,
+        "Market": 4,
+        "Commons": 1,
+        "Craft": 4
+      },
+      "useShapes": {
+        "Home-Rectangle": 3,
+        "Storehouse-Rectangle": 4,
+        "Shop-Rectangle": 1,
+        "Inn-Rectangle": 1,
+        "Workshop-Rectangle": 1,
+        "Workshop-U": 1
+      },
+      "shapes": {
+        "Rectangle": 10,
+        "U": 1
+      }
+    },
+    {
+      "seed": 1002,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "CF31A6E45A3EE4C9C83CB7137C2A7CA585925374306C1A921A897E42ED4AB715",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 7,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 20,
+      "buildings": 11,
+      "rooms": 23,
+      "streetLengthTiles": 293.7,
+      "sharedWallBuildings": 5,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 7,
+        "town_edge_green": 1,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Residential": 8,
+        "Fringe": 2,
+        "Market": 5,
+        "Craft": 3,
+        "Commons": 1,
+        "Civic": 1
+      },
+      "useShapes": {
+        "Home-Rectangle": 4,
+        "Inn-L": 1,
+        "Shop-U": 1,
+        "Shop-Rectangle": 2,
+        "Workshop-Rectangle": 1,
+        "Workshop-L": 1,
+        "Home-MultiRoom": 1
+      },
+      "shapes": {
+        "Rectangle": 7,
+        "L": 2,
+        "U": 1,
+        "MultiRoom": 1
+      }
+    },
+    {
+      "seed": 1003,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "BA7D7BE1D66A4E666A380F6079F09138E8875004E873EAA2D6408633E9E2A92F",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 3,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 15,
+      "buildings": 11,
+      "rooms": 23,
+      "streetLengthTiles": 274,
+      "sharedWallBuildings": 3,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 3,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Residential": 7,
+        "Fringe": 2,
+        "Market": 4,
+        "Craft": 1,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Home-Rectangle": 4,
+        "Farmhouse-L": 1,
+        "Inn-L": 2,
+        "Inn-MultiRoom": 1,
+        "Home-L": 2,
+        "Workshop-U": 1
+      },
+      "shapes": {
+        "Rectangle": 4,
+        "L": 5,
+        "MultiRoom": 1,
+        "U": 1
+      }
+    },
+    {
+      "seed": 1004,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "B3064DAB3B3203EA2ED3E19EBE73A408445E5204CE9279200B045F00F5CB1698",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 5,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 17,
+      "buildings": 12,
+      "rooms": 26,
+      "streetLengthTiles": 297.7,
+      "sharedWallBuildings": 12,
+      "openLots": {
+        "incidental_nonbuildable_sliver": 1,
+        "shared_courtyard_or_unbuildable_lot": 4,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Fringe": 2,
+        "Residential": 3,
+        "Craft": 5,
+        "Market": 4,
+        "Commons": 1,
+        "Civic": 2
+      },
+      "useShapes": {
+        "Home-Rectangle": 4,
+        "Home-MultiRoom": 1,
+        "Workshop-U": 2,
+        "Storehouse-L": 2,
+        "Storehouse-Rectangle": 1,
+        "Workshop-Rectangle": 1,
+        "Farmhouse-Rectangle": 1
+      },
+      "shapes": {
+        "Rectangle": 7,
+        "MultiRoom": 1,
+        "U": 2,
+        "L": 2
+      }
+    },
+    {
+      "seed": 1005,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "E216C0C27D9423DFA90FACBC5C36CDE6BD5E68E67A8F7EC72D8AD5F78F6AB59E",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 3,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 21,
+      "buildings": 17,
+      "rooms": 34,
+      "streetLengthTiles": 303.2,
+      "sharedWallBuildings": 11,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 3,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Residential": 11,
+        "Market": 2,
+        "Fringe": 2,
+        "Craft": 4,
+        "Civic": 1,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Home-Rectangle": 10,
+        "Home-MultiRoom": 1,
+        "Storehouse-Rectangle": 1,
+        "Farmhouse-Rectangle": 1,
+        "Storehouse-L": 1,
+        "Workshop-Rectangle": 2,
+        "Hall-L": 1
+      },
+      "shapes": {
+        "Rectangle": 14,
+        "MultiRoom": 1,
+        "L": 2
+      }
+    },
+    {
+      "seed": 1006,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "2670D54470CA1B29CF1A9449244017E8516B92493428BA75AF7B729ACD29B41D",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 1,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 2,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 5,
+      "parcels": 14,
+      "buildings": 11,
+      "rooms": 22,
+      "streetLengthTiles": 257.2,
+      "sharedWallBuildings": 9,
+      "openLots": {
+        "town_edge_green": 1,
+        "shared_courtyard_or_unbuildable_lot": 1,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Craft": 7,
+        "Fringe": 2,
+        "Commons": 1,
+        "Residential": 2,
+        "Market": 2
+      },
+      "useShapes": {
+        "Workshop-Rectangle": 3,
+        "Storehouse-Rectangle": 3,
+        "Workshop-U": 1,
+        "Home-Rectangle": 1,
+        "Home-MultiRoom": 1,
+        "Home-L": 1,
+        "Shop-Rectangle": 1
+      },
+      "shapes": {
+        "Rectangle": 8,
+        "U": 1,
+        "MultiRoom": 1,
+        "L": 1
+      }
+    },
+    {
+      "seed": 1007,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "167B2D321C89B544CCAB4E650C4FBF40CACEF22D22EEB30C75140625C5AE4A52",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 5,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 14,
+      "buildings": 8,
+      "rooms": 16,
+      "streetLengthTiles": 266.3,
+      "sharedWallBuildings": 3,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 5,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Civic": 1,
+        "Market": 3,
+        "Residential": 3,
+        "Fringe": 2,
+        "Craft": 4,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Shop-L": 1,
+        "Storehouse-L": 1,
+        "Home-Rectangle": 1,
+        "Home-L": 1,
+        "Home-MultiRoom": 1,
+        "Workshop-MultiRoom": 1,
+        "Farmhouse-Rectangle": 1,
+        "Storehouse-Rectangle": 1
+      },
+      "shapes": {
+        "L": 3,
+        "Rectangle": 3,
+        "MultiRoom": 2
+      }
+    },
+    {
+      "seed": 1008,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "7B879F35430161E002AC2268F29044BFBCA4E4EA214BD56EAA1A9A7C539B3F88",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 4,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 16,
+      "buildings": 11,
+      "rooms": 22,
+      "streetLengthTiles": 306.5,
+      "sharedWallBuildings": 6,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 4,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Residential": 4,
+        "Craft": 4,
+        "Fringe": 2,
+        "Market": 3,
+        "Civic": 2,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Home-Rectangle": 5,
+        "Workshop-U": 1,
+        "Workshop-Rectangle": 1,
+        "Storehouse-Rectangle": 1,
+        "Home-MultiRoom": 1,
+        "Inn-MultiRoom": 1,
+        "Guardhouse-L": 1
+      },
+      "shapes": {
+        "Rectangle": 7,
+        "U": 1,
+        "MultiRoom": 2,
+        "L": 1
+      }
+    },
+    {
+      "seed": 1009,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "E87FA70F8ABDEFB1D12BC47F34E5AF87BD9B7B8109F8D6D1F78F83A3841078BE",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 3,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 18,
+      "buildings": 14,
+      "rooms": 29,
+      "streetLengthTiles": 287.1,
+      "sharedWallBuildings": 9,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 3,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Market": 1,
+        "Fringe": 2,
+        "Residential": 7,
+        "Craft": 7,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Storehouse-Rectangle": 3,
+        "Home-Rectangle": 5,
+        "Home-MultiRoom": 1,
+        "Home-U": 1,
+        "Workshop-U": 1,
+        "Workshop-Rectangle": 3
+      },
+      "shapes": {
+        "Rectangle": 11,
+        "MultiRoom": 1,
+        "U": 2
+      }
+    },
+    {
+      "seed": 1010,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "55674745C215CA52D381C86B83252F369EBDB00E4F3F697732BFB21680700F23",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 3,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 19,
+      "buildings": 15,
+      "rooms": 32,
+      "streetLengthTiles": 287.9,
+      "sharedWallBuildings": 9,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 2,
+        "town_edge_green": 1,
+        "central_plaza": 1,
+        "incidental_nonbuildable_sliver": 1
+      },
+      "districts": {
+        "Craft": 3,
+        "Fringe": 2,
+        "Residential": 9,
+        "Market": 3,
+        "Commons": 1,
+        "Civic": 1
+      },
+      "useShapes": {
+        "Workshop-Rectangle": 2,
+        "Storehouse-L": 1,
+        "Home-U": 1,
+        "Home-Rectangle": 5,
+        "Shop-Rectangle": 1,
+        "Storehouse-U": 2,
+        "Inn-Rectangle": 1,
+        "Home-L": 2
+      },
+      "shapes": {
+        "Rectangle": 9,
+        "L": 3,
+        "U": 3
+      }
+    },
+    {
+      "seed": 1011,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "286A487B1D2D6BD2C7F11F4E4A52BE2C261EB1E6929E34B6099BCD58F2114997",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 6,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 18,
+      "buildings": 11,
+      "rooms": 22,
+      "streetLengthTiles": 296.6,
+      "sharedWallBuildings": 8,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 6,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Market": 3,
+        "Fringe": 2,
+        "Residential": 9,
+        "Craft": 2,
+        "Civic": 1,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Shop-Rectangle": 2,
+        "Storehouse-Rectangle": 1,
+        "Home-Rectangle": 6,
+        "Farmhouse-L": 1,
+        "Home-MultiRoom": 1
+      },
+      "shapes": {
+        "Rectangle": 9,
+        "L": 1,
+        "MultiRoom": 1
+      }
+    },
+    {
+      "seed": 1012,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "3EC3624F4C2A59C75DC2F751CABA3972F185413E299842EE2C8CBE7E7DB99339",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 5,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 5,
+      "parcels": 16,
+      "buildings": 9,
+      "rooms": 19,
+      "streetLengthTiles": 285.2,
+      "sharedWallBuildings": 3,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 5,
+        "town_edge_green": 1,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Craft": 8,
+        "Fringe": 2,
+        "Market": 1,
+        "Residential": 4,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Storehouse-L": 2,
+        "Workshop-U": 1,
+        "Storehouse-Rectangle": 3,
+        "Home-Rectangle": 3
+      },
+      "shapes": {
+        "L": 2,
+        "U": 1,
+        "Rectangle": 6
+      }
+    },
+    {
+      "seed": 1013,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "23DBBB3D5FB57CAF2168DACC86623E3B6E674B858FE5C44289ECF70EEED32A36",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 3,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "linked_courts",
+      "blocks": 9,
+      "parcels": 12,
+      "buildings": 8,
+      "rooms": 17,
+      "streetLengthTiles": 300.5,
+      "sharedWallBuildings": 4,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 3,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Craft": 4,
+        "Fringe": 2,
+        "Market": 2,
+        "Residential": 3,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Storehouse-L": 1,
+        "Workshop-U": 1,
+        "Farmhouse-Rectangle": 1,
+        "Storehouse-Rectangle": 2,
+        "Home-Rectangle": 3
+      },
+      "shapes": {
+        "L": 1,
+        "U": 1,
+        "Rectangle": 6
+      }
+    },
+    {
+      "seed": 1014,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "B2E90C489939D51703DAF4EA1786B08A9D00B49D4A93A3645973F3F8E424E726",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 4,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 7,
+      "parcels": 19,
+      "buildings": 14,
+      "rooms": 29,
+      "streetLengthTiles": 316.3,
+      "sharedWallBuildings": 13,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 4,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Fringe": 2,
+        "Craft": 4,
+        "Residential": 6,
+        "Market": 6,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Storehouse-Rectangle": 2,
+        "Workshop-U": 1,
+        "Home-Rectangle": 6,
+        "Storehouse-L": 2,
+        "Inn-Rectangle": 2,
+        "Home-MultiRoom": 1
+      },
+      "shapes": {
+        "Rectangle": 10,
+        "U": 1,
+        "L": 2,
+        "MultiRoom": 1
+      }
+    },
+    {
+      "seed": 1015,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "3ECEB8CBA1B34762941E51531880C5B57A96F718FBD630D734FA941E92780449",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 2,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 17,
+      "buildings": 15,
+      "rooms": 31,
+      "streetLengthTiles": 282.5,
+      "sharedWallBuildings": 11,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 2,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Market": 5,
+        "Fringe": 2,
+        "Residential": 9,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Inn-L": 1,
+        "Farmhouse-Rectangle": 1,
+        "Storehouse-U": 1,
+        "Shop-MultiRoom": 1,
+        "Home-Rectangle": 7,
+        "Home-L": 2,
+        "Home-U": 1,
+        "Home-MultiRoom": 1
+      },
+      "shapes": {
+        "L": 3,
+        "Rectangle": 8,
+        "U": 2,
+        "MultiRoom": 2
+      }
+    },
+    {
+      "seed": 1016,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "4C94B12066E36D2630F345D141888763AB5D197B36AA7CCFC364810083ED6407",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 2,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 2,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 15,
+      "buildings": 12,
+      "rooms": 24,
+      "streetLengthTiles": 261.4,
+      "sharedWallBuildings": 8,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 2,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Craft": 5,
+        "Fringe": 2,
+        "Residential": 4,
+        "Market": 2,
+        "Commons": 1,
+        "Civic": 1
+      },
+      "useShapes": {
+        "Workshop-Rectangle": 2,
+        "Farmhouse-Rectangle": 1,
+        "Workshop-U": 1,
+        "Storehouse-MultiRoom": 1,
+        "Storehouse-Rectangle": 1,
+        "Home-Rectangle": 2,
+        "Home-L": 1,
+        "Home-MultiRoom": 1,
+        "Inn-L": 1,
+        "Shop-Rectangle": 1
+      },
+      "shapes": {
+        "Rectangle": 7,
+        "U": 1,
+        "MultiRoom": 2,
+        "L": 2
+      }
+    },
+    {
+      "seed": 1017,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "4390D0EDB5750D98CF5747E2C2185A840BCD610C810239ADBC72E26C5FD128B2",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 4,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 22,
+      "buildings": 17,
+      "rooms": 34,
+      "streetLengthTiles": 318.4,
+      "sharedWallBuildings": 12,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 4,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Market": 4,
+        "Fringe": 2,
+        "Residential": 12,
+        "Craft": 3,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Inn-Rectangle": 1,
+        "Shop-Rectangle": 1,
+        "Home-Rectangle": 9,
+        "Storehouse-U": 1,
+        "Home-L": 1,
+        "Storehouse-L": 1,
+        "Storehouse-Rectangle": 2,
+        "Home-MultiRoom": 1
+      },
+      "shapes": {
+        "Rectangle": 13,
+        "U": 1,
+        "L": 2,
+        "MultiRoom": 1
+      }
+    },
+    {
+      "seed": 1018,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "FC2B272F672D94DF987B6E19B29CD0291E4328D82B22B2691260126635A1B349",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 2,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 1,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 5,
+      "parcels": 16,
+      "buildings": 13,
+      "rooms": 28,
+      "streetLengthTiles": 283.2,
+      "sharedWallBuildings": 11,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 2,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Craft": 6,
+        "Fringe": 2,
+        "Residential": 3,
+        "Market": 4,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Workshop-Rectangle": 3,
+        "Workshop-U": 2,
+        "Storehouse-Rectangle": 2,
+        "Home-Rectangle": 1,
+        "Home-L": 1,
+        "Home-MultiRoom": 1,
+        "Shop-Rectangle": 1,
+        "Inn-L": 1,
+        "Storehouse-U": 1
+      },
+      "shapes": {
+        "Rectangle": 7,
+        "U": 3,
+        "L": 2,
+        "MultiRoom": 1
+      }
+    },
+    {
+      "seed": 1019,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "B8CB51656C9DE8AA88B0619635C0CD39E1BA4C836A6E528996BE2A4923CAA8C8",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 4,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 0,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 14,
+      "buildings": 9,
+      "rooms": 18,
+      "streetLengthTiles": 279.2,
+      "sharedWallBuildings": 5,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 4,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Market": 3,
+        "Fringe": 2,
+        "Residential": 3,
+        "Craft": 2,
+        "Commons": 1,
+        "Civic": 3
+      },
+      "useShapes": {
+        "Shop-Rectangle": 1,
+        "Home-L": 1,
+        "Home-Rectangle": 2,
+        "Farmhouse-Rectangle": 1,
+        "Workshop-Rectangle": 1,
+        "Storehouse-Rectangle": 1,
+        "Shrine-Rectangle": 2
+      },
+      "shapes": {
+        "Rectangle": 8,
+        "L": 1
+      }
+    },
+    {
+      "seed": 1020,
+      "deterministic": true,
+      "unique": true,
+      "issues": [],
+      "reviewFlags": [],
+      "fingerprint": "C28AAD225C0D5F9547940D1C9263C9230E6FC339CB1F230DECE0A8BE70E06630",
+      "topologyCounters": {
+        "InvalidBlocks": 0,
+        "InvalidParcels": 0,
+        "UnbuiltParcels": 5,
+        "OverlappingBuildings": 0,
+        "InvalidEntrances": 0,
+        "DisconnectedRoadRoutes": 0,
+        "BuildingsOnRoads": 0,
+        "BuildingsOnBlockedTerrain": 0,
+        "StrandedBuildings": 0,
+        "RoadCrossings": 0,
+        "SkippedSlivers": 2,
+        "IsValid": true
+      },
+      "layout": "civic_circuit",
+      "blocks": 6,
+      "parcels": 14,
+      "buildings": 8,
+      "rooms": 16,
+      "streetLengthTiles": 268.3,
+      "sharedWallBuildings": 6,
+      "openLots": {
+        "shared_courtyard_or_unbuildable_lot": 5,
+        "central_plaza": 1
+      },
+      "districts": {
+        "Fringe": 2,
+        "Residential": 4,
+        "Craft": 3,
+        "Market": 1,
+        "Civic": 3,
+        "Commons": 1
+      },
+      "useShapes": {
+        "Farmhouse-Rectangle": 2,
+        "Home-Rectangle": 3,
+        "Workshop-U": 1,
+        "Workshop-Rectangle": 1,
+        "Shop-Rectangle": 1
+      },
+      "shapes": {
+        "Rectangle": 7,
+        "U": 1
+      }
+    }
+  ]
+}

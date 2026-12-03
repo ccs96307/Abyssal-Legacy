@@ -17,31 +17,24 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
 
     public bool HasLowWing { get; init; }
     public Vector2I HigherWall { get; init; }
+    /// <summary>Available high-side rise for a lean-to roof, after keeping a clear window reveal.</summary>
+    public int LowWingRise { get; init; }
     public bool LowWing => HigherWall != Vector2I.Zero;
     public bool Civic => Building.Use is Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine;
     public string WallFinish => WallMaterial switch
     {
-        "timber" => "chestnut_board",
-        "stone" => Building.Use == Layout.BuildingUse.Guardhouse ? "rubble" : "limestone",
-        _ when Style % 6 == 5 => "lime_worn",
-        _ => (Style % 4) switch { 1 => "lime_rose", 2 => "lime_sage", _ => "lime_cream" },
+        "timber" => "clean_wall_timber",
+        "stone" => "clean_wall_stone",
+        _ => "clean_wall_plaster",
     };
-    public string RoofFinish => Building.Use switch
+    public string RoofFinish => RoofMaterial switch
     {
-        Layout.BuildingUse.Inn => Style % 2 == 0 ? "clay_burnished" : "clay_rose",
-        Layout.BuildingUse.Workshop => "shake_ash",
-        Layout.BuildingUse.Shop when RoofMaterial == "terracotta" => Style % 2 == 0 ? "clay_rose" : "clay_burnished",
-        Layout.BuildingUse.Shop when RoofMaterial == "slate" => Style % 2 == 0 ? "slate_marine" : "roof_worn_slate",
-        _ => RoofMaterial switch
-        {
-        "slate" when Style % 5 == 4 => "roof_worn_slate",
-        "terracotta" => Style % 2 == 0 ? "clay_burnished" : "clay_rose",
-        "shingle" => Style % 2 == 0 ? "shake_ash" : "shake_chestnut",
-        _ => Style % 2 == 0 ? "slate_marine" : "slate_lichen",
-        },
+        "slate" => "clean_roof_slate",
+        "terracotta" => "clean_roof_terracotta",
+        _ => "clean_roof_cedar",
     };
     public int WallHeight => GroundStorey + (Storeys - 1) * UpperStorey;
-    public int DoorHeight => Civic ? 59 : 54;
+    public int DoorHeight => Civic ? 80 : 70;
     public int DoorWidth => Civic ? 44 : 40;
     public Vector2I Facing => Building.Entrance.RouteToRoad.Count > 0
         ? Building.Entrance.RouteToRoad[0] - Building.Entrance.DoorCell : Vector2I.Down;
@@ -116,12 +109,21 @@ internal static class ProceduralTownArchitecture
         var cells = building.FootprintCells.ToHashSet();
         var structure = new TownStructure(building, cells, stories, roof, wall, style)
             { SharedEdges = sharedEdges };
-        int left = cells.Min(cell => cell.X) * Tile - 28;
-        int right = (cells.Max(cell => cell.X) + 1) * Tile + 28;
-        int top = cells.Min(cell => cell.Y) * Tile - structure.WallHeight - 112;
-        int bottom = (cells.Max(cell => cell.Y) + 1) * Tile;
+        Vector2[] corners =
+        [
+            TownProjection.Ground(new Vector2(cells.Min(cell => cell.X) * Tile, cells.Min(cell => cell.Y) * Tile)),
+            TownProjection.Ground(new Vector2((cells.Max(cell => cell.X) + 1) * Tile, cells.Min(cell => cell.Y) * Tile)),
+            TownProjection.Ground(new Vector2(cells.Min(cell => cell.X) * Tile, (cells.Max(cell => cell.Y) + 1) * Tile)),
+            TownProjection.Ground(new Vector2((cells.Max(cell => cell.X) + 1) * Tile, (cells.Max(cell => cell.Y) + 1) * Tile)),
+        ];
+        int left = Mathf.FloorToInt(corners.Min(point => point.X)) - 28;
+        int right = Mathf.CeilToInt(corners.Max(point => point.X)) + 28;
+        int top = Mathf.FloorToInt(corners.Min(point => point.Y))
+            - TownProjection.ScreenHeight(structure.WallHeight) - 112;
+        int bottom = Mathf.CeilToInt(corners.Max(point => point.Y));
         var elevation = new TownElevation(building.Id, $"{wall}_{roof}", new Rect2I(left, top, right - left, bottom - top),
-            structure.Threshold, structure.DoorHeight, structure.Facing == Vector2I.Down, structure.DoorWidth,
+            TownProjection.Ground(structure.Threshold), TownProjection.ScreenHeight(structure.DoorHeight),
+            structure.Facing == Vector2I.Down, structure.DoorWidth,
             structure.Facing, structure.Storeys, cells.Count);
         return new TownConstruction(structure, elevation, PlanVolumes(structure));
     }
@@ -165,7 +167,12 @@ internal static class ProceduralTownArchitecture
                 !UsableWing(annex) || !UsableWing(core)) continue;
             // Require a broad junction, so a shed never hangs off a single corner.
             if (annex.Count(c => core.Contains(c - direction)) < 3) continue;
-            var low = house with { Cells = annex, Storeys = 1, HigherWall = -direction, HasLowWing = true };
+            int clearRise = Math.Max(0, house.WallHeight - TownStructure.GroundStorey - 12);
+            var low = house with
+            {
+                Cells = annex, Storeys = 1, HigherWall = -direction, HasLowWing = true,
+                LowWingRise = clearRise,
+            };
             var main = house with { Cells = core, HasLowWing = true };
             return new[] { main, low }.OrderBy(volume => volume.Cells.Max(c => c.Y))
                 .ThenBy(volume => volume.LowWing ? 0 : 1).ToArray();
@@ -192,8 +199,8 @@ internal static class ProceduralTownArchitecture
 
     internal static void PaintShadows(Image canvas, IReadOnlyList<TownConstruction> buildings)
     {
-        // Trace just the sun-facing ground silhouette. A max mask prevents dark seams
-        // where adjoining wings cast shadows over the same cobbles.
+        // Shadows are painted on the plan-ground layer, which the town renderer
+        // projects once alongside streets and terrain before blitting elevations.
         var ink = new Color("#29263b");
         foreach (TownConstruction building in buildings)
         {
@@ -270,14 +277,18 @@ internal static class ProceduralTownArchitecture
         var door = volume.Building.Entrance.DoorCell;
         if (!volume.Cells.Contains(door)) return;
         var facing = volume.Facing;
-        Vector2I threshold = (Vector2I)volume.Threshold - origin;
+        Vector2 projectedThreshold = TownProjection.Ground(volume.Threshold);
+        Vector2I threshold = new(Mathf.RoundToInt(projectedThreshold.X) - origin.X,
+            Mathf.RoundToInt(projectedThreshold.Y) - origin.Y);
         if (facing.X != 0)
         {
-            int ground = (door.Y + 1) * Tile - origin.Y;
+            int ground = Mathf.RoundToInt(TownProjection.Ground(
+                new Vector2((door.X + .5f) * Tile, (door.Y + 1) * Tile)).Y) - origin.Y;
             // The walk map projects side walls into their narrow return at the
             // footprint edge, so fit this jamb to that projected wall plane.
             int openingWidth = 8;
-            int openingHeight = Math.Min(volume.DoorHeight - 8, Tile + 4);
+            int openingHeight = Math.Min(TownProjection.ScreenHeight(volume.DoorHeight - 8),
+                TownProjection.ScreenHeight(Tile + 4));
             int openingX = facing.X > 0 ? threshold.X - openingWidth : threshold.X;
             int openingY = ground - openingHeight;
             if (massingOnly)

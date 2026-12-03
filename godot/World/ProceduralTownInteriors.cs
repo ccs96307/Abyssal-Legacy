@@ -25,8 +25,10 @@ internal static class ProceduralTownInteriors
         var root = new Node2D { Name = "TownInterior", YSortEnabled = true, ZIndex = 3 };
         root.SetMeta("active_building_id", building.Id);
         root.SetMeta("floor_cell_count", footprint.Count);
-        var oak = GD.Load<Texture2D>(Modular + "interior_oak.png");
-        var flagstone = GD.Load<Texture2D>(Modular + "interior_flagstone.png");
+        var cleanOakFloor = GD.Load<Texture2D>(Modular + "clean_floor_oak.png");
+        var cleanFlagstoneFloor = GD.Load<Texture2D>(Modular + "clean_floor_flagstone.png");
+        var legacyOak = GD.Load<Texture2D>(Modular + "interior_oak.png");
+        var legacyStone = GD.Load<Texture2D>(Modular + "interior_flagstone.png");
         var roomByCell = new Dictionary<Vector2I, string>();
         foreach (var room in building.Rooms)
             foreach (var cell in room.Cells) roomByCell[cell] = NormalizeFunction(room.Function);
@@ -34,13 +36,15 @@ internal static class ProceduralTownInteriors
         {
             string function = roomByCell.GetValueOrDefault(cell, NormalizeFunction(building.Use.ToString()));
             bool stone = function is "service" or "workshop" or "storage" or "sanctuary" or "barracks";
-            Texture2D source = stone ? flagstone ?? oak : oak;
+            Texture2D source = stone ? cleanFlagstoneFloor ?? legacyStone ?? legacyOak
+                : cleanOakFloor ?? legacyOak;
             Texture2D floorTile = source is not null
                 ? FloorTileTexture(source, cell)
                 : LoadAtlas("Building/surfaces.png", 0, 0, Cell, Cell);
-            root.AddChild(new Sprite2D { Name = stone ? "FlagstoneFloor" : "OakFloor",
+            root.AddChild(new Sprite2D { Name = stone ? "CleanStoneFloor" : "CleanOakFloor",
                 Texture = floorTile,
-                Centered = false, Position = new Vector2(cell.X * Cell, cell.Y * Cell), ZIndex = -2,
+                Centered = false, Position = TownProjection.Ground(new Vector2(cell.X * Cell, cell.Y * Cell)),
+                Scale = new Vector2(1, TownProjection.DepthScale), ZIndex = -2,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
         }
 
@@ -52,13 +56,13 @@ internal static class ProceduralTownInteriors
                 or ProceduralTownParcels.BuildingUse.Farmhouse => "timber",
             _ => "plaster",
         };
-        var wallAtlas = GD.Load<Texture2D>(Modular + wallMaterial + ".png");
+        var wallAtlas = GD.Load<Texture2D>(Modular + "clean_wall_" + wallMaterial + ".png");
         if (wallAtlas is null) wallAtlas = GD.Load<Texture2D>(Art + "Building/timber_walls.png");
         int style = StableHash(building.Id);
-        int maxRegionX = Math.Max(0, wallAtlas.GetWidth() - 32);
+        int maxRegionX = Math.Max(0, wallAtlas.GetWidth() - 64);
         int maxRegionY = Math.Max(0, wallAtlas.GetHeight() - 64);
         var wallPanel = Region(wallAtlas, new Rect2I(Mathf.PosMod(style, maxRegionX + 1),
-            Mathf.PosMod(style >> 8, maxRegionY + 1), 32, 64));
+            Mathf.PosMod(style >> 8, maxRegionY + 1), 64, 64));
         var sidePost = GD.Load<Texture2D>(Modular + "post.png");
         var rearWindow = GD.Load<Texture2D>(Modular + (wallMaterial == "stone" ? "window_stone.png" : "window_oak.png"));
         var rearLantern = GD.Load<Texture2D>(Art + "Furniture/lantern.png");
@@ -75,16 +79,17 @@ internal static class ProceduralTownInteriors
                 if (sidePost is not null)
                     root.AddChild(new Sprite2D { Name = "SideTimberReturn", Texture = sidePost,
                         Centered = true,
-                        Position = new Vector2((cell.X + (direction == Vector2I.Right ? 1 : 0)) * Cell,
-                            (cell.Y + .5f) * Cell), Scale = new Vector2(.75f, .8f), ZIndex = -1,
+                        Position = TownProjection.Ground(new Vector2((cell.X + (direction == Vector2I.Right ? 1 : 0)) * Cell,
+                            (cell.Y + .5f) * Cell)) + Vector2.Up * TownProjection.ScreenHeight(16),
+                        Scale = new Vector2(.75f, .8f * TownProjection.HeightScale), ZIndex = -1,
                         TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
                 continue;
             }
             if (direction == Vector2I.Up)
             {
                 root.AddChild(new Sprite2D { Name = "RearWallPanel", Texture = wallPanel,
-                    Centered = true, Position = new Vector2((cell.X + .5f) * Cell, cell.Y * Cell),
-                    Offset = new Vector2(0, -32), ZIndex = -1,
+                    Centered = true, Position = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, cell.Y * Cell)),
+                    Offset = new Vector2(0, -32), Scale = new Vector2(.5f, TownProjection.HeightScale), ZIndex = -1,
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
                 bool civic = building.Use is ProceduralTownParcels.BuildingUse.Hall
                     or ProceduralTownParcels.BuildingUse.Shrine or ProceduralTownParcels.BuildingUse.Guardhouse;
@@ -101,8 +106,9 @@ internal static class ProceduralTownInteriors
                 // Translucent foreground wall stays on the south edge and grows
                 // upward from the floor baseline instead of spilling onto the yard.
                 root.AddChild(new Sprite2D { Name = "SouthWallGhost", Texture = wallPanel,
-                    Centered = true, Position = new Vector2((cell.X + .5f) * Cell, (cell.Y + 1) * Cell),
-                    Offset = new Vector2(0, -32), Modulate = new Color(1, 1, 1, .24f), ZIndex = 3,
+                    Centered = true, Position = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, (cell.Y + 1) * Cell)),
+                    Offset = new Vector2(0, -32), Scale = new Vector2(.5f, TownProjection.HeightScale),
+                    Modulate = new Color(1, 1, 1, .24f), ZIndex = 3,
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
             }
         }
@@ -113,7 +119,7 @@ internal static class ProceduralTownInteriors
         root.SetMeta("furniture_count", furnitureCount);
         Vector2 doorIn = Center(building.Entrance.InteriorCell);
         Vector2 doorOutside = building.Entrance.RouteToRoad.Count > 0
-            ? Center(building.Entrance.RouteToRoad[0]) : elevation.Portal;
+            ? Center(building.Entrance.RouteToRoad[0]) : TownProjection.UnprojectGround(elevation.Portal);
         return new RoomView(root, footprint, blocked, doorIn, doorOutside);
     }
 
@@ -180,7 +186,8 @@ internal static class ProceduralTownInteriors
                     {
                         var cell = candidates[candidates.Count / 2];
                         root.AddChild(new Sprite2D { Name = "Interior_rug", Texture = rug,
-                            Position = Center(cell), Scale = Vector2.One * .68f, ZIndex = -1,
+                        Position = TownProjection.Ground(Center(cell)),
+                        Scale = new Vector2(.68f, .68f * TownProjection.DepthScale), ZIndex = -1,
                             TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
                         placed++;
                     }
@@ -207,9 +214,10 @@ internal static class ProceduralTownInteriors
                 if (selected is not { } cellAt || occupancy is null) continue;
                 root.AddChild(new Sprite2D { Name = $"Interior_{id}", Texture = furniture,
                     Centered = true,
-                    Position = new Vector2((cellAt.X + .5f) * Cell, (cellAt.Y + 1) * Cell),
+                    Position = TownProjection.Ground(new Vector2((cellAt.X + .5f) * Cell, (cellAt.Y + 1) * Cell)),
                     // Keep the sprite's bottom edge exactly on the occupied-cell anchor.
-                    Offset = new Vector2(0, -furniture.GetHeight() * .5f), Scale = Vector2.One * scale,
+                    Offset = new Vector2(0, -furniture.GetHeight() * .5f),
+                    Scale = new Vector2(scale, scale * TownProjection.HeightScale),
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
                 blocked.UnionWith(occupancy);
                 placed++;
@@ -247,8 +255,9 @@ internal static class ProceduralTownInteriors
         string name, float verticalOffset, float scale)
     {
         root.AddChild(new Sprite2D { Name = name, Texture = texture, Centered = true,
-            Position = new Vector2((cell.X + .5f) * Cell, cell.Y * Cell + verticalOffset),
-            Scale = Vector2.One * scale, ZIndex = 0,
+            Position = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, cell.Y * Cell)),
+            Offset = new Vector2(0, verticalOffset),
+            Scale = new Vector2(scale, scale * TownProjection.HeightScale), ZIndex = 0,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
     }
 
@@ -276,25 +285,29 @@ internal static class ProceduralTownInteriors
         {
             bool vertical = edge.B.X != edge.A.X;
             var position = vertical
-                ? new Vector2((edge.A.X + 1) * Cell, (edge.A.Y + .5f) * Cell)
-                : new Vector2((edge.A.X + .5f) * Cell, (edge.A.Y + 1) * Cell);
+                ? TownProjection.Ground(new Vector2((edge.A.X + 1) * Cell, (edge.A.Y + .5f) * Cell))
+                : TownProjection.Ground(new Vector2((edge.A.X + .5f) * Cell, (edge.A.Y + 1) * Cell));
             root.AddChild(new ColorRect { Name = "InteriorPartitionSeam",
                 Position = vertical ? position + new Vector2(-1, 0) : position + new Vector2(0, -1),
-                Size = vertical ? new Vector2(2, Cell) : new Vector2(Cell, 2),
+                Size = vertical ? new Vector2(2, Cell * TownProjection.DepthScale)
+                    : new Vector2(Cell, 2 * TownProjection.DepthScale),
                 Color = new Color("#9a8064", .48f), ZIndex = -1 });
             int along = vertical ? edge.A.Y : edge.A.X;
             if (Mathf.PosMod(along, 4) == 0)
                 root.AddChild(new ColorRect { Name = "InteriorPartitionPost",
                     Position = position - Vector2.One * 2,
-                    Size = Vector2.One * 4, Color = new Color("#72583f", .72f), ZIndex = -1 });
+                    Size = new Vector2(4, 4 * TownProjection.DepthScale),
+                    Color = new Color("#72583f", .72f), ZIndex = -1 });
         }
         // A stone or wood threshold makes the opening legible without fencing it.
         var threshold = GD.Load<Texture2D>(Modular + "interior_flagstone.png");
         if (threshold is not null)
             root.AddChild(new Sprite2D { Name = "RoomThreshold",
                 Texture = FloorTileTexture(threshold, opening.A),
-                Centered = true, Position = Center(opening.A).Lerp(Center(opening.B), .5f),
-                Scale = opening.B.X != opening.A.X ? new Vector2(.35f, 1) : new Vector2(1, .35f),
+                Centered = true, Position = TownProjection.Ground(Center(opening.A).Lerp(Center(opening.B), .5f)),
+                Scale = opening.B.X != opening.A.X
+                    ? new Vector2(.35f, TownProjection.DepthScale)
+                    : new Vector2(1, .35f * TownProjection.DepthScale),
                 Modulate = new Color(1, 1, 1, .8f), ZIndex = -1,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
     }

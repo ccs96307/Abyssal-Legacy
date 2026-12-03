@@ -25,6 +25,13 @@ public partial class ProceduralTownArtWalk : Control
     private Node2D _world = null!;
     private Node2D _hero = null!;
     private RpgMakerCharacterAnimator _animator = null!;
+    // Node positions, depth sorting and the camera use projected pixels. Gameplay
+    // queries and movement use the square construction grid in plan coordinates.
+    private Vector2 HeroPlanPosition
+    {
+        get => TownProjection.UnprojectGround(_hero.Position);
+        set => _hero.Position = TownProjection.Ground(value);
+    }
     private Vector2 _cameraCenter;
     private Vector2? _studyCameraTarget;
     private IReadOnlyList<TownWalkElevation> _elevations = [];
@@ -119,7 +126,7 @@ public partial class ProceduralTownArtWalk : Control
 
         Vector2I start = FindStart();
         // The animator offsets the LPC sprite so the parent origin is its foot baseline.
-        _hero = new Node2D { Name = "TownAdventurer", Position = Center(start), ZIndex = 3 };
+        _hero = new Node2D { Name = "TownAdventurer", Position = TownProjection.Ground(Center(start)), ZIndex = 3 };
         _hero.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * AdventurerScale, TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
         _animator = new RpgMakerCharacterAnimator { Name = "TownAnimator", UseLpcWarrior = true };
         _hero.AddChild(_animator);
@@ -177,11 +184,11 @@ public partial class ProceduralTownArtWalk : Control
         if (_heldDirections.Contains(Key.W) || _heldDirections.Contains(Key.Up)) motion.Y -= 1;
         if (_heldDirections.Contains(Key.S) || _heldDirections.Contains(Key.Down)) motion.Y += 1;
         if (motion.LengthSquared() > 1) motion = motion.Normalized();
-        Vector2 before = _hero.Position;
+        Vector2 before = HeroPlanPosition;
         Vector2 movement = motion * (float)delta * WalkSpeed;
         TryAxisMove(new Vector2(movement.X, 0));
         TryAxisMove(new Vector2(0, movement.Y));
-        Vector2 velocity = delta > 0 ? (_hero.Position - before) / (float)delta : Vector2.Zero;
+        Vector2 velocity = delta > 0 ? (HeroPlanPosition - before) / (float)delta : Vector2.Zero;
         _animator.SetMotion(velocity);
         UpdateDoorPrompt();
     }
@@ -227,7 +234,7 @@ public partial class ProceduralTownArtWalk : Control
     private void UpdateCamera(float follow)
     {
         Vector2 half = Size / (2f * Zoom);
-        Vector2 bounds = new(_town.Streets.Width * CellPixels, _town.Streets.Height * CellPixels);
+        Vector2 bounds = TownProjection.Ground(new Vector2(_town.Streets.Width, _town.Streets.Height) * CellPixels);
         Vector2 target = _studyCameraTarget ?? (_hero.Position + new Vector2(0, 8));
         _cameraCenter = _studyCameraTarget ?? _cameraCenter.Lerp(target, follow);
         // A canvas transform keeps the exported view independent of the parent scene's camera.
@@ -278,8 +285,8 @@ public partial class ProceduralTownArtWalk : Control
     private void TryAxisMove(Vector2 offset)
     {
         if (offset == Vector2.Zero) return;
-        Vector2 candidate = _hero.Position + offset;
-        if (IsWalkable(candidate)) _hero.Position = candidate;
+        Vector2 candidate = HeroPlanPosition + offset;
+        if (IsWalkable(candidate)) HeroPlanPosition = candidate;
     }
 
     private bool IsWalkable(Vector2 position)
@@ -309,7 +316,7 @@ public partial class ProceduralTownArtWalk : Control
     {
         if (_inside && _interiorBuildingId is { } insideId)
         {
-            _nearbyDoor = _interior is { } room && room.DoorInside.DistanceTo(_hero.Position) < 25f
+            _nearbyDoor = _interior is { } room && room.DoorInside.DistanceTo(HeroPlanPosition) < 25f
                 ? _town.Layout.Buildings.FirstOrDefault(item => item.Id == insideId) : null;
             _prompt.Text = _nearbyDoor is not null
                 ? (_chinese ? "WASD／方向鍵移動 · E 離開 · Esc 返回" : "WASD / arrows to walk · E leave · Esc return")
@@ -332,12 +339,13 @@ public partial class ProceduralTownArtWalk : Control
         if (placement is null) return float.MaxValue;
         Vector2 outward = placement.Facing == Vector2I.Zero ? Vector2.Down : ((Vector2)placement.Facing).Normalized();
         if (building.Entrance.RouteToRoad.Count == 0) return float.MaxValue;
-        Vector2 relative = _hero.Position - placement.Portal;
+        Vector2 portal = TownProjection.UnprojectGround(placement.Portal);
+        Vector2 relative = HeroPlanPosition - portal;
         float along = relative.Dot(outward);
         float across = Math.Abs(relative.Dot(outward.Orthogonal()));
         if (along < 0 || across > placement.DoorWidth * .5f + 12f) return float.MaxValue;
-        Vector2 threshold = placement.Portal + outward * 12f;
-        return threshold.DistanceTo(_hero.Position);
+        Vector2 threshold = portal + outward * 12f;
+        return threshold.DistanceTo(HeroPlanPosition);
     }
 
     private void EnterBuilding(ProceduralTownParcels.Building building)
@@ -356,7 +364,7 @@ public partial class ProceduralTownArtWalk : Control
         elevation.Visible = false;
         _world.AddChild(_interior.Root);
         _inside = true;
-        _hero.Position = _interior.DoorInside;
+        HeroPlanPosition = _interior.DoorInside;
         _cameraCenter = _hero.Position;
         UpdateDoorPrompt();
     }
@@ -369,7 +377,7 @@ public partial class ProceduralTownArtWalk : Control
     private void LeaveBuilding()
     {
         if (_interior is null) return;
-        _hero.Position = _interior.DoorOutside;
+        HeroPlanPosition = _interior.DoorOutside;
         _world.RemoveChild(_interior.Root);
         _interior.Root.QueueFree();
         if (_interiorBuildingSprite is not null) _interiorBuildingSprite.Visible = true;

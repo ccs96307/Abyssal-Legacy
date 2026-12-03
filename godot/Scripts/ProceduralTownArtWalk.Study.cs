@@ -55,7 +55,7 @@ public partial class ProceduralTownArtWalk
                     _ => "workshop",
                 };
                 Vector2 outward = ((Vector2)placement.Facing).Normalized();
-                Vector2 porch = placement.Portal + outward * 18f;
+                Vector2 porch = TownProjection.UnprojectGround(placement.Portal) + outward * 18f;
                 Vector2 court = key == "workshop" ? CellCenter(new Vector2I(36, 19)) : porch;
                 var framingBuildings = key == "shop"
                     ? _town.Layout.Buildings.Where(item => item.Use == ProceduralTownParcels.BuildingUse.Shop).ToArray()
@@ -70,7 +70,7 @@ public partial class ProceduralTownArtWalk
                 float roofFramedY = Mathf.Lerp(placement.GroundY, highestOpaqueY, .45f);
                 _studyCameraTarget = new Vector2(groupCenterX, roofFramedY);
                 _cameraCenter = _studyCameraTarget.Value;
-                _hero.Position = porch;
+                HeroPlanPosition = porch;
                 _inside = false;
                 _nearbyDoor = building;
                 _previousOcclusionPosition = Vector2.Inf;
@@ -91,8 +91,8 @@ public partial class ProceduralTownArtWalk
                 SaveViewport(texturedFile);
                 GD.Print($"STUDY {key}: captured massing and textured views");
 
-                bool walkBefore = IsWalkable(_hero.Position);
-                Vector2 start = _hero.Position;
+                bool walkBefore = IsWalkable(HeroPlanPosition);
+                Vector2 start = HeroPlanPosition;
                 bool walkedBefore = await StudyWalkTo(start + outward * 20f, 4f, 12);
                 bool returnedBefore = await StudyWalkTo(start, 4f, 12);
                 walkedBefore &= returnedBefore;
@@ -104,10 +104,10 @@ public partial class ProceduralTownArtWalk
                     // Navigate around the workshop's side wing into its open mouth,
                     // then return by the same clear path before using the actual door.
                     bool reached = await StudyWalkTo(court, 5f, 24);
-                    courtyardReached = reached && _hero.Position.DistanceTo(court) < 24f && IsWalkable(_hero.Position);
+                    courtyardReached = reached && HeroPlanPosition.DistanceTo(court) < 24f && IsWalkable(HeroPlanPosition);
                     bool returned = await StudyWalkOutdoorPath(porch, 24);
                     courtyardReached &= returned;
-                    if (_hero.Position.DistanceTo(porch) > 9f)
+                    if (HeroPlanPosition.DistanceTo(porch) > 9f)
                         errors.Add("Workshop courtyard trip did not return the hero to the porch.");
                 }
 
@@ -116,7 +116,7 @@ public partial class ProceduralTownArtWalk
                 await ParseStudyKey(Key.E, false);
                 await StudyFrames(1);
                 bool entered = _inside && _interior is not null && _interiorBuildingId == building.Id;
-                bool walkAfter = _inside && IsWalkable(_hero.Position);
+                bool walkAfter = _inside && IsWalkable(HeroPlanPosition);
                 bool collisionBlocked = false;
                 bool walkedAfter = false;
                 string insideFile = Path.Combine(output, $"{key}-03-interior.png");
@@ -126,7 +126,7 @@ public partial class ProceduralTownArtWalk
                         && !IsWalkable(CellCenter(activeRoom.BlockedCells.First()));
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     SaveViewport(insideFile);
-                    Vector2 insideStart = _hero.Position;
+                    Vector2 insideStart = HeroPlanPosition;
                     Vector2 insideTarget = FarthestReachableInteriorPoint(activeRoom, insideStart);
                     walkedAfter = insideTarget.DistanceTo(insideStart) > 8f
                         && await StudyWalkPath(activeRoom, insideStart, insideTarget, 12);
@@ -141,8 +141,8 @@ public partial class ProceduralTownArtWalk
                     errors.Add($"E did not enter {building.Id} from the porch.");
                 }
 
-                bool exited = !_inside && IsWalkable(_hero.Position)
-                    && _hero.Position.DistanceTo(CellCenter(building.Entrance.RouteToRoad[0])) < 5f;
+                bool exited = !_inside && IsWalkable(HeroPlanPosition)
+                    && HeroPlanPosition.DistanceTo(CellCenter(building.Entrance.RouteToRoad[0])) < 5f;
                 GD.Print($"STUDY {key}: entered={entered}, walkBefore={walkedBefore}, walkAfter={walkedAfter}, courtyard={courtyardReached}, exited={exited}");
                 if (!walkBefore) errors.Add($"Porch was blocked for {building.Id}.");
                 if (!walkedBefore) errors.Add($"Hero could not walk before entering {building.Id}.");
@@ -196,12 +196,12 @@ public partial class ProceduralTownArtWalk
     {
         bool movedX = await StudyAxisTo(target.X, true, tolerance, extraPhysicsTicks);
         bool movedY = await StudyAxisTo(target.Y, false, tolerance, extraPhysicsTicks);
-        return movedX && movedY && _hero.Position.DistanceTo(target) <= tolerance * 1.5f && IsWalkable(_hero.Position);
+        return movedX && movedY && HeroPlanPosition.DistanceTo(target) <= tolerance * 1.5f && IsWalkable(HeroPlanPosition);
     }
 
     private async Task<bool> StudyAxisTo(float target, bool horizontal, float tolerance, int extraPhysicsTicks)
     {
-        float Current() => horizontal ? _hero.Position.X : _hero.Position.Y;
+        float Current() => horizontal ? HeroPlanPosition.X : HeroPlanPosition.Y;
         if (Math.Abs(Current() - target) <= tolerance) return true;
         Key key = horizontal
             ? target > Current() ? Key.D : Key.A
@@ -244,7 +244,7 @@ public partial class ProceduralTownArtWalk
 
     private async Task<bool> StudyWalkOutdoorPath(Vector2 destination, int extraPhysicsTicks)
     {
-        Vector2I start = new(Mathf.FloorToInt(_hero.Position.X / 32f), Mathf.FloorToInt(_hero.Position.Y / 32f));
+        Vector2I start = new(Mathf.FloorToInt(HeroPlanPosition.X / 32f), Mathf.FloorToInt(HeroPlanPosition.Y / 32f));
         Vector2I goal = new(Mathf.FloorToInt(destination.X / 32f), Mathf.FloorToInt(destination.Y / 32f));
         var parents = new Dictionary<Vector2I, Vector2I>();
         var seen = new HashSet<Vector2I> { start };
@@ -291,7 +291,7 @@ public partial class ProceduralTownArtWalk
         path.Reverse();
         foreach (var cell in path.Skip(1))
             if (!await StudyWalkTo(CellCenter(cell), 4f, extraPhysicsTicks)) return false;
-        return _hero.Position.DistanceTo(to) <= 24f;
+        return HeroPlanPosition.DistanceTo(to) <= 24f;
     }
 
     private Vector2 FarthestReachableInteriorPoint(ProceduralTownInteriors.RoomView room, Vector2 from)

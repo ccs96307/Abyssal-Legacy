@@ -492,6 +492,12 @@ The Town Laboratory now offers two attached shops, an L-plan inn with a low wing
 
 The exported game produced twenty different towns for seeds 1001–1020, totaling 237 buildings and 487 rooms. The geometry checks passed for all twenty. The input study exercised exterior and interior movement, doors, interior collision, the court and the return to the street. The workshop smoke test also covered image export, layer alignment and campaign save isolation. The structural review caught a missing wall strip in the neutral inn cutaway and now checks the upper wall above a low annex. [Review, Linux instructions and evidence](../art/town-architecture-study/README.md)
 
+## 2026-12-03 — One projection for town wings and clean daylight finishes
+
+The town laboratory and reference street now draw a 32 × 32 plan cell as 32 × 22 on screen. Front and rear wings, thresholds, interior floors, the courtyard and the adventurer’s feet share that projection. The inn’s lower roof meets its taller wall within the available rise. The workshop wings use the same depth as the rear range. Shingle courses follow each pitch, light follows its surface normal, and cap tiles, gable timber and eave shadows define the roof edges. Fourteen reusable modules supply roofs, wall finishes, two indoor floors and six facade and roof fittings. The study retains the established adventurer scale and camera zoom.
+
+The Linux build exercised entry and exit at the shops, inn and workshop, along with wall collision and walking into the court. Twenty seeds produced 237 buildings and 487 rooms. All twenty plan fingerprints matched the previous release. Native-pixel before/after pairs, massing, exterior and interior views, and town overviews are available for visual comparison. [Daylight architecture and screenshots](../art/town-daylight/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

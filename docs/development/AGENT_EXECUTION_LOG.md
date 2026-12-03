@@ -803,3 +803,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Integrated lab and standalone entry points, seed generation, roof and footprint alignment, capture and movement controls, per-layer caching and normalized framing. Reviewed the native contact sheets, fixed the exposed joint in the three-tone inn walls and added a seam regression. Exercised the exported build, seed batch, workshop and campaign-save round trip. |
 
 [Study, source references and verification evidence](../art/town-architecture-study/README.md)
+
+## 2026-12-03 · Joined roof projection and daylight architecture
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/axonometry | GPT-6 Luna | Unified elevation geometry, roof tangent mapping, ridge and eave treatment and placement of roof fittings. Added regression coverage for L/U depth, four lean-to directions, gable placement and the indoor floor grid. Reviewed native captures, moved dormers off incompatible ridges and revised illumination after the initial roof appeared flat. |
+| /root/clean_materials | GPT-6 Luna | Generated the six original material and fitting masters with ImageGen, packed fourteen modular textures, and reviewed material repetition and separated silhouettes. Reworked the initial overly orange tile and dark joints. |
+| /root/facade | GPT-6 Luna | Updated facade courses, storefronts and structural timbers. Corrected shop displays clipped by a narrow bay. Created native-size entrance-aligned comparison sheets. Independent review identified the washed-out cedar finish in an intermediate revision. |
+| /root | Primary | Connected plan and projection coordinates across walk input, world textures, props, interior furnishing anchors and occlusion. Corrected the direction of roof lighting and shingle overlap, tuned a separate six-color ramp for each roof, and integrated gable posts, ridge caps, eave shadows and full board textures. Replayed normal controls in the exported game, checked the original actor scale, compared the three reference models and both twenty-seed reports, and exercised the lab and persistence checks. |
+
+[Play and compare the two builds](../art/town-daylight/README.md)

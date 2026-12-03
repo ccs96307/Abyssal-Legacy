@@ -129,6 +129,30 @@ func _run() -> void:
 		and interior.get_meta("floor_cell_count") == selected_frontage.get_meta("floor_area")
 		and int(interior.get_meta("floor_cell_count")) >= 25 and int(interior.get_meta("furniture_count")) > 0,
 		"The furnished interior does not use the exact exterior footprint"): return
+	var floor_tiles: Array = []
+	for child in interior.get_children():
+		if child is Sprite2D and child.texture is AtlasTexture and child.z_index == -2:
+			var floor_scale_matches := is_equal_approx(child.scale.x, 1.0) and is_equal_approx(child.scale.y, 22.0 / 32.0)
+			if floor_scale_matches:
+				floor_tiles.append(child)
+	var projected_floor_grid_ok := floor_tiles.size() == int(interior.get_meta("floor_cell_count"))
+	for floor_node in floor_tiles:
+		var floor_sprite := floor_node as Sprite2D
+		var size: Vector2i = floor_sprite.texture.get_size()
+		var projected_size_matches := (
+			is_equal_approx(size.x * floor_sprite.scale.x, 32.0)
+			and is_equal_approx(size.y * floor_sprite.scale.y, 22.0))
+		var projected_origin_matches := (
+			is_equal_approx(fposmod(floor_sprite.position.x, 32.0), 0.0)
+			and is_equal_approx(fposmod(floor_sprite.position.y, 22.0), 0.0))
+		projected_floor_grid_ok = projected_floor_grid_ok and projected_size_matches and projected_origin_matches
+	var projected_floor_detail := "floor_count=%d expected=%d" % [floor_tiles.size(), int(interior.get_meta("floor_cell_count"))]
+	if not floor_tiles.is_empty():
+		var sample_floor := floor_tiles[0] as Sprite2D
+		var sample_size: Vector2i = sample_floor.texture.get_size()
+		projected_floor_detail += " sample=%s size=%s scale=%s" % [sample_floor.position, sample_size, sample_floor.scale]
+	if not check(projected_floor_grid_ok,
+		"Playable interior floors lost their projected 32×22 size or shared grid origin: " + projected_floor_detail): return
 	if not check((street.get_node("RenderedTown") as Sprite2D).z_index < interior.z_index
 		and hero.z_index == selected_frontage.z_index, "Town floor or adventurer depth planes are inconsistent"): return
 	await photograph("town-interior")
@@ -204,9 +228,9 @@ func _run() -> void:
 	var art_path := str(lab.get("ExportLastPath"))
 	var full_art := Image.load_from_file(art_path)
 	if not check(art_path.ends_with("town-1024-art.png") and full_art != null
-		and full_art.get_width() >= 2560 and full_art.get_height() >= 2048
-		and full_art.get_width() % 32 == 0 and full_art.get_height() % 32 == 0,
-		"The full art export does not match the native 32-pixel grid"): return
+		and full_art.get_width() >= 2560 and full_art.get_height() >= 64 * 22
+		and full_art.get_width() % 32 == 0 and full_art.get_height() % 22 == 0,
+		"The full art export does not match the projected 32×22 ground grid"): return
 	var art_hash := FileAccess.get_sha256(art_path)
 	(lab.find_child("GenerateTown", true, false) as Button).pressed.emit()
 	(lab.find_child("ExportTownPlan", true, false) as Button).pressed.emit()

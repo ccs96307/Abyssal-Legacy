@@ -12,6 +12,7 @@ internal sealed record TownWalkArt(Texture2D Ground, Vector2I GroundOrigin, IRea
 
 internal static class ProceduralTownPixelArt
 {
+    private const int ProjectedTileDepth = (int)(Tile * TownProjection.DepthScale);
     private const string Folder = "res://Assets/Art/ProceduralTown/";
     private const int Tile = ProceduralTownExperiment.TilePixels;
     private static readonly string[] MaterialNames =
@@ -52,19 +53,31 @@ internal static class ProceduralTownPixelArt
             ProceduralTownArchitecture.PaintShadows(canvas, placements);
             // Roof crests and trees can project north of a perfectly valid edge parcel.
             // Expand the artwork in world pixels and carry the origin into the walk view.
-            var bounds = new Rect2I(Vector2I.Zero, canvas.GetSize());
+            for (int i = 0; i < props.Count; i++)
+            {
+                var sprite = props[i].Destination;
+                // Props are already painted in three-quarter view. Project their feet
+                // onto the land while keeping the native scale of the upright artwork.
+                int baseline = Mathf.RoundToInt(sprite.End.Y * TownProjection.DepthScale);
+                sprite.Position = new Vector2I(sprite.Position.X, baseline - sprite.Size.Y);
+                props[i] = props[i] with { Destination = sprite };
+            }
+            var size = new Vector2I(canvas.GetWidth(), town.Streets.Height * ProjectedTileDepth);
+            var bounds = new Rect2I(Vector2I.Zero, size);
             foreach (var prop in props) bounds = bounds.Merge(prop.Destination);
             foreach (var placement in placements) bounds = bounds.Merge(placement.Elevation.Destination);
-            var start = new Vector2I(Mathf.FloorToInt(bounds.Position.X / (float)Tile),
-                Mathf.FloorToInt(bounds.Position.Y / (float)Tile)) * Tile;
+            var startCell = new Vector2I(Mathf.FloorToInt((float)bounds.Position.X / Tile),
+                Mathf.FloorToInt((float)bounds.Position.Y / ProjectedTileDepth));
+            var endCell = new Vector2I(Mathf.CeilToInt((float)bounds.End.X / Tile),
+                Mathf.CeilToInt((float)bounds.End.Y / ProjectedTileDepth));
+            var start = new Vector2I(startCell.X * Tile, startCell.Y * ProjectedTileDepth);
             renderOrigin = start;
-            var end = new Vector2I(Mathf.CeilToInt(bounds.End.X / (float)Tile),
-                Mathf.CeilToInt(bounds.End.Y / (float)Tile)) * Tile;
-            if (start != Vector2I.Zero || end != canvas.GetSize())
+            if (startCell != Vector2I.Zero || endCell != new Vector2I(town.Streets.Width, town.Streets.Height))
             {
                 using var land = canvas;
-                canvas = ExtendLand(land, start, end, town, materials);
+                canvas = ExtendLand(land, startCell * Tile, endCell * Tile, town, materials);
             }
+            canvas.Resize(canvas.GetWidth(), (endCell.Y - startCell.Y) * ProjectedTileDepth, Image.Interpolation.Nearest);
             var ground = retainWalkArt ? ImageTexture.CreateFromImage(canvas) : null;
             var elevations = new List<TownWalkElevation>();
             var orderedProps = props.OrderBy(prop => prop.Destination.End.Y).ToArray();
@@ -125,12 +138,12 @@ internal static class ProceduralTownPixelArt
         var cells = town.Layout.Buildings.SelectMany(building => building.FootprintCells)
             .Concat(town.Layout.RoadCells).ToArray();
         if (cells.Length == 0)
-            return new Rect2I(-origin, new Vector2I(town.Streets.Width, town.Streets.Height) * Tile);
+            return new Rect2I(-origin, new Vector2I(town.Streets.Width * Tile, town.Streets.Height * ProjectedTileDepth));
         int left = Math.Max(0, cells.Min(cell => cell.X) - 5);
         int right = Math.Min(town.Streets.Width, cells.Max(cell => cell.X) + 6);
-        int top = Math.Max(origin.Y / Tile, cells.Min(cell => cell.Y) - 10);
+        int top = Math.Max(origin.Y / ProjectedTileDepth, cells.Min(cell => cell.Y) - 12);
         int bottom = Math.Min(town.Streets.Height, cells.Max(cell => cell.Y) + 6);
-        return new Rect2I(left * Tile - origin.X, top * Tile - origin.Y, (right - left) * Tile, (bottom - top) * Tile);
+        return new Rect2I(left * Tile - origin.X, top * ProjectedTileDepth - origin.Y, (right - left) * Tile, (bottom - top) * ProjectedTileDepth);
     }
 
     private static IReadOnlyDictionary<string, Image> LoadTextures()

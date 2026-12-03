@@ -6,6 +6,17 @@ Three style variants are authored from the native modules by `python3 art-v3/pro
 
 The original transparent four-piece fitting master is [modular-front-fittings-final.png](modular-front-fittings-final.png); its generation and final-fit prompts are recorded in [modular-front-fittings.prompt.txt](modular-front-fittings.prompt.txt). Run `python3 art-v3/procedural-town/pack_front_fittings.py` to repack it into four isolated game-scale PNG modules: a leaded market bay with linen canopy, carved oak portal, workshop double door, and ornamental timber gable. The packer thresholds alpha, crops to each silhouette, and downsizes with premultiplied RGBA to avoid edge fringes.
 
+## Daylight town modules
+
+Six original ImageGen source sheets and their prompts are in [source](source/). The material packer produces three roof finishes, three walls and two floors. Slate, clay and cedar retain the artist’s tile courses at a maximum of six colors per tile. Each wall and floor uses at most eight. The fitting packer produces the glazed market window, shuttered casement, oak entrance, workshop double doors, chimney and gable vent. These fittings have hard alpha and palettes of up to fourteen colors. The game shades each roof plane and places fittings from the building footprint.
+
+```sh
+python3 art-v3/procedural-town/pack_clean_materials.py
+python3 art-v3/procedural-town/pack_clean_fittings.py
+```
+
+The [in-game comparison](../../docs/art/town-daylight/README.md) includes the same buildings, adventurer and zoom across releases.
+
 ## ImageGen prompt set
 
 The attached town served as the visual reference for materials, palette, lighting and camera. Each prompt requested original sprites or materials for the game's 32-pixel construction grid.
