@@ -467,9 +467,14 @@ public static class ProceduralTownParcels
         building = null!;
         var parcelBuildable = lot.Cells.Where(p => !roadCells.ContainsKey(p) && !blockedTerrain.Contains(p)).ToHashSet();
         parcelBuildable.ExceptWith(occupied);
-        if (parcelBuildable.Count < 12) return false;
-        int minX = parcelBuildable.Min(p => p.X), maxX = parcelBuildable.Max(p => p.X);
-        int minY = parcelBuildable.Min(p => p.Y), maxY = parcelBuildable.Max(p => p.Y);
+        // At this camera angle five empty rows provide 110 screen pixels
+        // for the southern neighbor's wall and roof. Party walls across X
+        // remain legal. Keep the setback walkable when routing entrances.
+        var sites = parcelBuildable.Where(p => !Enumerable.Range(-5, 11)
+            .Any(dy => occupiedFootprints.Contains(p + new Vector2I(0, dy)))).ToHashSet();
+        if (sites.Count < 25) return false;
+        int minX = sites.Min(p => p.X), maxX = sites.Max(p => p.X);
+        int minY = sites.Min(p => p.Y), maxY = sites.Max(p => p.Y);
         int width = maxX - minX + 1, height = maxY - minY + 1;
         if (width < 4 || height < 4) return false;
 
@@ -504,7 +509,7 @@ public static class ProceduralTownParcels
                 foreach (var (x, y) in Anchors(xStart, yStart, minX, minY, maxXAnchor, maxYAnchor))
                 {
                     var footprint = offsets.Select(p => p + new Vector2I(x, y)).ToHashSet();
-                    if (footprint.Any(p => !parcelBuildable.Contains(p))) continue;
+                    if (footprint.Any(p => !sites.Contains(p))) continue;
                     var shared = favorPartyWalls
                         ? footprint.Where(cell => Neighbors(cell).Any(occupiedFootprints.Contains)).OrderBy(p => p.Y).ThenBy(p => p.X).ToArray()
                         : Array.Empty<Vector2I>();

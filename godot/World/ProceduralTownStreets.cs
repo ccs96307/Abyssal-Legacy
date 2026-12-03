@@ -322,7 +322,7 @@ internal static class ProceduralTownStreets
         }
         foreach (var dock in town.Docks)
             Segment(dock.Approach, dock.Start + dock.Axis * 8, Math.Min(28, dock.Width / 2));
-        if (town.Axis is { } axis) Segment(axis.Door, axis.Court, 46f);
+        if (town.Axis is { } axis) Segment(axis.Door, axis.Court, 56f);
         var pattern = TownCourtPaving.Fill(area, town, buildings);
         for (int y = 1; y <= height; y++)
         {
@@ -547,12 +547,9 @@ internal static class ProceduralTownStreets
             Vector2 center = lot.Cells.Aggregate(Vector2.Zero, (v, c) => v + CellCenter(c)) / lot.Cells.Count;
             if (lot.IsPublicSpace)
             {
-                // Use a shade tree and a seat in a green court; narrow strips
-                // get a single flowerbox. The garden has no random scattering.
+                // Preserve small lawns for low wildflowers.
                 if (lot.Cells.Count >= 10 && PlaceNear("civic_linden", lot.Cells, center, 56))
                     PlaceNear("oak_bench", lot.Cells, center + Vector2.Down * 76, 48);
-                else
-                    PlaceNear("civic_flowers", lot.Cells, center, 52);
                 continue;
             }
             var frontage = lot.Cells.Where(c => Neighbors.Any(n => roads.Contains(c + n))).ToArray();

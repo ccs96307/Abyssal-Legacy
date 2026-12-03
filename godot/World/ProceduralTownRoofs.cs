@@ -189,7 +189,24 @@ internal static class ProceduralTownRoofs
             }
         }
 
-        Image? material = materials.Get(structure.RoofFinish);
+        // Where a rear gable would eclipse the next frontage, fold it
+        // into a clipped hip. Follow each occupied run of L and U wings.
+        var rearHip = new bool[distances.Length];
+        if (structure.BackClearance < 11)
+        {
+            float rise = (structure.BackClearance * 22 - wallRise - 9) / TownProjection.HeightScale;
+            for (int x = 1; x <= width; x++)
+            {
+                int run = 0;
+                for (int y = 1; y <= depth; y++)
+                {
+                    int i = y * stride + x;
+                    if (distances[i] == 0) { run = 0; continue; }
+                    int limit = 1 + Math.Max(0,(int)((rise + .76f * run++) / pitch));
+                    if (limit < distances[i]) { distances[i] = limit; rearHip[i] = true; }
+                }
+            }
+        }
         Image? gable = materials.Get(structure.WallFinish);
         // Close each exposed north/south gable edge directly from the completed
         // roof silhouette. Occupancy clipping keeps courts and recesses open.
@@ -200,19 +217,8 @@ internal static class ProceduralTownRoofs
             PaintLowWingEdgeWalls(canvas, gable, distances, stride, wingAtPixel, wings,
                 width, depth, left, top, origin, wallRise, Lift, structure.Style, massingOnly);
 
-        float tint = structure.Style / 11f;
-        Color glaze = structure.RoofMaterial switch
-        {
-            "slate" => new Color(1f - .14f * tint, 1f + .04f * tint, 1f + .13f * tint),
-            "terracotta" => new Color(1f, 1f + .14f * tint, 1f + .18f * tint),
-            _ => new Color(1f - .06f * tint, 1f + .07f * tint, 1f),
-        };
-        Color ridgeCap = structure.RoofMaterial switch
-        {
-            "slate" => new Color("#778b95"),
-            "terracotta" => new Color("#be8064"),
-            _ => new Color("#977758"),
-        };
+        var tiles = new TownRoofTiles(structure.RoofMaterial,structure.Style);
+        Color ridgeCap = tiles.Cap;
         Vector3 sun = new Vector3(-.52f, -.38f, .76f).Normalized();
         for (int y = 1; y <= depth; y++)
         for (int x = 1; x <= width; x++)
@@ -255,6 +261,7 @@ internal static class ProceduralTownRoofs
                 else if (ridgeEastWest) gradientY = sideSign * pitch;
                 else gradientX = sideSign * pitch;
             }
+            if (rearHip[i]) { gradientX = 0; gradientY = .76f; }
             float gradientLength = Mathf.Sqrt(gradientX * gradientX + gradientY * gradientY);
             float ridgeX = -gradientY / gradientLength, ridgeY = gradientX / gradientLength;
             float baseRidgeX = ridgeEastWest ? 1f : 0f, baseRidgeY = ridgeEastWest ? 0f : 1f;
@@ -281,7 +288,7 @@ internal static class ProceduralTownRoofs
             Vector3 normal = new Vector3(-gradientX, -gradientY, 1f).Normalized();
             float incidence = Mathf.Max(0f, normal.Dot(sun));
             float light = .70f + .62f * incidence;
-            var source = Sample(material, u, v, new Color("#62685e"));
+            var source = tiles.At(u,v, gradientY > .35f);
             if (structure.LowWing)
             {
                 int span = lowWingJoin.X != 0 ? supportWidth : supportDepth;
@@ -292,7 +299,7 @@ internal static class ProceduralTownRoofs
             if (massingOnly)
                 color = incidence >= .62f ? TownMassingPalette.RoofLight : TownMassingPalette.RoofShade;
             else
-                color = Light(source * glaze, light);
+                color = Light(source, light);
             // The unbroken dark verge and shadows below the ridge make the planes
             // read at the same zoom as the adventurer.
             if (!massingOnly && level == 1) color = Light(color, .92f);
@@ -306,6 +313,7 @@ internal static class ProceduralTownRoofs
             int hipDistance = wing.Hipped ? Math.Abs(2 * sideDistance - 3 * endDistance) : int.MaxValue;
             int seam = structure.LowWing ? int.MaxValue
                 : level == sideDistance + 1 ? Math.Min(centerDistance, hipDistance) : hipDistance;
+            if (rearHip[i] != rearHip[i + stride] && distances[i+stride] != 0) seam = 2;
             if (seam <= 7)
             {
                 if (massingOnly) color = TownMassingPalette.Ridge;
@@ -345,12 +353,10 @@ internal static class ProceduralTownRoofs
             {
                 for (int trim = 0; trim < TownProjection.ScreenHeight(7); trim++)
                 {
-                    Color edge = massingOnly ? TownMassingPalette.Shadow
-                        : new Color("#88735b");
-                    edge = massingOnly ? edge : Light(edge, trim < 2 ? 1.04f : .94f);
+                    Color edge = massingOnly ? TownMassingPalette.Shadow : TownRoofTiles.Fascia[trim];
                     // A small boxed fascia projects beyond the wall plane and
                     // gives the eave a readable thickness after depth compression.
-                    for (int overhang = -2; overhang <= 2; overhang++)
+                    for (int overhang = westEave ? 0 : -1; overhang <= (eastEave ? 0 : 1); overhang++)
                         Put(canvas, sx + overhang, sy + trim, edge);
                 }
             }
@@ -361,7 +367,7 @@ internal static class ProceduralTownRoofs
                 int outward = westEave ? -1 : 1;
                 for (int trim = 0; trim < 4; trim++)
                 for (int overhang = 0; overhang < 4; overhang++)
-                    Put(canvas, sx + outward * overhang, sy + trim,
+                    Put(canvas, sx - outward * overhang, sy + trim,
                         massingOnly ? fascia : Light(fascia, trim == 0 ? 1.04f : .94f));
             }
 
@@ -580,7 +586,7 @@ internal static class ProceduralTownRoofs
             // Roof fixtures belong on the south-facing pitch. With a north–south
             // ridge the visible architectural face is the street gable, handled
             // separately with seated attic vents.
-            if (!ridgeEastWest) feature = null;
+            if (!ridgeEastWest || structure.Building.IsPlazaFront) feature = null;
             if (feature is not null && materials.Get(feature) is { } part && w >= part.GetWidth() + 8)
             {
                 if (feature != "long_clerestory" || d >= part.GetHeight() * 2 + 32)
@@ -635,6 +641,8 @@ internal static class ProceduralTownRoofs
                 int x = Mathf.RoundToInt(ground.X) - origin.X;
                 int y = Mathf.RoundToInt(ground.Y) - origin.Y - wallRise
                     - TownProjection.ScreenHeight(lift(distances[(py + 1) * stride + px + 1]));
+                int rear = (top + wing.Y * Tile) * 22 / 32;
+                if (y + origin.Y - part.GetHeight() < rear - structure.BackClearance * 22 + 6) return;
                 PaintChimneyShadow(canvas, x + 3, y);
                 Stamp(canvas, part, x, y);
             }

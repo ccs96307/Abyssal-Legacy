@@ -21,6 +21,10 @@ internal sealed record TownCivicAxis(Vector2 Door, Vector2 Court, string Hall)
             if (!b.FootprintCells.Contains(b.Entrance.DoorCell + Vector2I.Left)
                 || !b.FootprintCells.Contains(b.Entrance.DoorCell + Vector2I.Right)) continue;
             Vector2 door = b.Entrance.DoorCell + new Vector2(.5f, 1);
+            // Protect the skyline behind the taller clock bay, as well as
+            // the third-storey eaves. This is independent of street access.
+            if (plan.Buildings.Where(other => other != b).SelectMany(other => other.FootprintCells)
+                .Any(p => p.Y < door.Y && Math.Abs(p.X - b.Entrance.DoorCell.X) <= 1 && door.Y - (p.Y + 1) < 15)) continue;
             foreach (var c in plaza.Cells)
             {
                 Vector2 end = c + Vector2.One * .5f;

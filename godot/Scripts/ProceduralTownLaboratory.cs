@@ -350,6 +350,7 @@ public partial class ProceduralTownLaboratory : Control
             string layoutFingerprint = town.GeometryFingerprint(includeTerrain: false);
             bool unique = maps.Add(layoutFingerprint);
             Dictionary<string, int>? furniture = null;
+            TownVisibility.Sample[]? visibility = null;
             bool auditOnly = args.Contains("--audit-only");
             void Inspect(IReadOnlyList<TownPropBody> bodies, IReadOnlyList<TownStreetProp> props)
             {
@@ -361,15 +362,19 @@ public partial class ProceduralTownLaboratory : Control
             if (auditOnly && !renderArt) TownWalkAudit.ValidateInteriors(town, issues);
             else
             {
-                using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _, out _, inspect: Inspect)
+                using var image = renderArt ? ProceduralTownPixelArt.Render(town, out _, out _, inspect: Inspect, inspectVisibility: samples => visibility = samples)
                     : ProceduralTownDiagram.Rasterize(town, TownLabLayer.FinalRender, 12);
                 if (!auditOnly && image.SavePng(Path.Combine(directory, $"seed-{seed}.png")) != Error.Ok)
                     throw new IOException($"Could not write map {seed}.");
             }
+            if (visibility != null)
+                foreach (var house in visibility)
+                    if (house.Door == 0 || house.HiddenDoor > 0 || house.Hidden * 100 > house.Pixels)
+                        issues.Add($"Obscured {house.Id}: portal {house.HiddenDoor}/{house.Door}, exterior {house.Hidden}/{house.Pixels}");
             passed &= deterministic && (town.IsReferenceStreet || unique) && issues.Count == 0 && reviewFlags.Count == 0;
             report.Add(new
             {
-                seed, deterministic, unique, issues, reviewFlags, fingerprint, layoutFingerprint, furniture,
+                seed, deterministic, unique, issues, reviewFlags, fingerprint, layoutFingerprint, furniture, visibility,
                 civicAxis = town.Axis is { } axis ? new { hall = axis.Hall,
                     door = new[] { axis.Door.X, axis.Door.Y }, court = new[] { axis.Court.X, axis.Court.Y } } : null,
                 docks = town.Docks.Select(d => new {

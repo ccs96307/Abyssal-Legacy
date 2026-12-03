@@ -869,3 +869,14 @@ Root verified the .NET build with zero warnings or errors, the 24-seed audit plu
 | /root | Primary | Implemented Application/TownCivicAxis, forecourt, contour planning and collision, camera modes and tests. Bench collision regression led to a wider furniture setback. Build, Linux export, 1,088 plan checks, 40 art audits, workshop regression, four pier walks and X11 hall entry and return passed. |
 
 [Evidence and limits](../art/town-square/README.md)
+
+## 2026-12-04 · Town Laboratory v9
+
+| Agent | Model | Work and review |
+|---|---|---|
+| /root/fieldflowers | GPT-6 Luna | Drafted the wildflower planner and painter. Primary reduced tuft size and adjusted grouping and species. |
+| /root/front_detail | GPT-6 Luna | Drafted façade trim, stonework and sills. Primary replaced the cornice with carved structural bays. |
+| /root/town_check | GPT-6 Luna | Reviewed screenshots including seeds 1 and 1001. Adjacent brown workshop roofs appeared merged. Primary differentiated neighboring roof palettes and inspected new exports. |
+| /root | Primary | Integrated setbacks, roof and hall profiles, trim and pixel visibility checks. Compared 40 pairs and 60 additional scenes. Verified the Linux build against the seed 1010 export and replayed doors and piers. |
+
+[Evidence and limits](../art/town-meadow/README.md)

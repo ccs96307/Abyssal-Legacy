@@ -38,7 +38,8 @@ internal static class ProceduralTownPixelArt
 
     internal static Image Render(ProceduralTownExperiment town, out TownWalkArt? walkArt,
         out Vector2I renderOrigin, bool retainWalkArt = false, bool massingOnly = false,
-        Action<IReadOnlyList<TownPropBody>, IReadOnlyList<TownStreetProp>>? inspect = null)
+        Action<IReadOnlyList<TownPropBody>, IReadOnlyList<TownStreetProp>>? inspect = null,
+        Action<TownVisibility.Sample[]>? inspectVisibility = null)
     {
         var canvas = Image.CreateEmpty(town.Streets.Width * Tile, town.Streets.Height * Tile, false, Image.Format.Rgba8);
         try
@@ -100,12 +101,14 @@ internal static class ProceduralTownPixelArt
             }
             var elevations = new List<TownWalkElevation>();
             var orderedProps = props.OrderBy(prop => prop.Destination.End.Y).ToArray();
+            var visibility = inspectVisibility == null ? null : new TownVisibility(canvas.GetSize(),start);
             int next = 0;
             foreach (TownConstruction building in placements)
             {
                 while (next < orderedProps.Length && orderedProps[next].Destination.End.Y <= building.Elevation.GroundY)
-                    PaintProp(canvas, orderedProps[next++], materials, start);
+                    PaintProp(canvas, orderedProps[next++], materials, start, visibility);
                 using var facade = ProceduralTownArchitecture.Assemble(building, ArchitectureMaterials, massingOnly);
+                visibility?.Add(building.Elevation,facade);
                 canvas.BlendRect(facade, new Rect2I(Vector2I.Zero, facade.GetSize()), building.Elevation.Destination.Position - start);
                 if (retainWalkArt)
                 {
@@ -116,7 +119,8 @@ internal static class ProceduralTownPixelArt
                     })));
                 }
             }
-            while (next < orderedProps.Length) PaintProp(canvas, orderedProps[next++], materials, start);
+            while (next < orderedProps.Length) PaintProp(canvas, orderedProps[next++], materials, start, visibility);
+            if (visibility != null) inspectVisibility!(visibility.Results());
             walkArt = ground is null ? null : new TownWalkArt(ground, start, elevations, props, obstacles, boatSprites);
             return canvas;
         }
@@ -145,8 +149,9 @@ internal static class ProceduralTownPixelArt
         return canvas;
     }
 
-    private static void PaintProp(Image canvas, TownStreetProp prop, IReadOnlyDictionary<string, Image> materials, Vector2I start)
+    private static void PaintProp(Image canvas, TownStreetProp prop, IReadOnlyDictionary<string, Image> materials, Vector2I start, TownVisibility? visibility)
     {
+        visibility?.AddProp(prop.Destination,materials[prop.AssetKey]);
         var area = prop.Destination;
         area.Position -= start;
         ProceduralTownStreets.PaintProps(canvas, [prop with { Destination = area }], materials);

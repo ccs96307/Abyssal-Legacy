@@ -173,8 +173,8 @@ internal static class ProceduralTownFacades
         int lowerTop = ground - groundStoreyHeight;
         int sill = ground - TownProjection.ScreenHeight(12);
         var use = building.Building.Use;
-        Rect2I? portalOpening = null;
         Rect2I? signBay = null;
+
         if (portal is int center)
         {
             var door = materials.Get(use == Use.Workshop && width >= 2 * Tile
@@ -189,7 +189,6 @@ internal static class ProceduralTownFacades
             int portalHeight = PortalModuleHeight(door.GetHeight(), door.GetWidth(), portalWidth,
                 building.DoorHeight, groundStoreyHeight);
             var doorZone = new Rect2I(portalX, ground - portalHeight, portalWidth, portalHeight);
-            portalOpening = doorZone;
             int leftEnd = Math.Max(x, doorZone.Position.X);
             int rightStart = Math.Min(x + width, doorZone.End.X);
             // Fit the inn key to a real ground-floor bay. Reserve its
@@ -222,39 +221,7 @@ internal static class ProceduralTownFacades
             PaintCourse(x, x + width, bottom - upperStoreyHeight, bottom, floor);
             Shade(canvas, new Rect2I(x, bottom, width, 4), .17f);
         }
-        if (building.WallMaterial == "plaster")
-        {
-            // Upright corner posts carry the wall plate. Keep the plaster bays
-            // open so the frame, portal and windows read from walking distance.
-            CornerPost(x);
-            CornerPost(x + width - 4);
-            DrawBeam(canvas, new Rect2I(x, top, width, 4));
-            if (building.Storeys > 1)
-                DrawBeam(canvas, new Rect2I(x, lowerTop - 2, width, 4));
-        }
-        Shade(canvas, new Rect2I(x, top + 3, width, 4), .21f);
-        Shade(canvas, new Rect2I(x, top + 7, width, 3), .08f);
-
-        void CornerPost(int postX)
-        {
-            var post = new Rect2I(postX, top, 4, sill - top);
-            if (portalOpening is not Rect2I opening || !post.Intersects(opening))
-            {
-                DrawBeam(canvas, post);
-                return;
-            }
-            // The portal's own jamb is the ground-floor frame where it meets a
-            // corner post. Stop the post at the lintel instead of painting over
-            // the routed doorway's surround.
-            int upperEnd = Math.Min(post.End.Y, opening.Position.Y);
-            if (upperEnd > post.Position.Y)
-                DrawBeam(canvas, new Rect2I(post.Position.X, post.Position.Y,
-                    post.Size.X, upperEnd - post.Position.Y));
-            int lowerStart = Math.Max(post.Position.Y, opening.End.Y);
-            if (post.End.Y > lowerStart)
-                DrawBeam(canvas, new Rect2I(post.Position.X, lowerStart,
-                    post.Size.X, post.End.Y - lowerStart));
-        }
+        Shade(canvas, new Rect2I(x, top + 3, width, 4), .15f);
 
         void Plinth(int left, int right)
         {
@@ -264,6 +231,8 @@ internal static class ProceduralTownFacades
                 : building.WallMaterial == "timber" ? new Color("#a77b4a")
                 : new Color("#d8c9a9");
             Fill(canvas, area, stone);
+            if (!building.Civic)
+                Fill(canvas, new Rect2I(left, sill, right - left, 2), new Color("#f4dfb2"));
             Shade(canvas, new Rect2I(left, ground - 2, right - left, 2), .1f);
         }
 
@@ -308,6 +277,8 @@ internal static class ProceduralTownFacades
                 }
                 return;
             }
+            if (!building.Building.IsPlazaFront)
+                TownCarvedBays.Finish(canvas,building,courseArea,floor == 0);
             int spacing = floor == 0 ? 122 : 136;
             int count = Math.Max(1, span / spacing);
             const int openingWidth = 52;
@@ -334,6 +305,26 @@ internal static class ProceduralTownFacades
                 if (aperture.Position.X < left + pier + openingMargin ||
                     aperture.End.X > right - pier - openingMargin) continue;
                 StampProjected(canvas, opening, aperture.Position, aperture.Size.Y, aperture.Size.X);
+                // A narrow dressed sill anchors each opening. The tiny colored
+                // end caps carry the shop, inn, or workshop identity at street scale.
+                if (!building.Civic && aperture.End.Y + 3 < bottom)
+                {
+                    Color enamel = use switch
+                    {
+                        Use.Shop => new Color("#347784"),
+                        Use.Inn => new Color("#a05d39"),
+                        Use.Workshop => new Color("#637a55"),
+                        Use.Guardhouse => new Color("#40536d"),
+                        Use.Farmhouse => new Color("#b7833d"),
+                        _ => new Color("#80604a"),
+                    };
+                    Fill(canvas, new Rect2I(aperture.Position.X - 2, aperture.End.Y,
+                        aperture.Size.X + 4, 2), new Color("#f0d9aa"));
+                    Fill(canvas, new Rect2I(aperture.Position.X, aperture.End.Y + 2,
+                        aperture.Size.X, 1), new Color("#8b6848"));
+                    Fill(canvas, new Rect2I(center - 2, aperture.End.Y + 3, 4, 2), enamel);
+                    Fill(canvas, new Rect2I(center - 1, aperture.End.Y + 3, 1, 1), new Color("#f2c76d"));
+                }
             }
         }
     }

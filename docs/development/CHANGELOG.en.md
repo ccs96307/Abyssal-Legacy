@@ -532,6 +532,12 @@ A south-facing clock hall anchors the north side of the square. The generator ke
 
 Verified 1,088 deterministic plans, 40 full Linux renders, the hall walk, four pier directions and workshop integration. [Comparison, limits and trial](../art/town-square/README.md)
 
+## 2026-12-04 · Town Laboratory v9
+
+- Carved beams, projecting sills, stone bases and glazed trim carry the clock tower’s detailing into modular houses. Attached buildings favor different roof colors. Low, walkable wildflowers replace raised beds on town lawns. The civic entrance retains its planters.
+- Reserve space in front of south-facing façades and adjust roof profiles and heights to protect sightlines. The same 40 seeds now have 597 houses instead of 686. Lighting and campaign saves are unchanged.
+- Checked 1,088 plans and 100 full renders. None of 1,447 doors were covered in the static views. Two houses lost eight exterior pixels in total. Checked hall entry at four plazas, four pier orientations, roof fading and workshop return. [Visual comparison and trial](../art/town-meadow/README.md)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -15,6 +15,7 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
     public const int GroundStorey = 84;
     public const int UpperStorey = 50;
 
+    public int BackClearance { get; init; } = 99;
     public bool HasLowWing { get; init; }
     public Vector2I HigherWall { get; init; }
     /// <summary>Available high-side rise for a lean-to roof, after keeping a clear window reveal.</summary>
@@ -56,7 +57,9 @@ internal static class ProceduralTownArchitecture
 
     internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town)
     {
+        var finishes = new Dictionary<Vector2I, string>();
         return town.Layout.Buildings.Where(building => building.FootprintCells.Count > 0)
+            .OrderByDescending(b => b.IsPlazaFront).ThenBy(b => b.Id, StringComparer.Ordinal)
             .Select(building =>
             {
                 var otherCells = town.Layout.Buildings.Where(other => other.Id != building.Id)
@@ -65,7 +68,22 @@ internal static class ProceduralTownArchitecture
                 var sharedEdges = declaredShared.SelectMany(cell => Cardinal
                     .Where(direction => otherCells.Contains(cell + direction))
                     .Select(direction => (Cell: cell, Direction: direction))).ToHashSet();
-                return PlanBuilding(building, town.Layout.Seed, sharedEdges);
+                int clearance = 99;
+                foreach (var cell in building.FootprintCells)
+                    for (int dy = 1; dy <= Math.Min(12, clearance); dy++)
+                        if (otherCells.Contains(cell + Vector2I.Up * dy)) clearance = dy - 1;
+                // Adjacent roof masses of one color can read as a single house
+                // even without pixel overlap. Keep the civic landmark first.
+                var neighbors = new HashSet<string>();
+                if (!town.IsReferenceStreet)
+                    foreach (var cell in building.FootprintCells)
+                        for (int y = -3; y <= 3; y++)
+                            for (int x = -1; x <= 1; x += 2)
+                                if (finishes.TryGetValue(cell + new Vector2I(x, y), out string? neighbor))
+                                    neighbors.Add(neighbor);
+                var house = PlanBuilding(building, town.Layout.Seed, sharedEdges, clearance, neighbors);
+                foreach (var cell in building.FootprintCells) finishes[cell] = house.Structure.RoofMaterial;
+                return house;
             })
             .OrderBy(building => building.Elevation.GroundY)
             .ThenBy(building => building.Structure.Building.Id, StringComparer.Ordinal)
@@ -73,7 +91,7 @@ internal static class ProceduralTownArchitecture
     }
 
     private static TownConstruction PlanBuilding(Layout.Building building, int seed,
-        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges)
+        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges, int clearance, HashSet<string> neighbors)
     {
         uint hash = unchecked((uint)seed * 16777619);
         foreach (char character in building.Id) hash = unchecked((hash ^ character) * 16777619);
@@ -86,6 +104,7 @@ internal static class ProceduralTownArchitecture
             Layout.BuildingUse.Storehouse or Layout.BuildingUse.Farmhouse => 1,
             _ => building.District is Layout.District.Civic or Layout.District.Market || style % 3 != 0 ? 2 : 1,
         };
+        if (clearance <= 6) stories = Math.Min(stories, 2);
         string wall = building.Use switch
         {
             Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine or Layout.BuildingUse.Guardhouse => "stone",
@@ -106,9 +125,11 @@ internal static class ProceduralTownArchitecture
             Layout.BuildingUse.Storehouse => style % 3 == 0 ? "slate" : "shingle",
             _ => (style % 5) switch { 0 or 1 => "slate", 2 or 3 => "terracotta", _ => "shingle" },
         };
+        if (neighbors.Contains(roof))
+            roof = new[] { "slate", "terracotta", "shingle" }.FirstOrDefault(k => !neighbors.Contains(k)) ?? roof;
         var cells = building.FootprintCells.ToHashSet();
         var structure = new TownStructure(building, cells, stories, roof, wall, style)
-            { SharedEdges = sharedEdges };
+            { SharedEdges = sharedEdges, BackClearance = clearance };
         Vector2[] corners =
         [
             TownProjection.Ground(new Vector2(cells.Min(cell => cell.X) * Tile, cells.Min(cell => cell.Y) * Tile)),
