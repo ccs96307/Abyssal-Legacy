@@ -75,6 +75,19 @@ public partial class FrontierWorldProbe : RefCounted
                 return "FAIL: settlement territory overlaps another town core";
         }
 
+        // The overlay is drawn after base terrain. Verify it cannot write into fog.
+        var sample = frontier[0];
+        if (SurfaceRegionPlan.Territory(world, sample.Id) is not {} bounds ||
+            SurfaceTownPlan.Make(world, sample, bounds, null, SurfaceTownPlan.Gates(world, bounds)) is not {} plan)
+            return "FAIL: missing atlas fixture";
+        world.RememberTown(sample.Id, plan.Origin, plan.Town);
+        using (var chart = SurfaceAtlasArt.CreateTerrainRegion(world, bounds.Position, bounds.Size, 32, true))
+        using (var pixels = chart.GetImage())
+            if (pixels.GetUsedRect().HasArea()) return "FAIL: settlement overlay leaked into fog";
+        using (var chart = SurfaceAtlasArt.CreateTerrainRegion(world, bounds.Position, bounds.Size, 32))
+        using (var pixels = chart.GetImage())
+            if (!pixels.GetUsedRect().HasArea()) return "FAIL: empty developer chart";
+
         int minX = frontier.Min(town => town.Position.X), maxX = frontier.Max(town => town.Position.X);
         int minY = frontier.Min(town => town.Position.Y), maxY = frontier.Max(town => town.Position.Y);
         for (int day = 0; day < 3; day++) world.AdvanceDay();

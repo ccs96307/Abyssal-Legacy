@@ -87,6 +87,8 @@ internal static class SurfaceTownBake
         var plan = SurfaceTownPlan.Make(world, town, area, storedTown, gates);
         if (plan is null) return null;
 
+        Vector2 Climate(Vector2 p) => world.Geography!.ClimateSurfaceBlend(
+            (Vector2)plan.Origin + TownProjection.Ground(p) * SurfaceTownPlan.Scale);
         var townAftermath = new TownAftermath(plan.Town, assault, 0,
             (AttackSide)Mathf.PosMod(plan.Town.Layout.Seed, 4));
         var placements = ProceduralTownArchitecture.Plan(plan.Town);
@@ -99,7 +101,7 @@ internal static class SurfaceTownBake
         try
         {
             obstacles = ProceduralTownStreets.Render(canvas, plan.Town, resources.Surface, props, placements,
-                approaches: plan.Approaches);
+                approaches: plan.Approaches, climateAt: Climate);
 
             if (townAftermath.Active)
             {
@@ -135,7 +137,10 @@ internal static class SurfaceTownBake
                 TownLoss? loss = townAftermath.Buildings.GetValueOrDefault(construction.Elevation.BuildingId);
                 var breach = loss?.Condition is BuildingCondition.Damaged or BuildingCondition.Rebuilding
                     ? new TownRoofBreach(construction.Elevation.Destination.Size) : null;
-                var art = ProceduralTownArchitecture.Assemble(construction, resources.Buildings, roof: breach);
+                var cells = construction.Structure.Building.FootprintCells;
+                var center = cells.Aggregate(Vector2.Zero, (total, cell) => total + (Vector2)cell) / cells.Count;
+                float snow = Mathf.SmoothStep(.20f, .92f, Climate((center + Vector2.One * .5f) * Tile).Y);
+                var art = ProceduralTownArchitecture.Assemble(construction, resources.Buildings, roof: breach, snow: snow);
                 try
                 {
                     if (loss is not null) TownRuinArt.Paint(art, construction, loss, breach);

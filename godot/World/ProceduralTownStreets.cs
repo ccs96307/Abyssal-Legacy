@@ -18,7 +18,8 @@ internal static class ProceduralTownStreets
     /// <summary>Paint the land, open spaces and actual routed street surfaces into a 32px/cell canvas.</summary>
     internal static IReadOnlyList<TownPropBody> Render(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, List<TownStreetProp> props,
-        IReadOnlyList<TownConstruction> structures, bool audit = false, List<Vector2[]>? approaches = null)
+        IReadOnlyList<TownConstruction> structures, bool audit = false, List<Vector2[]>? approaches = null,
+        Func<Vector2, Vector2>? climateAt = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(town);
@@ -208,7 +209,7 @@ internal static class ProceduralTownStreets
         GD.Print($"TOWN_FURNITURE seed={town.Streets.Seed} lamps={lamps} benches={benches}");
         var bodies = props.Select(p => TownPropBody.From(p.AssetKey, p.Destination)).ToList();
         reserved.UnionWith(built);
-        TownGardens.Plant(canvas, town, includesCurb, reserved, bodies);
+        TownGardens.Plant(canvas, town, includesCurb, reserved, bodies, climateAt);
         return bodies;
     }
 

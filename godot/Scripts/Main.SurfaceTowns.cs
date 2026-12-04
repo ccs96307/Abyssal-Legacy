@@ -211,7 +211,7 @@ public partial class Main
         if (town.Residents.Count == 0) PlaceWorldResidents(town);
     }
 
-    private static Node2D PlaceTownProp(LiveTown town, TownStreetProp prop)
+    private Node2D PlaceTownProp(LiveTown town, TownStreetProp prop)
     {
         var rect = prop.Destination;
         string key = prop.AssetKey;
@@ -247,6 +247,12 @@ public partial class Main
                 town.Effects.Add(kind, material);
             }
             sprite.Material = material;
+            if (kind == 0 || kind == 1)
+            {
+                Vector2 worldFoot = (Vector2)town.Bake.Plan.Origin + foot * SurfaceTownPlan.Scale;
+                float cold = SurfaceState.Geography!.ClimateSurfaceBlend(worldFoot).Y;
+                sprite.SetInstanceShaderParameter("snow", Mathf.SmoothStep(.20f, .92f, cold));
+            }
             if (kind != 4) sprite.SetInstanceShaderParameter("phase", foot.X * .012f + foot.Y * .007f);
         }
         node.AddChild(sprite);

@@ -108,6 +108,16 @@ func run():
 	if world.has_node("WorldTown_"+town_id): return fail("Previous town still resident")
 	print("Remote sector ",world.get_meta("surface_cell"))
 	await capture("remote")
+	if OS.has_environment("TOWN_CAPTURE"):
+		camera.zoom=Vector2.ONE*.56
+		await tick(6)
+		await capture("snow")
+		await tick(15)
+		await capture("snow-wind")
+		await key(KEY_M)
+		await capture("map")
+		await key(KEY_M)
+		camera.zoom=zoom
 	if not main.VisitCampaignTown(town_id): return fail("Revisit failed")
 	await tick(5)
 	town=world.get_node("WorldTown_"+town_id)

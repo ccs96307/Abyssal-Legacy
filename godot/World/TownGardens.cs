@@ -11,7 +11,8 @@ internal static class TownGardens
     // Wildflowers are planted on parcel grass itself. A coarse occupancy map is
     // used only for safe placement; it never becomes visible in the artwork.
     internal static void Plant(Image canvas, ProceduralTownExperiment town,
-        Func<int, int, bool> paved, HashSet<Vector2I> reserved, List<TownPropBody> bodies)
+        Func<int, int, bool> paved, HashSet<Vector2I> reserved, List<TownPropBody> bodies,
+        Func<Vector2, Vector2>? climateAt = null)
     {
         if (town.Axis is null) return;
         const int step = 4;
@@ -63,6 +64,8 @@ internal static class TownGardens
                 if (dx * dx + dy * dy < 48 * 48) { near = true; break; }
             }
             if (near) continue;
+            var climate = climateAt?.Invoke(pos) ?? Vector2.Zero;
+            if (climate.Y > .30f || climate.X > .66f) continue;
             centers.Add(pos);
             int mark = Math.Max(0, gy - 11), endY = Math.Min(gh, gy + 12);
             for (int y = mark; y < endY; y++)

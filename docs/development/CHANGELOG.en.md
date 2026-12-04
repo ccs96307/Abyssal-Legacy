@@ -565,6 +565,12 @@ Across three seeds 130 of 143 settlements used workshop layouts. The rest retain
 
 [Square](../art/campaign-towns/plaza.png) · [Interior](../art/campaign-towns/interior.png) · [Distant raid](../art/campaign-towns/raid.png)
 
+## 2026-12-05 — First world art review
+
+Campaign roof slopes and tree crowns now respond to the ground climate. Meadow flowers avoid snow and arid ground. Eaves, dormers and spires retain their original materials. Battle damage still applies. The chart outlines each building as a whole, preserves courtyard shapes and clips streets and homes to explored terrain.
+
+Checked squares, distant snow towns, crossings, doors, raids and revisits in seeds 19371 and 20261205. Added a fog regression and retained matching camera views and wind samples 15 frames apart. The Linux build passed town loading. The next review should inspect tree transitions across the snowline, spires and waterfront streets.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -106,7 +106,7 @@ public static class SurfaceAtlasArt
             bool stockRoad = !townPlans.Any(plan => plan.Bounds.HasPoint(worldPoint));
             image.SetPixel(x, y, Sample(geometry, worldPoint.X, worldPoint.Y, pixelsPerSector, stockRoad));
         }
-        if (townPlans.Length > 0) ChartGeometry.DrawTownPlans(image, origin, townPlans, pixelsPerSector);
+        if (townPlans.Length > 0) ChartGeometry.DrawTownPlans(image, state, origin, extent, townPlans, pixelsPerSector, exploredOnly);
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -407,18 +407,42 @@ public static class SurfaceAtlasArt
             return plans.ToArray();
         }
 
-        public static void DrawTownPlans(Image image, Vector2 origin, TownOverlay[] plans, int pixelsPerSector)
+        public static void DrawTownPlans(Image image, OverworldState state, Vector2 origin, Vector2 extent, TownOverlay[] plans, int pixelsPerSector, bool exploredOnly)
         {
+            var bounds = new Rect2I(Vector2I.Zero, image.GetSize());
+            var scale = extent / (Vector2)bounds.Size;
+            var highlight = new Color("#b68857");
+            var fill = new Color("#936542");
+            var shadow = new Color("#573d34");
+            bool Visible(Vector2I pixel)
+            {
+                if (!exploredOnly) return true;
+                var sector = new Vector2I(
+                    Mathf.FloorToInt(origin.X + (pixel.X + .5f) * scale.X),
+                    Mathf.FloorToInt(origin.Y + (pixel.Y + .5f) * scale.Y));
+                return state.IsInBounds(sector) && state.IsVisited(sector);
+            }
             foreach (var overlay in plans)
             {
-                foreach (var footprint in overlay.Footprints)
+                foreach (var building in overlay.Buildings)
                 {
-                    var rect = ToImageRect(footprint, origin, pixelsPerSector);
-                    rect = rect.Intersection(new Rect2I(Vector2I.Zero, image.GetSize()));
-                    if (rect.Size.X <= 0 || rect.Size.Y <= 0) continue;
-                    image.FillRect(rect, new Color("#78664d"));
-                    image.FillRect(new Rect2I(rect.Position, new Vector2I(rect.Size.X, 1)), new Color("#403a31"));
-                    image.FillRect(new Rect2I(rect.Position, new Vector2I(1, rect.Size.Y)), new Color("#403a31"));
+                    var occupied = new HashSet<Vector2I>();
+                    foreach (var footprint in building)
+                    {
+                        var rect = ToImageRect(footprint, origin, pixelsPerSector);
+                        rect = rect.Intersection(bounds);
+                        for (int y = rect.Position.Y; y < rect.End.Y; y++)
+                        for (int x = rect.Position.X; x < rect.End.X; x++) occupied.Add(new Vector2I(x, y));
+                    }
+                    // Paint the union of a building's cells, then outline only exposed
+                    // edges so joined cells do not form a dark grid or fill courtyards.
+                    foreach (var pixel in occupied)
+                    {
+                        if (!Visible(pixel)) continue;
+                        bool near = !occupied.Contains(pixel + Vector2I.Down) || !occupied.Contains(pixel + Vector2I.Right);
+                        bool far = !occupied.Contains(pixel + Vector2I.Up) || !occupied.Contains(pixel + Vector2I.Left);
+                        image.SetPixelv(pixel, near ? shadow : far ? highlight : fill);
+                    }
                 }
                 foreach (var road in overlay.Roads)
                 {
@@ -428,7 +452,7 @@ public static class SurfaceAtlasArt
                         Vector2 b = ToImagePoint(road.Points[i], origin, pixelsPerSector);
                         int width = Mathf.Clamp(Mathf.RoundToInt(road.Width * TownTile
                             * TownScale.X * pixelsPerSector / WorldPixelsPerSectorX), 1, 5);
-                        DrawImageLine(image, a, b, new Color("#d0b47d"), width);
+                        DrawImageLine(image, a, b, new Color("#d0b47d"), width, Visible);
                     }
                 }
             }
@@ -457,9 +481,10 @@ public static class SurfaceAtlasArt
                     roads = roads.Concat(approaches.Select(path => new TownRoadOverlay(.72f,
                         path.Select(point => (Vector2)origin + point * TownScale).ToArray()))).ToArray();
             }
-            var footprints = plan.Layout.Buildings.SelectMany(building => building.FootprintCells)
-                .Distinct().Select(cell => new Rect2(Project(cell), TownTile * TownScale)).ToArray();
-            overlay = new TownOverlay(roads, footprints,
+            var buildings = plan.Layout.Buildings.Select(building => building.FootprintCells.Distinct()
+                .Select(cell => new Rect2(Project(cell), TownTile * TownScale)).ToArray())
+                .Where(footprints => footprints.Length > 0).ToArray();
+            overlay = new TownOverlay(roads, buildings,
                 new Rect2(origin, new Vector2(plan.Streets.Width * TownTile * TownScale.X,
                     plan.Streets.Height * TownTile * TownScale.Y)));
             _townOverlays[id] = overlay;
@@ -487,8 +512,9 @@ public static class SurfaceAtlasArt
             var sectorPixels = new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY);
             Vector2 position = (worldRect.Position - origin * sectorPixels) / sectorPixels * density;
             Vector2 size = worldRect.Size / sectorPixels * density;
-            var start = (Vector2I)position.Floor();
-            var end = (Vector2I)(position + size).Ceil();
+            // Quantize shared edges identically so fine alleys stay open.
+            var start = (Vector2I)position.Round();
+            var end = (Vector2I)(position + size).Round();
             return new Rect2I(start, (end - start).Max(Vector2I.Zero));
         }
 
@@ -496,7 +522,7 @@ public static class SurfaceAtlasArt
             (world - origin * new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY))
             / new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY) * density;
 
-        private static void DrawImageLine(Image image, Vector2 from, Vector2 to, Color color, int width)
+        private static void DrawImageLine(Image image, Vector2 from, Vector2 to, Color color, int width, Func<Vector2I, bool> visible)
         {
             Vector2 delta = to - from;
             int steps = Mathf.Max(1, Mathf.CeilToInt(Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y))));
@@ -508,14 +534,14 @@ public static class SurfaceAtlasArt
                 for (int x = -radius; x <= radius; x++)
                 {
                     var point = center + new Vector2I(x, y);
-                    if (new Rect2I(0, 0, image.GetWidth(), image.GetHeight()).HasPoint(point))
+                    if (new Rect2I(0, 0, image.GetWidth(), image.GetHeight()).HasPoint(point) && visible(point))
                         image.SetPixelv(point, color);
                 }
             }
         }
 
         public sealed record TownRoadOverlay(float Width, Vector2[] Points);
-        public sealed record TownOverlay(TownRoadOverlay[] Roads, Rect2[] Footprints, Rect2 Bounds);
+        public sealed record TownOverlay(TownRoadOverlay[] Roads, Rect2[][] Buildings, Rect2 Bounds);
 
         public (float Ocean, float Lake, SurfaceRiverSample River, float RoadDistance) SampleWaterAndRoad(Vector2 point)
         {

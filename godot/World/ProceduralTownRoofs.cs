@@ -16,7 +16,7 @@ internal static class ProceduralTownRoofs
         bool FrontCrossGable, int SupportX, int SupportY, int SupportWidth, int SupportDepth);
 
     internal static void Paint(Image canvas, TownStructure structure, Vector2I origin, int wallHeight,
-        TownBuildingMaterials materials, bool massingOnly = false, TownRoofBreach? roof = null)
+        TownBuildingMaterials materials, bool massingOnly = false, TownRoofBreach? roof = null, float snow = 0)
     {
         int left = structure.Cells.Min(cell => cell.X) * Tile;
         int top = structure.Cells.Min(cell => cell.Y) * Tile;
@@ -359,6 +359,24 @@ internal static class ProceduralTownRoofs
                     int rim = offset < 4 && distances[i - offset - 1] == 0 ? offset
                         : Tile - 1 - offset < 4 && distances[i + Tile - offset] == 0 ? Tile - 1 - offset : -1;
                     if (rim >= 0) color = TownRoofTiles.Fascia[rim];
+                    else if (snow > 0)
+                    {
+                        // Wind and thaw leave broad scallops above the warm eaves.
+                        // Work in pitched-plane coordinates before adding damage or dormers.
+                        float phase = (left + top * .37f) * .027f;
+                        float drift = MathF.Sin(u * .041f + phase) * 6 + MathF.Cos(u * .093f - phase) * 2;
+                        float half = (ridgeEastWest ? supportDepth : supportWidth) * .5f;
+                        float lip = level - MathF.Max(5, half * (1f - snow * (.91f - .22f * incidence)) + drift);
+                        if (lip >= 0)
+                        {
+                            var frost = new Color(.58f, .72f, .83f).Lerp(new Color(1f, .985f, .94f),
+                                Math.Clamp(incidence * .85f + crest * .2f, 0f, 1f));
+                            if (lip < 2 || valley || joinsWing) frost = frost.Darkened(.18f);
+                            else if (lip < 4 || seam <= 2) frost = frost.Lightened(.40f);
+                            color = color.Lerp(frost, .84f);
+                        }
+                        else if (lip >= -2 && snow > .2f) color = color.Darkened(.20f);
+                    }
                 }
             for (int screenY = first; screenY <= sy; screenY++)
             {
