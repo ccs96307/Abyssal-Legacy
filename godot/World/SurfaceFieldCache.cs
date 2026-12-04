@@ -14,7 +14,8 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
         OverworldRegionExits Shore, Vector2I? Camp, int BanditTier, string? Village,
         SettlementDistrict District, OverworldRegionExits Lanes, bool Planned);
     internal sealed record GroundLayer(GroundKey Inputs, Texture2D Terrain, ShaderMaterial Material);
-    internal sealed record Samples(Vector2[] Coverage, byte[] Water, byte[] Climate)
+    internal readonly record struct CollisionSample(float Sea, float Lake, float River);
+    internal sealed record Samples(Vector2[] Coverage, byte[] Water, byte[] Climate, CollisionSample[] Collision)
     {
         // Main thread only. Reuse immutable textures on a return trip, never live nodes.
         internal GroundLayer? Layer;
@@ -65,7 +66,8 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
         int width = (int)size.X / step, height = (int)size.Y / step;
         var origin = (Vector2)region * size;
         var result = new Samples(new Vector2[width * height],
-            new byte[(width + 2) * (height + 2) * 4], new byte[width * height * 2]);
+            new byte[(width + 2) * (height + 2) * 4], new byte[width * height * 2],
+            new CollisionSample[OverworldRegionVisual.RegionSizeCells.X * OverworldRegionVisual.RegionSizeCells.Y]);
         for (int y = -1; y <= height; y++)
         for (int x = -1; x <= width; x++)
         {
@@ -78,6 +80,14 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
             var climate = geography.ClimateSurfaceBlend(point);
             result.Climate[2*i] = (byte)(climate.X * 255);
             result.Climate[2*i+1] = (byte)(climate.Y * 255);
+        }
+        // Cache the exact tile-center samples used by collision reconstruction.
+        for (int y = 0; y < OverworldRegionVisual.RegionSizeCells.Y; y++)
+        for (int x = 0; x < OverworldRegionVisual.RegionSizeCells.X; x++)
+        {
+            var point = origin + (new Vector2(x, y) + Vector2.One * .5f) * OverworldRegionVisual.TileSize;
+            result.Collision[y * OverworldRegionVisual.RegionSizeCells.X + x] = new CollisionSample(
+                geography.OceanCoverage(point), geography.LakeCoverage(point), rivers?.Sample(point).Coverage ?? 0f);
         }
         return result;
     }

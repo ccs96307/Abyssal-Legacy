@@ -17,12 +17,15 @@ internal static class SurfaceHarbor
     }
 
     internal static ProceduralTownExperiment Fit(OverworldState world, Vector2 origin,
-        ProceduralTownExperiment town, bool saved = false)
+        ProceduralTownExperiment town, bool saved = false, TownSpan[]? crossings = null)
     {
         var streets = town.Streets;
         if (world.Geography == null || !streets.TerrainCost.Any(c => c >= 20)) return town;
         float Depth(Vector2I p) => Water(world, origin, p);
-        bool Anchored(TownDock d) => Depth(d.Start) < .46f
+        bool Anchored(TownDock d) => !(crossings?.Any(s => s.Deck.Grow(116).Intersects(
+            new Rect2(TownProjection.Ground(d.Deck.Position) * SurfaceTownPlan.Scale,
+                TownProjection.Ground(d.Deck.Size) * SurfaceTownPlan.Scale))) ?? false)
+            && Depth(d.Start) < .46f
             && Depth(d.End - d.Axis * 16) >= .56f && Depth(d.End) >= .56f;
         if (saved && town.Docks.All(Anchored)) return town;
         var good = town.Docks.Where(Anchored).ToList();

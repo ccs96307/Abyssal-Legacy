@@ -12,6 +12,13 @@ public partial class FrontierWorldProbe : RefCounted
     public string Sweep(int seed)
     {
         var world = OverworldState.Create(seed);
+        // Straddle the old regional sea-level switch in world pixels.
+        var shore = (Vector2)(world.Geography!.CampaignOffset + new Vector2I(0, 7)) *
+            OverworldRegionVisual.RegionPixelSize;
+        for (int x = 0; x <= 9 * 960; x += 8)
+            if (Math.Abs(world.Geography.OceanCoverage(shore + new Vector2(x, -1)) -
+                world.Geography.OceanCoverage(shore + new Vector2(x, 1))) > .10f)
+                return $"FAIL: regional coast splits at x={x}";
         int planned = 0, gates = 0, homes = 0, docks = 0, largest = 0;
         foreach (var model in world.Towns)
         {
@@ -32,8 +39,12 @@ public partial class FrontierWorldProbe : RefCounted
                     || saved.GeometryFingerprint() != plan.Town.GeometryFingerprint())
                     return "FAIL: compact plan changed after storage";
             }
+            if (seed == 19371 && model.Id == "town-lumenwatch" && (plan?.Bridges.Count ?? 0) == 0)
+                return "FAIL: missing river gate";
             if (plan == null) { GD.Print($"Fallback {seed} {model.Id} {area.Size}"); continue; }
             if (plan.Approaches.Count != exits.Length) return "FAIL: unmatched external gate";
+            foreach (var bridge in plan.Bridges)
+                GD.Print($"Bridge {seed}/{model.Id} at {area.Position} {bridge.Start} -> {bridge.End}");
             planned++;
             gates += exits.Length;
             homes += plan.Town.Layout.Buildings.Count;
@@ -50,11 +61,32 @@ public partial class FrontierWorldProbe : RefCounted
                     || (repaired with { Docks = legacy.Docks }).GeometryFingerprint() != legacy.GeometryFingerprint())
                     return "FAIL: saved harbor correction changed the street plan";
             }
-            if (plan.Town.Docks.Length > 0)
+            if (plan.Town.Docks.Length > 0 || plan.Bridges.Count > 0)
             {
                 world.RememberTown(model.Id, plan.Origin, plan.Town);
                 using var chart = SurfaceAtlasArt.CreateTerrainRegion(world, area.Position, area.Size, 64);
                 using var pixels = chart.GetImage();
+                if (plan.Bridges.Count > 0)
+                {
+                    if (!world.TryTownPlan(model.Id, out _, out var savedPlan) ||
+                        SurfaceTownPlan.Connect(world, area, savedPlan, exits) is not { } restored ||
+                        !restored.Bridges.SequenceEqual(plan.Bridges))
+                        return "FAIL: river crossing changed on restore";
+                    foreach (var bridge in plan.Bridges)
+                    {
+                        var center = bridge.Deck.GetCenter() * 64 / OverworldRegionVisual.RegionPixelSize;
+                        var sample = ((Vector2I)center).Clamp(Vector2I.Zero, pixels.GetSize() - Vector2I.One);
+                        if (pixels.GetPixelv(sample).ToHtml(false) is not ("493b32" or "c29a62" or "98714b"))
+                            return "FAIL: missing river deck on chart";
+                    }
+                    Vector2I window = area.Position.Clamp(Vector2I.Zero, world.GridSize - new Vector2I(5, 4));
+                    using var initial = SurfaceAtlasArt.LocalDetail(world, window, 22);
+                    using var cached = SurfaceAtlasArt.LocalDetail(world, window, 22);
+                    using var reference = SurfaceAtlasArt.CreateTerrainRegion(world, window, new Vector2(5, 4), 22);
+                    using var local = cached.GetImage();
+                    using var full = reference.GetImage();
+                    if (!local.GetData().SequenceEqual(full.GetData())) return "FAIL: local and full atlas differ";
+                }
                 foreach (var dock in plan.Town.Docks)
                 {
                     var center = (Vector2)dock.Deck.GetCenter() * 64 / new Vector2(26 * 32, 25 * 32);

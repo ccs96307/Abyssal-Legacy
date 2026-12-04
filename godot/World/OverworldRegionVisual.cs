@@ -38,6 +38,7 @@ public partial class OverworldRegionVisual : Node2D
     private readonly int _banditTier;
     private readonly SurfaceGeography? _geography;
     private readonly SurfaceRivers? _rivers;
+    private readonly SurfaceFieldCache.CollisionSample[]? _collisionSamples;
     private readonly Ground[,] _ground = new Ground[RegionSizeCells.X, RegionSizeCells.Y];
     private readonly bool[,] _bridge = new bool[RegionSizeCells.X, RegionSizeCells.Y];
     private readonly bool[,] _walkable = new bool[RegionSizeCells.X, RegionSizeCells.Y];
@@ -84,7 +85,7 @@ public partial class OverworldRegionVisual : Node2D
         string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
         SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null,
         SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None, bool plannedTown = false,
-        SurfaceFieldCache? fields = null)
+        SurfaceFieldCache? fields = null, bool townBridges = false)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
@@ -92,6 +93,7 @@ public partial class OverworldRegionVisual : Node2D
         _seaEdges = seaEdges;
         _geography = geography;
         _rivers = rivers;
+        _collisionSamples = fields?.Get(regionCoordinate).Collision;
         _villageId = villageId;
         _villageDistrict = district;
         _districtExits = districtExits;
@@ -116,7 +118,7 @@ public partial class OverworldRegionVisual : Node2D
             // Keep campaign climate, waves and water collision below the
             // continuous town overlay. Don't generate a second village.
             GenerateTerrain(seed, true);
-            ProjectRivers();
+            ProjectRivers(!townBridges);
             AddContinuousGround(fields?.Get(regionCoordinate), inputs);
             GetNode<Sprite2D>("ContinuousGround").ZIndex = -4;
             AddLakeFish(seed);

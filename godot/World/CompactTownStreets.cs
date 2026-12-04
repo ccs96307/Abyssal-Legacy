@@ -19,11 +19,23 @@ internal static class CompactTownStreets
             int route = unchecked(seed + 16777619 * (10 + attempt % 4));
             yield return Plan(route, width, height, cost, pad, attempt < 4);
         }
+
+        // Last-resort dry pads for coast-constrained towns. The standard
+        // terrace scan stays unchanged; this pass admits only smaller
+        // rectangles that were not eligible in that scan.
+        foreach (var pad in Terraces(width, height, cost, emergency: true))
+        for (int attempt = 0; attempt < 14; attempt++)
+        {
+            bool skew = attempt >= 6;
+            int offset = skew ? 8 + 4 * (attempt - 6) : attempt;
+            int route = unchecked(seed + 16777619 * (40 + offset));
+            yield return Plan(route, width, height, cost, pad, true, emergency: true, skew: skew);
+        }
     }
 
     // Scan the dry heights with a monotone stack. Prefer broad contiguous
     // sites, but keep alternatives on another bank for external gate access.
-    private static IEnumerable<Rect2I> Terraces(int w, int h, float[] cost)
+    private static IEnumerable<Rect2I> Terraces(int w, int h, float[] cost, bool emergency = false)
     {
         var heights = new int[w + 1];
         var stack = new Stack<(int Left, int Height)>();
@@ -38,8 +50,12 @@ internal static class CompactTownStreets
             {
                 stack.Pop();
                 left = last.Left;
-                if ((x - left >= 19 && last.Height >= 20) || (x - left >= 12 && last.Height >= 39))
-                    sites.Add(new Rect2I(left, y + 1 - last.Height, x - left, last.Height));
+                int siteWidth = x - left;
+                bool standard = (siteWidth >= 19 && last.Height >= 20) || (siteWidth >= 12 && last.Height >= 39);
+                bool qualifies = emergency
+                    ? !standard && ((siteWidth >= 14 && last.Height >= 17) || (siteWidth >= 10 && last.Height >= 33))
+                    : standard;
+                if (qualifies) sites.Add(new Rect2I(left, y + 1 - last.Height, siteWidth, last.Height));
             }
             if (run > 0 && (stack.Count == 0 || stack.Peek().Height < run)) stack.Push((left, run));
         }
@@ -53,18 +69,20 @@ internal static class CompactTownStreets
         }
     }
 
-    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south)
+    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false)
     {
         var rng = new Random(seed);
         int cols = Math.Clamp(pad.Size.X / 14, 2, 5), rows = Math.Clamp(pad.Size.Y / 14, 2, 4);
         if (pad.Size.X < 19) { cols = 1; rows = 4; }
+        if (emergency && pad.Size.X >= 14) { cols = 2; rows = 2; }
+        float rim = emergency ? .8f : 1.5f;
         int market = south ? rows - 1 : rows / 2, court = rng.Next(cols);
         var nodes = new Vector2[(rows + 1) * (cols + 1)];
         var roads = new List<TownRoad>();
         var blocks = new List<TownBlock>();
         int At(int x, int y) => y * (cols + 1) + x;
         float Bend(int n, int count, int size) => n == 0 || n == count ? 0 :
-            (float)(rng.NextDouble() - .5) * Math.Clamp(size / (float)count - 8, 0, 4);
+            (float)(rng.NextDouble() - .5) * Math.Clamp(size / (float)count - 8, skew ? 3 : 0, 4);
         void Link(int a, int b, TownRoadClass rank) =>
             roads.Add(new TownRoad(rank, a, b, [nodes[a], nodes[b]]));
         for (int y = 0; y <= rows; y++)
@@ -72,8 +90,8 @@ internal static class CompactTownStreets
         {
             int i = At(x, y);
             nodes[i] = (Vector2)pad.Position + new Vector2(
-                1.5f + (pad.Size.X - 3f) * x / cols + Bend(x, cols, pad.Size.X),
-                1.5f + (pad.Size.Y - 3f) * y / rows + Bend(y, rows, pad.Size.Y));
+                rim + (pad.Size.X - rim * 2) * x / cols + Bend(x, cols, pad.Size.X),
+                rim + (pad.Size.Y - rim * 2) * y / rows + Bend(y, rows, pad.Size.Y));
             if (x > 0) Link(i - 1, i, y == market ? TownRoadClass.Arterial : TownRoadClass.Lane);
             if (y > 0) Link(At(x, y - 1), i, x == cols / 2 ? TownRoadClass.Secondary : TownRoadClass.Lane);
             if (x == 0 || y == 0) continue;

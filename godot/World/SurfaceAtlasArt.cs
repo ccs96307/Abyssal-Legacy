@@ -110,6 +110,50 @@ public static class SurfaceAtlasArt
         return ImageTexture.CreateFromImage(image);
     }
 
+    // Only the 5x4 local window is cached. Store bare terrain, never fog,
+    // buildings or discovery state. Newly planned sectors lose stock roads.
+    internal static ImageTexture LocalDetail(OverworldState state, Vector2I origin, int density)
+    {
+        var geometry = GeometryFor(state);
+        var size = new Vector2I(5, 4);
+        var plans = geometry.TownPlansNear(state, origin, size);
+        var cache = geometry.LocalTiles;
+        foreach (var old in cache.Keys.Where(c => !new Rect2I(origin, size).HasPoint(c)).ToArray())
+            cache.Remove(old);
+        using var image = Image.CreateEmpty(size.X * density, size.Y * density, false, Image.Format.Rgba8);
+        for (int row = 0; row < size.Y; row++)
+        for (int col = 0; col < size.X; col++)
+        {
+            var sector = origin + new Vector2I(col, row);
+            var center = (sector + Vector2.One * .5f) * OverworldRegionVisual.RegionPixelSize;
+            bool stock = !plans.Any(p => p.Bounds.HasPoint(center));
+            var offset = new Vector2I(col, row) * density;
+            var rect = new Rect2I(offset, Vector2I.One * density);
+            if (cache.TryGetValue(sector, out var tile) && tile.Stock == stock
+                && tile.Day == state.Day && tile.Bytes.Length == density * density * 4)
+            {
+                using var src = Image.CreateFromData(density, density, false, Image.Format.Rgba8, tile.Bytes);
+                image.BlitRect(src, new Rect2I(Vector2I.Zero, rect.Size), offset);
+                continue;
+            }
+            geometry.EnsureDetail(state, sector);
+            for (int y = offset.Y; y < rect.End.Y; y++)
+            for (int x = offset.X; x < rect.End.X; x++)
+            {
+                float px = (origin.X + (x + .5f) / density) * WorldPixelsPerSectorX;
+                float py = (origin.Y + (y + .5f) / density) * WorldPixelsPerSectorY;
+                image.SetPixel(x, y, Sample(geometry, px, py, density, stock));
+            }
+            using var baseTile = image.GetRegion(rect);
+            cache[sector] = (stock, state.Day, baseTile.GetData());
+        }
+        ChartGeometry.DrawTownPlans(image, state, origin, size, plans, density, false);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    internal static void LoadTown(OverworldState state, string id, SurfaceTownPlan live)
+        => GeometryFor(state).TryGetTownOverlay(state, id, out _, live);
+
     private static Color Sample(ChartGeometry geometry, float worldX, float worldY, int pixelsPerSector, bool drawSeedRoads = true)
     {
         int seed = geometry.Seed;
@@ -334,6 +378,7 @@ public static class SurfaceAtlasArt
 
     private sealed class ChartGeometry
     {
+        internal readonly Dictionary<Vector2I, (bool Stock, int Day, byte[] Bytes)> LocalTiles = [];
         private const int TownOverlayCapacity = 12;
         private const float TownTile = 32f;
         private static readonly Vector2 TownScale = TownProjection.Ground(SurfaceTownPlan.Scale);
@@ -402,6 +447,9 @@ public static class SurfaceAtlasArt
             var plans = new List<TownOverlay>(selected.Count);
             foreach (var id in selected.OrderBy(id => id, StringComparer.Ordinal))
             {
+                // Leave room for bridges straddling the sector boundary.
+                if (state.StoredTerritory(id) is not { } rect ||
+                    !((Rect2)rect).Grow(.5f).Intersects(new Rect2(origin, extent))) continue;
                 if (TryGetTownOverlay(state, id, out var overlay)) plans.Add(overlay);
             }
             return plans.ToArray();
@@ -476,14 +524,16 @@ public static class SurfaceAtlasArt
             }
         }
 
-        private bool TryGetTownOverlay(OverworldState state, string id, out TownOverlay overlay)
+        internal bool TryGetTownOverlay(OverworldState state, string id, out TownOverlay overlay, SurfaceTownPlan? linked = null)
         {
             if (_townOverlays.TryGetValue(id, out overlay!))
             {
                 TouchTownOverlay(id);
                 return true;
             }
-            if (!state.TryTownPlan(id, out var origin, out var plan))
+            var origin = linked?.Origin ?? default;
+            var plan = linked?.Town;
+            if (plan == null && !state.TryTownPlan(id, out origin, out plan))
             {
                 overlay = null!;
                 return false;
@@ -491,14 +541,11 @@ public static class SurfaceAtlasArt
             Vector2 Project(Vector2 point) => (Vector2)origin + point * TownTile * TownScale;
             var roads = plan.Streets.Roads.Where(road => road.Class != TownRoadClass.Boundary)
                 .Select(road => new TownRoadOverlay(road.Width, road.Points.Select(Project).ToArray())).ToArray();
-            var area = state.StoredTerritory(id);
-            if (area is { } territory)
-            {
-                var gates = SurfaceTownPlan.Gates(state, territory);
-                if (SurfaceTownPlan.Join(plan, gates) is { } approaches)
-                    roads = roads.Concat(approaches.Select(path => new TownRoadOverlay(.72f,
-                        path.Select(point => (Vector2)origin + point * TownScale).ToArray()))).ToArray();
-            }
+            if (linked == null && state.StoredTerritory(id) is { } territory)
+                linked = SurfaceTownPlan.Connect(state, territory, plan, SurfaceTownPlan.Gates(state, territory));
+            if (linked?.Approaches is { } approaches)
+                roads = roads.Concat(approaches.Select(path => new TownRoadOverlay(.72f,
+                    path.Select(point => (Vector2)origin + point * TownScale).ToArray()))).ToArray();
             roads = roads.Concat(plan.Docks.Select(d => new TownRoadOverlay(1.65f,
                 [(Vector2)origin + (Vector2)d.Approach * TownScale, (Vector2)origin + (Vector2)d.Start * TownScale]))).ToArray();
             var buildings = plan.Layout.Buildings.Select(building => building.FootprintCells.Distinct()
@@ -510,6 +557,9 @@ public static class SurfaceAtlasArt
                 return new TownDockOverlay(new Rect2((Vector2)origin + deck.Position * TownScale, deck.Size * TownScale),
                     dock.Axis.Y == 0);
             }).ToArray();
+            if (linked != null)
+                docks = docks.Concat(linked.Bridges.Select(b => new TownDockOverlay(
+                    new Rect2((Vector2)origin + b.Deck.Position, b.Deck.Size), b.Horizontal))).ToArray();
             overlay = new TownOverlay(roads, buildings,
                 docks,
                 new Rect2(origin, new Vector2(plan.Streets.Width * TownTile * TownScale.X,

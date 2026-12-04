@@ -152,10 +152,12 @@ public sealed partial class SurfaceGeography
         return (center + center.DirectionTo(outlet) * 4.8f, outlet);
     }
 
-    private float StarterBlend(Vector2 local)
+    private float StarterBlend(Vector2 local) => StarterBlend(local, out _);
+
+    private float StarterBlend(Vector2 local, out float radius)
     {
         Vector2 offset = (local - new Vector2(4.5f, 3.5f)) / new Vector2(7.5f, 6.4f);
-        float radius = offset.Length();
+        radius = offset.Length();
         if (radius <= .82f) return 0f;
         if (radius >= 2.08f) return 1f;
         float angle = offset.Angle(), phase = Phase(Seed);
@@ -180,13 +182,27 @@ public sealed partial class SurfaceGeography
     {
         Vector2 sector = point / SectorPixels;
         Vector2 local = sector - (Vector2)CampaignOffset;
-        float blend = StarterBlend(local);
-        if (blend <= 0f && local.Y < 7f) return OceanCoverage(point - (Vector2)CampaignOffset * SectorPixels, Seed);
+        float blend = StarterBlend(local, out float radius);
+        // The starter coast and continental shelf use different sea-level
+        // fields. A branch at row 7 sliced bays in half. Blend signed
+        // shoreline distances up to the drier of the two at the shared
+        // edge, so this correction never floods an existing road or home.
+        const float width = .45f;
+        float rim = (radius - .82f) * 6.4f;
+        float edge = Math.Max(rim, local.Y - 7f);
+        if (edge <= -width) return OceanCoverage(point - (Vector2)CampaignOffset * SectorPixels, Seed);
         Vector2 at = FieldPosition(sector);
         float height = SampleField(_climate!.Elevation, at);
         if (blend < 1f)
             height += (StarterHeight(local) - SeaLevel) * (1f - blend) - SampleField(_starterRelief!, at);
-        return Mathf.Clamp(.5f + (SeaLevel - height) / .028f, 0f, 1f);
+        float land = (height - SeaLevel) / .028f;
+        if (edge < width)
+        {
+            float original = RegionalLandScore(point - (Vector2)CampaignOffset * SectorPixels, Seed) / 180f;
+            land = Mathf.Lerp(Math.Max(original, land), edge < 0 ? original : land,
+                Mathf.SmoothStep(0, width, Math.Abs(edge)));
+        }
+        return Mathf.Clamp(.5f - land, 0f, 1f);
     }
 
     private float CoupledElevation(Vector2 point)

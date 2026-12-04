@@ -20,19 +20,20 @@ public partial class OverworldRegionVisual
         }
     }
 
-    private void ProjectRivers()
+    private void ProjectRivers(bool planDecks = true)
     {
         ProjectCoupledLakes();
         if (_rivers is null) return;
         Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
-        PlanRiverDecks(origin);
+        if (planDecks) PlanRiverDecks(origin);
         for (int y = 0; y < RegionSizeCells.Y; y++)
         for (int x = 0; x < RegionSizeCells.X; x++)
         {
             Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
-            var sample = _rivers.Sample(origin + local);
-            if (!sample.IsRiver || sample.Coverage < .5f) continue;
-            if (SeaCoverage(origin + local) < .45f && _riverDecks.Exists(deck => deck.Covers(local, 9f))
+            var cached = _collisionSamples?[y * RegionSizeCells.X + x];
+            if ((cached?.River ?? _rivers.Sample(origin + local).Coverage) < .5f) continue;
+            float sea = cached?.Sea ?? SeaCoverage(origin + local);
+            if (sea < .45f && _riverDecks.Exists(deck => deck.Covers(local, 9f))
                 && _walkable[x, y])
             {
                 _bridge[x, y] = true;
@@ -95,14 +96,10 @@ public partial class OverworldRegionVisual
         if (_rivers!.Sample(origin + point).Coverage < .72f || SeaCoverage(origin + point) > .32f
             || _riverDecks.Exists(deck => deck.Covers(point, 26f))) return false;
 
-        const float search = 96f;
-        float west = 4f, east = 4f;
-        while (west < search && _rivers.Sample(origin + point - axis * west).Coverage > .10f) west += 4f;
-        while (east < search && _rivers.Sample(origin + point + axis * east).Coverage > .10f) east += 4f;
-        Vector2 start = point - axis * (west + 8f), end = point + axis * (east + 8f);
+        if (!RiverBanks(_rivers, origin + point, axis, out float west, out float east)) return false;
+        Vector2 start = point - axis * west, end = point + axis * east;
         var bounds = new Rect2(Vector2.Zero, RegionPixelSize);
-        if (west >= search || east >= search || west + east > 148f
-            || (boundaryGate is null && (!bounds.HasPoint(start) || !bounds.HasPoint(end)))
+        if ((boundaryGate is null && (!bounds.HasPoint(start) || !bounds.HasPoint(end)))
             || (boundaryGate is Vector2 gate
                 && ((gate - start).Dot(axis) < -10f || (end - gate).Dot(axis) < -10f))
             || SeaCoverage(origin + start) > .25f || SeaCoverage(origin + end) > .25f
@@ -119,6 +116,26 @@ public partial class OverworldRegionVisual
         return true;
     }
 
+    internal static bool RiverBanks(SurfaceRivers river, Vector2 at, Vector2 axis, out float west, out float east)
+    {
+        west = east = 4;
+        while (west < 96 && river.Sample(at - axis * west).Coverage > .10f) west += 4;
+        while (east < 96 && river.Sample(at + axis * east).Coverage > .10f) east += 4;
+        bool fits = west < 96 && east < 96 && west + east <= 148;
+        west += 8;
+        east += 8;
+        return fits;
+    }
+
+    internal void AddTownBridge(TownSpan span, Vector2 origin)
+    {
+        var a = span.Start - origin;
+        var b = span.End - origin;
+        var deck = new RiverDeck((a + b) * .5f, a.DirectionTo(b), a.DistanceTo(b));
+        if (!new Rect2(Vector2.Zero, RegionPixelSize).Intersects(new Rect2(a, b - a).Grow(40))) return;
+        _riverDecks.Add(deck);
+    }
+
     private void ProjectCoupledLakes()
     {
         if (_geography?.IsCoupled != true) return;
@@ -128,7 +145,8 @@ public partial class OverworldRegionVisual
         {
             if (_bridge[x, y]) continue;
             Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
-            float lake = _geography.LakeCoverage(origin + local);
+            float lake = _collisionSamples is { } samples
+                ? samples[y * RegionSizeCells.X + x].Lake : _geography.LakeCoverage(origin + local);
             if (lake >= .5f)
             {
                 _ground[x, y] = Ground.Water;

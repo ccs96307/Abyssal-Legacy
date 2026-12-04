@@ -53,6 +53,17 @@ public partial class Main
         return null;
     }
 
+    // A snapshot restore can retire a worker while its image is still being drawn.
+    // Let all workers release native Images before the engine shuts down.
+    private readonly List<Task> _retiringTowns = new();
+    private void DrainTownWorkers()
+    {
+        foreach (var task in _retiringTowns.Concat(_townJobs.Values.Select(job => (Task)job.Task)))
+            try { task.GetAwaiter().GetResult(); }
+            catch (Exception e) { GD.PushError($"Town worker: {e}"); }
+        _retiringTowns.Clear();
+    }
+
     private void RetireTown(string id, bool keepWarm = false)
     {
         if (_worldTowns.Remove(id, out var live))
@@ -66,7 +77,10 @@ public partial class Main
             DetachSurfaceNode(live.Root);
         }
         if (!keepWarm && _townJobs.Remove(id, out var pending))
-            _ = pending.Task.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result?.Dispose(); else _ = t.Exception; });
+        {
+            _retiringTowns.RemoveAll(t => t.IsCompletedSuccessfully);
+            _retiringTowns.Add(pending.Task.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result?.Dispose(); else _ = t.Exception; }));
+        }
     }
 
     private void ClearWorldTowns()
@@ -117,6 +131,7 @@ public partial class Main
                 catch (Exception e) { GD.PushError($"Town {model.Id}: {e}"); continue; }
                 if (bake == null) continue; // Keep the legacy village on unsuitable terrain.
                 if (state.StoredTerritory(model.Id) == null) state.RememberTown(model.Id, bake.Plan.Origin, bake.Plan.Town);
+                SurfaceAtlasArt.LoadTown(state, model.Id, bake.Plan);
                 var root = new Node2D
                 {
                     Name = "WorldTown_" + model.Id,
@@ -129,8 +144,15 @@ public partial class Main
                 root.SetMeta("territory", area);
                 root.SetMeta("damage", damage);
                 root.SetMeta("buildings", bake.Elevations.Count);
+                root.SetMeta("river_crossings", bake.Plan.Bridges.SelectMany(b =>
+                    new[] { root.Position + b.Start, root.Position + b.End }).ToArray());
                 town = new(model, bake, root);
                 _worldTowns.Add(model.Id, town);
+                foreach (var bridge in bake.Plan.Bridges)
+                {
+                    town.Decks.Add(new Rect2(root.Position + bridge.Deck.Position, bridge.Deck.Size));
+                    if (!model.IsRuined) LightTownBridge(town, bridge);
+                }
                 foreach (var dock in bake.Plan.Town.Docks)
                     town.Decks.Add(new Rect2(town.World(TownProjection.Ground(dock.Deck.Position)),
                         TownProjection.Ground(dock.Deck.Size) * SurfaceTownPlan.Scale).Grow(-4));
@@ -140,8 +162,37 @@ public partial class Main
         }
     }
 
+    private static void LightTownBridge(LiveTown town, TownSpan bridge)
+    {
+        // Mount lanterns upright on the two rear rail posts. Their inset
+        // follows the fixed caps in DrawRiverDecks, even for short spans.
+        var texture = GD.Load<Texture2D>("res://Assets/Art/ProceduralTown/Modular/civic_lamp.png");
+        var axis = bridge.Start.DirectionTo(bridge.End);
+        float inset = .58f * Math.Min(41.5f, bridge.Start.DistanceTo(bridge.End) * .24f);
+        foreach (var end in new[] { bridge.Start + axis * inset, bridge.End - axis * inset })
+        {
+            Vector2 post = end + (bridge.Horizontal ? Vector2.Up : Vector2.Left) * 27;
+            var top = new Sprite2D
+            {
+                Position = post / SurfaceTownPlan.Scale, Texture = texture, RegionEnabled = true,
+                RegionRect = new Rect2(0, 0, texture.GetWidth(), 33),
+                Scale = Vector2.One * .72f, Offset = Vector2.Up * 16
+            };
+            var light = new PointLight2D
+            {
+                Position = Vector2.Up * 15, Texture = OverworldRegionVisual.VillageGlowTexture,
+                TextureScale = 2.5f, Color = new Color("#ffcf88"), Visible = false
+            };
+            top.AddChild(light);
+            town.Root.AddChild(top);
+            town.Lamps.Add(top, light);
+        }
+    }
+
     private static void AddTownSlice(LiveTown town, OverworldRegionVisual chunk, Vector2I region)
     {
+        foreach (var bridge in town.Bake.Plan.Bridges)
+            chunk.AddTownBridge(bridge, chunk.Position - town.Root.Position);
         var start = (region - town.Bake.Plan.Territory.Position) * SurfaceTownPlan.Slice - town.Bake.GroundOrigin;
         using var image = town.Bake.Ground.GetRegion(new Rect2I(start, SurfaceTownPlan.Slice));
         chunk.AddChild(new Sprite2D

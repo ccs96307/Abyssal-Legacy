@@ -10,6 +10,7 @@ namespace AbyssalLegacy;
 // its ground texture. Keep the workshop door/hero ratio (.95/.82).
 internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperiment Town, List<Vector2[]> Approaches)
 {
+    internal List<TownSpan> Bridges { get; init; } = [];
     internal static readonly Vector2I Slice = new(26 * 32, 25 * 22);
     internal static readonly Vector2 Scale = OverworldRegionVisual.RegionPixelSize / (Vector2)Slice;
     internal Vector2I Origin => Territory.Position * (Vector2I)OverworldRegionVisual.RegionPixelSize;
@@ -17,7 +18,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
     internal static SurfaceTownPlan? Make(OverworldState world, OverworldTown town, Rect2I area,
         ProceduralTownExperiment? stored, Vector2[] gates)
     {
-        if (stored != null) return new(area, stored, Join(stored, gates) ?? []);
+        if (stored != null) return Connect(world, area, stored, gates) ?? new(area, stored, []);
         int w = area.Size.X * 26, h = area.Size.Y * 25;
         var terrain = new float[w * h];
         Vector2 origin = (Vector2)area.Position * OverworldRegionVisual.RegionPixelSize;
@@ -32,6 +33,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                 terrain[y * w + x] = water >= .18f ? 40 : 1 + water * 14 + Math.Abs(geo.Elevation(point)) * .35f;
             }
         int seed = unchecked(world.Seed ^ town.Position.X * 73856093 ^ town.Position.Y * 19349663);
+        var separated = new List<ProceduralTownExperiment>();
         foreach (var graph in Candidates(seed, w, h, terrain))
         {
             var layout = ProceduralTownParcels.Generate(graph);
@@ -40,10 +42,31 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
             if (ProceduralTownAudit.Verify(candidate).Count != 0 ||
                TownCivicAxis.Select(layout) is not { } axis) continue;
             candidate = candidate with { Layout = axis.Assign(layout), Axis = axis };
-            if (Join(candidate, gates) is not { } paths) continue;
+            if (Join(candidate, gates) is not { } paths)
+            {
+                separated.Add(candidate);
+                continue;
+            }
             return new(area, SurfaceHarbor.Fit(world, origin, candidate with { Docks = TownDock.Plan(candidate) }), paths);
         }
+        // Preserve every existing dry layout before trying river crossings.
+        foreach (var townPlan in separated)
+            if (Connect(world, area, townPlan, gates) is { } joined)
+            {
+                var harbor = SurfaceHarbor.Fit(world, origin, townPlan with { Docks = TownDock.Plan(townPlan) },
+                    crossings: joined.Bridges.ToArray());
+                return joined with { Town = harbor };
+            }
         return null;
+    }
+
+    internal static SurfaceTownPlan? Connect(OverworldState world, Rect2I area,
+        ProceduralTownExperiment plan, Vector2[] gates)
+    {
+        if (Join(plan, gates) is { } dry) return new(area, plan, dry);
+        var crossing = new TownRiverAccess(world, area, plan);
+        return Join(plan, gates, crossing) is { } connected
+            ? new(area, plan, connected) { Bridges = crossing.Spans } : null;
     }
 
     private static IEnumerable<TownPlan> Candidates(int seed, int w, int h, float[] terrain)
@@ -86,7 +109,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
     private static readonly Vector2I[] Directions = [Vector2I.Left,Vector2I.Up,Vector2I.Right,Vector2I.Down,
         new(-1,-1),new(1,-1),new(-1,1),new(1,1)];
 
-    internal static List<Vector2[]>? Join(ProceduralTownExperiment town, Vector2[] gates)
+    private static List<Vector2[]>? Join(ProceduralTownExperiment town, Vector2[] gates, TownRiverAccess? river = null)
     {
         var paths = new List<Vector2[]>();
         var plan = town.Streets;
@@ -112,22 +135,58 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
         foreach (var gate in gates)
         {
             var first = ((Vector2I)(gate / 32).Floor()).Clamp(Vector2I.Zero, new Vector2I(plan.Width - 1, plan.Height - 1));
-            if (!Dry(first)) return null;
+            Vector2 landing = gate;
+            if (!Dry(first))
+            {
+                if (river == null || !river.Gate(gate, out landing)) return null;
+                first = (Vector2I)(landing / 32).Floor();
+                if (!Dry(first)) return null;
+            }
             var back = new Dictionary<Vector2I, Vector2I> { { first, first } };
             var q = new Queue<Vector2I>();
             q.Enqueue(first);
             bool joined = false;
-            while (q.TryDequeue(out var cell))
+            var jumps = new Dictionary<Vector2I, TownSpan>();
+            var shore = new List<Vector2I>();
+            while (true)
             {
+                if (!q.TryDequeue(out var cell))
+                {
+                    // Flood the dry component completely before considering a bridge.
+                    if (river == null || shore.Count == 0) break;
+                    foreach (var bank in shore)
+                    foreach (var (other, span) in river.Crossings(bank))
+                        if (Dry(other) && back.TryAdd(other, bank))
+                        {
+                            jumps.Add(other, span);
+                            q.Enqueue(other);
+                        }
+                    shore.Clear();
+                    continue;
+                }
                 if (street.TryGetValue(cell, out var endpoint))
                 {
                     var path = new List<Vector2> { endpoint };
-                    for (var p = cell; p != first; p = back[p]) path.Add(((Vector2)p + Vector2.One * .5f) * 32);
+                    for (var p = cell; p != first; p = back[p])
+                    {
+                        path.Add(((Vector2)p + Vector2.One * .5f) * 32);
+                        if (jumps.TryGetValue(p, out var span) && !river!.Accept(span)) return null;
+                    }
+                    if (jumps.Count > 0) path.Add(((Vector2)first + Vector2.One * .5f) * 32);
+                    if (landing != gate) path.Add(landing);
                     path.Add(gate);
                     paths.Add(path.ToArray());
+                    // Other roads on this bank can share the same bridge.
+                    if (river != null)
+                        foreach (var p in path)
+                        {
+                            var key = (Vector2I)(p / 32).Floor();
+                            if (Dry(key)) street.TryAdd(key, p);
+                        }
                     joined = true;
                     break;
                 }
+                if (river != null) shore.Add(cell);
                 foreach (var step in Directions)
                 {
                     var n = cell + step;

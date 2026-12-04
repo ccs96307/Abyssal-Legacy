@@ -360,7 +360,7 @@ public partial class FogMinimap : Control
             if (_surfaceLocalDetail is null || _surfaceDetailCell != (Vector2I)detailOrigin || _detailEpoch != epoch)
             {
                 _detailEpoch = epoch;
-                _surfaceLocalDetail = SurfaceAtlasArt.CreateTerrainRegion(state, detailOrigin, new Vector2(5, 4), LocalDetailPixels);
+                _surfaceLocalDetail = SurfaceAtlasArt.LocalDetail(state, (Vector2I)detailOrigin, LocalDetailPixels);
                 _surfaceDetailCell = (Vector2I)detailOrigin;
             }
             var detailSource = new Rect2((origin - detailOrigin) * LocalDetailPixels, extent * LocalDetailPixels);

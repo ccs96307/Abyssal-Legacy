@@ -599,6 +599,12 @@ Previously unplanned settlements can now form connected market blocks on dry gro
 
 Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements. Including the extra seed 25117, 11 of 371 still use the older village layout. Checked five town entrances and snapshot restores, a waterfront retreat, 18 crossings, and standalone Linux startup. A cold crossing still peaked at 77 ms in the development build. Visual acceptance remains open.
 
+## 2026-12-05 — River towns, shared bridges and starter coast
+
+* Keep valid dry layouts first. On divided sites, reconnect streets over the river or use smaller asymmetric blocks on narrow dry land. The deck, rails, lights and atlas follow the same crossings on return. Remove unused competing river spans and leave clearance for piers. No save schema change.
+* Blend coastal elevations at the starter region boundary. The transition favors dry ground, so some old waterfronts may recede. Cache local map tiles and collision samples. Wait for outstanding town image jobs on shutdown.
+* Local comparisons in `release/reviews/20261205-06/index.html`. Across the original ten worlds, planned towns rose from 460 to 473 of 473. Two additional seeds brought static coverage to 565 towns. Campaign input crossed 11 town bridges and 14 wilderness bridges. These are samples, not art approval. The short southern street in 33989 Willowstead still ends in grass. Initial crossings can exceed 16.7 ms.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

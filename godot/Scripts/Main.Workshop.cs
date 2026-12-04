@@ -79,6 +79,7 @@ public partial class Main
 
     public override void _ExitTree()
     {
+        DrainTownWorkers();
         _surfaceFields?.Stop();
         _surfaceFields = null;
         if (_workshopSession is not null && _worldRoot is { } parked

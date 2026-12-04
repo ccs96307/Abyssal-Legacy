@@ -453,7 +453,8 @@ public partial class Main
             seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
             geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id,
             district: settlement?.District ?? SettlementDistrict.Core,
-            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region), plannedTown: liveTown != null, fields: _surfaceFields)
+            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region), plannedTown: liveTown != null, fields: _surfaceFields,
+            townBridges: liveTown?.Bake.Plan.Bridges.Count > 0)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),

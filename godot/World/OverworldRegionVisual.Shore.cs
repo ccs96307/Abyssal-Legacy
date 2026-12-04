@@ -72,8 +72,10 @@ public partial class OverworldRegionVisual
         for (int y = 0; y < RegionSizeCells.Y; y++)
         for (int x = 0; x < RegionSizeCells.X; x++)
         {
-            Vector2 position = origin + new Vector2(x + .5f, y + .5f) * TileSize;
-            if (SeaCoverage(position) < .5f) continue;
+            float sea = _collisionSamples is { } samples
+                ? samples[y * RegionSizeCells.X + x].Sea
+                : SeaCoverage(origin + new Vector2(x + .5f, y + .5f) * TileSize);
+            if (sea < .5f) continue;
             _ground[x, y] = Ground.Ocean;
             _walkable[x, y] = false;
         }
