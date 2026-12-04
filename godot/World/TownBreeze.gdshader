@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://World/WinterCrown.gdshaderinc"
 
 // 0 crown, 1 flowerbed, 2 fabric, 3 lantern. Phase belongs to the
 // standing object, so scrolling the camera never moves the wind.
@@ -56,14 +57,7 @@ void fragment() {
         at += axis * texel;
         ink = mix(ink, masked(texture(TEXTURE, at), at), fract(offset));
         if (snow > 0.001 && ink.a > 0.001) {
-            vec3 leaf = ink.rgb / ink.a;
-            float green = smoothstep(-0.06, 0.02, leaf.g - leaf.r);
-            float crown = 1.0 - smoothstep(0.53, 0.70, uv.y);
-            float luma = dot(leaf, vec3(0.27, 0.65, 0.08));
-            vec3 fir = mix(vec3(0.04,0.14,0.18), vec3(0.20,0.45,0.41), smoothstep(0.08,0.40,luma));
-            vec3 ice = mix(vec3(0.58,0.74,0.85), vec3(1.0,0.99,0.93), smoothstep(0.52,0.91,luma));
-            float cap = smoothstep(0.40,0.60,luma + 0.08 * (0.5-uv.y));
-            ink.rgb = mix(ink.rgb, ink.a * mix(fir,ice,cap), snow * max(green,crown));
+            ink.rgb = ink.a * winter_crown(ink.rgb / ink.a, uv, snow);
         }
         ink.rgb *= gain;
     } else {

@@ -336,7 +336,7 @@ public static class SurfaceAtlasArt
     {
         private const int TownOverlayCapacity = 12;
         private const float TownTile = 32f;
-        private static readonly Vector2 TownScale = OverworldRegionVisual.RegionPixelSize / new Vector2(26 * 32, 25 * 32);
+        private static readonly Vector2 TownScale = TownProjection.Ground(SurfaceTownPlan.Scale);
         private readonly Vector2[] _seaCenters;
         private readonly IReadOnlyList<OverworldRegionVisual.TrailSegment>[,] _trails;
         private readonly IReadOnlyList<OverworldRegionVisual.LakeBasin>?[,] _lakes;
@@ -455,6 +455,24 @@ public static class SurfaceAtlasArt
                         DrawImageLine(image, a, b, new Color("#d0b47d"), width, Visible);
                     }
                 }
+                // The surface town collision uses each planned dock's deck. Paint
+                // that same projected footprint so the atlas shows the playable pier.
+                foreach (var dock in overlay.Docks)
+                {
+                    var deck = ToImageRect(dock.Deck, origin, pixelsPerSector);
+                    var rect = deck.Intersection(bounds);
+                    for (int y = rect.Position.Y; y < rect.End.Y; y++)
+                    for (int x = rect.Position.X; x < rect.End.X; x++)
+                    {
+                        var pixel = new Vector2I(x, y);
+                        if (!Visible(pixel)) continue;
+                        bool edge = x == deck.Position.X || y == deck.Position.Y
+                            || x == deck.End.X - 1 || y == deck.End.Y - 1;
+                        bool plank = (dock.Horizontal ? x - deck.Position.X : y - deck.Position.Y) % 3 == 0;
+                        image.SetPixelv(pixel, edge ? new Color("#493b32")
+                            : plank ? new Color("#c29a62") : new Color("#98714b"));
+                    }
+                }
             }
         }
 
@@ -484,7 +502,14 @@ public static class SurfaceAtlasArt
             var buildings = plan.Layout.Buildings.Select(building => building.FootprintCells.Distinct()
                 .Select(cell => new Rect2(Project(cell), TownTile * TownScale)).ToArray())
                 .Where(footprints => footprints.Length > 0).ToArray();
+            var docks = plan.Docks.Select(dock =>
+            {
+                Rect2 deck = new(dock.Deck.Position, dock.Deck.Size);
+                return new TownDockOverlay(new Rect2((Vector2)origin + deck.Position * TownScale, deck.Size * TownScale),
+                    dock.Axis.Y == 0);
+            }).ToArray();
             overlay = new TownOverlay(roads, buildings,
+                docks,
                 new Rect2(origin, new Vector2(plan.Streets.Width * TownTile * TownScale.X,
                     plan.Streets.Height * TownTile * TownScale.Y)));
             _townOverlays[id] = overlay;
@@ -541,7 +566,9 @@ public static class SurfaceAtlasArt
         }
 
         public sealed record TownRoadOverlay(float Width, Vector2[] Points);
-        public sealed record TownOverlay(TownRoadOverlay[] Roads, Rect2[][] Buildings, Rect2 Bounds);
+        public sealed record TownDockOverlay(Rect2 Deck, bool Horizontal);
+        public sealed record TownOverlay(TownRoadOverlay[] Roads, Rect2[][] Buildings,
+            TownDockOverlay[] Docks, Rect2 Bounds);
 
         public (float Ocean, float Lake, SurfaceRiverSample River, float RoadDistance) SampleWaterAndRoad(Vector2 point)
         {

@@ -22,7 +22,7 @@ public partial class OverworldRegionVisual
             "marsh" => .029f,
             "ruin" or "highland" => .042f,
             "plains" => .027f,
-            "coast" => .021f,
+            "coast" or "snowfield" => .021f,
             _ => 0f,
         };
         if (density <= 0f)
@@ -66,6 +66,9 @@ public partial class OverworldRegionVisual
             sprite.FlipH = (candidate.Variant & 0x100u) != 0u;
             Vector2I trunk = candidate.Cell + new Vector2I(footprint.X / 2, footprint.Y - 1);
             sprite.Position = ((Vector2)trunk + Vector2.One * .5f) * TileSize;
+            float cold = ClimateAtFoot(sprite.Position).Y;
+            if (cold > .20f)
+                sprite.SetInstanceShaderParameter("snow", Mathf.SmoothStep(.20f, .92f, cold));
             AddCanopyShadow(sprite, scale);
             _walkable[trunk.X, trunk.Y] = false;
             for (int y = 0; y < footprint.Y; y++)
@@ -73,6 +76,16 @@ public partial class OverworldRegionVisual
                 occupied.Add(candidate.Cell + new Vector2I(x, y));
         }
         PlantWildernessGrass(seed, occupied);
+    }
+
+    private Vector2 ClimateAtFoot(Vector2 local) =>
+        _geography?.ClimateSurfaceBlend((Vector2)_coordinate * RegionPixelSize + local)
+        ?? (_kind == "snowfield" ? Vector2.Down : Vector2.Zero);
+
+    private bool SupportsMeadowPlants(Vector2I cell)
+    {
+        var climate = ClimateAtFoot(((Vector2)cell + Vector2.One * .5f) * TileSize);
+        return climate.Y < .30f && climate.X < .66f;
     }
 
     private void PlantWildernessGrass(int seed, HashSet<Vector2I> canopyFootprint)
@@ -102,7 +115,7 @@ public partial class OverworldRegionVisual
             bool crowded = false;
             foreach (var other in placed)
                 if (other.DistanceSquaredTo(cell) < 5) { crowded = true; break; }
-            if (crowded) continue;
+            if (crowded || !SupportsMeadowPlants(cell)) continue;
 
             var tuft = new BladeCuttableGrass
             {

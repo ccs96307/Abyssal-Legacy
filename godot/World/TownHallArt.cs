@@ -6,7 +6,7 @@ namespace AbyssalLegacy;
 /// <summary>Clock bay built above the original south portal in projected pixels.</summary>
 internal static class TownHallArt
 {
-    internal static void Paint(Image image, TownStructure structure, Vector2I origin, Image door)
+    internal static void Paint(Image image, TownStructure structure, Vector2I origin, Image door, float snow)
     {
         var p = (Vector2I)TownProjection.LocalGround(structure.Threshold, origin).Round();
         Color ink = new("433640"), shade = new("947359"), stone = new("dab681"), cream = new("ffe8b5"),
@@ -93,6 +93,12 @@ internal static class TownHallArt
                 int course = row + (Math.Max(0, Math.Abs(x) - hip) * 2);
                 if (course % 9 == 0 || (x + 100 + (course / 9 % 2) * 5) % 10 == 0) c = c.Darkened(.25f);
                 else if (course % 9 == 1) c = c.Lightened(.17f);
+                // The steep copper faces shed snow. Keep drifts at the flared base and finial.
+                if (snow > 0 && (row < 12 - x / 3 || row > 63 + x / 10 + course % 3))
+                {
+                    var frost = new Color(x < -hip ? "fff5e1" : x > hip ? "b2cadb" : "e4eff5");
+                    c = c.Lerp(frost, snow * .92f);
+                }
                 if (Math.Abs(x) == hip) c = gold;
                 if (Math.Abs(x) == half) c = ink;
                 Box(x, 277 - row, 1, 1, c);

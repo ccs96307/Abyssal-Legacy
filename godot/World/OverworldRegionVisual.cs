@@ -283,8 +283,18 @@ public partial class OverworldRegionVisual : Node2D
                 ScatterRegionFeature(rng, "meadow_stone", 4, 2, 2, 27, 18, new Vector2I(2,2));
                 break;
             case "snowfield":
-                PlaceRegionFeature("highland_crag", new Vector2I(10,7), new Vector2I(4,3),
-                    tint: new Color("#b9d4df"));
+                for (int count = rng.RandiRange(0, 2); count > 0; count--)
+                {
+                    var corner = new Vector2I(rng.RandiRange(2, 24), rng.RandiRange(2, 15));
+                    if (!CanPlaceFeature(corner, new Vector2I(4, 3))) continue;
+                    // Keep the whole silhouette clear of paths, but block only the base.
+                    int width = 2 + ((seed ^ count) & 1);
+                    if (!PlaceRegionFeature("highland_crag", corner + new Vector2I(3 - width, 2),
+                        new Vector2I(width, 1), tint: new Color("#cde0ef"))) continue;
+                    var crag = _depthSprites[^1];
+                    crag.Scale = Vector2.One * (width / 3f);
+                    crag.FlipH = ((corner.X ^ corner.Y) & 1) != 0;
+                }
                 break;
             case "highland":
                 PlaceRegionFeature("highland_crag", new Vector2I(3,4), new Vector2I(4,3));

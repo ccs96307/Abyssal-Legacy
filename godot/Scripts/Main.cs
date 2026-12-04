@@ -2306,7 +2306,11 @@ public partial class Main : Node2D
                     "bandit" => Bilingual("Bandit Camp", "盜匪營地"),
                     "megabeast" => Bilingual("Megabeast Grounds", "巨獸出沒區"),
                     "ruin" => Bilingual("Abandoned Ruins", "荒廢遺址"),
-                    _ => Bilingual("Wayfarer's Camp", "旅人營地"),
+                    "snowfield" => Bilingual("Snowfield", "雪原"),
+                    "drylands" => Bilingual("Drylands", "旱地"),
+                    "ocean" => Bilingual("Ocean", "海洋"),
+                    _ when region == SurfaceState.Camp => Bilingual("Wayfarer's Camp", "旅人營地"),
+                    _ => Bilingual("Wilderness", "原野"),
                 };
             if (settlement is { District: not SettlementDistrict.Core })
             {

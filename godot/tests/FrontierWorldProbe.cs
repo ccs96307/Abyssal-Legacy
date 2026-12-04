@@ -24,6 +24,20 @@ public partial class FrontierWorldProbe : RefCounted
             gates += exits.Length;
             homes += plan.Town.Layout.Buildings.Count;
             docks += plan.Town.Docks.Length;
+            if (plan.Town.Docks.Length > 0)
+            {
+                world.RememberTown(model.Id, plan.Origin, plan.Town);
+                using var chart = SurfaceAtlasArt.CreateTerrainRegion(world, area.Position, area.Size, 64);
+                using var pixels = chart.GetImage();
+                foreach (var dock in plan.Town.Docks)
+                {
+                    var center = (Vector2)dock.Deck.GetCenter() * 64 / new Vector2(26 * 32, 25 * 32);
+                    var ink = pixels.GetPixelv((Vector2I)center).ToHtml(false);
+                    GD.Print($"Pier {seed}/{model.Id}: {dock.Deck} {dock.Axis} at {center} = {ink}");
+                    if (ink is not ("493b32" or "c29a62" or "98714b"))
+                        return "FAIL: pier missing from atlas";
+                }
+            }
             largest = Math.Max(largest, area.Size.X * area.Size.Y);
         }
         return $"{(planned < world.Towns.Count * .8 || largest < 6 || gates == 0 ? "FAIL" : "PASS")}: seed={seed} workshop={planned}/{world.Towns.Count}, gates={gates}, buildings={homes}, piers={docks}, largest={largest}";

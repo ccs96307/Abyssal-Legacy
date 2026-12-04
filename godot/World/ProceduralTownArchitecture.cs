@@ -296,7 +296,7 @@ internal static class ProceduralTownArchitecture
                 ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly, roof, snow);
             }
             if (!massingOnly && building.Structure.Building.IsPlazaFront)
-                TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!);
+                TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!, snow);
             return art;
         }
         catch

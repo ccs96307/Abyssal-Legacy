@@ -23,6 +23,7 @@ public partial class OverworldRegionVisual
             var cell = new Vector2I(x, y);
             if (!IsWalkableCell(cell) || IsConnector(cell.X, cell.Y)
                 || _ground[x, y] is not (Ground.Meadow or Ground.Damp)) continue;
+            if (!SupportsMeadowPlants(cell)) continue;
             string variant = (hash % 4u) == 0u ? "Flowers_46.png" : "Flowers_34.png";
             PlaceNativeProp(CampVariants + variant, cell, Vector2I.One);
             var flower = _depthSprites[^1];

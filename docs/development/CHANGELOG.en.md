@@ -571,6 +571,12 @@ Campaign roof slopes and tree crowns now respond to the ground climate. Meadow f
 
 Checked squares, distant snow towns, crossings, doors, raids and revisits in seeds 19371 and 20261205. Added a fog regression and retained matching camera views and wind samples 15 frames apart. The Linux build passed town loading. The next review should inspect tree transitions across the snowline, spires and waterfront streets.
 
+## 2026-12-05 — Snow town outskirts and piers
+
+Snowfield groves share the town canopy and root palette. Steep clock roofs collect snow near the tip and eaves. Crag position, size and orientation vary by seed, with collision limited to the base. Wildflowers and grass avoid snow and arid ground. Fixed camp labels on snowfields, drylands and oceans. Outlined mana text. The detailed chart plots pier planks at their playable coordinates and respects exploration fog.
+
+Compared day, night, zoom and wind on seeds 19371 and 917. Including 20261205, checked three pier locations on the chart and traversed one. Campaign revisit and Linux launch passed. Next inspect riverbanks, bridge approaches and water across sector boundaries.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
