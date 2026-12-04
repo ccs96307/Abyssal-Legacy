@@ -593,6 +593,12 @@ Water and climate samples are prepared up to two sectors away. Only nine sectors
 
 Compared 18 input-driven crossings in three seeds. Seed 19371's first peak frame fell from 252 to 84 ms in the development build. Repeat peaks were 13–30 ms. Visited 13 piers, separately tested a live four-rat retreat, checked river rails and launched the Linux export. Cold crossings still hitch. Close combat remains busy and 25 of 238 surveyed settlements still use legacy layouts. See the execution log for scope and failed checks.
 
+## 2026-12-05 — Market streets on narrow shores and small town sites
+
+Previously unplanned settlements can now form connected market blocks on dry ground, including single-sector and narrow two-sector sites. Established towns keep priority and stored layouts stay in place. New compact squares favor the southern approach to keep foreground roofs off the fountain. Residents take account of their full silhouettes and the hall arrival point. Nearby giant rats hide their overhead markers during a dodge unless recently hurt. Ground sampling reuses neighboring soil colors.
+
+Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements. Including the extra seed 25117, 11 of 371 still use the older village layout. Checked five town entrances and snapshot restores, a waterfront retreat, 18 crossings, and standalone Linux startup. A cold crossing still peaked at 77 ms in the development build. Visual acceptance remains open.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

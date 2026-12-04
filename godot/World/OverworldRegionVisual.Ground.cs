@@ -30,45 +30,68 @@ public partial class OverworldRegionVisual
         foreach (var tile in _ground)
             if (tile is Ground.Damp or Ground.Tilled or Ground.Sand) { soil = true; break; }
         for (int y = -1; y <= height; y++)
-        for (int x = -1; x <= width; x++)
         {
-            Vector2 local = new Vector2(x + .5f, y + .5f) * MaskStep;
-            bool exterior = x < 0 || y < 0 || x == width || y == height;
-            if (exterior && samples != null) continue;
-            var wet = samples?.Coverage[y * width + x] ??
-                new Vector2(SeaCoverage(regionOrigin + local), LakeCoverage(local));
-            float sea = wet.X, lake = wet.Y;
-            if (samples == null)
-                SurfaceFieldCache.WriteWater(waterMask, ((y + 1) * stride + x + 1) * 4,
-                    _rivers, regionOrigin + local, sea, lake);
-            if (exterior) continue;
-            Color surface = soil ? SampleTerrain(local) : default;
-            if (samples == null && climateMask is not null)
+            int cachedCellX = int.MinValue;
+            Color topLeft = default, topRight = default, bottomLeft = default, bottomRight = default;
+            for (int x = -1; x <= width; x++)
             {
-                var climate = _geography!.ClimateSurfaceBlend(regionOrigin + local);
-                int channel = (y * width + x) * 2;
-                climateMask[channel] = (byte)(climate.X * 255f);
-                climateMask[channel + 1] = (byte)(climate.Y * 255f);
+                Vector2 local = new Vector2(x + .5f, y + .5f) * MaskStep;
+                bool exterior = x < 0 || y < 0 || x == width || y == height;
+                if (exterior && samples != null) continue;
+                var wet = samples?.Coverage[y * width + x] ??
+                    new Vector2(SeaCoverage(regionOrigin + local), LakeCoverage(local));
+                float sea = wet.X, lake = wet.Y;
+                if (samples == null)
+                    SurfaceFieldCache.WriteWater(waterMask, ((y + 1) * stride + x + 1) * 4,
+                        _rivers, regionOrigin + local, sea, lake);
+                if (exterior) continue;
+                Color surface = default;
+                if (soil)
+                {
+                    // Samples advance horizontally across each row. Resolve the four terrain
+                    // swatches only when entering a new cell, while preserving the
+                    // horizontal-then-vertical interpolation order exactly.
+                    Vector2 terrainSample = local / TileSize - Vector2.One * .5f;
+                    Vector2I cell = (Vector2I)terrainSample.Floor();
+                    Vector2 factor = terrainSample - (Vector2)cell;
+                    if (cell.X != cachedCellX)
+                    {
+                        cachedCellX = cell.X;
+                        topLeft = TerrainMask(cell);
+                        topRight = TerrainMask(cell + Vector2I.Right);
+                        bottomLeft = TerrainMask(cell + Vector2I.Down);
+                        bottomRight = TerrainMask(cell + Vector2I.One);
+                    }
+                    surface = topLeft.Lerp(topRight, factor.X)
+                        .Lerp(bottomLeft.Lerp(bottomRight, factor.X), factor.Y);
+                }
+                if (samples == null && climateMask is not null)
+                {
+                    var climate = _geography!.ClimateSurfaceBlend(regionOrigin + local);
+                    int channel = (y * width + x) * 2;
+                    climateMask[channel] = (byte)(climate.X * 255f);
+                    climateMask[channel + 1] = (byte)(climate.Y * 255f);
+                }
+                if (_kind == "bandit")
+                {
+                    Vector2 radius = new Vector2(139 + _banditTier * 54, 108 + _banditTier * 35);
+                    float outskirts = ((local - RegionPixelSize * .5f) / radius).Length();
+                    surface.G = Mathf.Max(surface.G, .61f * (1f - Mathf.SmoothStep(.28f, 1.23f, outskirts)));
+                }
+                surface.B = Mathf.Max(lake, sea);
+                // Keep salinity separate from land moisture so narrow coast bands
+                // never interpolate through a swatch of dark wet grass.
+                surface.G = Mathf.Max(surface.G, Mathf.SmoothStep(.01f, .35f, lake)) * .38f;
+                surface.A = _kind == "dragon_lair" ? LairCoverage(local)
+                    : Mathf.Max(surface.A, Mathf.SmoothStep(.012f, .22f, sea));
+                int sample = y * width + x;
+                surface.R = trail[sample] / 255f * (1f - surface.B);
+                int index = sample * 4;
+                rgba[index] = (byte)surface.R8;
+                rgba[index + 1] = (byte)surface.G8;
+                rgba[index + 2] = (byte)surface.B8;
+                rgba[index + 3] = (byte)surface.A8;
             }
-            if (_kind == "bandit")
-            {
-                Vector2 radius = new Vector2(139 + _banditTier * 54, 108 + _banditTier * 35);
-                float outskirts = ((local - RegionPixelSize * .5f) / radius).Length();
-                surface.G = Mathf.Max(surface.G, .61f * (1f - Mathf.SmoothStep(.28f, 1.23f, outskirts)));
-            }
-            surface.B = Mathf.Max(lake, sea);
-            // Keep salinity separate from land moisture so narrow coast bands
-            // never interpolate through a swatch of dark wet grass.
-            surface.G = Mathf.Max(surface.G, Mathf.SmoothStep(.01f, .35f, lake)) * .38f;
-            surface.A = _kind == "dragon_lair" ? LairCoverage(local)
-                : Mathf.Max(surface.A, Mathf.SmoothStep(.012f, .22f, sea));
-            int sample = y * width + x;
-            surface.R = trail[sample] / 255f * (1f - surface.B);
-            int index = sample * 4;
-            rgba[index] = (byte)surface.R8;
-            rgba[index + 1] = (byte)surface.G8;
-            rgba[index + 2] = (byte)surface.B8;
-            rgba[index + 3] = (byte)surface.A8;
         }
 
         using var masks = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
@@ -112,15 +135,6 @@ public partial class OverworldRegionVisual
             Centered = false, Scale = Vector2.One * MaskStep, Material = material,
             TextureFilter = TextureFilterEnum.Linear, ZIndex = -2,
         });
-    }
-
-    private Color SampleTerrain(Vector2 position)
-    {
-        Vector2 sample = position / TileSize - Vector2.One * .5f;
-        Vector2I cell = (Vector2I)sample.Floor();
-        Vector2 factor = sample - (Vector2)cell;
-        return TerrainMask(cell).Lerp(TerrainMask(cell + Vector2I.Right), factor.X)
-            .Lerp(TerrainMask(cell + Vector2I.Down).Lerp(TerrainMask(cell + Vector2I.One), factor.X), factor.Y);
     }
 
     private Color TerrainMask(Vector2I cell)

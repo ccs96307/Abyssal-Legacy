@@ -15,9 +15,23 @@ public partial class FrontierWorldProbe : RefCounted
         int planned = 0, gates = 0, homes = 0, docks = 0, largest = 0;
         foreach (var model in world.Towns)
         {
-            if (SurfaceRegionPlan.Territory(world, model.Id) is not { } area) continue;
+            bool fixture = seed == 19371 && model.Id is "town-ashcross" or "town-saltreach";
+            if (SurfaceRegionPlan.Territory(world, model.Id) is not { } area)
+            {
+                if (fixture) return "FAIL: compact territory missing";
+                GD.Print($"Fallback {seed} {model.Id} unclaimed");
+                continue;
+            }
             var exits = SurfaceTownPlan.Gates(world, area);
             var plan = SurfaceTownPlan.Make(world, model, area, null, exits);
+            if (fixture)
+            {
+                if (plan == null) return "FAIL: dry terrace lost";
+                world.RememberTown(model.Id, plan.Origin, plan.Town);
+                if (!world.TryTownPlan(model.Id, out _, out var saved)
+                    || saved.GeometryFingerprint() != plan.Town.GeometryFingerprint())
+                    return "FAIL: compact plan changed after storage";
+            }
             if (plan == null) { GD.Print($"Fallback {seed} {model.Id} {area.Size}"); continue; }
             if (plan.Approaches.Count != exits.Length) return "FAIL: unmatched external gate";
             planned++;

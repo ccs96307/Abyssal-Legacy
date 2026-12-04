@@ -21,6 +21,7 @@ public partial class EnemyFeedbackVisuals : Node2D
     private float _hitFlash;
     private bool _isGiantRat;
     private float _labelSide = 1;
+    private float _healthBarHold;
 
     public bool IsHealthVisible => Visible && _health is not null;
     public bool IsAlertVisible => Visible && _alerted;
@@ -69,6 +70,7 @@ public partial class EnemyFeedbackVisuals : Node2D
                 _sprite.SelfModulate = ink;
             }
         }
+        _healthBarHold = Mathf.Max(0f, _healthBarHold - (float)delta);
         if (!_alerted) return;
         _alertPulse += (float)delta;
         QueueRedraw();
@@ -81,6 +83,10 @@ public partial class EnemyFeedbackVisuals : Node2D
         if (_isGiantRat && _alerted && _enemy?.PursuitTarget is { } hero && GodotObject.IsInstanceValid(hero))
         {
             var delta = GlobalPosition - hero.GlobalPosition;
+            // Keep recent damage readable. Otherwise give a nearby dodge
+            // silhouette priority over both the bar and the alert badge.
+            if (hero is PlayerCombatController { IsDodging: true } && delta.LengthSquared() < 88 * 88
+                && _healthBarHold <= 0f) return;
             // Hysteresis prevents the icon swapping sides every frame at x = 0.
             if (Mathf.Abs(delta.X) > 5f) _labelSide = Mathf.Sign(delta.X);
             side = _labelSide;
@@ -133,6 +139,7 @@ public partial class EnemyFeedbackVisuals : Node2D
 
     private void OnHealthChanged(float current, float maximum)
     {
+        if (current < maximum) _healthBarHold = 1.25f;
         _shownRatio = maximum <= 0 ? 0 : Mathf.Clamp(current / maximum, 0, 1);
         QueueRedraw();
     }

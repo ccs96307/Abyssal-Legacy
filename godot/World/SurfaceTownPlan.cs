@@ -32,12 +32,8 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                 terrain[y * w + x] = water >= .18f ? 40 : 1 + water * 14 + Math.Abs(geo.Elevation(point)) * .35f;
             }
         int seed = unchecked(world.Seed ^ town.Position.X * 73856093 ^ town.Position.Y * 19349663);
-        for (int attempt = 0; attempt < 10; attempt++)
+        foreach (var graph in Candidates(seed, w, h, terrain))
         {
-            int route = unchecked(seed + attempt * 16777619);
-            var graph = (route & 3) == 0
-                ? ProceduralTownRoads.GenerateCourtyardVariant(route, w, h, terrain)
-                : ProceduralTownRoads.Generate(route, w, h, terrain);
             var layout = ProceduralTownParcels.Generate(graph);
             if (layout.Buildings.Count < 3 || !layout.Validation.IsValid) continue;
             var candidate = new ProceduralTownExperiment(graph, layout);
@@ -48,6 +44,19 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
             return new(area, SurfaceHarbor.Fit(world, origin, candidate with { Docks = TownDock.Plan(candidate) }), paths);
         }
         return null;
+    }
+
+    private static IEnumerable<TownPlan> Candidates(int seed, int w, int h, float[] terrain)
+    {
+        for (int attempt = 0; attempt < 10 && w >= 52 && h >= 50; attempt++)
+        {
+            int route = unchecked(seed + attempt * 16777619);
+            yield return (route & 3) == 0
+                ? ProceduralTownRoads.GenerateCourtyardVariant(route, w, h, terrain)
+                : ProceduralTownRoads.Generate(route, w, h, terrain);
+        }
+        foreach (var graph in CompactTownStreets.Candidates(seed, w, h, terrain))
+            yield return graph;
     }
 
     // Match the exact exit pixels used on the wilderness side of each boundary.
@@ -84,6 +93,20 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
         var built = town.Layout.Buildings.SelectMany(b => b.FootprintCells).ToHashSet();
         var street = plan.Roads.Where(r => r.Class != TownRoadClass.Boundary)
             .SelectMany(r => r.Points).GroupBy(p => (Vector2I)p.Floor()).ToDictionary(g => g.Key, g => g.First() * 32);
+        // Straight market streets store only junctions. Let an incoming road
+        // meet the middle of a block without changing the parcel geometry.
+        if (plan.Roads.All(r => r.Class != TownRoadClass.Boundary && r.Points.Count() == 2))
+            foreach (var road in plan.Roads)
+            {
+                var a = road.Points.First();
+                var b = road.Points.Last();
+                int steps = Mathf.CeilToInt(a.DistanceTo(b) * 2);
+                for (int i = 1; i < steps; i++)
+                {
+                    var p = a.Lerp(b, i / (float)steps);
+                    street.TryAdd((Vector2I)p.Floor(), p * 32);
+                }
+            }
         bool Dry(Vector2I c) => (uint)c.X < plan.Width && (uint)c.Y < plan.Height
             && plan.TerrainCost[c.Y * plan.Width + c.X] < 20 && !built.Contains(c);
         foreach (var gate in gates)

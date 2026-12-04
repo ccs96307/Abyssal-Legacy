@@ -1,0 +1,88 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AbyssalLegacy;
+
+/// <summary>Plan a market street on a dry terrace when a radial street loop won't fit.
+/// Parceling, civic sightlines, buildings and validation still use the workshop.</summary>
+internal static class CompactTownStreets
+{
+    internal static IEnumerable<TownPlan> Candidates(int seed, int width, int height, float[] cost)
+    {
+        // First try the southern face: tall foreground roofs can hide an
+        // entire civic square. Retain inland alternatives on longer sites.
+        foreach (var pad in Terraces(width, height, cost))
+        for (int attempt = 0; attempt < (pad.Size.Y >= 42 || pad.Size.X < 19 ? 8 : 4); attempt++)
+        {
+            int route = unchecked(seed + 16777619 * (10 + attempt % 4));
+            yield return Plan(route, width, height, cost, pad, attempt < 4);
+        }
+    }
+
+    // Scan the dry heights with a monotone stack. Prefer broad contiguous
+    // sites, but keep alternatives on another bank for external gate access.
+    private static IEnumerable<Rect2I> Terraces(int w, int h, float[] cost)
+    {
+        var heights = new int[w + 1];
+        var stack = new Stack<(int Left, int Height)>();
+        var sites = new List<Rect2I>();
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x <= w; x++)
+        {
+            int run = x == w || cost[y * w + x] >= 20 ? 0 : heights[x] + 1;
+            heights[x] = run;
+            int left = x;
+            while (stack.TryPeek(out var last) && last.Height > run)
+            {
+                stack.Pop();
+                left = last.Left;
+                if ((x - left >= 19 && last.Height >= 20) || (x - left >= 12 && last.Height >= 39))
+                    sites.Add(new Rect2I(left, y + 1 - last.Height, x - left, last.Height));
+            }
+            if (run > 0 && (stack.Count == 0 || stack.Peek().Height < run)) stack.Push((left, run));
+        }
+        var kept = new List<Rect2I>();
+        foreach (var site in sites.OrderByDescending(s => s.Area))
+        {
+            if (kept.Any(k => k.Intersection(site).Area >= .86f * site.Area)) continue;
+            kept.Add(site);
+            yield return site;
+            if (kept.Count == 4) yield break;
+        }
+    }
+
+    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south)
+    {
+        var rng = new Random(seed);
+        int cols = Math.Clamp(pad.Size.X / 14, 2, 5), rows = Math.Clamp(pad.Size.Y / 14, 2, 4);
+        if (pad.Size.X < 19) { cols = 1; rows = 4; }
+        int market = south ? rows - 1 : rows / 2, court = rng.Next(cols);
+        var nodes = new Vector2[(rows + 1) * (cols + 1)];
+        var roads = new List<TownRoad>();
+        var blocks = new List<TownBlock>();
+        int At(int x, int y) => y * (cols + 1) + x;
+        float Bend(int n, int count, int size) => n == 0 || n == count ? 0 :
+            (float)(rng.NextDouble() - .5) * Math.Clamp(size / (float)count - 8, 0, 4);
+        void Link(int a, int b, TownRoadClass rank) =>
+            roads.Add(new TownRoad(rank, a, b, [nodes[a], nodes[b]]));
+        for (int y = 0; y <= rows; y++)
+        for (int x = 0; x <= cols; x++)
+        {
+            int i = At(x, y);
+            nodes[i] = (Vector2)pad.Position + new Vector2(
+                1.5f + (pad.Size.X - 3f) * x / cols + Bend(x, cols, pad.Size.X),
+                1.5f + (pad.Size.Y - 3f) * y / rows + Bend(y, rows, pad.Size.Y));
+            if (x > 0) Link(i - 1, i, y == market ? TownRoadClass.Arterial : TownRoadClass.Lane);
+            if (y > 0) Link(At(x, y - 1), i, x == cols / 2 ? TownRoadClass.Secondary : TownRoadClass.Lane);
+            if (x == 0 || y == 0) continue;
+            Vector2[] face = [nodes[At(x - 1, y - 1)], nodes[At(x, y - 1)], nodes[i], nodes[i - 1]];
+            float area = Math.Abs((face[2] - face[0]).Cross(face[3] - face[1])) * .5f;
+            blocks.Add(new TownBlock(blocks.Count, face, area));
+        }
+        var center = (nodes[At(court, market)] + nodes[At(court + 1, market + 1)]) * .5f;
+        TownExit[] exits = [new("west", nodes[At(0, market)]), new("east", nodes[At(cols, market)])];
+        return new TownPlan(seed, center, w, h, cost, nodes, roads, blocks, exits);
+    }
+}

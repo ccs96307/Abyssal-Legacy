@@ -97,6 +97,16 @@ internal static class SurfaceRegionPlan
                 foreach (var point in RectCells(rect)) territoryClaims.Add(point);
             }
         }
+        // Assign constrained sites last. Never take land from an established
+        // town or allow a smaller hamlet to displace a full-sized neighbor.
+        foreach (var town in world.Towns.OrderBy(town => town.Id, StringComparer.Ordinal))
+        {
+            if (plan.Territories.ContainsKey(town.Id)) continue;
+            if (!TryAssignTerritory(world, geography, town, territoryReserved, territoryClaims,
+                out var rect, compact: true)) continue;
+            plan.Territories[town.Id] = rect;
+            foreach (var point in RectCells(rect)) territoryClaims.Add(point);
+        }
         }
         // Give landlocked sites first access to their few viable neighbors.
         var startingOrder = world.Towns.OrderBy(town => Directions.Count(direction =>
@@ -168,7 +178,7 @@ internal static class SurfaceRegionPlan
     }
 
     private static bool TryAssignTerritory(OverworldState world, SurfaceGeography geography,
-        OverworldTown town, HashSet<Vector2I> fixedReservations, HashSet<Vector2I> claims, out Rect2I chosen)
+        OverworldTown town, HashSet<Vector2I> fixedReservations, HashSet<Vector2I> claims, out Rect2I chosen, bool compact = false)
     {
         chosen = default;
         // Stable hash picks a preferred footprint class. Larger blocks are uncommon,
@@ -181,6 +191,8 @@ internal static class SurfaceRegionPlan
                 : (hash % 2 == 0)
                     ? new[] { new Vector2I(3, 2), new Vector2I(3, 3), new Vector2I(2, 2) }
                     : new[] { new Vector2I(2, 2), new Vector2I(3, 2), new Vector2I(3, 3) };
+        if (compact)
+            sizes = [new(2, 2), new(2, 1), new(1, 2), new(1, 1)];
         foreach (var size in sizes)
         {
             float best = float.NegativeInfinity;
@@ -197,7 +209,7 @@ internal static class SurfaceRegionPlan
                         || (point != town.Position && world.Towns.Any(other => other.Position == point))
                         || world.CellAt(point) is not { Passable: true }) { valid = false; break; }
                     float dry = DistrictDryFraction(world, point);
-                    if (point != town.Position && dry < .73f) { valid = false; break; }
+                    if (point != town.Position && dry < (compact ? .52f : .73f)) { valid = false; break; }
                     drySum += dry;
                 }
                 if (!valid) continue;

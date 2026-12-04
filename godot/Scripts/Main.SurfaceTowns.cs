@@ -304,16 +304,38 @@ public partial class Main
         return node;
     }
 
+    private const float TownArrivalOffset = 46;
+
     private void PlaceWorldResidents(LiveTown town)
     {
         var model = town.Model;
         var axis = town.Bake.Plan.Town.Axis!;
         var plan = town.Bake.Plan.Town.Layout;
         var blocked = plan.Buildings.SelectMany(b => b.FootprintCells).ToHashSet();
+        // A walkable foot position can still put a resident inside the
+        // silhouette of a basin, tree or roof. Rank the whole sprite against
+        // the full bake, independent of which sectors are currently loaded.
+        float Occlusion(Vector2 p)
+        {
+            var feet = TownProjection.Ground(p);
+            var body = new Rect2(feet - new Vector2(24, 61), new Vector2(48, 64));
+            float score = 0;
+            foreach (var fixture in town.Bake.Props)
+                score += body.Intersection((Rect2)fixture.Destination).Area;
+            foreach (var building in town.Bake.Elevations)
+                if (building.Placement.Destination.End.Y >= feet.Y)
+                    score += body.Intersection((Rect2)building.Placement.Destination).Area;
+            return score;
+        }
         var cells = plan.Parcels.First(p => p.PublicUse == "central_plaza").Cells
             .Where(c => !blocked.Contains(c)).Select(c => ((Vector2)c + Vector2.One * .5f) * 32)
             .Where(p => p.DistanceTo(axis.Door) > 64 && !town.Bake.Obstacles.Any(o => o.Blocks(p, 17)))
-            .OrderBy(p => p.DistanceTo(axis.Court)).ToList();
+            .OrderBy(p => (TownProjection.Ground(p - axis.Door) * SurfaceTownPlan.Scale)
+                .DistanceTo(Vector2.Down * TownArrivalOffset) < 72)
+            .ThenBy(Occlusion)
+            .ThenBy(p => Mathf.Abs(p.X - axis.Door.X) < 55f)
+            .ThenBy(p => p.DistanceTo(axis.Court))
+            .ThenBy(p => p.X).ThenBy(p => p.Y).ToList();
         if (cells.Count == 0) cells.Add(axis.Door + Vector2.Down * 64);
         var notice = SpawnMarker(model.Id, "surface_town", model.NameEn, "", town.World(TownProjection.Ground(cells[0])), "");
         notice.SetLocalizedText(zh => zh ? (model.NameZh, "查看聚落公告") : (model.NameEn, "Settlement notice"));
@@ -431,7 +453,7 @@ public partial class Main
             _surfaceChunk = _surfaceCell == SurfaceState.Camp ? null : _surfaceChunks[_surfaceCell.Value].Visual;
             return false;
         }
-        var p = town.World(TownProjection.Ground(town.Bake.Plan.Town.Axis!.Door)) + Vector2.Down * 46;
+        var p = town.World(TownProjection.Ground(town.Bake.Plan.Town.Axis!.Door)) + Vector2.Down * TownArrivalOffset;
         sector = (Vector2I)SurfaceChartPosition(p).Floor();
         EnterSurfaceRegion(sector, p, true);
         ShowMessage(Bilingual($"{town.Model.NameEn} · F6 next town · Shift+F6 camp",

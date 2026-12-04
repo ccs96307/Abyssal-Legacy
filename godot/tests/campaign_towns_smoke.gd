@@ -46,11 +46,16 @@ func run():
 	var state=JSON.parse_string(main.CaptureSnapshot().overworld_state)
 	print("World ms ",Time.get_ticks_msec()-start," towns ",state.towns.size())
 	start=Time.get_ticks_msec()
-	await key(KEY_F6)
+	var target=OS.get_environment("MARKET_TOWN")
+	if target.is_empty():
+		await key(KEY_F6)
+	else:
+		if not main.VisitCampaignTown(target): return fail("No compact plan "+target)
+		await tick(8)
 	print("Travel ms ",Time.get_ticks_msec()-start, " ",world.get_meta("surface_cell"))
 	var door=null
 	for child in world.get_children():
-		if child.has_meta("building_id") and not child.get_meta("unsafe"):
+		if child.has_meta("building_id") and not child.get_meta("unsafe") and (target.is_empty() or target==child.get_meta("town_id")):
 			if door==null or player.position.distance_to(child.position)<player.position.distance_to(door.position): door=child
 	if door==null: return fail("No campaign doors")
 	var town_id=door.get_meta("town_id")
@@ -86,6 +91,32 @@ func run():
 	await tick(6)
 	if home.get_node("HomeFacade").visible: return fail("Interior not revealed "+str(player.position-threshold))
 	await capture("interior")
+	if not target.is_empty():
+		Input.action_press("move_down")
+		await tick(30)
+		Input.action_release("move_down")
+		await tick(5)
+		if not home.get_node("HomeFacade").visible: return fail("Facade failed to return")
+		camera.zoom=Vector2.ONE*.55
+		await key(KEY_N)
+		await key(KEY_N)
+		await tick(220)
+		await capture("night")
+		await tick(19)
+		await capture("wind")
+		await key(KEY_M)
+		await capture("map")
+		await key(KEY_M)
+		main.RestoreSnapshot(main.CaptureSnapshot())
+		await tick(8)
+		if not main.VisitCampaignTown(target): return fail("Compact plan missing on restore")
+		await tick(5)
+		town=main.get_node("World/WorldTown_"+target)
+		home=town.find_child("SurfaceHome_"+house_id,true,false)
+		if not home.get_node("HomeGateBlocker/GateBlocker").disabled: return fail("Door state lost")
+		print("PASS market entry, exit and restore")
+		quit()
+		return
 	# Find an unobstructed spot on an internal seam and cross using real movement.
 	var crossed=false
 	var seam=town.position.x+960
