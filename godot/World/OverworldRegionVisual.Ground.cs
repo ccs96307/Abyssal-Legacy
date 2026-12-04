@@ -4,10 +4,15 @@ namespace AbyssalLegacy;
 
 public partial class OverworldRegionVisual
 {
-    private const int MaskStep = 4;
+    internal const int MaskStep = 4;
 
-    private void AddContinuousGround()
+    private void AddContinuousGround(SurfaceFieldCache.Samples? samples, SurfaceFieldCache.GroundKey inputs)
     {
+        if (samples?.Layer is { } cached && cached.Inputs == inputs)
+        {
+            MountGround(cached.Terrain, cached.Material);
+            return;
+        }
         int width = (int)RegionPixelSize.X / MaskStep;
         int height = (int)RegionPixelSize.Y / MaskStep;
         // RGBA carries trail, loam, water and sand/volcanic soil coverage. The render grid is
@@ -15,28 +20,30 @@ public partial class OverworldRegionVisual
         var rgba = new byte[width * height * 4];
         // Neighboring masks share one exterior texel on every edge, including corners.
         int stride = width + 2;
-        var waterMask = new byte[stride * (height + 2) * 4];
+        var waterMask = samples?.Water ?? new byte[stride * (height + 2) * 4];
         int villagePavement = VillagePavement;
         byte[]? pavingMask = villagePavement == 0 ? null : VillagePavingMask(width, height);
-        byte[]? climateMask = _geography?.IsCoupled == true ? new byte[width * height * 2] : null;
+        byte[]? climateMask = _geography?.IsCoupled == true ? samples?.Climate ?? new byte[width * height * 2] : null;
         Vector2 regionOrigin = (Vector2)_coordinate * RegionPixelSize;
         byte[] trail = TrailMask(width, height);
+        bool soil = false;
+        foreach (var tile in _ground)
+            if (tile is Ground.Damp or Ground.Tilled or Ground.Sand) { soil = true; break; }
         for (int y = -1; y <= height; y++)
         for (int x = -1; x <= width; x++)
         {
             Vector2 local = new Vector2(x + .5f, y + .5f) * MaskStep;
-            float sea = SeaCoverage(regionOrigin + local);
-            float lake = LakeCoverage(local);
-            int offset = ((y + 1) * stride + x + 1) * 4;
-            var (bank, flow) = _rivers?.RenderSample(regionOrigin + local) ?? (-32f, Vector2.Zero);
-            waterMask[offset] = (byte)Mathf.Clamp(Mathf.RoundToInt((bank + 32f) * 2.5f), 0, 255);
-            // Fresh and salt water occupy disjoint basins. 128 denotes dry land.
-            waterMask[offset + 1] = (byte)(128 + Mathf.RoundToInt((sea >= lake ? sea : -lake) * 127f));
-            waterMask[offset + 2] = (byte)(128 + Mathf.RoundToInt(flow.X * 127f));
-            waterMask[offset + 3] = (byte)(128 + Mathf.RoundToInt(flow.Y * 127f));
-            if (x < 0 || y < 0 || x == width || y == height) continue;
-            Color surface = SampleTerrain(local);
-            if (climateMask is not null)
+            bool exterior = x < 0 || y < 0 || x == width || y == height;
+            if (exterior && samples != null) continue;
+            var wet = samples?.Coverage[y * width + x] ??
+                new Vector2(SeaCoverage(regionOrigin + local), LakeCoverage(local));
+            float sea = wet.X, lake = wet.Y;
+            if (samples == null)
+                SurfaceFieldCache.WriteWater(waterMask, ((y + 1) * stride + x + 1) * 4,
+                    _rivers, regionOrigin + local, sea, lake);
+            if (exterior) continue;
+            Color surface = soil ? SampleTerrain(local) : default;
+            if (samples == null && climateMask is not null)
             {
                 var climate = _geography!.ClimateSurfaceBlend(regionOrigin + local);
                 int channel = (y * width + x) * 2;
@@ -93,8 +100,15 @@ public partial class OverworldRegionVisual
         material.SetShaderParameter("region_origin", regionOrigin);
         material.SetShaderParameter("region_extent", RegionPixelSize);
         material.SetShaderParameter("pixel_pitch", SunlitCamp.PixelScale);
+        var texture = ImageTexture.CreateFromImage(masks);
+        if (samples != null) samples.Layer = new(inputs, texture, material);
+        MountGround(texture, material);
+    }
+
+    private void MountGround(Texture2D texture, ShaderMaterial material)
+    {
         AddChild(new Sprite2D {
-            Name = "ContinuousGround", Texture = ImageTexture.CreateFromImage(masks),
+            Name = "ContinuousGround", Texture = texture,
             Centered = false, Scale = Vector2.One * MaskStep, Material = material,
             TextureFilter = TextureFilterEnum.Linear, ZIndex = -2,
         });

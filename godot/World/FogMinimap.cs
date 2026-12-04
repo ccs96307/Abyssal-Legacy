@@ -43,6 +43,8 @@ public partial class FogMinimap : Control
     private Texture2D? _surfaceIcons;
     private Texture2D? _dragonIcon;
     private ImageTexture? _surfaceLocalDetail;
+    private (int Day, int Revision) _detailEpoch;
+    private static readonly Vector2 LocalExtent = new(2.4f, 1.6f);
     private Vector2I _surfaceDetailCell = new(int.MinValue, int.MinValue);
     private OverworldState? _surfaceTrailState;
     private readonly Queue<Vector2> _surfaceTrailOrder = new();
@@ -129,8 +131,17 @@ public partial class FogMinimap : Control
         QueueRedraw();
     }
 
-    private Vector2 LocalFogOriginFor(Vector2 position) =>
-        (position.Floor() - new Vector2(2, 2)).Clamp(Vector2.Zero, (Vector2)_surfaceState!.GridSize - new Vector2(5, 4));
+    private Vector2 LocalFogOriginFor(Vector2 position)
+    {
+        // The north/south fog window has an even number of rows. Recenter
+        // around the viewport, only when it would leave the cached pixels.
+        Vector2 size = new(5, 4);
+        Vector2 world = _surfaceState!.GridSize;
+        var focus = (position - LocalExtent * .5f).Clamp(Vector2.Zero, world - LocalExtent);
+        if (_localFogImage != null && new Rect2(_localFogOrigin, size).Encloses(new Rect2(focus, LocalExtent)))
+            return _localFogOrigin;
+        return (position - size * .5f).Round().Clamp(Vector2.Zero, world - size);
+    }
 
     private void ResetLocalFog(Vector2 position)
     {
@@ -327,7 +338,7 @@ public partial class FogMinimap : Control
         var world = (Vector2)state.GridSize;
         bool detailed = state.IsLargeWorld && !_overview;
         var extent = _overview ? (state.IsLargeWorld ? new Vector2(11, 7) : world)
-            : detailed ? new Vector2(2.4f, 1.6f) : new Vector2(3, 2);
+            : detailed ? LocalExtent : new Vector2(3, 2);
         float scale = Mathf.Min(available.X / extent.X, available.Y / extent.Y);
         var mapSize = (extent * scale).Floor();
         var frame = new Rect2(new Vector2(Mathf.Floor((Size.X - mapSize.X) * .5f), 21), mapSize);
@@ -345,8 +356,10 @@ public partial class FogMinimap : Control
         if (detailed)
         {
             var detailOrigin = _localFogOrigin;
-            if (_surfaceLocalDetail is null || _surfaceDetailCell != (Vector2I)detailOrigin)
+            var epoch = (state.Day, state.ChartPlanRevision);
+            if (_surfaceLocalDetail is null || _surfaceDetailCell != (Vector2I)detailOrigin || _detailEpoch != epoch)
             {
+                _detailEpoch = epoch;
                 _surfaceLocalDetail = SurfaceAtlasArt.CreateTerrainRegion(state, detailOrigin, new Vector2(5, 4), LocalDetailPixels);
                 _surfaceDetailCell = (Vector2I)detailOrigin;
             }

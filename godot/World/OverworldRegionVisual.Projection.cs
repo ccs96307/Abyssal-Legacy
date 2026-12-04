@@ -171,6 +171,38 @@ public partial class OverworldRegionVisual
         canvas.DrawSetTransform(Vector2.Zero);
     }
 
+    // Collision cells are deliberately wide enough to clear a diagonal
+    // crossing. Close off the strip between that raster and the visible rails.
+    private readonly List<(Transform2D Frame, Vector2 Size)> _railFootings = new();
+
+    internal void AddRiverRails(StaticBody2D body)
+    {
+        _railFootings.Clear();
+        foreach (var deck in _riverDecks)
+        {
+            var size = new Vector2(Math.Max(12f, deck.Length - 18f), 24f);
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var center = deck.Center + deck.Axis.Orthogonal() * (sign * (RiverDeck.Width + size.Y) * .5f);
+                var frame = new Transform2D(deck.Axis.Angle(), center);
+                _railFootings.Add((frame.AffineInverse(), size));
+                if (!new Rect2(Vector2.Zero, RegionPixelSize).HasPoint(deck.Center)) continue;
+                body.AddChild(new CollisionShape2D
+                {
+                    Transform = frame,
+                    Shape = new RectangleShape2D { Size = size }
+                });
+            }
+        }
+    }
+
+    private bool OnBridgeRail(Vector2 local)
+    {
+        foreach (var (frame, size) in _railFootings)
+            if (new Rect2(-size * .5f, size).Grow(9f).HasPoint(frame * local)) return true;
+        return false;
+    }
+
     public int RiverDeckCount => _riverDecks.Count;
     public Vector2 RiverDeckPosition(int index) => ToGlobal(_riverDecks[index].Center);
     public Vector2 RiverDeckLanding(int index, bool opposite)
@@ -184,6 +216,7 @@ public partial class OverworldRegionVisual
         if (_geography is null) return;
         Vector2 origin = (Vector2)_coordinate * RegionPixelSize;
         using var rng = NewRandom(seed ^ 0x77A31);
+        var previous = new List<(Vector2I Cell, bool Scree)>();
         for (int y = 1; y < RegionSizeCells.Y - 1; y++)
         for (int x = 1; x < RegionSizeCells.X - 1; x++)
         {
@@ -199,7 +232,25 @@ public partial class OverworldRegionVisual
             var cell = new Vector2I(x, y);
             var footprint = new Vector2I(2, 2);
             if (!CanPlaceFeature(cell, footprint)) continue;
-            PlaceTexture("Overworld/Regions/highland_crag.png", cell, footprint);
+            // Broken scree between taller, leaning rock faces. Keep every
+            // original anchor and a legible base across its two collision cells.
+            int band = (x + 2 * y + (seed & 7)) % 5;
+            bool scree = band is 0 or 3;
+            int nearest = 20;
+            foreach (var neighbor in previous)
+            {
+                int distance = cell.DistanceSquaredTo(neighbor.Cell);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                scree = !neighbor.Scree;
+            }
+            previous.Add((cell, scree));
+            PlaceTexture("Overworld/Regions/" + (scree ? "coast_rock.png" : "highland_crag.png"),
+                cell, footprint);
+            var rock = _depthSprites[^1];
+            rock.Scale = Vector2.One * (scree ? 1.18f : nearest <= 10 || band == 1 ? .82f : 1f);
+            rock.FlipH = (east > elevation) ^ (band == 4);
+            AddCanopyShadow(rock, 1.48f * rock.Scale.X / SunlitCamp.PixelScale);
         }
     }
 

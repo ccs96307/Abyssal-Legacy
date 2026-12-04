@@ -22,6 +22,8 @@ public sealed partial class OverworldState
             new JsonStringEnumConverter() }
     };
 
+    internal int ChartPlanRevision { get; private set; }
+
     internal void RememberTown(string id, Vector2I origin, ProceduralTownExperiment plan)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -46,6 +48,7 @@ public sealed partial class OverworldState
         using (var gzip = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true)) gzip.Write(data.Payload);
         data.Payload = output.ToArray();
         _townPlans[id] = data;
+        ChartPlanRevision++;
     }
 
     internal bool TryTownPlan(string id, out Vector2I origin, out ProceduralTownExperiment plan)

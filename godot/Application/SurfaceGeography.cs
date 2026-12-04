@@ -235,8 +235,24 @@ public sealed partial class SurfaceGeography
         float landDistance = Math.Max(mainland, island);
         float coastNoise = CoastNoise(worldPoint, seed) * 82f;
         // An inlet only subtracts land where it overlaps the continental silhouette.
-        float carved = Math.Min(landDistance, Math.Min(-gulf, -bay));
+        // Smooth only the local intersection of shoreline constraints. A hard minimum
+        // leaves a cusp where a peninsula meets an inlet; away from the crossing this
+        // returns the exact legacy value and preserves the existing starter coastline.
+        const float coastJunctionRadius = 200f;
+        float carved = SmoothMinimumNearZero(landDistance, -gulf, coastJunctionRadius);
+        carved = SmoothMinimumNearZero(carved, -bay, coastJunctionRadius);
         return carved + coastNoise;
+    }
+
+    private static float SmoothMinimumNearZero(float a, float b, float radius)
+    {
+        float lo = Math.Min(a, b);
+        float overlap = radius - Math.Abs(a - b);
+        if (overlap <= 0f || Math.Abs(lo) >= radius * 2f) return lo;
+        // Taper smoothly outside the surf zone. A hard distance cutoff would
+        // introduce another step along the sand or on the blended world chart.
+        float fade = 1f - Mathf.SmoothStep(radius, radius * 2f, Math.Abs(lo));
+        return lo - fade * overlap * overlap / (4f * radius);
     }
 
     /// <summary>Elevation in [0,1], with clustered ridges and lower coastal ground.</summary>

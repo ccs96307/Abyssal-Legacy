@@ -4,6 +4,9 @@ shader_type canvas_item;
 // 0 crown, 1 flowerbed, 2 fabric, 3 lantern. Phase belongs to the
 // standing object, so scrolling the camera never moves the wind.
 uniform int kind = 0;
+uniform vec2 hero_feet = vec2(-1000000.0);
+varying vec2 from_hero;
+varying float depth;
 instance uniform float phase = 0.0;
 instance uniform float snow = 0.0;
 varying vec2 source_uv;
@@ -14,6 +17,8 @@ void vertex() {
     float pad = kind == 3 ? 22.0 : 4.0;
     vec2 margin = (UV * 2.0 - 1.0) * pad;
     VERTEX += margin;
+    from_hero = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy - hero_feet;
+    depth = (MODEL_MATRIX * vec4(0.0, 1.0 / TEXTURE_PIXEL_SIZE.y, 0.0, 1.0)).y - hero_feet.y;
     source_uv = UV + margin * TEXTURE_PIXEL_SIZE;
 }
 
@@ -70,4 +75,10 @@ void fragment() {
         ink.a += halo * (1.0 - ink.a);
     }
     COLOR = vec4(ink.rgb / max(ink.a, 0.0001), ink.a) * tint;
+    // Fade only the overlapping part of a foreground fixture. Preserve
+    // its foot, the lamp's live point light and the surrounding foliage.
+    if (depth > 0.0) {
+        vec2 d = (from_hero + vec2(0.0, 40.0)) / vec2(34.0, 57.0);
+        COLOR.a *= mix(0.22, 1.0, smoothstep(0.75, 1.25, length(d)));
+    }
 }

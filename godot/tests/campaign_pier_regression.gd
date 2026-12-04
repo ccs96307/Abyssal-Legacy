@@ -2,6 +2,9 @@ extends SceneTree
 
 # Seed, landward end, berth and street anchor in unprojected town pixels.
 const PIERS := {
+	"town-lumenwatch@33989": [33989, Vector2(380, 384), Vector2(208, 384), Vector2(384, 384)],
+	"town-ashcross@33989": [33989, Vector2(1172, 64), Vector2(1280, 64), Vector2(1056, 64)],
+	"frontier-01@33989": [33989, Vector2(832, 1422), Vector2(832, 1522), Vector2(832, 1408)],
 	"town-ashcross": [67491, Vector2(1508, 192), Vector2(1648, 192), Vector2(1152, 192)],
 	"town-firford@67491": [67491, Vector2(64, 814), Vector2(64, 914), Vector2(64, 800)],
 	"town-reedhaven": [19371, Vector2(735, 173), Vector2(735, 41), Vector2(735, 225)],
@@ -119,6 +122,22 @@ func run() -> void:
 		if not reached: return fail("Blocked pier " + id)
 		var sector: Vector2i = world.get_meta("surface_cell")
 		var chunk = world.get_node("OverworldRegion_%d_%d" % [sector.x,sector.y])
+		if fixture[0] == 917 and id == "town-firford":
+			# Reject abrupt changes of slope inside the visible surf band.
+			var tip_origin: Vector2 = chunk.global_position + Vector2(-340, -140)
+			var samples := 0
+			var bend := 0.0
+			for x in range(-110, 111, 4):
+				for y in range(-110, 111, 4):
+					var p := tip_origin + Vector2(x, y)
+					var h: float = chunk.OceanCoverageAt(p)
+					if h < .32 or h > .68: continue
+					samples += 1
+					for step in [Vector2(4, 0), Vector2(0, 4)]:
+						bend = maxf(bend, absf(chunk.OceanCoverageAt(p + step)
+							+ chunk.OceanCoverageAt(p - step) - 2*h))
+			print("Surf samples ", samples, " peak bend ", bend)
+			if samples < 100 or bend > .003: return fail("Sharp coastal junction")
 		var berth: Vector2 = tip + axis * 14
 		if max(chunk.OceanCoverageAt(berth),chunk.LakeCoverageAt(berth),chunk.RiverCoverageAt(berth)) < .50:
 			return fail("Dry berth " + id)
@@ -156,6 +175,9 @@ func run() -> void:
 			await key(KEY_F6)
 		if world.get_node_or_null("WorldTown_" + id): return fail("Town never unloaded")
 	main.queue_free()
+	# Render tests run faster than real time. Give the audio driver time
+	# to release any playing buffers after the scene exits.
 	await tick(10)
+	OS.delay_msec(125)
 	print("PASS pier ",id)
 	quit()

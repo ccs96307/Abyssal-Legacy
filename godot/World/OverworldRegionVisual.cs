@@ -83,7 +83,8 @@ public partial class OverworldRegionVisual : Node2D
         OverworldRegionExits seaEdges = OverworldRegionExits.None, Vector2I? campCell = null,
         string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
         SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null,
-        SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None, bool plannedTown = false)
+        SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None, bool plannedTown = false,
+        SurfaceFieldCache? fields = null)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
@@ -108,13 +109,15 @@ public partial class OverworldRegionVisual : Node2D
         _wallAtlas = Load(Art + "Building/timber_walls.png");
         _gateAtlas = Load(Art + "Building/wood_gates.png");
         ConfigureShore(seed, seaRegions);
+        var inputs = new SurfaceFieldCache.GroundKey(_kind, seed, openExits, seaEdges,
+            campCell, _banditTier, villageId, district, districtExits, plannedTown);
         if(plannedTown)
         {
             // Keep campaign climate, waves and water collision below the
             // continuous town overlay. Don't generate a second village.
             GenerateTerrain(seed, true);
             ProjectRivers();
-            AddContinuousGround();
+            AddContinuousGround(fields?.Get(regionCoordinate), inputs);
             GetNode<Sprite2D>("ContinuousGround").ZIndex = -4;
             AddLakeFish(seed);
             return;
@@ -124,7 +127,7 @@ public partial class OverworldRegionVisual : Node2D
         ProjectRivers();
         ProjectMountainRidges(seed);
         GenerateFeatures(seed);
-        AddContinuousGround();
+        AddContinuousGround(fields?.Get(regionCoordinate), inputs);
         AddLakeFish(seed);
     }
 
@@ -139,7 +142,7 @@ public partial class OverworldRegionVisual : Node2D
         var cell = new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize));
         bool closedHouseGate = _generatedVillageHouses.Any(house => !house.DoorOpen
             && cell.Y == house.DoorY && cell.X >= house.DoorX && cell.X < house.DoorX + house.DoorWidth);
-        return IsWalkableCell(cell) && !closedHouseGate
+        return IsWalkableCell(cell) && !closedHouseGate && !OnBridgeRail(local)
             && !_banditFootings.Any(foot => foot.HasPoint(local));
     }
 

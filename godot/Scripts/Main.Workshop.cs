@@ -79,6 +79,8 @@ public partial class Main
 
     public override void _ExitTree()
     {
+        _surfaceFields?.Stop();
+        _surfaceFields = null;
         if (_workshopSession is not null && _worldRoot is { } parked
             && IsInstanceValid(parked) && parked.GetParent() is null)
             parked.Free();

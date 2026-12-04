@@ -244,6 +244,8 @@ public partial class Main
     {
         foreach (var runtime in _surfaceChunks.Values.ToArray()) UnloadSurfaceRegion(runtime);
         _surfaceChunks.Clear();
+        _surfaceFields?.Stop();
+        _surfaceFields = null;
         ClearWorldTowns();
         ClearActiveSurfaceEnemies();
         _surfaceChunk = null;
@@ -392,6 +394,8 @@ public partial class Main
         ApplyCampaignCameraZoom(camera, 1.18f, new Rect2(first, last - first));
     }
 
+    private SurfaceFieldCache? _surfaceFields;
+
     private void EnsureSurfaceNeighborhood(Vector2I region)
     {
         if (_worldRoot is null) return;
@@ -407,6 +411,20 @@ public partial class Main
         foreach (var (loaded, runtime) in _surfaceChunks.ToArray())
             if (!wanted.Contains(loaded)) UnloadSurfaceRegion(runtime);
         foreach (var loaded in _surfaceChunks.Keys.Where(key => !wanted.Contains(key)).ToArray()) _surfaceChunks.Remove(loaded);
+        if (SurfaceState.Geography is { IsCoupled: true } map)
+        {
+            if (_surfaceFields == null || !_surfaceFields.Matches(map, SurfaceState.Rivers))
+            {
+                _surfaceFields?.Stop();
+                _surfaceFields = new(map, SurfaceState.Rivers);
+            }
+            _surfaceFields.Center(region, SurfaceState.GridSize);
+        }
+        else
+        {
+            _surfaceFields?.Stop();
+            _surfaceFields = null;
+        }
         StreamWorldTowns(region, wanted);
         // Once loaded, terrain and collision remain stable until the chunk is
         // outside the neighborhood. World changes show when it streams back in.
@@ -435,7 +453,7 @@ public partial class Main
             seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
             geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id,
             district: settlement?.District ?? SettlementDistrict.Core,
-            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region), plannedTown: liveTown != null)
+            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region), plannedTown: liveTown != null, fields: _surfaceFields)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),
@@ -579,6 +597,7 @@ public partial class Main
         const int tile = OverworldRegionVisual.TileSize;
         var body = new StaticBody2D { Name = "RegionCollision", CollisionLayer = 1, CollisionMask = 0 };
         chunk.AddChild(body);
+        chunk.AddRiverRails(body);
         void Block(Vector2 center, Vector2 size) => body.AddChild(new CollisionShape2D
         {
             Position = center,
@@ -743,6 +762,32 @@ public partial class Main
         _ => ("goblin_captain", site.Scale == "large" ? 62 : 46),
     };
 
+    // Wide creatures queue behind the lead attacker on a narrow deck. On
+    // open ground the sideways component lets followers fan out around it.
+    private Vector2 SteerSurfacePack(EnemyCombatant actor, Vector2 heading)
+    {
+        if (_player == null) return heading;
+        var point = actor.Position;
+        var target = _player.Position;
+        var steer = heading;
+        foreach (var entry in _surfaceEnemies.Values)
+        {
+            var peer = entry.Actor;
+            if (peer == actor || !GodotObject.IsInstanceValid(peer) || peer.State == EnemyCombatant.CombatState.Dead) continue;
+            var gap = point - peer.Position;
+            float distance = gap.Length();
+            if (distance >= 72f) continue;
+            // Give the front runner right of way. Wind-up, recoil and attacks
+            // use their original authored motion; never shove another body.
+            float priority = point.DistanceSquaredTo(target) - peer.Position.DistanceSquaredTo(target);
+            if (peer.State == EnemyCombatant.CombatState.Chase &&
+                (priority < 0 || (priority == 0 && actor.GetInstanceId() < peer.GetInstanceId()))) continue;
+            var away = distance > .01f ? gap / distance : heading.Orthogonal();
+            steer += away * Mathf.Clamp((72f - distance) / 15f, 0f, 2f);
+        }
+        return steer.LimitLength();
+    }
+
     private void SpawnSurfaceEnemy(string id, SurfaceEnemyPlan plan, OverworldRegionVisual chunk)
     {
         if (GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn")?.Instantiate<EnemyCombatant>() is not { } enemy) return;
@@ -750,6 +795,7 @@ public partial class Main
         if (_surfaceEnemyWounds.Remove(id, out var previous) && previous.Home == home)
             current = Mathf.Min(current, previous.Hp);
         enemy.Name = id;
+        if (skin == "giant_rat") enemy.SteerPack = SteerSurfacePack;
         Vector2 local = kind == "bandit" ? chunk.BanditSpawnPosition(offset)
             : new Vector2(475 + (offset % 4 - 1) * 63, 275 + (offset / 4) * 69);
         enemy.Position = SafeSurfacePoint(chunk.Position + local, chunk);

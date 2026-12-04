@@ -46,6 +46,7 @@ public partial class OverworldRegionVisual
                 new Rect2I(house.X, house.Y, house.Width, house.Height).Grow(tightSite ? 1 : 3).Intersects(footprint))) continue;
             candidates.Add(at);
         }
+        var trailTiles = new bool?[RegionSizeCells.X, RegionSizeCells.Y];
         foreach (var at in candidates.OrderBy(at => at.DistanceSquaredTo(preferred)))
         {
             if (!IsDryBuildingFootprint(at, size)) continue;
@@ -53,7 +54,7 @@ public partial class OverworldRegionVisual
             for (int y = at.Y; y < at.Y + size.Y && !overlapsTrail; y++)
             for (int x = at.X; x < at.X + size.X; x++)
             {
-                if (!IsConnector(x, y)) continue;
+                if (!(trailTiles[x, y] ??= IsConnector(x, y))) continue;
                 overlapsTrail = true;
                 break;
             }
@@ -64,6 +65,8 @@ public partial class OverworldRegionVisual
         return false;
     }
 
+    private bool?[,]? _dryVillagePlots;
+
     /// <summary>Checks the building plus a one-cell bank margin against every projected water source.</summary>
     private bool IsDryBuildingFootprint(Vector2I anchor, Vector2I size)
     {
@@ -72,11 +75,16 @@ public partial class OverworldRegionVisual
         for (int x = anchor.X - 1; x <= anchor.X + size.X; x++)
         {
             if (!InBounds(new Vector2I(x, y))) return false;
-            Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
-            Vector2 world = origin + local;
-            if (SeaCoverage(world) >= .42f || _ground[x, y] is Ground.Water or Ground.Ocean) return false;
-            if (_rivers is not null && _rivers.Sample(world).Coverage > .02f) return false;
-            if (LakeCoverage(local) > .02f) return false;
+            if (_ground[x, y] is Ground.Water or Ground.Ocean) return false;
+            _dryVillagePlots ??= new bool?[RegionSizeCells.X, RegionSizeCells.Y];
+            if (!_dryVillagePlots[x, y].HasValue)
+            {
+                Vector2 local = (new Vector2(x, y) + Vector2.One * .5f) * TileSize;
+                Vector2 world = origin + local;
+                _dryVillagePlots[x, y] = SeaCoverage(world) < .42f && LakeCoverage(local) <= .02f
+                    && (_rivers == null || _rivers.Sample(world).Coverage <= .02f);
+            }
+            if (_dryVillagePlots[x, y] == false) return false;
         }
         return true;
     }

@@ -90,6 +90,11 @@ func _run() -> void:
 					var forward_blocked := player.test_move(probe, end - start)
 					probe.origin = end
 					var reverse_blocked := player.test_move(probe, start - end)
+					probe.origin = (start + end) * 0.5
+					var side := start.direction_to(end).orthogonal() * 34
+					if not player.test_move(probe, side) or not player.test_move(probe, -side):
+						print("FAIL open bridge rail ", seed, " ", cell, " ", deck)
+						bridge_failures += 1
 					if forward_blocked or reverse_blocked:
 						bridge_failures += 1
 						print("FAIL seed=%d sector=(%d,%d) deck=%d center=%s landing_a=%s landing_b=%s forward_blocked=%s reverse_blocked=%s" % [

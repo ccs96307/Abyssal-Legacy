@@ -585,6 +585,14 @@ Campaign landings follow measured water depth and favor clear sightlines. Street
 
 Surveyed 210 workshop towns in five worlds. Input-driven round trips, unloading and revisiting covered ten piers with enemies paused to isolate geometry. Checked the street layer, berth and lantern. Bidirectional collision probes covered 13 unique bridges and 42 shared water edges matched. Save, ferry, fog and Linux launch checks passed. Sharp coastline bends, narrow channels and streaming stalls remain review priorities.
 
+## 2026-12-05 — Crossing a town boundary and escaping a waterfront raid
+
+Rounded inlet intersections in the shared shoreline field, varied cliff outcrops, and closed the walkable water beside bridge rails. Foreground town lamps, trees and stalls fade locally around the hero. Surface rats now yield to the lead attacker. Rat health cues avoid the hero and nearby rats fade briefly during a roll.
+
+Water and climate samples are prepared up to two sectors away. Only nine sectors have live scenes. Repeated crossings reuse terrain and avoid rebuilding local map detail at every boundary. No save format change.
+
+Compared 18 input-driven crossings in three seeds. Seed 19371's first peak frame fell from 252 to 84 ms in the development build. Repeat peaks were 13–30 ms. Visited 13 piers, separately tested a live four-rat retreat, checked river rails and launched the Linux export. Cold crossings still hitch. Close combat remains busy and 25 of 238 surveyed settlements still use legacy layouts. See the execution log for scope and failed checks.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

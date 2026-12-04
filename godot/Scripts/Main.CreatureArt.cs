@@ -31,7 +31,7 @@ public partial class Main
         _creatureAnimators[host] = animator;
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
-            int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" or "cave_spider" => 71, _ => 85 };
+            int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
         }
         combatant.TelegraphStarted += (target, duration, pattern) =>

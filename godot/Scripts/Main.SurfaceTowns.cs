@@ -85,7 +85,7 @@ public partial class Main
             bool active = wanted.Any(area.HasPoint);
             if (!area.Intersects(near) || (!active && _worldTowns.ContainsKey(model.Id)))
             {
-                RetireTown(model.Id, area.Intersects(near));
+                RetireTown(model.Id, area.Intersects(near.Grow(1)));
                 continue;
             }
             int damage = DamageOf(model);
@@ -346,6 +346,8 @@ public partial class Main
                 lamp.Visible = night > .01f;
                 if (lamp.Visible) lamp.Energy = .9f * night;
             }
+            foreach (var (kind, material) in live.Effects)
+                if (kind is 0 or 2 or 3) material.SetShaderParameter("hero_feet", _player!.GlobalPosition);
             var feet = live.Local(_player!.Position);
             foreach (var entry in live.Homes.Values) entry.Home.Update(feet);
         }

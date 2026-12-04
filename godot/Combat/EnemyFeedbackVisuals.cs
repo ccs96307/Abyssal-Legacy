@@ -20,6 +20,7 @@ public partial class EnemyFeedbackVisuals : Node2D
     private Color _spriteBaseColor = Colors.White;
     private float _hitFlash;
     private bool _isGiantRat;
+    private float _labelSide = 1;
 
     public bool IsHealthVisible => Visible && _health is not null;
     public bool IsAlertVisible => Visible && _alerted;
@@ -56,6 +57,18 @@ public partial class EnemyFeedbackVisuals : Node2D
             var strength = _hitFlash / 0.11f;
             _sprite.Modulate = _spriteBaseColor.Lerp(new Color(2.8f, 2.4f, 1.7f), strength);
         }
+        if (_isGiantRat && _sprite != null && GodotObject.IsInstanceValid(_sprite))
+        {
+            float alpha = 1;
+            if (_enemy?.PursuitTarget is PlayerCombatController hero && GodotObject.IsInstanceValid(hero) && hero.IsDodging)
+                alpha = Mathf.Lerp(.34f, 1f, Mathf.SmoothStep(24, 59, GlobalPosition.DistanceTo(hero.GlobalPosition)));
+            var ink = _sprite.SelfModulate;
+            if (ink.A != alpha)
+            {
+                ink.A = Mathf.MoveToward(ink.A, alpha, (float)delta * 17);
+                _sprite.SelfModulate = ink;
+            }
+        }
         if (!_alerted) return;
         _alertPulse += (float)delta;
         QueueRedraw();
@@ -63,9 +76,21 @@ public partial class EnemyFeedbackVisuals : Node2D
 
     public override void _Draw()
     {
+        var offset = HealthBarOffset;
+        float side = 1f;
+        if (_isGiantRat && _alerted && _enemy?.PursuitTarget is { } hero && GodotObject.IsInstanceValid(hero))
+        {
+            var delta = GlobalPosition - hero.GlobalPosition;
+            // Hysteresis prevents the icon swapping sides every frame at x = 0.
+            if (Mathf.Abs(delta.X) > 5f) _labelSide = Mathf.Sign(delta.X);
+            side = _labelSide;
+            float top = delta.Y + offset.Y;
+            if (top > -96f && top < 4f)
+                offset.X += side * Mathf.Max(0, 41f - delta.X * side);
+        }
         if (_health is not null)
         {
-            var origin = HealthBarOffset - new Vector2(HealthBarSize.X * .5f, 0);
+            var origin = offset - new Vector2(HealthBarSize.X * .5f, 0);
             var size = HealthBarSize;
             var bounds = new Rect2(origin - new Vector2(1, 1), size + new Vector2(2, 2));
             DrawRect(bounds, new Color("#11151b"));
@@ -83,7 +108,7 @@ public partial class EnemyFeedbackVisuals : Node2D
             {
                 // The rat is much shorter than the adventurer. An overhead bubble lands on the
                 // adventurer's face when they meet, so pin a tiny pixel warning to the rat's flank.
-                DrawAlert(new Vector2(24, HealthBarOffset.Y + 10 - bob * .25f).Round(), 1);
+                DrawAlert(new Vector2(offset.X + side * 20, offset.Y + 2 - bob * .25f).Round(), 1);
                 return;
             }
             DrawAlert(new Vector2(0, HealthBarOffset.Y - 12 - bob).Round(), 2);

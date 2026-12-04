@@ -109,6 +109,20 @@ func _run() -> void:
 					var position := visual.global_position + (Vector2(x, y) + Vector2.ONE * .5) * 32
 					if visual.RiverCoverageAt(position) < .58 or visual.OceanCoverageAt(position) > .39: continue
 					if visual.IsBridgeCell(at):
+						# A diagonal bridge uses a wide raster to open the river cells.
+						# Check the precise rail against the deck axis independently.
+						var on_rail := false
+						for k in int(visual.get("RiverDeckCount")):
+							var a: Vector2 = visual.RiverDeckLanding(k, false)
+							var b: Vector2 = visual.RiverDeckLanding(k, true)
+							var axis := a.direction_to(b)
+							var delta := position - (a + b) * .5
+							var side := absf(delta.dot(axis.orthogonal()))
+							if absf(delta.dot(axis)) < a.distance_to(b) * .5 - 8 and side >= 21 and side < 63:
+								on_rail = true
+						if on_rail:
+							if not check(not visual.IsWalkable(position), "Walkable water outside bridge deck"): return
+							continue
 						bridges += 1
 						if not check(visual.IsWalkable(position), "A rendered bridge over the river blocked movement"): return
 						if not crossing_shown and int(visual.get("RiverDeckCount")) > 0:
