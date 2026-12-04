@@ -10,6 +10,8 @@ namespace AbyssalLegacy;
 // its ground texture. Keep the workshop door/hero ratio (.95/.82).
 internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperiment Town, List<Vector2[]> Approaches)
 {
+    private TownPlan? _streets;
+    internal TownPlan PublicStreets => _streets ??= TownStreetFrontage.Fit(this);
     internal List<TownSpan> Bridges { get; init; } = [];
     internal static readonly Vector2I Slice = new(26 * 32, 25 * 22);
     internal static readonly Vector2 Scale = OverworldRegionVisual.RegionPixelSize / (Vector2)Slice;
@@ -33,8 +35,15 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                 terrain[y * w + x] = water >= .18f ? 40 : 1 + water * 14 + Math.Abs(geo.Elevation(point)) * .35f;
             }
         int seed = unchecked(world.Seed ^ town.Position.X * 73856093 ^ town.Position.Y * 19349663);
+        return Fit(Candidates(seed, w, h, terrain), world, area, gates)
+            ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain), world, area, gates);
+    }
+
+    private static SurfaceTownPlan? Fit(IEnumerable<TownPlan> candidates, OverworldState world, Rect2I area, Vector2[] gates)
+    {
+        Vector2 origin = (Vector2)area.Position * OverworldRegionVisual.RegionPixelSize;
         var separated = new List<ProceduralTownExperiment>();
-        foreach (var graph in Candidates(seed, w, h, terrain))
+        foreach (var graph in candidates)
         {
             var layout = ProceduralTownParcels.Generate(graph);
             if (layout.Buildings.Count < 3 || !layout.Validation.IsValid) continue;

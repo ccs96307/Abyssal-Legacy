@@ -24,7 +24,7 @@ public sealed partial class OverworldState
 
     internal int ChartPlanRevision { get; private set; }
 
-    internal void RememberTown(string id, Vector2I origin, ProceduralTownExperiment plan)
+    internal void RememberTown(string id, Vector2I origin, ProceduralTownExperiment plan, byte[]? encoded = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(plan);
@@ -36,19 +36,26 @@ public sealed partial class OverworldState
             PlanWidth = plan.Streets.Width,
             PlanHeight = plan.Streets.Height,
             IsReferenceStreet = plan.IsReferenceStreet,
-            Payload = JsonSerializer.SerializeToUtf8Bytes(new TownPlanPayload
-            {
-                Streets = plan.Streets,
-                Layout = plan.Layout,
-                Axis = plan.Axis is { } axis ? new AxisData(axis.Door, axis.Court, axis.Hall) : null,
-                Docks = plan.Docks.Select(d => new DockData(d.Approach, d.Start, d.End, d.Width)).ToList()
-            }, TownJsonOptions)
+            Payload = encoded ?? EncodeTown(plan)
         };
-        using var output = new MemoryStream();
-        using (var gzip = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true)) gzip.Write(data.Payload);
-        data.Payload = output.ToArray();
         _townPlans[id] = data;
         ChartPlanRevision++;
+    }
+
+    // Encoding an immutable plan can run on the town bake worker. Publishing
+    // the snapshot and advancing the chart revision remain on the scene thread.
+    internal static byte[] EncodeTown(ProceduralTownExperiment plan)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new TownPlanPayload
+        {
+            Streets = plan.Streets,
+            Layout = plan.Layout,
+            Axis = plan.Axis is { } axis ? new AxisData(axis.Door, axis.Court, axis.Hall) : null,
+            Docks = plan.Docks.Select(d => new DockData(d.Approach, d.Start, d.End, d.Width)).ToList()
+        }, TownJsonOptions);
+        using var output = new MemoryStream();
+        using (var gzip = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true)) gzip.Write(bytes);
+        return output.ToArray();
     }
 
     internal bool TryTownPlan(string id, out Vector2I origin, out ProceduralTownExperiment plan)

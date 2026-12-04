@@ -117,6 +117,7 @@ func run():
 			await tick(210)
 			camera.zoom=Vector2.ONE
 			await tick(6)
+			if main.call("FootstepSurface") != "Wood": return fail("Bridge does not sound wooden")
 			await capture("bridge-day-normal")
 			camera.zoom=Vector2.ONE*.60
 			await tick(6)

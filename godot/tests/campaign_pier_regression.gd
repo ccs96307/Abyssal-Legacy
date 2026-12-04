@@ -2,6 +2,8 @@ extends SceneTree
 
 # Seed, landward end, berth and street anchor in unprojected town pixels.
 const PIERS := {
+	"town-lumenwatch@99301": [99301, Vector2(374, 1090), Vector2(202, 1090), Vector2(410, 1090)],
+	"town-lumenwatch@57283": [57283, Vector2(166, 400), Vector2(10, 400), Vector2(250, 400)],
 	"town-lumenwatch@33989": [33989, Vector2(380, 384), Vector2(208, 384), Vector2(384, 384)],
 	"town-ashcross@33989": [33989, Vector2(1172, 64), Vector2(1280, 64), Vector2(1056, 64)],
 	"frontier-01@33989": [33989, Vector2(832, 1422), Vector2(832, 1522), Vector2(832, 1408)],
@@ -120,6 +122,7 @@ func run() -> void:
 		await tick(4)
 		await capture("day" if not visit else "return")
 		if not reached: return fail("Blocked pier " + id)
+		if main.call("FootstepSurface") != "Wood": return fail("Wrong step material at berth " + id)
 		var sector: Vector2i = world.get_meta("surface_cell")
 		var chunk = world.get_node("OverworldRegion_%d_%d" % [sector.x,sector.y])
 		if fixture[0] == 917 and id == "town-firford":

@@ -19,7 +19,7 @@ internal static class ProceduralTownStreets
     internal static IReadOnlyList<TownPropBody> Render(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, List<TownStreetProp> props,
         IReadOnlyList<TownConstruction> structures, bool audit = false, List<Vector2[]>? approaches = null,
-        Func<Vector2, Vector2>? climateAt = null)
+        Func<Vector2, Vector2>? climateAt = null, IEnumerable<Rect2>? bridgeClearances = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(town);
@@ -63,7 +63,7 @@ internal static class ProceduralTownStreets
             float ridge = volume.LowWing ? volume.LowWingRise : Math.Min(max.X - min.X, max.Y - min.Y) * .36f;
             Vector2 top = TownProjection.Ground(min) + Vector2.Up * TownProjection.ScreenHeight(volume.WallHeight + ridge);
             return new Rect2(top, TownProjection.Ground(max) - top).Grow(5);
-        }).ToArray();
+        }).Concat(bridgeClearances ?? Array.Empty<Rect2>()).ToArray();
         // Sample full material images in map coordinates so their grain continues across cell borders.
 
         if (approaches == null)
@@ -520,6 +520,14 @@ internal static class ProceduralTownStreets
                 && !FurnitureFits(key, sprite, town, includesCurb, dedicatedPlaza)) return false;
             var projected = ProjectedPropRect(x, y, size.X, size.Y);
             if (projectedRoofs.Any(roof => projected.Intersects(roof))) return false;
+            if (key is "civic_linden" or "civic_cherry" && town.Axis is { } hall)
+            {
+                // Trunk clearance alone misses a crown leaning across the
+                // clock tower entrance. Reserve a short head-height view.
+                var door = TownProjection.Ground(hall.Door);
+                if (new Rect2(door - new Vector2(48,20), new Vector2(96,144)).Intersects(projected))
+                    return false;
+            }
             foreach (var dock in town.Docks)
             {
                 var keepout = new Rect2(TownProjection.Ground(dock.Deck.Position),

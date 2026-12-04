@@ -129,23 +129,33 @@ public static class SurfaceAtlasArt
             bool stock = !plans.Any(p => p.Bounds.HasPoint(center));
             var offset = new Vector2I(col, row) * density;
             var rect = new Rect2I(offset, Vector2I.One * density);
-            if (cache.TryGetValue(sector, out var tile) && tile.Stock == stock
+            if (cache.TryGetValue(sector, out var tile) && (tile.Stock == stock || tile.Stock)
                 && tile.Day == state.Day && tile.Bytes.Length == density * density * 4)
             {
                 using var src = Image.CreateFromData(density, density, false, Image.Format.Rgba8, tile.Bytes);
+                if (tile.Stock && !stock && tile.TrailInk != null)
+                {
+                    foreach (var (at, background) in tile.TrailInk) src.SetPixelv(at, background);
+                    cache[sector] = (false, state.Day, src.GetData(), null);
+                }
                 image.BlitRect(src, new Rect2I(Vector2I.Zero, rect.Size), offset);
                 continue;
             }
             geometry.EnsureDetail(state, sector);
+            // A planned street replaces seed trails. Remember only the few
+            // covered pixels so this handoff never resamples a whole district.
+            List<(Vector2I, Color)>? ink = null;
             for (int y = offset.Y; y < rect.End.Y; y++)
             for (int x = offset.X; x < rect.End.X; x++)
             {
                 float px = (origin.X + (x + .5f) / density) * WorldPixelsPerSectorX;
                 float py = (origin.Y + (y + .5f) / density) * WorldPixelsPerSectorY;
-                image.SetPixel(x, y, Sample(geometry, px, py, density, stock));
+                var shade = Sample(geometry, px, py, density, stock, out var bare);
+                image.SetPixel(x, y, shade);
+                if (shade != bare) (ink ??= []).Add((new(x - offset.X, y - offset.Y), bare));
             }
             using var baseTile = image.GetRegion(rect);
-            cache[sector] = (stock, state.Day, baseTile.GetData());
+            cache[sector] = (stock, state.Day, baseTile.GetData(), ink);
         }
         ChartGeometry.DrawTownPlans(image, state, origin, size, plans, density, false);
         return ImageTexture.CreateFromImage(image);
@@ -155,6 +165,9 @@ public static class SurfaceAtlasArt
         => GeometryFor(state).TryGetTownOverlay(state, id, out _, live);
 
     private static Color Sample(ChartGeometry geometry, float worldX, float worldY, int pixelsPerSector, bool drawSeedRoads = true)
+        => Sample(geometry, worldX, worldY, pixelsPerSector, drawSeedRoads, out _);
+
+    private static Color Sample(ChartGeometry geometry, float worldX, float worldY, int pixelsPerSector, bool drawSeedRoads, out Color terrain)
     {
         int seed = geometry.Seed;
         Color biome = SampleBiome(geometry, worldX / WorldPixelsPerSectorX - .5f, worldY / WorldPixelsPerSectorY - .5f);
@@ -229,6 +242,7 @@ public static class SurfaceAtlasArt
             result = result.Lerp(channel, Smooth(.06f, .62f, river.Coverage) * (1f - ocean));
         }
 
+        terrain = result;
         // Paint the playable trails, including their exact shared seam entrances.
         float pixelWidth = WorldPixelsPerSectorX / (float)pixelsPerSector;
         float road = drawSeedRoads ? 1f - Smooth(13f, 19f + pixelWidth * .5f, roadDistance) : 0f;
@@ -378,7 +392,7 @@ public static class SurfaceAtlasArt
 
     private sealed class ChartGeometry
     {
-        internal readonly Dictionary<Vector2I, (bool Stock, int Day, byte[] Bytes)> LocalTiles = [];
+        internal readonly Dictionary<Vector2I, (bool Stock, int Day, byte[] Bytes, List<(Vector2I, Color)>? TrailInk)> LocalTiles = [];
         private const int TownOverlayCapacity = 12;
         private const float TownTile = 32f;
         private static readonly Vector2 TownScale = TownProjection.Ground(SurfaceTownPlan.Scale);
@@ -539,10 +553,10 @@ public static class SurfaceAtlasArt
                 return false;
             }
             Vector2 Project(Vector2 point) => (Vector2)origin + point * TownTile * TownScale;
-            var roads = plan.Streets.Roads.Where(road => road.Class != TownRoadClass.Boundary)
-                .Select(road => new TownRoadOverlay(road.Width, road.Points.Select(Project).ToArray())).ToArray();
             if (linked == null && state.StoredTerritory(id) is { } territory)
                 linked = SurfaceTownPlan.Connect(state, territory, plan, SurfaceTownPlan.Gates(state, territory));
+            var roads = (linked?.PublicStreets ?? plan.Streets).Roads.Where(road => road.Class != TownRoadClass.Boundary)
+                .Select(road => new TownRoadOverlay(road.Width, road.Points.Select(Project).ToArray())).ToArray();
             if (linked?.Approaches is { } approaches)
                 roads = roads.Concat(approaches.Select(path => new TownRoadOverlay(.72f,
                     path.Select(point => (Vector2)origin + point * TownScale).ToArray()))).ToArray();

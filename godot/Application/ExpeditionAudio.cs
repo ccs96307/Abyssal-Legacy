@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 
 namespace AbyssalLegacy.Application;
@@ -34,15 +35,21 @@ public partial class ExpeditionAudio : Node
             "FootStoneWalkA", "FootStoneWalkB", "FootStoneRunA", "FootStoneRunB"
         })
             _gameplay[name] = MakePlayer(name, name.StartsWith("Foot", System.StringComparison.Ordinal) ? -13 : name is "RatBite" or "ChestOpen" ? -4 : -7);
+        foreach (string gait in new[] { "Walk", "Run" })
+        foreach (string variation in new[] { "A", "B" })
+        {
+            string name = $"FootWood{gait}{variation}";
+            _gameplay[name] = MakePlayer(name, -13, MakeTimberFootstep(gait == "Run", variation == "B"));
+        }
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
     }
 
-    private AudioStreamPlayer MakePlayer(string name, float volume)
+    private AudioStreamPlayer MakePlayer(string name, float volume, AudioStream? suppliedStream = null)
     {
         string extension = name is "Meadow" or "Cavern" or "Edge" or "Hit" or "Step" or "Gate" or "Relic" ? "ogg" : "wav";
-        AudioStream stream = GD.Load<AudioStream>($"res://Assets/Audio/{name}.{extension}");
+        AudioStream stream = suppliedStream ?? GD.Load<AudioStream>($"res://Assets/Audio/{name}.{extension}");
         if (name is "Meadow" or "Cavern" && stream is AudioStreamOggVorbis ambienceStream)
             ambienceStream.Loop = true;
         var player = new AudioStreamPlayer {
@@ -50,6 +57,38 @@ public partial class ExpeditionAudio : Node
         };
         AddChild(player);
         return player;
+    }
+
+    private static AudioStreamWav MakeTimberFootstep(bool running, bool alternate)
+    {
+        const int sampleRate = 22050;
+        int sampleCount = (int)(sampleRate * (running ? .092f : .118f));
+        byte[] pcm = new byte[sampleCount * 2];
+        float pitch = alternate ? 1.105f : .965f;
+        float amplitude = running ? .37f : .33f;
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = i / (float)sampleRate;
+            float attack = 1f - MathF.Exp(-time * 1150f);
+            float decay = MathF.Exp(-time * (running ? 35f : 29f)) * MathF.Min(1f, (sampleCount - 1 - i) / 160f);
+            // Short, inharmonic resonances give the impact a dry wooden knock.
+            float knock = MathF.Sin(2f * MathF.PI * 178f * pitch * time)
+                + .43f * MathF.Sin(2f * MathF.PI * 337f * pitch * time + .28f)
+                + .21f * MathF.Sin(2f * MathF.PI * 612f * pitch * time + .71f);
+            float click = MathF.Exp(-time * 175f) * MathF.Sin(2f * MathF.PI * 1280f * pitch * time);
+            float sample = Math.Clamp((knock * .42f + click * .12f) * attack * decay * amplitude, -1f, 1f);
+            short value = (short)(sample * short.MaxValue);
+            pcm[i * 2] = (byte)(value & 0xff);
+            pcm[i * 2 + 1] = (byte)((value >> 8) & 0xff);
+        }
+        return new AudioStreamWav
+        {
+            Data = pcm,
+            Format = AudioStreamWav.FormatEnum.Format16Bits,
+            MixRate = sampleRate,
+            Stereo = false,
+            LoopMode = AudioStreamWav.LoopModeEnum.Disabled,
+        };
     }
 
     public override void _ExitTree()
@@ -83,7 +122,7 @@ public partial class ExpeditionAudio : Node
 
     public void Footstep(string surface, bool running)
     {
-        string material = surface is "Grass" or "Dirt" ? surface : "Stone";
+        string material = surface is "Grass" or "Dirt" or "Wood" ? surface : "Stone";
         string gait = running ? "Run" : "Walk";
         string variation = (_footstepVariant++ & 1) == 0 ? "A" : "B";
         Sound($"Foot{material}{gait}{variation}");

@@ -174,6 +174,11 @@ public partial class Main : Node2D
         if (_workshopSession is not null) return;
         if (!InWorkshop)
         {
+            if (_saveAfterCrossing)
+            {
+                _saveAfterCrossing = false;
+                RequestSnapshot();
+            }
             TickCampProduction((float)delta);
             TickRaid((float)delta);
             TickOverworld((float)delta);
@@ -230,7 +235,23 @@ public partial class Main : Node2D
     private string FootstepSurface()
     {
         if (_floor != 0 || _dungeon is null || _player is null) return "Stone";
-        if (_surfaceChunk is not null) return "Grass";
+        // Physics can move the feet into the next resident chunk before
+        // _Process updates the active sector and its HUD.
+        var feet = _surfaceCell.HasValue ? (Vector2I)SurfaceChartPosition(_player.Position).Floor() : default;
+        if (_surfaceCell.HasValue && feet != SurfaceState.Camp && _surfaceChunks.TryGetValue(feet, out var region))
+        {
+            var ground = region.Visual.FootstepSurfaceAt(_player.GlobalPosition);
+            if (ground == "Wood") return ground;
+            if (LiveTownAt(feet) is { } town)
+            {
+                if (town.OnDeck(_player.Position) || town.Homes.Values.Any(h => h.Home.Inside)) return "Wood";
+                var at = (Vector2I)town.Local(_player.Position).Floor() - town.Bake.GroundOrigin;
+                var pavement = town.Bake.Ground;
+                if (new Rect2I(Vector2I.Zero, pavement.GetSize()).HasPoint(at)
+                    && pavement.GetPixelv(at).A > .8f) return "Stone";
+            }
+            return ground;
+        }
         _ridgeGroundImage ??= GD.Load<Texture2D>("res://Assets/Art/SunlitCamp/Ground/Ridge.png").GetImage();
         Vector2 local = _player.GlobalPosition - (_dungeon.GetSpawnPosition() + SunlitCamp.AtlasOrigin);
         return ExpeditionAudio.RidgeSurfaceAt(_ridgeGroundImage, local);
@@ -2523,7 +2544,10 @@ public partial class Main : Node2D
     private void RequestSnapshot()
     {
         if (_started && !_visitingCamp && !InWorkshop && _workshopSession is null)
+        {
+            _saveAfterCrossing = false;
             SnapshotRequested?.Invoke(CaptureSnapshot());
+        }
     }
 
     private static T ReadValue<T>(Godot.Collections.Dictionary dictionary, string key, T fallback)

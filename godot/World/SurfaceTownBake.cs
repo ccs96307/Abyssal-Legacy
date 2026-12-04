@@ -57,6 +57,7 @@ internal sealed class SurfaceTownBakeResult : IDisposable
     }
 
     internal SurfaceTownPlan Plan { get; }
+    internal byte[]? EncodedPlan { get; init; }
     internal Image Ground { get; }
     internal Vector2I GroundOrigin { get; }
     internal IReadOnlyList<SurfaceTownBakedElevation> Elevations { get; }
@@ -100,8 +101,10 @@ internal static class SurfaceTownBake
         var bakedElevations = new List<SurfaceTownBakedElevation>();
         try
         {
-            obstacles = ProceduralTownStreets.Render(canvas, plan.Town, resources.Surface, props, placements,
-                approaches: plan.Approaches, climateAt: Climate);
+            obstacles = ProceduralTownStreets.Render(canvas, plan.Town with { Streets = plan.PublicStreets }, resources.Surface, props, placements,
+                approaches: plan.Approaches, climateAt: Climate,
+                bridgeClearances: plan.Bridges.Select(b => new Rect2(b.Deck.Position / SurfaceTownPlan.Scale,
+                    b.Deck.Size / SurfaceTownPlan.Scale).Grow(32)));
 
             if (townAftermath.Active)
             {
@@ -157,7 +160,8 @@ internal static class SurfaceTownBake
             }
 
             return new SurfaceTownBakeResult(plan, canvas, groundOrigin, bakedElevations.ToArray(),
-                props.ToArray(), obstacles.ToArray());
+                props.ToArray(), obstacles.ToArray())
+                { EncodedPlan = storedTown == null ? OverworldState.EncodeTown(plan.Town) : null };
         }
         catch
         {

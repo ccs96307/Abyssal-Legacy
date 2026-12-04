@@ -13,7 +13,7 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
     internal readonly record struct GroundKey(string Kind, int Seed, OverworldRegionExits Roads,
         OverworldRegionExits Shore, Vector2I? Camp, int BanditTier, string? Village,
         SettlementDistrict District, OverworldRegionExits Lanes, bool Planned);
-    internal sealed record GroundLayer(GroundKey Inputs, Texture2D Terrain, ShaderMaterial Material);
+    internal sealed record GroundLayer(GroundKey Inputs, Texture2D Terrain, ShaderMaterial Material, byte[] Trail, byte[]? Paving);
     internal readonly record struct CollisionSample(float Sea, float Lake, float River);
     internal sealed record Samples(Vector2[] Coverage, byte[] Water, byte[] Climate, CollisionSample[] Collision)
     {
@@ -47,14 +47,18 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
             .OrderBy(kv => (kv.Key - center).LengthSquared()).Select(kv => kv.Value).ToArray();
         int ticket = _generation;
         if (pending.Length == 0) return;
-        _ = Task.Run(() =>
+        // Two bounded lanes on larger machines let the adjoining corner
+        // finish alongside the edge sector. No additional live chunks.
+        int workers = Math.Min(pending.Length, System.Environment.ProcessorCount >= 6 ? 2 : 1);
+        for (int worker = 0; worker < workers; worker++)
         {
-            foreach (var job in pending)
+            int start = worker;
+            _ = Task.Run(() =>
             {
-                if (ticket != _generation) break;
-                _ = job.Value;
-            }
-        });
+                for (int i = start; i < pending.Length && ticket == _generation; i += workers)
+                    _ = pending[i].Value;
+            });
+        }
     }
 
     internal Samples Get(Vector2I region) => _cells[region].Value;

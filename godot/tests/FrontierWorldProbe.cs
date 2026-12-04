@@ -19,7 +19,7 @@ public partial class FrontierWorldProbe : RefCounted
             if (Math.Abs(world.Geography.OceanCoverage(shore + new Vector2(x, -1)) -
                 world.Geography.OceanCoverage(shore + new Vector2(x, 1))) > .10f)
                 return $"FAIL: regional coast splits at x={x}";
-        int planned = 0, gates = 0, homes = 0, docks = 0, largest = 0;
+        int pruned = 0, removed = 0, planned = 0, gates = 0, homes = 0, docks = 0, largest = 0;
         foreach (var model in world.Towns)
         {
             bool fixture = seed == 19371 && model.Id is "town-ashcross" or "town-saltreach";
@@ -41,10 +41,32 @@ public partial class FrontierWorldProbe : RefCounted
             }
             if (seed == 19371 && model.Id == "town-lumenwatch" && (plan?.Bridges.Count ?? 0) == 0)
                 return "FAIL: missing river gate";
+            if ((seed is 99301 or 57283) && model.Id == "town-lumenwatch" && (plan == null || plan.Town.Docks.Length == 0))
+                return "FAIL: narrow coastal market or berth lost";
             if (plan == null) { GD.Print($"Fallback {seed} {model.Id} {area.Size}"); continue; }
             if (plan.Approaches.Count != exits.Length) return "FAIL: unmatched external gate";
             foreach (var bridge in plan.Bridges)
                 GD.Print($"Bridge {seed}/{model.Id} at {area.Position} {bridge.Start} -> {bridge.End}");
+            var streets = plan.PublicStreets;
+            if (streets != plan.Town.Streets)
+            {
+                pruned++;
+                removed += plan.Town.Streets.Roads.Count - streets.Roads.Count;
+                var used = streets.Roads.SelectMany(r => new[] { r.StartNode, r.EndNode }).Distinct().Count();
+                var original = plan.Town.Streets;
+                var oldUsed = original.Roads.SelectMany(r => new[] { r.StartNode, r.EndNode }).Distinct().Count();
+                if (streets.Roads.Count == 0 || oldUsed - used != original.Roads.Count - streets.Roads.Count)
+                    return $"FAIL: {seed}/{model.Id} changed a street loop";
+                foreach (var at in TownStreetFrontage.Destinations(plan).Distinct())
+                {
+                    float Reach(TownPlan roads) => roads.Roads.Min(r =>
+                        at.DistanceTo(Geometry2D.GetClosestPointToSegment(at,r.Points[0],r.Points[1])));
+                    if (Reach(streets) > Reach(original) + .001f)
+                        return $"FAIL: {seed}/{model.Id} clipped frontage at {at}";
+                }
+            }
+            if (seed == 33989 && model.Id == "town-willowstead" && streets.Roads.Count >= plan.Town.Streets.Roads.Count)
+                return "FAIL: unused streets on southern coast";
             planned++;
             gates += exits.Length;
             homes += plan.Town.Layout.Buildings.Count;
@@ -63,6 +85,11 @@ public partial class FrontierWorldProbe : RefCounted
             }
             if (plan.Town.Docks.Length > 0 || plan.Bridges.Count > 0)
             {
+                if (plan.Bridges.Count > 0)
+                {
+                    var windowBefore = area.Position.Clamp(Vector2I.Zero, world.GridSize - new Vector2I(5, 4));
+                    using var before = SurfaceAtlasArt.LocalDetail(world, windowBefore, 22);
+                }
                 world.RememberTown(model.Id, plan.Origin, plan.Town);
                 using var chart = SurfaceAtlasArt.CreateTerrainRegion(world, area.Position, area.Size, 64);
                 using var pixels = chart.GetImage();
@@ -101,7 +128,7 @@ public partial class FrontierWorldProbe : RefCounted
             }
             largest = Math.Max(largest, area.Size.X * area.Size.Y);
         }
-        return $"{(planned < world.Towns.Count * .8 || largest < 6 || gates == 0 ? "FAIL" : "PASS")}: seed={seed} workshop={planned}/{world.Towns.Count}, gates={gates}, buildings={homes}, piers={docks}, largest={largest}";
+        return $"{(planned < world.Towns.Count * .8 || largest < 6 || gates == 0 ? "FAIL" : "PASS")}: seed={seed} workshop={planned}/{world.Towns.Count}, gates={gates}, buildings={homes}, piers={docks}, largest={largest}, trimmed={pruned}, removedEdges={removed}";
     }
     public string Check()
     {

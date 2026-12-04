@@ -33,6 +33,31 @@ internal static class CompactTownStreets
         }
     }
 
+    // A constant-width terrace wastes the wider end of a tapering shore.
+    // Widen individual rows into dry ground, then check the connecting
+    // diagonals. Use narrow lanes rather than shrinking house footprints.
+    internal static IEnumerable<TownPlan> CoastalFans(int seed, int w, int h, float[] cost)
+    {
+        foreach (var pad in Terraces(w,h,cost).Concat(Terraces(w,h,cost,emergency:true)))
+        for (int i = 0; i < 10; i++)
+        {
+            int route = unchecked(seed + 16777619 * (100 + i));
+            var graph = Plan(route,w,h,cost,pad,true,emergency:true,skew:i>=4,fan:true);
+            bool Dry(TownRoad road)
+            {
+                Vector2 a = road.Points[0], b = road.Points[1];
+                int steps = Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)*4));
+                for (int n = 0; n <= steps; n++)
+                {
+                    Vector2 point = a.Lerp(b,n/(float)steps);
+                    if (cost[(int)point.Y*w+(int)point.X] >= 20) return false;
+                }
+                return true;
+            }
+            if (graph.Roads.All(Dry)) yield return graph;
+        }
+    }
+
     // Scan the dry heights with a monotone stack. Prefer broad contiguous
     // sites, but keep alternatives on another bank for external gate access.
     private static IEnumerable<Rect2I> Terraces(int w, int h, float[] cost, bool emergency = false)
@@ -69,12 +94,13 @@ internal static class CompactTownStreets
         }
     }
 
-    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false)
+    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false, bool fan = false)
     {
         var rng = new Random(seed);
         int cols = Math.Clamp(pad.Size.X / 14, 2, 5), rows = Math.Clamp(pad.Size.Y / 14, 2, 4);
         if (pad.Size.X < 19) { cols = 1; rows = 4; }
         if (emergency && pad.Size.X >= 14) { cols = 2; rows = 2; }
+        if (fan) { cols = 2; rows = pad.Size.Y >= 35 ? 3 : 2; }
         float rim = emergency ? .8f : 1.5f;
         int market = south ? rows - 1 : rows / 2, court = rng.Next(cols);
         var nodes = new Vector2[(rows + 1) * (cols + 1)];
@@ -92,8 +118,23 @@ internal static class CompactTownStreets
             nodes[i] = (Vector2)pad.Position + new Vector2(
                 rim + (pad.Size.X - rim * 2) * x / cols + Bend(x, cols, pad.Size.X),
                 rim + (pad.Size.Y - rim * 2) * y / rows + Bend(y, rows, pad.Size.Y));
+            if (fan)
+            {
+                float at = pad.Position.Y + rim + (pad.Size.Y - rim * 2) * y / rows;
+                int band = Math.Max(2,pad.Size.Y / rows / 3);
+                bool Clear(int column)
+                {
+                    for (int j = Math.Max(pad.Position.Y,(int)at-band); j < Math.Min(pad.End.Y,(int)at+band+1); j++)
+                        if (cost[j*w+column] >= 20) return false;
+                    return true;
+                }
+                int left = pad.Position.X, right = pad.End.X;
+                while (left > 0 && Clear(left-1)) left--;
+                while (right < w && Clear(right)) right++;
+                nodes[i] = new(Mathf.Lerp(left+rim,right-rim,x/(float)cols) + Bend(x,cols,right-left),at);
+            }
             if (x > 0) Link(i - 1, i, y == market ? TownRoadClass.Arterial : TownRoadClass.Lane);
-            if (y > 0) Link(At(x, y - 1), i, x == cols / 2 ? TownRoadClass.Secondary : TownRoadClass.Lane);
+            if (y > 0) Link(At(x, y - 1), i, (fan ? x == 0 : x == cols / 2) ? TownRoadClass.Secondary : TownRoadClass.Lane);
             if (x == 0 || y == 0) continue;
             Vector2[] face = [nodes[At(x - 1, y - 1)], nodes[At(x, y - 1)], nodes[i], nodes[i - 1]];
             float area = Math.Abs((face[2] - face[0]).Cross(face[3] - face[1])) * .5f;

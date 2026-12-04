@@ -130,7 +130,7 @@ public partial class Main
                 try { bake = job.Task.GetAwaiter().GetResult(); }
                 catch (Exception e) { GD.PushError($"Town {model.Id}: {e}"); continue; }
                 if (bake == null) continue; // Keep the legacy village on unsuitable terrain.
-                if (state.StoredTerritory(model.Id) == null) state.RememberTown(model.Id, bake.Plan.Origin, bake.Plan.Town);
+                if (state.StoredTerritory(model.Id) == null) state.RememberTown(model.Id, bake.Plan.Origin, bake.Plan.Town, bake.EncodedPlan);
                 SurfaceAtlasArt.LoadTown(state, model.Id, bake.Plan);
                 var root = new Node2D
                 {
@@ -378,12 +378,27 @@ public partial class Main
                     score += body.Intersection((Rect2)building.Placement.Destination).Area;
             return score;
         }
+        // Keep the shore approach and the first few steps onto the
+        // square clear, even when a narrow coastal plaza faces the pier.
+        bool NearBerth(Vector2 at)
+        {
+            var here = TownProjection.Ground(at);
+            foreach (var dock in town.Bake.Plan.Town.Docks)
+            {
+                var from = TownProjection.Ground(dock.Approach - dock.Axis * 42);
+                var end = TownProjection.Ground(dock.Start);
+                if (here.DistanceTo(Geometry2D.GetClosestPointToSegment(here, from, end)) < 88)
+                    return true;
+            }
+            return false;
+        }
         var cells = plan.Parcels.First(p => p.PublicUse == "central_plaza").Cells
             .Where(c => !blocked.Contains(c)).Select(c => ((Vector2)c + Vector2.One * .5f) * 32)
             .Where(p => p.DistanceTo(axis.Door) > 64 && !town.Bake.Obstacles.Any(o => o.Blocks(p, 17)))
             .OrderBy(p => (TownProjection.Ground(p - axis.Door) * SurfaceTownPlan.Scale)
                 .DistanceTo(Vector2.Down * TownArrivalOffset) < 72)
             .ThenBy(Occlusion)
+            .ThenBy(NearBerth)
             .ThenBy(p => Mathf.Abs(p.X - axis.Door.X) < 55f)
             .ThenBy(p => p.DistanceTo(axis.Court))
             .ThenBy(p => p.X).ThenBy(p => p.Y).ToList();

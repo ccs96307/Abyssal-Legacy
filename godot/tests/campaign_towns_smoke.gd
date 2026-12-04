@@ -82,6 +82,7 @@ func run():
 	Input.action_release("move_up")
 	await tick(5)
 	if player.position.y<threshold.y: return fail("Walked through closed door")
+	if main.call("FootstepSurface") != "Stone": return fail("Threshold paving sounds wrong")
 	await key(KEY_E)
 	var home=town.find_child("SurfaceHome_"+house_id,true,false)
 	if not home.get_node("HomeGateBlocker/GateBlocker").disabled: return fail("E did not open door at "+str(player.position-threshold))
@@ -90,6 +91,7 @@ func run():
 	Input.action_release("move_up")
 	await tick(6)
 	if home.get_node("HomeFacade").visible: return fail("Interior not revealed "+str(player.position-threshold))
+	if main.call("FootstepSurface") != "Wood": return fail("House floor sounds wrong")
 	await capture("interior")
 	if not target.is_empty():
 		Input.action_press("move_down")

@@ -10,6 +10,7 @@ public partial class OverworldRegionVisual
     {
         if (samples?.Layer is { } cached && cached.Inputs == inputs)
         {
+            (_stepTrail, _stepPaving) = (cached.Trail, cached.Paving);
             MountGround(cached.Terrain, cached.Material);
             return;
         }
@@ -45,6 +46,12 @@ public partial class OverworldRegionVisual
                     SurfaceFieldCache.WriteWater(waterMask, ((y + 1) * stride + x + 1) * 4,
                         _rivers, regionOrigin + local, sea, lake);
                 if (exterior) continue;
+                if (samples != null && !soil && sea == 0 && lake == 0 && _kind is not ("bandit" or "dragon_lair"))
+                {
+                    int dry = y * width + x;
+                    rgba[dry * 4] = trail[dry];
+                    continue;
+                }
                 Color surface = default;
                 if (soil)
                 {
@@ -124,7 +131,8 @@ public partial class OverworldRegionVisual
         material.SetShaderParameter("region_extent", RegionPixelSize);
         material.SetShaderParameter("pixel_pitch", SunlitCamp.PixelScale);
         var texture = ImageTexture.CreateFromImage(masks);
-        if (samples != null) samples.Layer = new(inputs, texture, material);
+        (_stepTrail, _stepPaving) = (trail, pavingMask);
+        if (samples != null) samples.Layer = new(inputs, texture, material, trail, pavingMask);
         MountGround(texture, material);
     }
 

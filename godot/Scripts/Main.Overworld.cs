@@ -240,8 +240,11 @@ public partial class Main
         EnterSurfaceRegion(region, position);
     }
 
+    private bool _saveAfterCrossing;
+
     private void ResetSurfaceProjection()
     {
+        _saveAfterCrossing = false;
         foreach (var runtime in _surfaceChunks.Values.ToArray()) UnloadSurfaceRegion(runtime);
         _surfaceChunks.Clear();
         _surfaceFields?.Stop();
@@ -280,7 +283,7 @@ public partial class Main
         _surfaceEnemies.Clear();
     }
 
-    private void EnterSurfaceRegion(Vector2I region, Vector2 position, bool arrivingByFerry = false)
+    private void EnterSurfaceRegion(Vector2I region, Vector2 position, bool arrivingByFerry = false, bool walking = false)
     {
         if (_player is null || _worldRoot is null || !SurfaceState.IsInBounds(region)
             || (SurfaceState.Geography is null && SurfaceState.CellAt(region) is not { Passable: true })) return;
@@ -304,7 +307,10 @@ public partial class Main
         _nearestMarker = null;
         _refreshPrompt = true;
         RefreshSurfaceEnemies();
-        if (wasInitialized) RequestSnapshot();
+        // Allow the streamed view to be drawn before writing the next walk
+        // checkpoint. Explicit travel, loot and departure saves stay immediate.
+        if (wasInitialized && walking) _saveAfterCrossing = true;
+        else if (wasInitialized) RequestSnapshot();
         _worldRoot.SetMeta("surface_cell", region);
         _worldRoot.SetMeta("overworld_cell", region);
         _worldRoot.SetMeta("surface_active_chunks", _surfaceChunks.Count);
@@ -336,7 +342,7 @@ public partial class Main
         Vector2I region = entered.Value;
         if (_surfaceCell != region)
         {
-            EnterSurfaceRegion(region, _player.Position);
+            EnterSurfaceRegion(region, _player.Position, walking: true);
             return;
         }
 
