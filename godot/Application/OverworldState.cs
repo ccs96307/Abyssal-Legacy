@@ -85,6 +85,7 @@ public sealed partial class OverworldState
         state.InitializeGeographicSites();
         state.AddFrontierPacks();
         state._roads = state.BuildRoads();
+        state.MoveWildPacksOutOfSettlementTerritories();
         return state;
     }
 
@@ -548,6 +549,39 @@ public sealed partial class OverworldState
         MonsterPacks = MonsterPacks.Where(pack => pack.Id != id).ToArray();
     }
 
+    /// <summary>Keep newly seeded wilderness packs outside the planned settlement footprints.</summary>
+    private void MoveWildPacksOutOfSettlementTerritories()
+    {
+        if (!IsLargeWorld || GeographyVersion < 6) return;
+        var reserved = MonsterPacks.Select(p => p.Position).Concat(BanditSites.Select(b => b.Position))
+            .Concat(GeographicSites.Select(site => site.Position))
+            .Append(Camp).Append(DragonLair.Position).Append(Megabeast.Position).ToHashSet();
+        // The territory allocator uses the finished roads. Start raiders on
+        // connected dry ground outside the gates, then allow their siege AI in.
+        foreach (var pack in MonsterPacks)
+        {
+            if (!IsSettlementTerritory(pack.Position)) continue;
+            var queue = new Queue<Vector2I>();
+            var seen = new HashSet<Vector2I> { pack.Position };
+            queue.Enqueue(pack.Position);
+            while (queue.TryDequeue(out var p))
+            {
+                if (!reserved.Contains(p) && !IsSettlementTerritory(p) && IsDrySite(p))
+                {
+                    pack.Position = p;
+                    reserved.Add(p);
+                    break;
+                }
+                foreach (var step in new[] { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left })
+                {
+                    var next = p + step;
+                    if (!seen.Contains(next) && IsInBounds(next) && CellAt(next) is { Passable: true }
+                        && HasDryPassage(p, next) && seen.Add(next)) queue.Enqueue(next);
+                }
+            }
+        }
+    }
+
     private void AdvanceMegabeast(Vector2I? occupiedEncounter)
     {
         if (!Megabeast.Alive || Day < 2 || Megabeast.Position == occupiedEncounter) return;
@@ -592,13 +626,17 @@ public sealed partial class OverworldState
             var options = new[] { Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left }
                 .Select(direction => pack.Position + direction)
                 .Where(position => IsInBounds(position) && position != Camp && CellAt(position) is { Passable: true }
-                    && IsDrySite(position) && HasDryPassage(pack.Position, position)).ToArray();
+                    && IsDrySite(position) && HasDryPassage(pack.Position, position)
+                    && !IsSettlementTerritory(position)).ToArray();
             if (options.Length == 0) continue;
             pack.Position = options[random.Next(options.Length)];
             AddEvent(OverworldEventKind.PackMoved, pack.Id, pack.Position,
                 $"{pack.Species} roam", $"{pack.Species}正在遊蕩");
         }
     }
+
+    private bool IsSettlementTerritory(Vector2I position) => GeographyVersion >= 6
+        && SurfaceRegionPlan.InTerritory(this, position);
 
     private Vector2I NextStep(Vector2I start, Vector2I destination)
     {

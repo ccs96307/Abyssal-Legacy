@@ -739,7 +739,7 @@ internal static class ProceduralTownRoofs
                 int uphill = Math.Clamp(d / 2 + sideRoom, 1, d - 2);
                     if (feature is "civic_dormer" or "shop_crossgable")
                         uphill = Math.Min(d - 9, d * 4 / 5);
-                Place(fitted, w / 2, uphill);
+                Place(fitted, w / 2, uphill, feature);
                 }
             }
             if (main && w >= 86 && !structure.Building.IsPlazaFront)
@@ -751,7 +751,7 @@ internal static class ProceduralTownRoofs
                 Place(projected, chimneyX, chimneyY);
             }
 
-            void Place(Image part, int localX, int localY)
+            void Place(Image part, int localX, int localY, string? light = null)
             {
                 int px = wing.X * Tile + localX, py = wing.Y * Tile + localY;
                 py = Math.Clamp(py, wing.Y * Tile + 1, (wing.Y + wing.Depth) * Tile - 2);
@@ -763,6 +763,10 @@ internal static class ProceduralTownRoofs
                 if (y + origin.Y - part.GetHeight() < rear - structure.BackClearance * 22 + 6) return;
                 TownRoofStack.Seat(canvas, part, x, y);
                 Stamp(canvas, part, x, y);
+                if (light is "civic_dormer" or "shop_crossgable")
+                    structure.Windows?.Capture(canvas, new Rect2I(
+                        x - part.GetWidth() / 2, y - part.GetHeight() * 45 / 100,
+                        part.GetWidth(), part.GetHeight() / 3), light);
             }
         }
     }

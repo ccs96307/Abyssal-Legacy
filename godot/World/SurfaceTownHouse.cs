@@ -12,12 +12,14 @@ internal sealed class SurfaceTownHouse
     private const int Cell = ProceduralTownExperiment.TilePixels;
     private readonly ProceduralTownParcels.Building _building;
     private readonly TownWalkElevation _exterior;
-    private readonly Image _silhouette;
     private readonly Node2D _root;
     private readonly Sprite2D _facade;
     private readonly HashSet<Vector2I> _footprint;
     private ProceduralTownInteriors.RoomView? _interior;
     private readonly ShaderMaterial _cutaway;
+    private PointLight2D? _entryLight;
+    private float _lastNight;
+    private readonly bool _lit;
     private bool _inside;
     private bool _open;
     private Vector2 _portalLocal;
@@ -26,11 +28,10 @@ internal sealed class SurfaceTownHouse
     private Vector2 _lastHeadPx = new(-1000, -1000);
 
     internal SurfaceTownHouse(Node2D parent, ProceduralTownParcels.Building building,
-        TownWalkElevation exterior, Image silhouette, bool closed, bool opened)
+        TownWalkElevation exterior, TownWindowLight.Mask? glazing, bool closed, bool opened)
     {
         _building = building;
         _exterior = exterior;
-        _silhouette = silhouette;
         Closed = closed;
         _footprint = building.FootprintCells.ToHashSet();
         var placement = exterior.Placement;
@@ -44,6 +45,14 @@ internal sealed class SurfaceTownHouse
 
         var shader = GD.Load<Shader>("res://World/TownWalkOcclusion.gdshader");
         _cutaway = new ShaderMaterial { Shader = shader };
+        if (glazing is not null && !closed)
+        {
+            using var mask = Image.CreateFromData(glazing.Bounds.Size.X, glazing.Bounds.Size.Y,
+                false, Image.Format.R8, glazing.Data);
+            _cutaway.SetShaderParameter("glazing", ImageTexture.CreateFromImage(mask));
+            _cutaway.SetShaderParameter("light_origin", (Vector2)glazing.Bounds.Position);
+            _lit = true;
+        }
         _facade = new Sprite2D
         {
             Name = "HomeFacade",
@@ -84,7 +93,7 @@ internal sealed class SurfaceTownHouse
         SetGateState();
     }
 
-    internal void Update(Vector2 projectedHeroFeet)
+    internal void Update(Vector2 projectedHeroFeet, float night)
     {
         bool inFootprint = _footprint.Contains(ProjectedCell(projectedHeroFeet));
         if (_inside && !inFootprint)
@@ -109,19 +118,36 @@ internal sealed class SurfaceTownHouse
             _inside = true;
             _interior.Root.Show();
             _facade.Hide();
+            _entryLight?.Hide();
             return;
         }
 
+        if (_lit && _building.IsPlazaFront && night > 0 && _entryLight is null)
+        {
+            _entryLight = new PointLight2D
+            {
+                Name = "GalleryLight", Position = _portalLocal + Vector2.Up * 9,
+                Texture = OverworldRegionVisual.VillageGlowTexture,
+                TextureScale = 2.9f, Color = new Color("#ffc584"),
+            };
+            _root.AddChild(_entryLight);
+        }
+        if (_entryLight != null && _entryLight.Visible != (night > 0))
+            _entryLight.Visible = night > 0;
+        if (_lit && _lastNight != night)
+        {
+            _cutaway.SetShaderParameter("night", Mathf.SmoothStep(0, 1, night));
+            if (_entryLight != null) _entryLight.Energy = .54f * night;
+            _lastNight = night;
+        }
         var localHero = projectedHeroFeet - _root.Position;
-        Vector2 chest = localHero - Vector2.Down * 22f;
+        Vector2 chest = localHero - Vector2.Down * 29f;
         var spriteRect = _facade.GetRect();
         var facadePoint = chest - _facade.Position;
-        bool Covers(Vector2 sample) => spriteRect.HasPoint(sample)
-            && _silhouette.GetPixelv((Vector2I)(sample - spriteRect.Position).Floor()).A > .50f;
-        // Courtyards and the transparent canvas above a short wing must
-        // never trigger cutaway on an otherwise unobstructed building.
+        // Fade only the drawn texels under the traveller. Testing the
+        // centre of the chest misses a shoulder or face straddling an eave.
         bool behind = _facade.Visible && _root.Position.Y >= projectedHeroFeet.Y
-            && (Covers(facadePoint) || Covers(facadePoint + Vector2.Up * 15));
+            && spriteRect.Grow(72).HasPoint(facadePoint);
         Vector2 headPx = behind ? chest - _facade.Position - _facade.Offset : new Vector2(-1000, -1000);
         if (behind != _lastBehind || (behind && headPx != _lastHeadPx))
         {
@@ -157,17 +183,19 @@ internal sealed class SurfaceTownHouse
                 bool doorway = direction == facing && cell == _building.Entrance.DoorCell;
                 if (doorway) continue;
                 bool horizontal = direction.Y != 0;
-                var edge = direction switch
-                {
-                    var d when d == Vector2I.Up => TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, cell.Y * Cell)),
-                    var d when d == Vector2I.Down => TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, (cell.Y + 1) * Cell)),
-                    var d when d == Vector2I.Left => TownProjection.Ground(new Vector2(cell.X * Cell, (cell.Y + .5f) * Cell)),
-                    _ => TownProjection.Ground(new Vector2((cell.X + 1) * Cell, (cell.Y + .5f) * Cell)),
-                } - _root.Position;
+                Vector2I tangent = horizontal ? Vector2I.Right : Vector2I.Down;
+                bool SolidEdge(Vector2I c) => _footprint.Contains(c) && !_footprint.Contains(c + direction)
+                    && !(direction == facing && c == _building.Entrance.DoorCell);
+                if (SolidEdge(cell - tangent)) continue;
+                int length = 1;
+                while (SolidEdge(cell + tangent * length)) length++;
+                var midpoint = (Vector2)cell + Vector2.One * .5f + (Vector2)direction * .5f
+                    + (Vector2)tangent * ((length - 1) * .5f);
+                var edge = TownProjection.Ground(midpoint * Cell) - _root.Position;
                 walls.AddChild(new CollisionShape2D
                 {
                     Position = edge,
-                    Shape = new RectangleShape2D { Size = horizontal ? new Vector2(Cell, 8) : new Vector2(8, Cell * TownProjection.DepthScale) },
+                    Shape = new RectangleShape2D { Size = horizontal ? new Vector2(Cell * length, 8) : new Vector2(8, Cell * length * TownProjection.DepthScale) },
                 });
             }
         var gateBody = new StaticBody2D { Name = "HomeGateBlocker", CollisionLayer = 1, CollisionMask = 0 };

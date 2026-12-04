@@ -612,6 +612,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Ground material now drives outdoor footsteps, with four original wooden steps. Prepare town snapshots on the bake worker, spread walk autosaves across frames, reuse local trail pixels and sample terrain in two lanes on machines with at least six logical processors. The live neighborhood is still at most nine sectors.
 * Local review 07 covers 759 towns in 16 worlds. Street ends changed in 699. Both narrow Lumenwatch sites gained markets and reachable piers. Input tests covered shoreline travel, revisits, interiors, bridge rails and material transitions. Some first crossings still exceed 16.7 ms. Artwork and sound quality remain open to review.
 
+## 2026-12-05 — Neighboring town entrances, evening streets and river mouths
+
+* The campaign adjusts rear roof pitch and the height of the clock bay where the next town begins. The shorter design keeps the dial, portal and building footprint intact. Local cutaways now reveal shoulders at roof corners. Houses light their surviving window panes at dusk, and the hall casts warm light on the threshold. Closed unsafe buildings stay dark.
+* New worlds start packs outside planned settlements wherever connected dry terrain allows. Ordinary roaming avoids town territory. Raiders can still march in and attack. Existing saved enemies are not relocated.
+* A narrow river mouth can use a single row of full-sized buildings facing a public square. A dry gate skimming a river now seeks a shared dry approach on both sides. Merged wall colliders and reused terrain coordinates reduce redundant work.
+* Structural checks covered 1,032 settlements across 22 seeds. Rendered checks covered 11 neighborhoods, 142 door panel samples and entry through both previously obscured doors. River, pier, stockade, laboratory, save and Linux launch checks passed. The worst observed frame during the final crossing runs was 33.2 ms. Consistent 60 FPS remains open. Local comparison gallery in `release/reviews/20261205-08/index.html`.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

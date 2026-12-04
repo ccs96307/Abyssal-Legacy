@@ -34,7 +34,7 @@ public partial class OverworldRegionVisual
     /// </summary>
     internal static (List<TrailSegment> Segments, Vector2 Hub, bool IsJunction) PlanTrail(
         Vector2I coordinate, string kind, int seed, OverworldRegionExits openExits,
-        OverworldRegionExits seaEdges, Vector2I? campCell, SurfaceGeography? geography = null, SurfaceRivers? rivers = null)
+        OverworldRegionExits seaEdges, Vector2I? campCell, SurfaceGeography? geography = null, SurfaceRivers? rivers = null, bool includeCrossings = true)
     {
         (OverworldRegionExits Flag, Vector2I Step)[] sides = [
             (OverworldRegionExits.North, Vector2I.Up),
@@ -53,6 +53,8 @@ public partial class OverworldRegionVisual
             if (horizontal && edgeOwner == campCell) offset = 375f / RegionPixelSize.Y;
             if (geography is not null) offset = geography.TrailCrossing(edgeOwner, horizontal, offset);
             if (!float.IsFinite(offset)) continue;
+            if (geography != null && rivers != null && edgeOwner != campCell)
+                offset = FitRiverShoulder(edgeOwner, horizontal, geography, rivers, offset);
             Vector2 point = horizontal
                 ? new Vector2(step.X > 0 ? RegionPixelSize.X : 0, RegionPixelSize.Y * offset)
                 : new Vector2(RegionPixelSize.X * offset, step.Y > 0 ? RegionPixelSize.Y : 0);
@@ -67,7 +69,7 @@ public partial class OverworldRegionVisual
         Vector2 origin = (Vector2)coordinate * RegionPixelSize;
         if (geography is not null && geography.OceanCoverage(origin + hub) >= .12f)
             hub = RegionPixelSize * .5f;
-        if (rivers is not null)
+        if (includeCrossings && rivers is not null)
         foreach (var crossing in rivers.Crossings)
         {
             if (crossing.Sector != coordinate) continue;
@@ -100,6 +102,33 @@ public partial class OverworldRegionVisual
             AddTrailCurve(segments, entry.Point, entry.Point + entry.Inward * 130, hub - tangent * 104 + turn, hub);
         }
         return (segments, hub, isJunction);
+    }
+
+    // A gate can be on a dry pixel but its first cell on either side can
+    // straddle the river. Choose a dry shoulder using the common edge owner,
+    // so town paths, both field chunks and the atlas choose the same seam.
+    private static float FitRiverShoulder(Vector2I owner, bool horizontal, SurfaceGeography geo,
+        SurfaceRivers river, float offset)
+    {
+        Vector2 along = horizontal ? Vector2.Right : Vector2.Down;
+        Vector2 across = horizontal ? Vector2.Down : Vector2.Right;
+        Vector2 Edge(float f) => ((Vector2)owner + along + across * f) * RegionPixelSize;
+        bool Wet(Vector2 p) => river.Sample(p).Coverage >= .18f;
+        var at = Edge(offset);
+        // Preserve bridges crossing the seam itself.
+        if (Wet(at) || !(Wet(at + along * 23) || Wet(at - along * 23))) return offset;
+        for (int i = 1; i <= 24; i++)
+        {
+            float f = offset + ((i + 1) / 2) * (i % 2 == 0 ? .025f : -.025f);
+            if (f < .08f || f > .92f || geo.TrailCrossing(owner, horizontal, f) != f) continue;
+            var p = Edge(f);
+            bool dry = true;
+            for (int a = -2; a <= 2 && dry; a++)
+            for (int b = -1; b <= 1; b++)
+                if (Wet(p + along * (24 * a) + across * (30 * b))) { dry = false; break; }
+            if (dry) return f;
+        }
+        return offset;
     }
 
     private static void AddTrailCurve(List<TrailSegment> segments, Vector2 a, Vector2 b, Vector2 c, Vector2 d)

@@ -12,6 +12,9 @@ public partial class FrontierWorldProbe : RefCounted
     public string Sweep(int seed)
     {
         var world = OverworldState.Create(seed);
+        foreach (var pack in world.MonsterPacks)
+            if (SurfaceRegionPlan.InTerritory(world, pack.Position))
+                return $"FAIL: day-one {seed} {pack.Id} inside a town at {pack.Position}";
         // Straddle the old regional sea-level switch in world pixels.
         var shore = (Vector2)(world.Geography!.CampaignOffset + new Vector2I(0, 7)) *
             OverworldRegionVisual.RegionPixelSize;
@@ -23,6 +26,8 @@ public partial class FrontierWorldProbe : RefCounted
         foreach (var model in world.Towns)
         {
             bool fixture = seed == 19371 && model.Id is "town-ashcross" or "town-saltreach";
+            fixture |= (seed == 141223 && model.Id == "town-saltreach")
+                || (seed == 157949 && model.Id == "town-stonehearth");
             if (SurfaceRegionPlan.Territory(world, model.Id) is not { } area)
             {
                 if (fixture) return "FAIL: compact territory missing";
@@ -151,8 +156,11 @@ public partial class FrontierWorldProbe : RefCounted
         if (localPacks.Length is < 8 or > 12 || localPacks.Any(pack =>
         {
             var target = frontier.FirstOrDefault(town => town.Id == pack.Id["frontier-pack-".Length..]);
-            return target is null || Math.Abs(pack.Position.X - target.Position.X)
-                + Math.Abs(pack.Position.Y - target.Position.Y) != 1;
+            if (target is null) return true;
+            var area = SurfaceRegionPlan.Territory(world, target.Id) ?? new Rect2I(target.Position, Vector2I.One);
+            return area.HasPoint(pack.Position) ||
+                !new[] { Vector2I.Up, Vector2I.Down, Vector2I.Left, Vector2I.Right }
+                    .Any(d => area.HasPoint(pack.Position + d));
         }))
             return "FAIL: local frontier hostile packs are missing or not adjacent to their target towns";
 

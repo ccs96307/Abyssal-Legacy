@@ -6,7 +6,7 @@ namespace AbyssalLegacy;
 /// <summary>Clock bay built above the original south portal in projected pixels.</summary>
 internal static class TownHallArt
 {
-    internal static void Paint(Image image, TownStructure structure, Vector2I origin, Image door, float snow)
+    internal static void Paint(Image image, TownStructure structure, Vector2I origin, Image door, float snow, TownWindowLight? windows = null)
     {
         var p = (Vector2I)TownProjection.LocalGround(structure.Threshold, origin).Round();
         Color ink = new("433640"), shade = new("947359"), stone = new("dab681"), cream = new("ffe8b5"),
@@ -37,18 +37,22 @@ internal static class TownHallArt
         portal.Resize(44, TownProjection.ScreenHeight(structure.DoorHeight), Image.Interpolation.Bilinear);
         image.BlendRect(portal, new Rect2I(Vector2I.Zero, portal.GetSize()),
             p - new Vector2I(22, portal.GetHeight()));
-        Box(-39, 206, 79, 131, ink);
-        Box(-36, 206, 73, 130, stone);
-        for (int z = 84; z < 202; z += 9) Box(-34, z, 69, 1, stone.Lerp(shade, .35f));
+        // Remove a whole gallery storey and repitch the cap where a full
+        // steeple would cover a neighboring street. Keep the dial circular,
+        // door, banners, masonry courses and buttresses at native scale.
+        int inset = structure.LowClock ? 56 : 0;
+        Box(-39, 206 - inset, 79, 131 - inset, ink);
+        Box(-36, 206 - inset, 73, 130 - inset, stone);
+        for (int z = 84; z < 202 - inset; z += 9) Box(-34, z, 69, 1, stone.Lerp(shade, .35f));
         foreach (int side in new[] { -1, 1 })
         {
             int x = side * 34;
-            Box(x - 6, 201, 13, 200, ink);
-            Box(x - 5, 201, 10, 198, shade);
-            Box(x - 4, 201, 7, 196, stone);
-            Box(x - 4, 201, 2, 196, cream);
-            for (int z = 14; z < 199; z += 14) Box(x - 4, z, 8, 1, shade);
-            foreach (int z in new[] { 12, 70, 139, 195 })
+            Box(x - 6, 201 - inset, 13, 200 - inset, ink);
+            Box(x - 5, 201 - inset, 10, 198 - inset, shade);
+            Box(x - 4, 201 - inset, 7, 196 - inset, stone);
+            Box(x - 4, 201 - inset, 2, 196 - inset, cream);
+            for (int z = 14; z < 199 - inset; z += 14) Box(x - 4, z, 8, 1, shade);
+            foreach (int z in structure.LowClock ? new[] { 12, 70, 139 } : new[] { 12, 70, 139, 195 })
             {
                 Box(x - 7, z, 15, 7, bronze); Box(x - 7, z, 15, 2, cream); Box(x - 6, z - 2, 12, 3, stone);
             }
@@ -62,17 +66,21 @@ internal static class TownHallArt
             }
             Box(x - 8, 64, 17, 2, bronze);
         }
-        Band(81, 43); Band(137, 42);
+        Band(81, 43); if (!structure.LowClock) Band(137, 42);
         // Three round-headed gallery windows beneath the dial.
-        foreach (int x in new[] { -18, 0, 18 })
+        if (!structure.LowClock)
         {
-            Disc(x, 113, 9, cream); Box(x - 9, 113, 19, 26, cream);
-            Disc(x, 113, 7, ink); Box(x - 7, 113, 15, 26, ink);
-            Box(x - 5, 111, 10, 21, blue); Box(x - 4, 109, 3, 16, teal);
-            Box(x, 115, 1, 27, gold); Box(x - 6, 107, 13, 1, stone);
-            Box(x - 8, 89, 17, 3, shade);
+            foreach (int x in new[] { -18, 0, 18 })
+            {
+                Disc(x, 113, 9, cream); Box(x - 9, 113, 19, 26, cream);
+                Disc(x, 113, 7, ink); Box(x - 7, 113, 15, 26, ink);
+                Box(x - 5, 111, 10, 21, blue); Box(x - 4, 109, 3, 16, teal);
+                Box(x, 115, 1, 27, gold); Box(x - 6, 107, 13, 1, stone);
+                Box(x - 8, 89, 17, 3, shade);
+            }
+            windows?.Capture(image, new Rect2I(p.X - 25, p.Y - 114, 50, 25), "gallery");
         }
-        const int dial = 166;
+        int dial = 166 - inset;
         foreach (var (size, c) in new[] { (28, shade), (27, ink), (25, gold), (23, bronze), (22, cream), (20, blue) })
             Disc(0, dial, size, c);
         for (int i = 0; i < 12; i++)
@@ -83,9 +91,13 @@ internal static class TownHallArt
         for (int i = -8; i <= 12; i++) Box(i, dial + Math.Abs(i) * 3 / 4, 2, 2, cream);
         Disc(0, dial, 3, gold);
         // Copper pyramid, with separately shaded hips and staggered courses.
-        for (int row = 0; row <= 76; row++)
+        windows?.Capture(image, new Rect2I(p.X - 20, p.Y - dial - 20, 41, 41), "dial");
+        int pitch = structure.LowClock ? 32 : 76;
+        int crown = 201 - inset + pitch;
+        for (int row = 0; row <= pitch; row++)
         {
-            int half = 3 + row / 2 + Math.Max(0, row - 62) / 2;
+            int t = row * 76 / pitch;
+            int half = 3 + t / 2 + Math.Max(0, t - 62) / 2;
             for (int x = -half; x <= half; x++)
             {
                 int hip = half * 2 / 3;
@@ -94,17 +106,22 @@ internal static class TownHallArt
                 if (course % 9 == 0 || (x + 100 + (course / 9 % 2) * 5) % 10 == 0) c = c.Darkened(.25f);
                 else if (course % 9 == 1) c = c.Lightened(.17f);
                 // The steep copper faces shed snow. Keep drifts at the flared base and finial.
-                if (snow > 0 && (row < 12 - x / 3 || row > 63 + x / 10 + course % 3))
+                if (snow > 0 && (t < 12 - x / 3 || t > 63 + x / 10 + course % 3))
                 {
                     var frost = new Color(x < -hip ? "fff5e1" : x > hip ? "b2cadb" : "e4eff5");
                     c = c.Lerp(frost, snow * .92f);
                 }
                 if (Math.Abs(x) == hip) c = gold;
                 if (Math.Abs(x) == half) c = ink;
-                Box(x, 277 - row, 1, 1, c);
+                Box(x, crown - row, 1, 1, c);
             }
         }
-        Band(203, 49);
+        Band(203 - inset, 49);
+        if (structure.LowClock)
+        {
+            Disc(0, crown + 1, 4, bronze); Disc(0, crown + 2, 3, gold);
+            return;
+        }
         Box(-2, 296, 5, 20, bronze); Box(-1, 296, 2, 20, gold);
         Disc(0, 282, 5, bronze); Disc(0, 283, 4, gold); Disc(-1, 284, 1, cream);
         Box(2, 296, 17, 10, blue); Box(2, 295, 14, 1, gold); Disc(10, 291, 3, gold);

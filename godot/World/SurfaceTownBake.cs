@@ -39,7 +39,7 @@ internal sealed class SurfaceTownBakeResources
 }
 
 internal sealed record SurfaceTownBakedElevation(ProceduralTownParcels.Building Building,
-    TownElevation Placement, Image Art, bool Closed);
+    TownElevation Placement, Image Art, bool Closed, TownWindowLight.Mask? Glazing);
 
 /// <summary>CPU image output ready for main-thread ImageTexture creation.</summary>
 internal sealed class SurfaceTownBakeResult : IDisposable
@@ -92,7 +92,11 @@ internal static class SurfaceTownBake
             (Vector2)plan.Origin + TownProjection.Ground(p) * SurfaceTownPlan.Scale);
         var townAftermath = new TownAftermath(plan.Town, assault, 0,
             (AttackSide)Mathf.PosMod(plan.Town.Layout.Seed, 4));
-        var placements = ProceduralTownArchitecture.Plan(plan.Town);
+        var neighbors = new HashSet<int>();
+        for (int x = 0; x < area.Size.X; x++)
+            if (SurfaceRegionPlan.InTerritory(world, area.Position + new Vector2I(x, -1)))
+                neighbors.UnionWith(Enumerable.Range(x * 26 - 1, 28));
+        var placements = ProceduralTownArchitecture.Plan(plan.Town, neighbors);
         var width = plan.Town.Streets.Width * Tile;
         var height = plan.Town.Streets.Height * Tile;
         var canvas = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
@@ -144,13 +148,15 @@ internal static class SurfaceTownBake
                 var cells = construction.Structure.Building.FootprintCells;
                 var center = cells.Aggregate(Vector2.Zero, (total, cell) => total + (Vector2)cell) / cells.Count;
                 float snow = Mathf.SmoothStep(.20f, .92f, Climate((center + Vector2.One * .5f) * Tile).Y);
-                var art = ProceduralTownArchitecture.Assemble(construction, resources.Buildings, roof: breach, snow: snow);
+                var windows = loss?.Closed == true ? null : new TownWindowLight();
+                var art = ProceduralTownArchitecture.Assemble(construction, resources.Buildings,
+                    roof: breach, snow: snow, windows: windows);
                 try
                 {
                     if (loss is not null) TownRuinArt.Paint(art, construction, loss, breach);
                     var building = plan.Town.Layout.Buildings.First(item => item.Id == construction.Elevation.BuildingId);
                     bakedElevations.Add(new SurfaceTownBakedElevation(building, construction.Elevation, art,
-                        loss?.Closed ?? false));
+                        loss?.Closed ?? false, windows?.Finish(art)));
                 }
                 catch
                 {

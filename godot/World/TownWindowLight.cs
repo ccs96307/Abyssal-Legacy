@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace AbyssalLegacy;
+
+// Collect only the glass-bearing modules during assembly. Matching the
+// finished pixels drops panes subsequently hidden by a wing, roof or damage.
+internal sealed class TownWindowLight
+{
+    internal sealed record Mask(Rect2I Bounds, byte[] Data);
+    private readonly List<(Rect2I Area, byte[] Stamp, float Strength, bool Honey)> panes = [];
+
+    internal void Capture(Image canvas, Rect2I area, string module)
+    {
+        float inset = module switch
+        {
+            "bay_flowers" or "bay_shutters" or "casement_indigo" or "casement_herb"
+                or "clean_casement" => .28f,
+            "bay_oriel" or "bay_tracery" or "civic_lancet" or "lancet_glass" => .12f,
+            "gallery" or "dial" => 0,
+            "civic_dormer" => .39f, "shop_crossgable" => .33f,
+            _ => -1, // Signs, awnings, bottles and open shop displays are not glass.
+        };
+        if (inset < 0) return;
+        int margin = (int)(area.Size.X * inset);
+        area = area.GrowIndividual(-margin, 0, -margin, 0)
+            .Intersection(new Rect2I(Vector2I.Zero, canvas.GetSize()));
+        if (!area.HasArea()) return;
+        using var stamp = canvas.GetRegion(area);
+        if (module == "dial")
+            for (int y = 0; y < 41; y++)
+            for (int x = 0; x < 41; x++)
+                if ((x - 20) * (x - 20) + (y - 20) * (y - 20) > 400) stamp.SetPixel(x, y, Colors.Transparent);
+        float strength = module == "gallery" ? 1 : .78f + .055f * ((area.Position.X + area.Position.Y) % 5);
+        panes.Add((area, stamp.GetData(), strength, module is "casement_herb" or "civic_dormer" or "dial"));
+    }
+
+    internal Mask? Finish(Image art)
+    {
+        if (panes.Count == 0) return null;
+        var bounds = panes[0].Area;
+        foreach (var pane in panes) bounds = bounds.Merge(pane.Area);
+        bounds = bounds.Grow(10).Intersection(new Rect2I(Vector2I.Zero, art.GetSize()));
+        int stride = bounds.Size.X;
+        byte[] data = new byte[stride * bounds.Size.Y];
+        bool any = false;
+        foreach (var (area, stamp, strength, honey) in panes)
+        {
+            using var final = art.GetRegion(area);
+            var pixels = final.GetData();
+            var delta = area.Position - bounds.Position;
+            bool lit = false;
+            for (int y = 0, i = 0; y < area.Size.Y; y++)
+            for (int x = 0; x < area.Size.X; x++, i += 4)
+            {
+                int r = stamp[i], g = stamp[i + 1], b = stamp[i + 2];
+                bool glass = honey ? r > 174 && g >= 100 && r > g + 10 && g > b + 36
+                    : g >= r + 10 && b >= r + 5 && g <= b + 32;
+                if (stamp[i + 3] != 255 || !glass
+                    || !stamp.AsSpan(i, 4).SequenceEqual(pixels.AsSpan(i, 4))) continue;
+                data[(delta.Y + y) * stride + delta.X + x] =
+                    (byte)Math.Min(255, strength * (132 + g * .60f));
+                lit = true;
+            }
+            if (!lit) continue;
+            any = true;
+            // A quiet falloff across the sill. Keep stone and leadwork dark.
+            var halo = area.Grow(10).Intersection(bounds);
+            var center = area.GetCenter();
+            for (int y = halo.Position.Y; y < halo.End.Y; y++)
+            for (int x = halo.Position.X; x < halo.End.X; x++)
+            {
+                float nx = (x - center.X) / (area.Size.X * .5f + 10);
+                float ny = (y - center.Y) / (area.Size.Y * .5f + 10);
+                float f = Math.Max(0, 1 - nx * nx - ny * ny);
+                int j = (y - bounds.Position.Y) * stride + x - bounds.Position.X;
+                data[j] = Math.Max(data[j], (byte)(45 * strength * f * f));
+            }
+        }
+        return any ? new Mask(bounds, data) : null;
+    }
+}

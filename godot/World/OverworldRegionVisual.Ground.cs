@@ -30,10 +30,29 @@ public partial class OverworldRegionVisual
         bool soil = false;
         foreach (var tile in _ground)
             if (tile is Ground.Damp or Ground.Tilled or Ground.Sand) { soil = true; break; }
+        // X terrain coordinates repeat for every row. Resolve them once so the
+        // per-pixel mask loop only interpolates swatches rather than dividing
+        // and flooring the same horizontal positions again.
+        var terrainX = soil ? new (int Cell, float Factor)[width + 2] : System.Array.Empty<(int Cell, float Factor)>();
+        if (soil)
+        for (int x = -1; x <= width; x++)
+        {
+            float sample = (x + .5f) * MaskStep / TileSize - .5f;
+            int cell = Mathf.FloorToInt(sample);
+            terrainX[x + 1] = (cell, sample - cell);
+        }
         for (int y = -1; y <= height; y++)
         {
             int cachedCellX = int.MinValue;
             Color topLeft = default, topRight = default, bottomLeft = default, bottomRight = default;
+            int cellY = 0;
+            float factorY = 0;
+            if (soil)
+            {
+                float terrainY = (y + .5f) * MaskStep / TileSize - .5f;
+                cellY = Mathf.FloorToInt(terrainY);
+                factorY = terrainY - cellY;
+            }
             for (int x = -1; x <= width; x++)
             {
                 Vector2 local = new Vector2(x + .5f, y + .5f) * MaskStep;
@@ -58,19 +77,18 @@ public partial class OverworldRegionVisual
                     // Samples advance horizontally across each row. Resolve the four terrain
                     // swatches only when entering a new cell, while preserving the
                     // horizontal-then-vertical interpolation order exactly.
-                    Vector2 terrainSample = local / TileSize - Vector2.One * .5f;
-                    Vector2I cell = (Vector2I)terrainSample.Floor();
-                    Vector2 factor = terrainSample - (Vector2)cell;
-                    if (cell.X != cachedCellX)
+                    var (cellX, factorX) = terrainX[x + 1];
+                    var cell = new Vector2I(cellX, cellY);
+                    if (cellX != cachedCellX)
                     {
-                        cachedCellX = cell.X;
+                        cachedCellX = cellX;
                         topLeft = TerrainMask(cell);
                         topRight = TerrainMask(cell + Vector2I.Right);
                         bottomLeft = TerrainMask(cell + Vector2I.Down);
                         bottomRight = TerrainMask(cell + Vector2I.One);
                     }
-                    surface = topLeft.Lerp(topRight, factor.X)
-                        .Lerp(bottomLeft.Lerp(bottomRight, factor.X), factor.Y);
+                    surface = topLeft.Lerp(topRight, factorX)
+                        .Lerp(bottomLeft.Lerp(bottomRight, factorX), factorY);
                 }
                 if (samples == null && climateMask is not null)
                 {

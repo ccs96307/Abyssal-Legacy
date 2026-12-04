@@ -267,11 +267,9 @@ public partial class ProceduralTownArtWalk : Control
         foreach (var building in _buildingSprites.Values)
         {
             Vector2 chest = feet - building.Position - Vector2.Down * (AdventurerHeight * .52f);
-            // Only an actual opaque surface in front of the traveller casts the cutaway.
             var bounds = building.GetRect();
             bool covers = building.Visible && building.Position.Y >= feet.Y &&
-                bounds.HasPoint(chest) && (building.IsPixelOpaque(chest) ||
-                building.IsPixelOpaque(chest + Vector2.Up * 12) || building.IsPixelOpaque(chest + Vector2.Down * 10));
+                bounds.Grow(72).HasPoint(chest);
             var material = (ShaderMaterial)building.Material;
             if (covers)
             {

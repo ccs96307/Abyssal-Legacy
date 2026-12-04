@@ -52,6 +52,9 @@ internal static class SurfaceRegionPlan
 
     // Rectangles are assigned once from immutable campaign geography and town IDs.
     // Dynamic monsters and town state deliberately do not participate.
+    internal static bool InTerritory(OverworldState world, Vector2I sector) =>
+        SettlementMaps.GetValue(world, PlanSettlementGrowth).Territories.Values.Any(area => area.HasPoint(sector));
+
     internal static Rect2I? Territory(OverworldState world, string townId)
     {
         if (!world.IsLargeWorld || !SettlementMaps.GetValue(world, PlanSettlementGrowth)

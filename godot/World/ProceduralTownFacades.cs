@@ -156,6 +156,7 @@ internal static class ProceduralTownFacades
                 var aperture = new Rect2I(center - ww / 2,
                     upperFloorTop + 2 + (courseHeight - openingHeight) / 2, ww, openingHeight);
                 StampProjected(canvas, opening, aperture.Position, openingHeight, ww);
+                structure.Windows?.Capture(canvas, aperture, key);
                 Shade(canvas, new Rect2I(aperture.Position.X, aperture.Position.Y,
                     aperture.Size.X, 2), .24f);
             }
@@ -282,7 +283,9 @@ internal static class ProceduralTownFacades
                     if (l < left || r > right || r - l < 24) continue;
                     int ww = Math.Min(36, r-l-2);
                     int hh = Math.Min(courseHeight - 5, 39);
-                    StampProjected(canvas,glass,new((l+r-ww)/2,y+(courseHeight-hh)/2),hh,ww);
+                    var bay = new Rect2I((l+r-ww)/2,y+(courseHeight-hh)/2,ww,hh);
+                    StampProjected(canvas,glass,bay.Position,hh,ww);
+                    building.Windows?.Capture(canvas, bay, "civic_lancet");
                 }
                 return;
             }
@@ -341,6 +344,7 @@ internal static class ProceduralTownFacades
                     aperture.End.X > right - pier - openingMargin) continue;
                 Shade(canvas, new Rect2I(aperture.Position + new Vector2I(2, 3), aperture.Size), .21f);
                 StampProjected(canvas, opening, aperture.Position, aperture.Size.Y, aperture.Size.X);
+                building.Windows?.Capture(canvas, aperture, key);
                 // A narrow dressed sill anchors each opening. The tiny colored
                 // end caps carry the shop, inn, or workshop identity at street scale.
                 if (!building.Civic && aperture.End.Y + 3 < bottom)

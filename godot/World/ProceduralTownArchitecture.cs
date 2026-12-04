@@ -15,6 +15,8 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
     public const int GroundStorey = 84;
     public const int UpperStorey = 50;
 
+    internal TownWindowLight? Windows { get; init; }
+    internal bool LowClock { get; init; }
     public int BackClearance { get; init; } = 99;
     public int Glaze { get; init; }
     public bool HasLowWing { get; init; }
@@ -56,7 +58,7 @@ internal static class ProceduralTownArchitecture
 {
     private const int Tile = ProceduralTownExperiment.TilePixels;
 
-    internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town)
+    internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town, IReadOnlySet<int>? northernFrontage = null)
     {
         var finishes = new Dictionary<Vector2I, TownStructure>();
         return town.Layout.Buildings.Where(building => building.FootprintCells.Count > 0)
@@ -69,7 +71,13 @@ internal static class ProceduralTownArchitecture
                 var sharedEdges = declaredShared.SelectMany(cell => Cardinal
                     .Where(direction => otherCells.Contains(cell + direction))
                     .Select(direction => (Cell: cell, Direction: direction))).ToHashSet();
+                // A southern street may border a separate saved settlement.
+                // Its nearest door can be two projected rows north of the seam.
                 int clearance = 99;
+                if (northernFrontage != null)
+                    foreach (var cell in building.FootprintCells)
+                        if (northernFrontage.Contains(cell.X))
+                            clearance = Math.Min(clearance, cell.Y + 2);
                 foreach (var cell in building.FootprintCells)
                     for (int dy = 1; dy <= Math.Min(12, clearance); dy++)
                         if (otherCells.Contains(cell + Vector2I.Up * dy)) clearance = dy - 1;
@@ -82,6 +90,14 @@ internal static class ProceduralTownArchitecture
                     .FirstOrDefault()?.First();
                 var house = PlanBuilding(building, town.Layout.Seed, sharedEdges, clearance,
                     adjoining, town.IsReferenceStreet);
+                if (building.IsPlazaFront)
+                {
+                    var door = building.Entrance.DoorCell;
+                    bool cramped = otherCells.Any(p => Math.Abs(p.X - door.X) <= 1
+                        && door.Y > p.Y && (door.Y - p.Y) * 22 < 302)
+                        || (northernFrontage?.Contains(door.X) == true && (door.Y + 3) * 22 < 302);
+                    if (cramped) house = house with { Structure = house.Structure with { LowClock = true } };
+                }
                 foreach (var cell in building.FootprintCells) finishes[cell] = house.Structure;
                 return house;
             })
@@ -104,7 +120,8 @@ internal static class ProceduralTownArchitecture
             Layout.BuildingUse.Storehouse or Layout.BuildingUse.Farmhouse => 1,
             _ => building.District is Layout.District.Civic or Layout.District.Market || style % 3 != 0 ? 2 : 1,
         };
-        if (clearance <= 6) stories = Math.Min(stories, 2);
+        if (clearance < 5) stories = 1;
+        else if (clearance <= 6) stories = Math.Min(stories, 2);
         string wall = building.Use switch
         {
             Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine or Layout.BuildingUse.Guardhouse => "stone",
@@ -284,7 +301,7 @@ internal static class ProceduralTownArchitecture
     }
 
     internal static Image Assemble(TownConstruction building, TownBuildingMaterials materials,
-        bool massingOnly = false, TownRoofBreach? roof = null, float snow = 0)
+        bool massingOnly = false, TownRoofBreach? roof = null, float snow = 0, TownWindowLight? windows = null)
     {
         var bounds = building.Elevation.Destination;
         var art = Image.CreateEmpty(bounds.Size.X, bounds.Size.Y, false, Image.Format.Rgba8);
@@ -292,11 +309,13 @@ internal static class ProceduralTownArchitecture
         {
             foreach (var volume in building.Volumes)
             {
-                ProceduralTownFacades.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly);
-                ProceduralTownRoofs.Paint(art, volume, bounds.Position, volume.WallHeight, materials, massingOnly, roof, snow);
+                var section = windows == null ? volume : volume with { Windows = windows };
+                ProceduralTownFacades.Paint(art, section,
+                    bounds.Position, volume.WallHeight, materials, massingOnly);
+                ProceduralTownRoofs.Paint(art, section, bounds.Position, volume.WallHeight, materials, massingOnly, roof, snow);
             }
             if (!massingOnly && building.Structure.Building.IsPlazaFront)
-                TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!, snow);
+                TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!, snow, windows);
             return art;
         }
         catch

@@ -225,7 +225,7 @@ public partial class Main
             var owner = new Node2D { YSortEnabled = true };
             town.Root.AddChild(owner);
             var tex = ImageTexture.CreateFromImage(part.Art);
-            var house = new SurfaceTownHouse(owner, part.Building, new(part.Placement, tex, new(() => tex)), part.Art, part.Closed,
+            var house = new SurfaceTownHouse(owner, part.Building, new(part.Placement, tex, new(() => tex)), part.Glazing, part.Closed,
                 SurfaceState.IsTownDoorOpen(town.Model.Id, id));
             string en = part.Building.Use.ToString();
             string zh = en switch
@@ -437,7 +437,7 @@ public partial class Main
             foreach (var (kind, material) in live.Effects)
                 if (kind is 0 or 2 or 3) material.SetShaderParameter("hero_feet", _player!.GlobalPosition);
             var feet = live.Local(_player!.Position);
-            foreach (var entry in live.Homes.Values) entry.Home.Update(feet);
+            foreach (var entry in live.Homes.Values) entry.Home.Update(feet, night);
         }
     }
 

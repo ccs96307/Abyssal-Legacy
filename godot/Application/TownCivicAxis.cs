@@ -10,7 +10,8 @@ internal sealed record TownCivicAxis(Vector2 Door, Vector2 Court, string Hall)
 {
     internal static TownCivicAxis? Select(P.Plan plan)
     {
-        var plaza = plan.Parcels.Single(p => p.PublicUse == "central_plaza");
+        var plaza = plan.Parcels.SingleOrDefault(p => p.PublicUse == "central_plaza");
+        if (plaza is null || plaza.Cells.Count == 0) return null;
         var center = plaza.Cells.Aggregate(Vector2.Zero, (sum, c) => sum + c) / plaza.Cells.Count;
         var walls = plan.Buildings.SelectMany(b => b.FootprintCells).ToHashSet();
         float best = float.PositiveInfinity;
