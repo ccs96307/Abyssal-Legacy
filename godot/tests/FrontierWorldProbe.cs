@@ -24,6 +24,18 @@ public partial class FrontierWorldProbe : RefCounted
             gates += exits.Length;
             homes += plan.Town.Layout.Buildings.Count;
             docks += plan.Town.Docks.Length;
+            if ((seed == 19371 && model.Id == "frontier-27") ||
+                (seed == 20261205 && model.Id == "frontier-32"))
+            {
+                var legacy = plan.Town with { Docks = TownDock.Plan(plan.Town) };
+                if (legacy.Docks.Length == 0 || legacy.Docks.SequenceEqual(plan.Town.Docks))
+                    return "FAIL: stranded pier regression fixture lost";
+                world.RememberTown(model.Id, plan.Origin, legacy);
+                if (!world.TryTownPlan(model.Id, out _, out var repaired)
+                    || !repaired.Docks.SequenceEqual(plan.Town.Docks)
+                    || (repaired with { Docks = legacy.Docks }).GeometryFingerprint() != legacy.GeometryFingerprint())
+                    return "FAIL: saved harbor correction changed the street plan";
+            }
             if (plan.Town.Docks.Length > 0)
             {
                 world.RememberTown(model.Id, plan.Origin, plan.Town);
@@ -32,8 +44,11 @@ public partial class FrontierWorldProbe : RefCounted
                 foreach (var dock in plan.Town.Docks)
                 {
                     var center = (Vector2)dock.Deck.GetCenter() * 64 / new Vector2(26 * 32, 25 * 32);
+                    if (SurfaceHarbor.Water(world, plan.Origin, dock.End - dock.Axis * 16) < .55f
+                        || SurfaceHarbor.Water(world, plan.Origin, dock.Start) >= .50f)
+                        return "FAIL: dock does not join land to water";
                     var ink = pixels.GetPixelv((Vector2I)center).ToHtml(false);
-                    GD.Print($"Pier {seed}/{model.Id}: {dock.Deck} {dock.Axis} at {center} = {ink}");
+                    GD.Print($"Pier {seed}/{model.Id}: {dock.Start} -> {dock.End} via {dock.Approach} at {center} = {ink}");
                     if (ink is not ("493b32" or "c29a62" or "98714b"))
                         return "FAIL: pier missing from atlas";
                 }

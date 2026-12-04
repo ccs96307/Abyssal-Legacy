@@ -126,6 +126,7 @@ internal static class SurfaceTownBake
             canvas.Resize(width, plan.Town.Streets.Height * ProjectedTileDepth, Image.Interpolation.Nearest);
             var groundOrigin = Vector2I.Zero;
 
+            SurfaceLandingArt.Paint(canvas, plan, world, resources.Surface["civic_stone"]);
             foreach (var dock in plan.Town.Docks)
             {
                 TownDockArt.Paint(canvas, dock, resources.Surface["civic_lamp"]);

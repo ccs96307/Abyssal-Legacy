@@ -18,7 +18,13 @@ uniform vec2 region_extent;
 uniform float pixel_pitch = 1.7777778;
 
 float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(91.17, 163.79))) * 43758.5453);
+    // At distant campaign coordinates a large floating-point sine phase
+    // produces comb-like vertical bands. Avalanche the integer lattice instead.
+    uvec2 cell = uvec2(ivec2(floor(p)));
+    uint h = cell.x * 1597334677u ^ cell.y * 3812015801u;
+    h = (h ^ (h >> 16u)) * 2146121005u;
+    h = (h ^ (h >> 15u)) * 2221713035u;
+    return float((h ^ (h >> 16u)) & 65535u) / 65535.0;
 }
 
 float noise_at(vec2 p) {
@@ -37,12 +43,12 @@ vec3 ocean_color(vec2 p, float reach, float wind, float fine) {
     float crest = smoothstep(.72, .99, swell * .5 + .5) * smoothstep(.47, .86, wind);
     water_value += vec3(.10,.18,.16) * crest;
     float shoal = 1.0 - smoothstep(.48, .88, reach);
-    vec3 shallows = vec3(.42,.60,.48) + vec3(.10,.12,.07) * fine;
-    water_value = mix(water_value, shallows, shoal * .64);
-    float tide = 0.57 + .016 * sin(TIME * .64 + p.x * .010 + p.y * .007);
+    vec3 shallows = vec3(.40,.72,.64) + vec3(.10,.12,.07) * fine;
+    water_value = mix(water_value, shallows, shoal * .79);
+    float tide = 0.535 + .018 * sin(TIME * .64 + p.x * .010 + p.y * .007);
     float ripple = abs(reach - tide);
-    float foam = (1.0 - smoothstep(.018, .046, ripple)) * smoothstep(.36, .84, wind + fine * .08);
-    water_value = mix(water_value, vec3(.64,.79,.73), foam * .46);
+    float foam = (1.0 - smoothstep(.005, .017, ripple)) * (.09 + .91 * smoothstep(.22, .77, wind + fine * .24));
+    water_value = mix(water_value, vec3(.95,.97,.85), foam * .74);
 
     return water_value;
 }
@@ -54,7 +60,50 @@ vec3 lake_color(vec2 p, float reach, float wind) {
     float gleam = smoothstep(.87, .99, circles) * smoothstep(.48, .79, wind) * .093;
     lake += vec3(.55, .79, .50) * gleam;
     lake = mix(vec3(.27,.44,.29), lake, smoothstep(.49, .77, reach));
-    return lake;
+    float wave = abs(reach - .533 - .007*sin(TIME*.91 + p.x*.065 + p.y*.041));
+    float fringe = (1.0-smoothstep(.004,.014,wave))*smoothstep(.27,.66,wind);
+    return mix(lake, vec3(.73,.85,.64),fringe*.76);
+}
+
+// Two short, staggered advections. Blend back before the local flow stretches
+// the sprite at a bend. Both layers share a world origin across streamed sectors.
+vec3 river_ink(vec2 p, vec2 flow, float phase) {
+    return texture(water, (p - flow * (phase - .5) * 32.0) / 114.0).rgb;
+}
+
+vec3 channel(vec3 ground, vec2 p, float distance_in, vec2 flow, float winter, float fine, float clusters) {
+    float d = distance_in + (clusters - .5) * 5.0 + fine * 2.2;
+    float gravel = noise_at(p * .094);
+    float shelf = d + 5.0 + gravel * 9.0;
+    vec3 clay = mix(vec3(.64,.50,.30), vec3(.54,.66,.72), winter);
+    vec3 rim = mix(vec3(.83,.73,.43), vec3(.95,.98,.99), winter);
+    vec3 bank = clay * (1.07 + fine * .12 - .25 * smoothstep(-6.0, -.7, d));
+    bank = mix(bank, rim, (1.0 - smoothstep(.7,3.2,abs(shelf))) * .90);
+    ground = mix(ground, bank, smoothstep(-3.8, .2, shelf));
+
+    float phase = fract(TIME / 4.0);
+    vec3 ink = mix(river_ink(p,flow,phase), river_ink(p,flow,fract(phase+.5)), abs(phase*2.0-1.0));
+    float depth = smoothstep(1.0, 22.0 + gravel * 6.0, d);
+    vec3 pool = mix(vec3(.32,.68,.59),vec3(.064,.365,.435),depth);
+    pool += winter * vec3(.024,.01,.083) + (ink.g - .42) * vec3(.66,.92,.88);
+    pool *= mix(.66,1.0,smoothstep(.2,4.0,d));
+    float foam_d = d - 4.3 - 1.4 * sin(TIME * 1.5 + p.x * .071 + p.y * .048);
+    float foam = (1.0 - smoothstep(.6,2.1,abs(foam_d))) * smoothstep(.25,.65,gravel);
+    pool = mix(pool,vec3(.85,.96,.87),foam*.72);
+    ground = mix(ground,pool,smoothstep(-.8,.8,d));
+
+    // Small gravel bars, with an upper-left facet and one darker submerged rim.
+    vec2 cell = floor(p / vec2(11.0,8.0));
+    float roll = hash(cell);
+    if (d > -12.0 && d < 13.0 && roll < .38 && clusters > .41) {
+        vec2 q = mod(p,vec2(11.0,8.0)) - vec2(3.0+floor(hash(cell+3.4)*5.0), 2.0+floor(roll*9.0));
+        float r = length(q * vec2(.72,1.0)) / (1.2 + roll*3.2);
+        vec3 stone = mix(vec3(.65,.60,.45),vec3(.67,.75,.78),winter);
+        stone *= r > .86 ? .61 : q.y < 0.0 ? 1.25 : .98;
+        float exposed = smoothstep(-12.0,-7.0,d) * (1.0-smoothstep(0.0,13.0,d));
+        ground = mix(ground,stone,(1.0-smoothstep(.93,1.16,r))*exposed*.94);
+    }
+    return ground;
 }
 
 void fragment() {
@@ -81,7 +130,12 @@ void fragment() {
     float trail = smoothstep(.18, .84, terrain.r + road_grain * .24 - blade * .10);
     vec3 dusty_path = mix(path * vec3(.96, .98, .91), path * vec3(.84, .83, .73), shade * .23);
     vec3 shoulder = mix(meadow, meadow * vec3(.94, .87, .72), verge_wear * .64);
-    vec2 waterways = texture(waterways_mask, UV).rg;
+    vec2 at = ((p + .5) * pixel_pitch - region_origin) / region_extent;
+    vec2 padded = vec2(textureSize(waterways_mask, 0));
+    vec4 waterways = texture(waterways_mask, (at * (padded - 2.0) + 1.0) / padded);
+    waterways.g = (waterways.g * 255.0 - 128.0) / 127.0;
+    terrain.b = abs(waterways.g);
+    float winter = 0.0;
     float ocean = smoothstep(.08, .27, waterways.g);
     float salt_bank = smoothstep(.02, .18, waterways.g);
     float moisture = min(1.0, terrain.g / .38) * (1.0 - salt_bank);
@@ -97,7 +151,25 @@ void fragment() {
     } else {
         float sand = smoothstep(.14, .85, terrain.a + fine * .14 + road_grain * .09);
         float grit = floor((noise_at(p * .31) * .72 + shade * .28) * 5.0) / 5.0;
-        vec3 beach = mix(vec3(.66,.55,.36), vec3(.84,.73,.52), grit);
+        vec3 beach = mix(vec3(.81,.68,.46), vec3(.90,.78,.55), grit);
+        float ridges = sin(p.y*.28 + p.x*.085 + clusters*2.2);
+        beach += vec3(.055,.048,.033) * smoothstep(.80,.97,ridges) * shade;
+        // Sparse fan shells on the upper tide line. Keep the wet margin clear.
+        if (waterways.g > .19 && waterways.g < .43) {
+            vec2 cell = floor(p / 37.0);
+            float roll = hash(cell);
+            if (roll < .22) {
+                vec2 local = mod(p,37.0) - floor(vec2(5.0+roll*120.0,5.0+26.0*hash(cell+2.0)));
+                local.x = abs(local.x);
+                float oval = length(vec2(local.x*.72, local.y));
+                if (oval <= 2.9 && local.x + local.y < 4.5) {
+                    vec3 shell = mix(vec3(.94,.68,.49), vec3(.98,.91,.72), roll*4.5);
+                    if (local.y > 1.0 || oval > 2.55) shell = vec3(.60,.46,.34);
+                    else if (local.y < -.5 || local.x == 1.0) shell = vec3(1.0,.95,.79);
+                    beach = shell;
+                }
+            }
+        }
         vec3 damp_sand = beach * vec3(.84,.91,.92);
         beach = mix(beach, damp_sand, smoothstep(.25, .50, terrain.b) * salt_bank);
         ground = mix(ground, beach, sand * (1.0 - trail * .63));
@@ -111,6 +183,7 @@ void fragment() {
         ground = mix(ground, dry_turf, dry * (1.0 - trail * .64));
         vec3 snow = mix(vec3(.55, .67, .74), vec3(.81, .87, .85), smoothstep(.22, .69, grain + light * .20));
         float cover = smoothstep(.17, .91, climate.g + (swale - .5) * .26 + fine * .10);
+        winter = cover;
         ground = mix(ground, snow, cover * (1.0 - trail * .74));
     }
     if (paving_enabled) {
@@ -120,10 +193,15 @@ void fragment() {
         vec3 curb = mix(ground, dusty_path * vec3(.88, .85, .72), smoothstep(.03, .37, stone) * .29);
         ground = mix(curb, paver * (1.0 + light * .11 - shade * .075), laid);
     }
-    float reach = terrain.b + fine * mix(.14, .035, salt_bank);
-    float surface = smoothstep(.47, .55, reach);
+    float reach = terrain.b + fine * mix(.022, .012, salt_bank);
+    float surface = smoothstep(.488, .517, reach);
     float bank = smoothstep(.30, .46, reach) * (1.0 - surface);
     ground = mix(ground, mix(path, mud, wet * .52 + .28), bank * .74 * (1.0 - salt_bank));
+    float river_depth = waterways.r * 102.0 - 32.0;
+    if (river_depth > -23.0 && surface < 1.0) {
+        vec2 flow = (waterways.ba * 255.0 - 128.0) / 127.0;
+        ground = channel(ground, p, river_depth, flow, winter, fine, clusters);
+    }
     if (surface > 0.0) {
         float wind = noise_at(p * vec2(.023, .058) - vec2(TIME * .056, 0));
         vec3 water_value;
@@ -131,15 +209,6 @@ void fragment() {
         else if (ocean <= .001) water_value = lake_color(p, reach, wind);
         else water_value = mix(lake_color(p, reach, wind), ocean_color(p, reach, wind, fine), ocean);
         ground = mix(ground, water_value, surface);
-    }
-    float river = waterways.r * (1.0 - surface);
-    if (river > 0.001) {
-        vec2 current = vec2(sin(p.y * .018 + TIME * .8) * 2.0, -TIME * 7.0);
-        vec3 stream = texture(water, (p + current) / 155.0).rgb * vec3(.70, .96, .84);
-        float glint = smoothstep(.82, .98, sin(p.x * .047 + p.y * .091 - TIME * 2.1));
-        stream += vec3(.34, .48, .35) * glint * .16;
-        float bank = smoothstep(.18, .82, river);
-        ground = mix(ground, mix(vec3(.31,.38,.27), stream, bank), river * .96);
     }
     COLOR = vec4(ground, 1.0);
 }

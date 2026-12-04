@@ -499,6 +499,8 @@ public static class SurfaceAtlasArt
                     roads = roads.Concat(approaches.Select(path => new TownRoadOverlay(.72f,
                         path.Select(point => (Vector2)origin + point * TownScale).ToArray()))).ToArray();
             }
+            roads = roads.Concat(plan.Docks.Select(d => new TownRoadOverlay(1.65f,
+                [(Vector2)origin + (Vector2)d.Approach * TownScale, (Vector2)origin + (Vector2)d.Start * TownScale]))).ToArray();
             var buildings = plan.Layout.Buildings.Select(building => building.FootprintCells.Distinct()
                 .Select(cell => new Rect2(Project(cell), TownTile * TownScale)).ToArray())
                 .Where(footprints => footprints.Length > 0).ToArray();

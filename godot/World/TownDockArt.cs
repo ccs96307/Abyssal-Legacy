@@ -118,10 +118,26 @@ internal static class TownDockArt
                 }
             foreach (int s in stations) Pile(canvas, At(s, t));
         }
-        var light = At(far, 1) - new Vector2I(lamp.GetWidth() / 2, 44);
-        if (light.Y < 0) light = At(7, 1) - new Vector2I(lamp.GetWidth() / 2, 44);
-        if (light.Y >= 0)
-            canvas.BlendRect(lamp, new Rect2I(0, 0, lamp.GetWidth(), 33), light);
+        if (LampBulb(dock, canvas.GetSize()) is { } bulb)
+            canvas.BlendRect(lamp, new Rect2I(0, 0, lamp.GetWidth(), 33),
+                bulb - new Vector2I(lamp.GetWidth() / 2, 18));
+    }
+
+    // The light node and painted fixture share the same projected anchor.
+    // Near a map edge try the opposite piling before omitting the lantern.
+    internal static Vector2I? LampBulb(TownDock dock, Vector2I extent)
+    {
+        var start = (Vector2I)TownProjection.Ground(dock.Start).Round();
+        var end = (Vector2I)TownProjection.Ground(dock.End).Round();
+        var side = (Vector2I)TownProjection.Ground(dock.Side.Abs() * (dock.Width / 2)).Round() - dock.Side.Abs();
+        var bounds = new Rect2I(Vector2I.Zero, extent);
+        foreach (var station in new[] { end - dock.Axis * 6, start + dock.Axis * 7 })
+        foreach (var bank in new[] { -side, side })
+        {
+            var bulb = station + bank + Vector2I.Up * 26;
+            if (bounds.Encloses(new Rect2I(bulb - new Vector2I(12,18), new Vector2I(24,33)))) return bulb;
+        }
+        return null;
     }
 
     private static void Nail(Image image, int x, int y, bool horizontal, int dir, int s, int t)

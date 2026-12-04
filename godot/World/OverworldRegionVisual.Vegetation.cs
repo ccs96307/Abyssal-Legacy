@@ -54,6 +54,9 @@ public partial class OverworldRegionVisual
             Vector2I footprint = small ? new Vector2I(2, 2) : new Vector2I(3, 3);
             if (!CanPlantCanopy(candidate.Cell, footprint, occupied)) continue;
 
+            Vector2I trunk = candidate.Cell + new Vector2I(footprint.X / 2, footprint.Y - 1);
+            Vector2 foot = ((Vector2)trunk + Vector2.One * .5f) * TileSize;
+            if (SeaCoverage((Vector2)_coordinate * RegionPixelSize + foot) > .16f) continue;
             string file = TreeVariant(candidate.Variant, small);
             PlaceTexture(NativeTreeArt + file, candidate.Cell, footprint, blocks: false);
             var sprite = _depthSprites[^1];
@@ -64,8 +67,7 @@ public partial class OverworldRegionVisual
                 seed, 0x19D5u)) * .16f;
             sprite.Scale = Vector2.One * scale * SunlitCamp.PixelScale;
             sprite.FlipH = (candidate.Variant & 0x100u) != 0u;
-            Vector2I trunk = candidate.Cell + new Vector2I(footprint.X / 2, footprint.Y - 1);
-            sprite.Position = ((Vector2)trunk + Vector2.One * .5f) * TileSize;
+            sprite.Position = foot;
             float cold = ClimateAtFoot(sprite.Position).Y;
             if (cold > .20f)
                 sprite.SetInstanceShaderParameter("snow", Mathf.SmoothStep(.20f, .92f, cold));
@@ -84,8 +86,10 @@ public partial class OverworldRegionVisual
 
     private bool SupportsMeadowPlants(Vector2I cell)
     {
-        var climate = ClimateAtFoot(((Vector2)cell + Vector2.One * .5f) * TileSize);
-        return climate.Y < .30f && climate.X < .66f;
+        Vector2 foot = ((Vector2)cell + Vector2.One * .5f) * TileSize;
+        var climate = ClimateAtFoot(foot);
+        return climate.Y < .30f && climate.X < .66f
+            && SeaCoverage((Vector2)_coordinate * RegionPixelSize + foot) < .13f;
     }
 
     private void PlantWildernessGrass(int seed, HashSet<Vector2I> canopyFootprint)

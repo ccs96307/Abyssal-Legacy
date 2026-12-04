@@ -45,7 +45,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                TownCivicAxis.Select(layout) is not { } axis) continue;
             candidate = candidate with { Layout = axis.Assign(layout), Axis = axis };
             if (Join(candidate, gates) is not { } paths) continue;
-            return new(area, candidate with { Docks = TownDock.Plan(candidate) }, paths);
+            return new(area, SurfaceHarbor.Fit(world, origin, candidate with { Docks = TownDock.Plan(candidate) }), paths);
         }
         return null;
     }

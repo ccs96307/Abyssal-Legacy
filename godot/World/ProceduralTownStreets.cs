@@ -273,13 +273,18 @@ internal static class ProceduralTownStreets
     {
         int width = canvas.GetWidth(), height = canvas.GetHeight(), stride = width + 1;
         var area = new int[stride * (height + 1)];
-        void Mark(int x, int y)
+        // The campaign's no-build setback includes dry sand. Only spurs fitted
+        // to an actual berth may cross it. Keep the rest of the street mask dry.
+        var berthCells = new HashSet<int>();
+        bool Permitted(int index) => town.Streets.TerrainCost[index] < 20f || berthCells.Contains(index);
+        void Mark(int x, int y, bool toBerth = false)
         {
             int index = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
-            if (town.Streets.TerrainCost[index] < 20f)
+            if (toBerth) berthCells.Add(index);
+            if (toBerth || town.Streets.TerrainCost[index] < 20f)
                 area[(y + 1) * stride + x + 1] = 1;
         }
-        void Segment(Vector2 a, Vector2 b, float radius)
+        void Segment(Vector2 a, Vector2 b, float radius, bool toBerth = false)
         {
             int left = Math.Max(0, Mathf.FloorToInt(Math.Min(a.X, b.X) - radius));
             int right = Math.Min(width, Mathf.CeilToInt(Math.Max(a.X, b.X) + radius));
@@ -293,7 +298,7 @@ internal static class ProceduralTownStreets
                 Vector2 delta = new Vector2(x + .5f, y + .5f) - a;
                 float along = Math.Clamp(delta.Dot(ab) / length2, 0f, 1f);
                 if ((delta - ab * along).LengthSquared() <= radius * radius)
-                    Mark(x, y);
+                    Mark(x, y, toBerth);
             }
         }
 
@@ -337,7 +342,7 @@ internal static class ProceduralTownStreets
             Segment(previous, NearestRoadPoint(previous, town.Streets.Roads), 20f);
         }
         foreach (var dock in town.Docks)
-            Segment(dock.Approach, dock.Start + dock.Axis * 8, Math.Min(28, dock.Width / 2));
+            Segment(dock.Approach, dock.Start + dock.Axis * 8, Math.Min(28, dock.Width / 2), approaches != null);
         if (town.Axis is { } axis) Segment(axis.Door, axis.Court, 56f);
         var pattern = TownCourtPaving.Fill(area, town, buildings);
         for (int y = 1; y <= height; y++)
@@ -368,7 +373,7 @@ internal static class ProceduralTownStreets
             float amount = Coverage(x, y);
             if (amount < .18f) continue;
             int index = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
-            if (town.Streets.TerrainCost[index] >= 20f) continue;
+            if (!Permitted(index)) continue;
             Color color;
             if (amount < .35f)
                 color = canvas.GetPixel(x, y).Lerp(shadow, (amount - .18f) * 2.3f);
@@ -387,10 +392,10 @@ internal static class ProceduralTownStreets
             canvas.SetPixel(x, y, color);
         }
         includesCurb = (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
-            && town.Streets.TerrainCost[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell] < 20f
+            && Permitted(y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell)
             && Coverage(x, y) >= .35f;
         return (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
-            && town.Streets.TerrainCost[y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell] < 20f
+            && Permitted(y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell)
             && Coverage(x, y) >= .58f;
     }
 
@@ -515,6 +520,12 @@ internal static class ProceduralTownStreets
                 && !FurnitureFits(key, sprite, town, includesCurb, dedicatedPlaza)) return false;
             var projected = ProjectedPropRect(x, y, size.X, size.Y);
             if (projectedRoofs.Any(roof => projected.Intersects(roof))) return false;
+            foreach (var dock in town.Docks)
+            {
+                var keepout = new Rect2(TownProjection.Ground(dock.Deck.Position),
+                    TownProjection.Ground(dock.Deck.Size)).Grow(12);
+                if (projected.Intersects(keepout)) return false;
+            }
             foreach (var other in props)
             {
                 var d = other.Destination;

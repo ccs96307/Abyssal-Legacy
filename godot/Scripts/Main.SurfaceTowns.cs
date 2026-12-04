@@ -208,6 +208,27 @@ public partial class Main
             }
             else if (!town.Fixtures.ContainsKey(i)) town.Fixtures.Add(i, PlaceTownProp(town, prop));
         }
+        var docks = town.Bake.Plan.Town.Docks;
+        for (int i = 0; i < docks.Length; i++)
+        {
+            int id = -1 - i;
+            if (TownDockArt.LampBulb(docks[i], town.Bake.Ground.GetSize()) is not { } bulb
+                || !view.Grow(96).HasPoint(bulb))
+            {
+                if (town.Fixtures.Remove(id, out var old)) { town.Lamps.Remove(old); DetachSurfaceNode(old); }
+                continue;
+            }
+            if (town.Fixtures.ContainsKey(id)) continue;
+            var lamp = new PointLight2D
+            {
+                Name = $"PierLight_{i}", Position = bulb,
+                Texture = OverworldRegionVisual.VillageGlowTexture, TextureScale = 2.4f,
+                Color = new Color("#ffd394"), Visible = false
+            };
+            town.Root.AddChild(lamp);
+            town.Fixtures.Add(id, lamp);
+            town.Lamps.Add(lamp, lamp);
+        }
         if (town.Residents.Count == 0) PlaceWorldResidents(town);
     }
 

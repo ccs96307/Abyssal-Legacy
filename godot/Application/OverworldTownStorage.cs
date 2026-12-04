@@ -75,7 +75,8 @@ public sealed partial class OverworldState
                 Docks = payload.Docks.Select(d => new TownDock(d.Approach, d.Start, d.End, d.Width)).ToArray(),
             };
             origin = new Vector2I(data.OriginX, data.OriginY);
-            plan = experiment;
+            plan = experiment.Docks.Length > 0 && Towns.Any(t => t.Id == id)
+                ? SurfaceHarbor.Fit(this, origin, experiment, saved: true) : experiment;
             return true;
         }
         catch (Exception e) when (e is JsonException or IOException or ArgumentException

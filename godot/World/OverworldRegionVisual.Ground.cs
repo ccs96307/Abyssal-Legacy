@@ -13,19 +13,29 @@ public partial class OverworldRegionVisual
         // RGBA carries trail, loam, water and sand/volcanic soil coverage. The render grid is
         // finer than the collision grid and samples the same phase on every seam.
         var rgba = new byte[width * height * 4];
-        var waterMask = new byte[width * height * 2];
+        // Neighboring masks share one exterior texel on every edge, including corners.
+        int stride = width + 2;
+        var waterMask = new byte[stride * (height + 2) * 4];
         int villagePavement = VillagePavement;
         byte[]? pavingMask = villagePavement == 0 ? null : VillagePavingMask(width, height);
         byte[]? climateMask = _geography?.IsCoupled == true ? new byte[width * height * 2] : null;
         Vector2 regionOrigin = (Vector2)_coordinate * RegionPixelSize;
         byte[] trail = TrailMask(width, height);
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
+        for (int y = -1; y <= height; y++)
+        for (int x = -1; x <= width; x++)
         {
             Vector2 local = new Vector2(x + .5f, y + .5f) * MaskStep;
-            Color surface = SampleTerrain(local);
             float sea = SeaCoverage(regionOrigin + local);
             float lake = LakeCoverage(local);
+            int offset = ((y + 1) * stride + x + 1) * 4;
+            var (bank, flow) = _rivers?.RenderSample(regionOrigin + local) ?? (-32f, Vector2.Zero);
+            waterMask[offset] = (byte)Mathf.Clamp(Mathf.RoundToInt((bank + 32f) * 2.5f), 0, 255);
+            // Fresh and salt water occupy disjoint basins. 128 denotes dry land.
+            waterMask[offset + 1] = (byte)(128 + Mathf.RoundToInt((sea >= lake ? sea : -lake) * 127f));
+            waterMask[offset + 2] = (byte)(128 + Mathf.RoundToInt(flow.X * 127f));
+            waterMask[offset + 3] = (byte)(128 + Mathf.RoundToInt(flow.Y * 127f));
+            if (x < 0 || y < 0 || x == width || y == height) continue;
+            Color surface = SampleTerrain(local);
             if (climateMask is not null)
             {
                 var climate = _geography!.ClimateSurfaceBlend(regionOrigin + local);
@@ -46,9 +56,6 @@ public partial class OverworldRegionVisual
             surface.A = _kind == "dragon_lair" ? LairCoverage(local)
                 : Mathf.Max(surface.A, Mathf.SmoothStep(.012f, .22f, sea));
             int sample = y * width + x;
-            if (_rivers is not null)
-                waterMask[sample * 2] = (byte)(_rivers.Sample(regionOrigin + local).Coverage * 255f);
-            waterMask[sample * 2 + 1] = (byte)(sea * 255f);
             surface.R = trail[sample] / 255f * (1f - surface.B);
             int index = sample * 4;
             rgba[index] = (byte)surface.R8;
@@ -58,7 +65,7 @@ public partial class OverworldRegionVisual
         }
 
         using var masks = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
-        using var waterways = Image.CreateFromData(width, height, false, Image.Format.Rg8, waterMask);
+        using var waterways = Image.CreateFromData(stride, height + 2, false, Image.Format.Rgba8, waterMask);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/OverworldGround.gdshader") };
         material.SetShaderParameter("grass", Load(RegionArt + "camp_grass_1.png"));
         material.SetShaderParameter("grass_variant", Load(RegionArt + "camp_grass_2.png"));

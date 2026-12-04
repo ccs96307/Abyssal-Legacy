@@ -577,6 +577,14 @@ Snowfield groves share the town canopy and root palette. Steep clock roofs colle
 
 Compared day, night, zoom and wind on seeds 19371 and 917. Including 20261205, checked three pier locations on the chart and traversed one. Campaign revisit and Linux launch passed. Next inspect riverbanks, bridge approaches and water across sector boundaries.
 
+## 2026-12-05 — Waterfront, street and berth review
+
+Flow follows river bends. Channels now have shallows, gravel and snow banks. Shared border samples align water across sectors. Fixed distant beach striping and trees on tidal flats. Softened the surf line.
+
+Campaign landings follow measured water depth and favor clear sightlines. Street paving and the chart reach the deck. Water shadows, piling ripples and night lights mark the berth. Existing town snapshots correct invalid berths on read. Where a beach cannot support a pier, the street fades under sand.
+
+Surveyed 210 workshop towns in five worlds. Input-driven round trips, unloading and revisiting covered ten piers with enemies paused to isolate geometry. Checked the street layer, berth and lantern. Bidirectional collision probes covered 13 unique bridges and 42 shared water edges matched. Save, ferry, fog and Linux launch checks passed. Sharp coastline bends, narrow channels and streaming stalls remain review priorities.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

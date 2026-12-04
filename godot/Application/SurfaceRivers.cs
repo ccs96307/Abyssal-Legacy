@@ -94,6 +94,36 @@ public sealed partial class SurfaceRivers
         return new SurfaceRiverSample(nearest, width, Mathf.Clamp(Math.Max(coverage, union), 0, 1));
     }
 
+    // Signed distance to the wet boundary and a local downstream bearing for the
+    // streamed artwork. Blend nearby tangents so bends do not shear the current.
+    // Simulation and saved channels continue to use Sample's coverage threshold.
+    internal (float Bank, Vector2 Flow) RenderSample(Vector2 point)
+    {
+        var key = (Mathf.FloorToInt(point.X / BucketSize), Mathf.FloorToInt(point.Y / BucketSize));
+        if (!_segmentBuckets.TryGetValue(key, out var candidates))
+            return (-32f, Vector2.Zero);
+
+        float nearest = float.PositiveInfinity, bank = -32f, union = -32f;
+        Vector2 flow = Vector2.Zero;
+        foreach (var (route, i) in candidates)
+        {
+            var a = route.Points[i];
+            var tangent = route.Points[i + 1] - a;
+            float t = Mathf.Clamp((point - a).Dot(tangent) / Math.Max(.001f, tangent.LengthSquared()), 0f, 1f);
+            float distance = point.DistanceTo(a + tangent * t);
+            float width = route.Widths is { } widths
+                ? Mathf.Lerp(widths[i], widths[i + 1], t)
+                : Mathf.Lerp(route.SourceWidth, route.MouthWidth, (i + .5f) / (route.Points.Count - 1));
+            // SmoothStep(radius - 2, radius + 10) reaches 0.5 at radius + 4.
+            float inside = width * .5f + 4f - distance;
+            if (distance < nearest) { nearest = distance; bank = inside; }
+            if (route.Widths is not null) union = Math.Max(union, inside);
+            float weight = Mathf.Clamp((inside + 30f) / 60f, 0f, 1f);
+            if (weight > 0f) flow += tangent.Normalized() * (weight * weight);
+        }
+        return (Math.Max(bank, union), flow.Normalized());
+    }
+
     private void BuildSegmentBuckets()
     {
         foreach (var route in _routes)

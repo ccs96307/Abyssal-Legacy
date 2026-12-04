@@ -84,6 +84,7 @@ public partial class OverworldRegionVisual
                 "snowfield" or "drylands" => "ridge_stones.png",
                 _ => (hash & 3u) == 0u ? "ridge_stones.png" : "ridge_ferns.png",
             };
+            if (decoration == "ridge_ferns.png" && !SupportsMeadowPlants(cell)) continue;
             string file = VergeAssets + decoration;
             if (!ResourceLoader.Exists("res://Assets/Art/" + file)) continue;
             PlaceNativeProp(file, cell, Vector2I.One, flip: (hash & 0x100u) != 0u);
