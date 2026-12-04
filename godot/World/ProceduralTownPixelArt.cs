@@ -29,6 +29,8 @@ internal static class ProceduralTownPixelArt
     private static readonly Dictionary<TownFoliageHue, Texture2D> FoliageSprites = new();
     private static readonly TownBuildingMaterials ArchitectureMaterials = new();
 
+    internal static IReadOnlyDictionary<string, Image> StreetImages => Textures.Value;
+
     internal static Texture2D SpriteTexture(string key)
     {
         if (!SpriteTextures.TryGetValue(key, out Texture2D? texture))

@@ -93,6 +93,8 @@ public static class SurfaceAtlasArt
         int height = Mathf.Max(1, Mathf.CeilToInt(extent.Y * pixelsPerSector));
         using var image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
         var geometry = GeometryFor(state);
+        var townPlans = pixelsPerSector >= 4 ? geometry.TownPlansNear(state, origin, extent)
+            : Array.Empty<ChartGeometry.TownOverlay>();
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
@@ -100,12 +102,15 @@ public static class SurfaceAtlasArt
             float sy = Mathf.Clamp(origin.Y + (y + .5f) * extent.Y / height, 0, state.GridSize.Y - .0001f);
             if (exploredOnly && !state.IsVisited(new Vector2I((int)sx, (int)sy))) continue;
             if (pixelsPerSector >= 4) geometry.EnsureDetail(state, new Vector2I((int)sx, (int)sy));
-            image.SetPixel(x, y, Sample(geometry, sx * WorldPixelsPerSectorX, sy * WorldPixelsPerSectorY, pixelsPerSector));
+            var worldPoint = new Vector2(sx * WorldPixelsPerSectorX, sy * WorldPixelsPerSectorY);
+            bool stockRoad = !townPlans.Any(plan => plan.Bounds.HasPoint(worldPoint));
+            image.SetPixel(x, y, Sample(geometry, worldPoint.X, worldPoint.Y, pixelsPerSector, stockRoad));
         }
+        if (townPlans.Length > 0) ChartGeometry.DrawTownPlans(image, origin, townPlans, pixelsPerSector);
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static Color Sample(ChartGeometry geometry, float worldX, float worldY, int pixelsPerSector)
+    private static Color Sample(ChartGeometry geometry, float worldX, float worldY, int pixelsPerSector, bool drawSeedRoads = true)
     {
         int seed = geometry.Seed;
         Color biome = SampleBiome(geometry, worldX / WorldPixelsPerSectorX - .5f, worldY / WorldPixelsPerSectorY - .5f);
@@ -182,7 +187,7 @@ public static class SurfaceAtlasArt
 
         // Paint the playable trails, including their exact shared seam entrances.
         float pixelWidth = WorldPixelsPerSectorX / (float)pixelsPerSector;
-        float road = 1f - Smooth(13f, 19f + pixelWidth * .5f, roadDistance);
+        float road = drawSeedRoads ? 1f - Smooth(13f, 19f + pixelWidth * .5f, roadDistance) : 0f;
         if (road > 0)
         {
             Color roadInk = river.Coverage > .28f ? new Color("#b68853") : new Color("#dcc48f");
@@ -329,6 +334,9 @@ public static class SurfaceAtlasArt
 
     private sealed class ChartGeometry
     {
+        private const int TownOverlayCapacity = 12;
+        private const float TownTile = 32f;
+        private static readonly Vector2 TownScale = OverworldRegionVisual.RegionPixelSize / new Vector2(26 * 32, 25 * 32);
         private readonly Vector2[] _seaCenters;
         private readonly IReadOnlyList<OverworldRegionVisual.TrailSegment>[,] _trails;
         private readonly IReadOnlyList<OverworldRegionVisual.LakeBasin>?[,] _lakes;
@@ -336,6 +344,9 @@ public static class SurfaceAtlasArt
         public int Seed { get; }
         public SurfaceGeography? Geography { get; }
         private readonly SurfaceRivers? _rivers;
+        private readonly Dictionary<string, TownOverlay> _townOverlays = new(StringComparer.Ordinal);
+        private readonly LinkedList<string> _townOverlayLru = new();
+        private readonly Dictionary<string, LinkedListNode<string>> _townOverlayNodes = new(StringComparer.Ordinal);
         public OverworldBiome[,] Biomes { get; }
         public int Width { get; }
         public int Height { get; }
@@ -380,6 +391,131 @@ public static class SurfaceAtlasArt
             if (kind == "marsh")
                 _lakes[at.X, at.Y] = OverworldRegionVisual.PlanLakeBasins(at, Seed, _seaCenters, trace, Geography, _rivers);
         }
+
+        public TownOverlay[] TownPlansNear(OverworldState state, Vector2 origin, Vector2 extent)
+        {
+            // Town markers anchor near their stored territory. Expand the viewport
+            // enough to catch plans whose edge crosses into the visible sector range.
+            Rect2 visible = new(origin - Vector2.One * 5, extent + Vector2.One * 10);
+            var selected = state.Towns.Where(town => visible.HasPoint((Vector2)town.Position))
+                .Select(town => town.Id).ToHashSet(StringComparer.Ordinal);
+            var plans = new List<TownOverlay>(selected.Count);
+            foreach (var id in selected.OrderBy(id => id, StringComparer.Ordinal))
+            {
+                if (TryGetTownOverlay(state, id, out var overlay)) plans.Add(overlay);
+            }
+            return plans.ToArray();
+        }
+
+        public static void DrawTownPlans(Image image, Vector2 origin, TownOverlay[] plans, int pixelsPerSector)
+        {
+            foreach (var overlay in plans)
+            {
+                foreach (var footprint in overlay.Footprints)
+                {
+                    var rect = ToImageRect(footprint, origin, pixelsPerSector);
+                    rect = rect.Intersection(new Rect2I(Vector2I.Zero, image.GetSize()));
+                    if (rect.Size.X <= 0 || rect.Size.Y <= 0) continue;
+                    image.FillRect(rect, new Color("#78664d"));
+                    image.FillRect(new Rect2I(rect.Position, new Vector2I(rect.Size.X, 1)), new Color("#403a31"));
+                    image.FillRect(new Rect2I(rect.Position, new Vector2I(1, rect.Size.Y)), new Color("#403a31"));
+                }
+                foreach (var road in overlay.Roads)
+                {
+                    for (int i = 1; i < road.Points.Length; i++)
+                    {
+                        Vector2 a = ToImagePoint(road.Points[i - 1], origin, pixelsPerSector);
+                        Vector2 b = ToImagePoint(road.Points[i], origin, pixelsPerSector);
+                        int width = Mathf.Clamp(Mathf.RoundToInt(road.Width * TownTile
+                            * TownScale.X * pixelsPerSector / WorldPixelsPerSectorX), 1, 5);
+                        DrawImageLine(image, a, b, new Color("#d0b47d"), width);
+                    }
+                }
+            }
+        }
+
+        private bool TryGetTownOverlay(OverworldState state, string id, out TownOverlay overlay)
+        {
+            if (_townOverlays.TryGetValue(id, out overlay!))
+            {
+                TouchTownOverlay(id);
+                return true;
+            }
+            if (!state.TryTownPlan(id, out var origin, out var plan))
+            {
+                overlay = null!;
+                return false;
+            }
+            Vector2 Project(Vector2 point) => (Vector2)origin + point * TownTile * TownScale;
+            var roads = plan.Streets.Roads.Where(road => road.Class != TownRoadClass.Boundary)
+                .Select(road => new TownRoadOverlay(road.Width, road.Points.Select(Project).ToArray())).ToArray();
+            var area = state.StoredTerritory(id);
+            if (area is { } territory)
+            {
+                var gates = SurfaceTownPlan.Gates(state, territory);
+                if (SurfaceTownPlan.Join(plan, gates) is { } approaches)
+                    roads = roads.Concat(approaches.Select(path => new TownRoadOverlay(.72f,
+                        path.Select(point => (Vector2)origin + point * TownScale).ToArray()))).ToArray();
+            }
+            var footprints = plan.Layout.Buildings.SelectMany(building => building.FootprintCells)
+                .Distinct().Select(cell => new Rect2(Project(cell), TownTile * TownScale)).ToArray();
+            overlay = new TownOverlay(roads, footprints,
+                new Rect2(origin, new Vector2(plan.Streets.Width * TownTile * TownScale.X,
+                    plan.Streets.Height * TownTile * TownScale.Y)));
+            _townOverlays[id] = overlay;
+            var node = _townOverlayLru.AddFirst(id);
+            _townOverlayNodes[id] = node;
+            while (_townOverlays.Count > TownOverlayCapacity)
+            {
+                string oldest = _townOverlayLru.Last!.Value;
+                _townOverlayLru.RemoveLast();
+                _townOverlayNodes.Remove(oldest);
+                _townOverlays.Remove(oldest);
+            }
+            return true;
+        }
+
+        private void TouchTownOverlay(string id)
+        {
+            var node = _townOverlayNodes[id];
+            _townOverlayLru.Remove(node);
+            _townOverlayLru.AddFirst(node);
+        }
+
+        private static Rect2I ToImageRect(Rect2 worldRect, Vector2 origin, int density)
+        {
+            var sectorPixels = new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY);
+            Vector2 position = (worldRect.Position - origin * sectorPixels) / sectorPixels * density;
+            Vector2 size = worldRect.Size / sectorPixels * density;
+            var start = (Vector2I)position.Floor();
+            var end = (Vector2I)(position + size).Ceil();
+            return new Rect2I(start, (end - start).Max(Vector2I.Zero));
+        }
+
+        private static Vector2 ToImagePoint(Vector2 world, Vector2 origin, int density) =>
+            (world - origin * new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY))
+            / new Vector2(WorldPixelsPerSectorX, WorldPixelsPerSectorY) * density;
+
+        private static void DrawImageLine(Image image, Vector2 from, Vector2 to, Color color, int width)
+        {
+            Vector2 delta = to - from;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y))));
+            int radius = Math.Max(0, width / 2);
+            for (int step = 0; step <= steps; step++)
+            {
+                Vector2I center = (Vector2I)from.Lerp(to, step / (float)steps).Round();
+                for (int y = -radius; y <= radius; y++)
+                for (int x = -radius; x <= radius; x++)
+                {
+                    var point = center + new Vector2I(x, y);
+                    if (new Rect2I(0, 0, image.GetWidth(), image.GetHeight()).HasPoint(point))
+                        image.SetPixelv(point, color);
+                }
+            }
+        }
+
+        public sealed record TownRoadOverlay(float Width, Vector2[] Points);
+        public sealed record TownOverlay(TownRoadOverlay[] Roads, Rect2[] Footprints, Rect2 Bounds);
 
         public (float Ocean, float Lake, SurfaceRiverSample River, float RoadDistance) SampleWaterAndRoad(Vector2 point)
         {

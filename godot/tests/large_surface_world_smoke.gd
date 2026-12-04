@@ -50,7 +50,7 @@ func _run() -> void:
 	bridge.SaveOnExit = false
 	root.add_child(main)
 	await tick(5)
-	if coupled: main.StartNewWorld("Climate Survey")
+	if coupled: main.StartV5SurfaceForTesting("Climate Survey")
 	else: main.StartContinentalSurfaceForTesting("Continental Survey")
 	await tick(8)
 	var world := main.get_node("World")

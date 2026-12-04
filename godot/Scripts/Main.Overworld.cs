@@ -170,6 +170,7 @@ public partial class Main
         }
         var events = state.AdvanceDay(occupiedEncounter);
         if (OnSurface && _surfaceCell.HasValue) RefreshSurfaceEnemies();
+        RefreshTownDamage();
         var report = events.LastOrDefault(entry => entry.Kind != OverworldEventKind.DayAdvanced && state.IsVisited(entry.Position));
         if (report is not null && OnSurface)
             ShowMessage(Bilingual(report.TextEn, report.TextZh));
@@ -190,6 +191,7 @@ public partial class Main
         var coordinate = SurfaceChartPosition(position);
         var cell = new Vector2I(Mathf.FloorToInt(coordinate.X), Mathf.FloorToInt(coordinate.Y));
         if (!SurfaceState.IsInBounds(cell)) return null;
+        if (LiveTownAt(cell)?.OnDeck(position) == true) return cell;
         if (SurfaceState.Geography is not null)
         {
             var point = coordinate * OverworldRegionVisual.RegionPixelSize;
@@ -242,6 +244,7 @@ public partial class Main
     {
         foreach (var runtime in _surfaceChunks.Values.ToArray()) UnloadSurfaceRegion(runtime);
         _surfaceChunks.Clear();
+        ClearWorldTowns();
         ClearActiveSurfaceEnemies();
         _surfaceChunk = null;
         _surfaceCell = null;
@@ -320,6 +323,7 @@ public partial class Main
             lighting.SetWorldNightAmount(1f - daylight);
             night = lighting.NightAmount;
         }
+        UpdateWorldHomes(night);
         foreach (var runtime in _surfaceChunks.Values)
         {
             runtime.Visual.UpdateHouseRoofVisibility(_player.GlobalPosition);
@@ -346,6 +350,8 @@ public partial class Main
     private bool IsAvailableHouseDoor(WorldMarker marker)
     {
         if (marker.Kind != "house_door") return true;
+        if (_townDoors.TryGetValue(marker, out var door))
+            return !door.Home.IsOpen && _player!.GlobalPosition.Y >= marker.GlobalPosition.Y - 6;
         int index = marker.GetMeta("surface_house_index", -1).AsInt32();
         return _surfaceChunk is { } village && index >= 0
             && index < village.GeneratedHouseCount && !village.IsHouseDoorOpen(index);
@@ -353,6 +359,20 @@ public partial class Main
 
     private void InteractSurfaceHouseDoor(WorldMarker marker)
     {
+        if (_townDoors.TryGetValue(marker, out var door))
+        {
+            if (!IsAvailableHouseDoor(marker)) return;
+            if (door.Home.Closed)
+            {
+                ShowMessage(Bilingual("The building is unsafe.", "建築受損，暫時無法進入。"));
+                return;
+            }
+            door.Home.Open();
+            SurfaceState.OpenTownDoor(door.TownId, door.Id);
+            _refreshPrompt = true;
+            RequestSnapshot();
+            return;
+        }
         if (_surfaceChunk is not { } village || !IsAvailableHouseDoor(marker)) return;
         int index = marker.GetMeta("surface_house_index", -1).AsInt32();
         if (!village.SetHouseDoorOpen(index, true)) return;
@@ -387,6 +407,7 @@ public partial class Main
         foreach (var (loaded, runtime) in _surfaceChunks.ToArray())
             if (!wanted.Contains(loaded)) UnloadSurfaceRegion(runtime);
         foreach (var loaded in _surfaceChunks.Keys.Where(key => !wanted.Contains(key)).ToArray()) _surfaceChunks.Remove(loaded);
+        StreamWorldTowns(region, wanted);
         // Once loaded, terrain and collision remain stable until the chunk is
         // outside the neighborhood. World changes show when it streams back in.
         foreach (var candidate in wanted)
@@ -408,12 +429,13 @@ public partial class Main
             : SurfaceRegionPlan.RoadExits(SurfaceState, region);
         var banditSite = SurfaceState.BanditSiteAt(region);
         var town = settlement?.Town;
+        var liveTown = LiveTownAt(region);
         var chunk = new OverworldRegionVisual(region, kind, camp ? WorldSeed : SurfaceState.Seed, openExits, SurfaceRegionPlan.SeaEdges(SurfaceState, region),
             campCell: SurfaceState.Camp, banditSiteScale: banditSite?.Scale,
             seaRegions: SurfaceState.Geography is null ? SurfaceState.SeaRegions : null,
             geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id,
             district: settlement?.District ?? SettlementDistrict.Core,
-            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region))
+            districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region), plannedTown: liveTown != null)
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),
@@ -423,10 +445,11 @@ public partial class Main
         chunk.AttachDepthSprites(_worldRoot);
         var runtime = new SurfaceRegionRuntime { Visual = chunk };
         _surfaceChunks[region] = runtime;
+        if (liveTown != null) AddTownSlice(liveTown, chunk, region);
         BuildSurfaceCollision(chunk, region);
         BuildGeographicSites(runtime, region);
 
-        if (!camp && cell.Passable && town is not null && settlement is not null)
+        if (liveTown == null && !camp && cell.Passable && town is not null && settlement is not null)
         {
             var profile = SettlementStoryProfile.ForTown(town.Id);
             if (settlement.District == SettlementDistrict.Core)
@@ -576,7 +599,10 @@ public partial class Main
                 if (chunk.IsWalkableCell(new Vector2I(x, y))) { x++; continue; }
                 int start = x++;
                 while (x < OverworldRegionVisual.RegionSizeCells.X && !chunk.IsWalkableCell(new Vector2I(x, y))) x++;
-                Block(new Vector2((start + x) * tile / 2f, (y + .5f) * tile), new Vector2((x - start) * tile, tile));
+                var water = new Rect2(start * tile, y * tile, (x - start) * tile, tile);
+                if (LiveTownAt(region) is { } town && town.Decks.Count != 0)
+                    CutTownDecks(town, chunk.Position, water, Block);
+                else Block(water.GetCenter(), water.Size);
             }
         }
     }
@@ -584,7 +610,10 @@ public partial class Main
     private Vector2 SafeSurfacePoint(Vector2 position, OverworldRegionVisual? explicitChunk = null)
     {
         var chunk = explicitChunk ?? _surfaceChunk;
-        if (chunk is null || chunk.IsWalkable(position)) return position;
+        if (chunk is null) return position;
+        var town = LiveTownAt((Vector2I)SurfaceChartPosition(chunk.Position).Round());
+        bool Allowed(Vector2 p) => (chunk.IsWalkable(p) || town?.OnDeck(p) == true) && (town?.Clear(p) ?? true);
+        if (Allowed(position)) return position;
         const int tile = OverworldRegionVisual.TileSize;
         var best = chunk.Position + OverworldRegionVisual.RegionPixelSize / 2f;
         float nearest = float.PositiveInfinity;
@@ -592,7 +621,7 @@ public partial class Main
         for (int x = 0; x < OverworldRegionVisual.RegionSizeCells.X; x++)
         {
             var point = chunk.Position + new Vector2(x + .5f, y + .5f) * tile;
-            if (!chunk.IsWalkable(point)) continue;
+            if (!Allowed(point)) continue;
             float distance = point.DistanceSquaredTo(position);
             if (distance >= nearest) continue;
             nearest = distance;
@@ -645,6 +674,7 @@ public partial class Main
             {
                 "pack-mire-goblins" => "goblin_archer",
                 "pack-marsh-spiders" => "cave_spider",
+                _ when pack.Id.StartsWith("frontier-pack-", StringComparison.Ordinal) => "goblin_captain",
                 _ => "giant_rat",
             };
             for (int i = 0; i < pack.Count; i++)

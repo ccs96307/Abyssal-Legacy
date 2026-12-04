@@ -35,7 +35,7 @@ internal static class ProceduralTownInteriors
         foreach (var cell in footprint.OrderBy(c => c.Y).ThenBy(c => c.X))
         {
             string function = roomByCell.GetValueOrDefault(cell, NormalizeFunction(building.Use.ToString()));
-            bool stone = function is "service" or "workshop" or "storage" or "storehouse"
+            bool stone = building.Use == ProceduralTownParcels.BuildingUse.Hall || function is "service" or "workshop" or "storage" or "storehouse"
                 or "hall" or "sanctuary" or "shrine" or "barracks" or "guardhouse";
             Texture2D source = stone ? cleanFlagstoneFloor ?? legacyStone ?? legacyOak
                 : cleanOakFloor ?? legacyOak;

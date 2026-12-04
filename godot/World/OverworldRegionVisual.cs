@@ -83,7 +83,7 @@ public partial class OverworldRegionVisual : Node2D
         OverworldRegionExits seaEdges = OverworldRegionExits.None, Vector2I? campCell = null,
         string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
         SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null,
-        SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None)
+        SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None, bool plannedTown = false)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
@@ -108,6 +108,17 @@ public partial class OverworldRegionVisual : Node2D
         _wallAtlas = Load(Art + "Building/timber_walls.png");
         _gateAtlas = Load(Art + "Building/wood_gates.png");
         ConfigureShore(seed, seaRegions);
+        if(plannedTown)
+        {
+            // Keep campaign climate, waves and water collision below the
+            // continuous town overlay. Don't generate a second village.
+            GenerateTerrain(seed, true);
+            ProjectRivers();
+            AddContinuousGround();
+            GetNode<Sprite2D>("ContinuousGround").ZIndex = -4;
+            AddLakeFish(seed);
+            return;
+        }
         PlanTrail(seed, campCell);
         GenerateTerrain(seed);
         ProjectRivers();
@@ -186,7 +197,7 @@ public partial class OverworldRegionVisual : Node2D
 
     }
 
-    private void GenerateTerrain(int seed)
+    private void GenerateTerrain(int seed, bool terrainOnly = false)
     {
         for (int y = 0; y < RegionSizeCells.Y; y++)
         for (int x = 0; x < RegionSizeCells.X; x++)
@@ -196,7 +207,7 @@ public partial class OverworldRegionVisual : Node2D
         }
         var rng = NewRandom(seed);
 
-        switch (_kind)
+        switch (terrainOnly ? "plains" : _kind)
         {
             case "forest":
                 ScatterGround(rng, Ground.Damp, 14, preserveRoads: true);

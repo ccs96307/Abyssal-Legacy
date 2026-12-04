@@ -198,7 +198,7 @@ public partial class OverworldRegionVisual
         return ResourceLoader.Exists(path) && Load(path) is not null ? path : fallback;
     }
 
-    private static Texture2D VillageGlowTexture => _villageGlowTexture ??= new GradientTexture2D
+    internal static Texture2D VillageGlowTexture => _villageGlowTexture ??= new GradientTexture2D
     {
         Width = 64,
         Height = 64,

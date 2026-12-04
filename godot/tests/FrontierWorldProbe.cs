@@ -1,0 +1,104 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using AbyssalLegacy;
+using Godot;
+
+namespace AbyssalLegacy.Tests;
+
+/// <summary>Isolated world generation, road reach, pre-arrival raid, and v6 save probe.</summary>
+public partial class FrontierWorldProbe : RefCounted
+{
+    public string Sweep(int seed)
+    {
+        var world = OverworldState.Create(seed);
+        int planned = 0, gates = 0, homes = 0, docks = 0, largest = 0;
+        foreach (var model in world.Towns)
+        {
+            if (SurfaceRegionPlan.Territory(world, model.Id) is not { } area) continue;
+            var exits = SurfaceTownPlan.Gates(world, area);
+            var plan = SurfaceTownPlan.Make(world, model, area, null, exits);
+            if (plan == null) { GD.Print($"Fallback {seed} {model.Id} {area.Size}"); continue; }
+            if (plan.Approaches.Count != exits.Length) return "FAIL: unmatched external gate";
+            planned++;
+            gates += exits.Length;
+            homes += plan.Town.Layout.Buildings.Count;
+            docks += plan.Town.Docks.Length;
+            largest = Math.Max(largest, area.Size.X * area.Size.Y);
+        }
+        return $"{(planned < world.Towns.Count * .8 || largest < 6 || gates == 0 ? "FAIL" : "PASS")}: seed={seed} workshop={planned}/{world.Towns.Count}, gates={gates}, buildings={homes}, piers={docks}, largest={largest}";
+    }
+    public string Check()
+    {
+        const int seed = 20261205;
+        var timer = Stopwatch.StartNew();
+        var world = OverworldState.Create(seed);
+        timer.Stop();
+
+        var frontier = world.Towns.Where(town => town.Id.StartsWith("frontier-", StringComparison.Ordinal)).ToArray();
+        if (world.GeographyVersion != 6) return "FAIL: new world is not version 6";
+        if (frontier.Length is < 30 or > 50) return $"FAIL: expected 30–50 frontier towns, got {frontier.Length}";
+        if (frontier.Any(town => world.CellAt(town.Position) is not { Passable: true }
+            || Math.Abs(town.Position.X - world.Camp.X) + Math.Abs(town.Position.Y - world.Camp.Y) < 20))
+            return "FAIL: a frontier town is not on distant passable land";
+        if (frontier.Select(town => town.Position).Distinct().Count() != frontier.Length)
+            return "FAIL: frontier town positions overlap";
+        if (world.Towns.Select(town => town.Id).Distinct(StringComparer.Ordinal).Count() != world.Towns.Count)
+            return "FAIL: town IDs are not unique";
+        var localPacks = world.MonsterPacks.Where(pack => pack.Id.StartsWith("frontier-pack-frontier-", StringComparison.Ordinal)).ToArray();
+        if (localPacks.Length is < 8 or > 12 || localPacks.Any(pack =>
+        {
+            var target = frontier.FirstOrDefault(town => town.Id == pack.Id["frontier-pack-".Length..]);
+            return target is null || Math.Abs(pack.Position.X - target.Position.X)
+                + Math.Abs(pack.Position.Y - target.Position.Y) != 1;
+        }))
+            return "FAIL: local frontier hostile packs are missing or not adjacent to their target towns";
+
+        int minSpacing = frontier.SelectMany((town, index) => frontier.Skip(index + 1)
+            .Select(other => Math.Abs(town.Position.X - other.Position.X) + Math.Abs(town.Position.Y - other.Position.Y)))
+            .DefaultIfEmpty(0).Min();
+        int withRoad = frontier.Count(town => world.Roads.Any(road => road.Points.Contains(town.Position)));
+        int territoryCount = frontier.Count(town => SurfaceRegionPlan.Territory(world, town.Id) is not null);
+        var territories = world.Towns.Select(town => (Town: town, Rect: SurfaceRegionPlan.Territory(world, town.Id)))
+            .Where(item => item.Rect.HasValue).ToArray();
+        var rects = territories.Select(item => item.Rect!.Value).ToArray();
+        for (int i = 0; i < rects.Length; i++)
+            for (int j = i + 1; j < rects.Length; j++)
+                if (rects[i].Intersects(rects[j])) return "FAIL: settlement territories overlap";
+        var fixedSites = world.GeographicSites.Select(site => site.Position)
+            .Concat(world.BanditSites.Select(site => site.Position)).Append(world.Camp).Append(world.DragonLair.Position).ToArray();
+        foreach (var (town, rect) in territories)
+        {
+            var region = rect!.Value;
+            if (fixedSites.Any(point => region.HasPoint(point))) return "FAIL: settlement territory overlaps a reserved site";
+            if (world.Towns.Any(other => other.Id != town.Id && region.HasPoint(other.Position)))
+                return "FAIL: settlement territory overlaps another town core";
+        }
+
+        int minX = frontier.Min(town => town.Position.X), maxX = frontier.Max(town => town.Position.X);
+        int minY = frontier.Min(town => town.Position.Y), maxY = frontier.Max(town => town.Position.Y);
+        for (int day = 0; day < 3; day++) world.AdvanceDay();
+        var raid = world.EventLog.FirstOrDefault(evt => evt.Day == 4
+            && evt.Kind == OverworldEventKind.BeastAttack
+            && frontier.Any(town => town.Id == evt.EntityId));
+        if (raid is null) return "FAIL: no frontier pack raid occurred before arrival";
+        if (world.IsVisited(raid.Position)) return "FAIL: frontier raid target was already visited";
+        var raidedTown = frontier.Single(town => town.Id == raid.EntityId);
+        if (raidedTown.Integrity > 82) return "FAIL: first frontier raid did not cause visible town damage";
+
+        string json = world.ToJson();
+        if (!OverworldState.TryFromJson(json, out var restored) || restored is null)
+            return "FAIL: v6 frontier save failed to round-trip";
+        var restoredFrontier = restored.Towns.Where(town => town.Id.StartsWith("frontier-", StringComparison.Ordinal))
+            .OrderBy(town => town.Id, StringComparer.Ordinal).ToArray();
+        var expected = frontier.OrderBy(town => town.Id, StringComparer.Ordinal).ToArray();
+        if (restored.GeographyVersion != 6 || restoredFrontier.Length != frontier.Length
+            || expected.Where((town, index) => town.Position != restoredFrontier[index].Position
+                || town.Integrity != restoredFrontier[index].Integrity || town.Supplies != restoredFrontier[index].Supplies)
+                .Any()) return "FAIL: frontier state changed during v6 round-trip";
+
+        return $"PASS: towns={frontier.Length}; spread=({minX}..{maxX},{minY}..{maxY}); minSpacing={minSpacing}; "
+            + $"roadConnected={withRoad}/{frontier.Length}; territories={territoryCount}/{frontier.Length}; "
+            + $"preArrivalRaid={raid.EntityId}@day{raid.Day}; roundTripBytes={json.Length}; generateMs={timer.ElapsedMilliseconds}";
+    }
+}

@@ -159,7 +159,11 @@ public partial class Main : Node2D
         BuildInterface();
         if (InWorkshop) { StartWorkshop(); return; }
         ShowTitle();
-        if (launchArgs.Contains("--camp")) StartCampVisit();
+        if (launchArgs.Contains("--camp"))
+        {
+            StartCampVisit();
+            if (launchArgs.Contains("--town-check")) Callable.From(CheckPackagedTown).CallDeferred();
+        }
     }
 
     public override void _Process(double delta)
@@ -324,6 +328,10 @@ public partial class Main : Node2D
                 GetViewport().SetInputAsHandled();
                 break;
             case Key.F: _emberRequested = true; GetViewport().SetInputAsHandled(); break;
+            case Key.F6 when OnSurface:
+                TourWorldTowns(key.ShiftPressed, key.CtrlPressed);
+                GetViewport().SetInputAsHandled();
+                break;
             case Key.N when !InWorkshop:
                 AdvanceSurfaceClock(SurfaceDayLength / 4f);
                 UpdateHud();
@@ -1223,6 +1231,7 @@ public partial class Main : Node2D
     /// <summary>Normal menu entry and deterministic smoke-test entry share this game start path.</summary>
     public void StartNewWorld(string requestedName) => StartWorld(requestedName, null);
 
+    public void StartV5SurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.Create(WorldSeed, 5));
     public void StartLegacySurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateLegacy(WorldSeed));
 
     public void StartRegionalSurfaceForTesting(string requestedName) => StartWorld(requestedName, OverworldState.CreateV2ForTesting(WorldSeed));

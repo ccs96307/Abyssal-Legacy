@@ -907,3 +907,27 @@ Requested GPT-6 Luna for the following native specialists. Separate thread IDs u
 - `/root/trees` implemented groves in ProceduralTownStreets and palette support in ProceduralTownPixelArt, TownPropBody and ProceduralTownArtWalk. Primary separated TownFoliagePalette, shared the cached artwork, adjusted highlights, sizing, spacing and contact shadows.
 - `/root/atelier_review` independently reviewed five third-pass seeds and sampled walk captures. Flagged hard shadows, apparent building overlap and dense woods. Rechecked 2 and 23009 after corrections, finding improved shadows and tree spacing but residual visual merging and a pale upper-storey strip. Primary added framed upper windows there and inspected the final render.
 - Primary implemented roof, paving and façade changes and corrected the failed paired vent test without changing the assertion. Fresh seed 480038 exposed a blocked pier entrance. Corrected the landing search, retained the pier and passed the input-driven boarding test. Local build had zero warnings/errors. Final X11 suites passed for procedural_town_laboratory_smoke, town_roof_breach, town_aftermath, town_motion_pixels, town_pier_walk and town_plaza_walk. Linux seed 1010 matched the source-build PNG byte for byte. [Visual evidence and batch commands](../art/town-atelier/README.md).
+
+## 2026-12-05 — Campaign towns
+
+Requested native gpt-6-luna specialists. Thread IDs were unavailable.
+
+| Agent | Owned work and integration review |
+| --- | --- |
+| /root/plan_storage | OverworldTownStorage, experiment serialization, SurfaceAtlasArt and TownSnapshotProbe. Reviewed sector versus pixel origins and fixed vertical map scale during integration. |
+| /root/territory | SurfaceRegionPlan, OverworldState.Frontiers, state hooks and FrontierWorldProbe. Local packs now drive raids. Restore filters the original lair inputs. |
+| /root/town_home | SurfaceTownHouse and SurfaceTownBake. Primary fixed the shared image lifetime, asked for PCK-safe preloading and a single paving pass, then added silhouette-aware cutaway. |
+| /root/world_qa | Independent source and screenshot review. Withdrew the duplicate-town concern after checking creation versus restore. Flagged the split hall flooring. Reviewed revised plaza, interior and raid captures. Some foreground roofs still overlap in crowded views. |
+| /root | Campaign presentation, terrain and gate matching, input, lifecycle, integration, release and verification. |
+
+The three-seed sweep in frontier_world_probe.gd with TOWN_SWEEP=1 produced these plan counts. Counts measure geometry, not traversal or art approval.
+
+| Seed | Workshop / total | Gates | Homes | Piers | Largest sector count |
+| --- | --- | --- | --- | --- | --- |
+| 19371 | 46 / 50 | 64 | 587 | 2 | 12 |
+| 20261205 | 38 / 43 | 62 | 432 | 1 | 9 |
+| 917 | 46 / 50 | 66 | 511 | 0 | 12 |
+
+The primary ran campaign_towns_smoke.gd using Godot X11 OpenGL on seed 19371 and headless on 20261205. F6, E, walking, returning, Ctrl+F6 and snapshot restore passed. Seed 19371 reached frontier-02 on day 4 at 60% integrity. The final X11 debug run took 5.10 s to start the world and 0.83 s for the first tour jump including test frames. Fixed simulation timing and disabled vsync do not measure sustained real-time FPS. See the [initial](../art/campaign-towns/plaza-before.png) and [revised](../art/campaign-towns/plaza.png) cutaway.
+
+The local SDK build passed with zero warnings and errors. The primary also ran town_snapshot_storage_smoke, overworld_town_districts_smoke, large_surface_world_smoke, campaign_surface_reroll_smoke, frontier_world_probe and the 18 persistence assertions. The district and compact snapshot tests explicitly target pre-integration worlds. The standalone Linux binary loaded workshop buildings via PlayCampaign.sh --headless --quit-after 90 -- --camp --town-check. The input-driven scene checks used isolated storage. No player save was replaced by the checks.

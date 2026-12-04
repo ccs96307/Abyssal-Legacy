@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AbyssalLegacy.Application;
+using Godot;
+
+namespace AbyssalLegacy;
+
+/// <summary>GPU independent art resources loaded on the main thread before worker baking.</summary>
+internal sealed class SurfaceTownBakeResources
+{
+    private SurfaceTownBakeResources(IReadOnlyDictionary<string, Image> surface, TownBuildingMaterials buildings)
+    {
+        Surface = surface;
+        Buildings = buildings;
+    }
+
+    internal IReadOnlyDictionary<string, Image> Surface { get; }
+    internal TownBuildingMaterials Buildings { get; }
+
+    /// <summary>Call on the Godot main thread before dispatching SurfaceTownBake.Bake.</summary>
+    internal static SurfaceTownBakeResources Preload()
+    {
+        var surface = ProceduralTownPixelArt.StreetImages;
+
+        var buildings = new TownBuildingMaterials();
+        foreach (string file in ResourceLoader.ListDirectory("res://Assets/Art/ProceduralTown/Modular"))
+            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                _ = buildings.Get(Path.GetFileNameWithoutExtension(file));
+        // Legacy material fallbacks live beside the modular atlas. Resolve them
+        // before a worker starts so TownBuildingMaterials.Get is cache-only there.
+        foreach (string key in new[] { "wall_stone", "wall_plaster", "wall_timber", "roof_slate", "roof_terracotta",
+            "roof_shingle", "door", "window", "flower_window", "roof_bay", "awning", "street_lamp",
+            "roof_dormer", "chimney", "gable", "roof_turret" })
+            _ = buildings.Get(key);
+        return new SurfaceTownBakeResources(surface, buildings);
+    }
+}
+
+internal sealed record SurfaceTownBakedElevation(ProceduralTownParcels.Building Building,
+    TownElevation Placement, Image Art, bool Closed);
+
+/// <summary>CPU image output ready for main-thread ImageTexture creation.</summary>
+internal sealed class SurfaceTownBakeResult : IDisposable
+{
+    internal SurfaceTownBakeResult(SurfaceTownPlan plan, Image ground, Vector2I groundOrigin,
+        IReadOnlyList<SurfaceTownBakedElevation> elevations, IReadOnlyList<TownStreetProp> props,
+        IReadOnlyList<TownPropBody> obstacles)
+    {
+        Plan = plan;
+        Ground = ground;
+        GroundOrigin = groundOrigin;
+        Elevations = elevations;
+        Props = props;
+        Obstacles = obstacles;
+    }
+
+    internal SurfaceTownPlan Plan { get; }
+    internal Image Ground { get; }
+    internal Vector2I GroundOrigin { get; }
+    internal IReadOnlyList<SurfaceTownBakedElevation> Elevations { get; }
+    internal IReadOnlyList<TownStreetProp> Props { get; }
+    internal IReadOnlyList<TownPropBody> Obstacles { get; }
+
+    public void Dispose()
+    {
+        if (GodotObject.IsInstanceValid(Ground)) Ground.Dispose();
+        foreach (var elevation in Elevations)
+            if (GodotObject.IsInstanceValid(elevation.Art)) elevation.Art.Dispose();
+    }
+}
+
+/// <summary>Builds the campaign town plan and all its CPU pixel art away from the render thread.</summary>
+internal static class SurfaceTownBake
+{
+    private const int Tile = ProceduralTownExperiment.TilePixels;
+    private const int ProjectedTileDepth = 22;
+
+    internal static SurfaceTownBakeResult? Bake(OverworldState world, OverworldTown town, Rect2I area,
+        ProceduralTownExperiment? storedTown, Vector2[] gates, int assault, SurfaceTownBakeResources resources)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(town);
+        ArgumentNullException.ThrowIfNull(gates);
+        ArgumentNullException.ThrowIfNull(resources);
+        var plan = SurfaceTownPlan.Make(world, town, area, storedTown, gates);
+        if (plan is null) return null;
+
+        var townAftermath = new TownAftermath(plan.Town, assault, 0,
+            (AttackSide)Mathf.PosMod(plan.Town.Layout.Seed, 4));
+        var placements = ProceduralTownArchitecture.Plan(plan.Town);
+        var width = plan.Town.Streets.Width * Tile;
+        var height = plan.Town.Streets.Height * Tile;
+        var canvas = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+        var props = new List<TownStreetProp>();
+        IReadOnlyList<TownPropBody> obstacles = [];
+        var bakedElevations = new List<SurfaceTownBakedElevation>();
+        try
+        {
+            obstacles = ProceduralTownStreets.Render(canvas, plan.Town, resources.Surface, props, placements,
+                approaches: plan.Approaches);
+
+            if (townAftermath.Active)
+            {
+                for (int i = 0; i < props.Count; i++)
+                {
+                    var p = props[i];
+                    var foot = new Vector2I(p.Destination.GetCenter().X, p.Destination.End.Y - 1);
+                    if (townAftermath.At(foot / Tile) >= 60)
+                        props[i] = p with { AssetKey = "ruined_" + p.AssetKey };
+                }
+            }
+
+            ProceduralTownArchitecture.PaintShadows(canvas, placements);
+            for (int i = 0; i < props.Count; i++)
+            {
+                var sprite = props[i].Destination;
+                int baseline = Mathf.RoundToInt(sprite.End.Y * TownProjection.DepthScale);
+                sprite.Position = new Vector2I(sprite.Position.X, baseline - sprite.Size.Y);
+                props[i] = props[i] with { Destination = sprite };
+            }
+
+            canvas.Resize(width, plan.Town.Streets.Height * ProjectedTileDepth, Image.Interpolation.Nearest);
+            var groundOrigin = Vector2I.Zero;
+
+            foreach (var dock in plan.Town.Docks)
+            {
+                TownDockArt.Paint(canvas, dock, resources.Surface["civic_lamp"]);
+            }
+            if (townAftermath.Active) TownRuinGround.Paint(canvas, plan.Town, groundOrigin, townAftermath);
+
+            foreach (var construction in placements)
+            {
+                TownLoss? loss = townAftermath.Buildings.GetValueOrDefault(construction.Elevation.BuildingId);
+                var breach = loss?.Condition is BuildingCondition.Damaged or BuildingCondition.Rebuilding
+                    ? new TownRoofBreach(construction.Elevation.Destination.Size) : null;
+                var art = ProceduralTownArchitecture.Assemble(construction, resources.Buildings, roof: breach);
+                try
+                {
+                    if (loss is not null) TownRuinArt.Paint(art, construction, loss, breach);
+                    var building = plan.Town.Layout.Buildings.First(item => item.Id == construction.Elevation.BuildingId);
+                    bakedElevations.Add(new SurfaceTownBakedElevation(building, construction.Elevation, art,
+                        loss?.Closed ?? false));
+                }
+                catch
+                {
+                    art.Dispose();
+                    throw;
+                }
+            }
+
+            return new SurfaceTownBakeResult(plan, canvas, groundOrigin, bakedElevations.ToArray(),
+                props.ToArray(), obstacles.ToArray());
+        }
+        catch
+        {
+            if (GodotObject.IsInstanceValid(canvas)) canvas.Dispose();
+            foreach (var elevation in bakedElevations)
+                if (GodotObject.IsInstanceValid(elevation.Art)) elevation.Art.Dispose();
+            throw;
+        }
+    }
+
+}

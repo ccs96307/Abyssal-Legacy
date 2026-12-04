@@ -555,6 +555,16 @@ Refined connected roof wings, tile courses, storefronts, upper windows, plinths,
 
 [Review and reproduction](../art/town-atelier/README.md) covers 69 layouts, 942 buildings, 1,926 rooms and 19 piers. All passed access and static visibility checks. Lab movement, interiors, plaza, animation, damage and pier tests passed, including pier 480038. Linux export matched the development PNG for 1010. Some attached homes still look like a single building at a distance.
 
+## 2026-12-05 — Campaign town integration trial
+
+The existing campaign now places settlements, roads and hostile packs across the surface at world creation. Distant settlements continue to evolve. Suitable towns occupy 4 to 12 sectors. The workshop plans the whole town on approach and streams the nearby streets. The campaign includes residents, merchants, illuminated lamps, walkable piers, doors and interior cutaways. Local chart detail uses the actual streets and footprints under exploration fog.
+
+On the surface F6 alternates between nearby and distant workshop towns. Ctrl+F6 visits the latest attacked workshop town. Shift+F6 returns to camp. E opens doors and N advances six hours. Layouts and open doors persist within one world snapshot. Continue on the title screen retains the character and rerolls the surface under the existing test policy. Older snapshots still restore their legacy layouts.
+
+Across three seeds 130 of 143 settlements used workshop layouts. The rest retained legacy villages. Checks covered walking across a sector boundary, door interaction, revisiting, restoring a snapshot and an attack before first arrival. The standalone Linux build passed town loading. Cold loads can pause play. Traversal of every layout and sustained 60 FPS remain unverified. Automatic reconstruction is pending.
+
+[Square](../art/campaign-towns/plaza.png) · [Interior](../art/campaign-towns/interior.png) · [Distant raid](../art/campaign-towns/raid.png)
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

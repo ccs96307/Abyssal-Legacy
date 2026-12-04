@@ -18,7 +18,7 @@ internal static class ProceduralTownStreets
     /// <summary>Paint the land, open spaces and actual routed street surfaces into a 32px/cell canvas.</summary>
     internal static IReadOnlyList<TownPropBody> Render(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, List<TownStreetProp> props,
-        IReadOnlyList<TownConstruction> structures, bool audit = false)
+        IReadOnlyList<TownConstruction> structures, bool audit = false, List<Vector2[]>? approaches = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(town);
@@ -33,6 +33,14 @@ internal static class ProceduralTownStreets
         var roadCells = town.Layout.RoadCells;
         var alleys = TownCourtPaving.Routes(town, built).ToArray();
         var reserved = town.Layout.ReservedCells.Concat(alleys.SelectMany(a => a)).ToHashSet();
+        if (approaches != null)
+            foreach (var path in approaches)
+            foreach (var point in path)
+            {
+                var cell = (Vector2I)(point / PixelsPerCell).Floor();
+                reserved.Add(cell);
+                foreach(var direction in Neighbors) reserved.Add(cell+direction);
+            }
         foreach (var dock in town.Docks)
         {
             var zone = dock.Deck.Expand(dock.Approach).Grow(7);
@@ -57,14 +65,15 @@ internal static class ProceduralTownStreets
         }).ToArray();
         // Sample full material images in map coordinates so their grain continues across cell borders.
 
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
+        if (approaches == null)
         {
-            PaintGroundCell(canvas, textures, town, new Vector2I(x, y), new Vector2I(x, y));
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                PaintGroundCell(canvas, textures, town, new Vector2I(x, y), new Vector2I(x, y));
+            PaintShoreline(canvas, town, textures);
         }
-        PaintShoreline(canvas, town, textures);
 
-        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, alleys, out var includesCurb);
+        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, alleys, approaches, out var includesCurb);
         if (audit) CheckPaving(town, built, alleys, isPaved);
 
         foreach (var parcel in town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza"))
@@ -259,7 +268,7 @@ internal static class ProceduralTownStreets
     // each edge a rounded curb, including bends, without drawing seams through
     // intersections or repeating the curb across a door or a plaza.
     private static Func<int, int, bool> PaintStreetNetwork(Image canvas, ProceduralTownExperiment town, Image stone,
-        HashSet<Vector2I> buildings, Vector2I[][] alleys, out Func<int, int, bool> includesCurb)
+        HashSet<Vector2I> buildings, Vector2I[][] alleys, List<Vector2[]>? approaches, out Func<int, int, bool> includesCurb)
     {
         int width = canvas.GetWidth(), height = canvas.GetHeight(), stride = width + 1;
         var area = new int[stride * (height + 1)];
@@ -286,6 +295,11 @@ internal static class ProceduralTownStreets
                     Mark(x, y);
             }
         }
+
+        if(approaches != null)
+            foreach(var path in approaches)
+            for(int i=1;i<path.Length;i++)
+                Segment(path[i-1],path[i],24);
 
         foreach (var cell in PavedCourts(town, buildings))
             for (int y = 0; y < PixelsPerCell; y++)

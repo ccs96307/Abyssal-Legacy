@@ -1,0 +1,412 @@
+using AbyssalLegacy.Application;
+using AbyssalLegacy.Art;
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace AbyssalLegacy;
+
+public partial class Main
+{
+    private sealed record Door(string TownId, string Id, SurfaceTownHouse Home);
+    private sealed record BakeJob(int Damage, Task<SurfaceTownBakeResult?> Task);
+    private sealed class LiveTown(OverworldTown model, SurfaceTownBakeResult bake, Node2D root)
+    {
+        internal OverworldTown Model = model;
+        internal SurfaceTownBakeResult Bake = bake;
+        internal Node2D Root = root;
+        internal readonly Dictionary<string, (Node2D Owner, WorldMarker Marker, SurfaceTownHouse Home)> Homes = new();
+        internal readonly Dictionary<int, Node2D> Fixtures = new();
+        internal readonly List<Node2D> Residents = [];
+        internal readonly List<Rect2> Decks = [];
+        internal readonly Dictionary<Node2D, PointLight2D> Lamps = new();
+        internal readonly Dictionary<int, ShaderMaterial> Effects = new();
+        internal Vector2 World(Vector2 p) => Root.Position + p * SurfaceTownPlan.Scale;
+        internal Vector2 Local(Vector2 p) => (p - Root.Position) / SurfaceTownPlan.Scale;
+        internal bool OnDeck(Vector2 p)
+        {
+            foreach (var deck in Decks) if (deck.HasPoint(p)) return true;
+            return false;
+        }
+        internal bool Clear(Vector2 p)
+        {
+            var projected = Local(p);
+            foreach (var home in Homes.Values) if (!home.Home.Walkable(projected)) return false;
+            var point = TownProjection.UnprojectGround(projected);
+            foreach (var prop in Bake.Obstacles) if (prop.Blocks(point, 10)) return false;
+            foreach (var npc in Residents) if (npc.Position.DistanceSquaredTo(p) < 24 * 24) return false;
+            return true;
+        }
+    }
+    private readonly Dictionary<string, BakeJob> _townJobs = new();
+    private readonly Dictionary<string, LiveTown> _worldTowns = new();
+    private readonly Dictionary<WorldMarker, Door> _townDoors = new();
+    private SurfaceTownBakeResources? _townMaterials;
+    private int _townTourIndex;
+    private static int DamageOf(OverworldTown town) => town.IsRuined ? 100 : 100 - town.Integrity;
+
+    private LiveTown? LiveTownAt(Vector2I sector)
+    {
+        foreach (var town in _worldTowns.Values) if (town.Bake.Plan.Territory.HasPoint(sector)) return town;
+        return null;
+    }
+
+    private void RetireTown(string id, bool keepWarm = false)
+    {
+        if (_worldTowns.Remove(id, out var live))
+        {
+            foreach (var home in live.Homes.Values)
+            {
+                _townDoors.Remove(home.Marker);
+                DetachSurfaceNode(home.Marker);
+            }
+            foreach (var resident in live.Residents) DetachSurfaceNode(resident);
+            DetachSurfaceNode(live.Root);
+        }
+        if (!keepWarm && _townJobs.Remove(id, out var pending))
+            _ = pending.Task.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result?.Dispose(); else _ = t.Exception; });
+    }
+
+    private void ClearWorldTowns()
+    {
+        foreach (var id in _townJobs.Keys.ToArray()) RetireTown(id);
+        _townTourIndex = 0;
+    }
+
+    private void StreamWorldTowns(Vector2I center, HashSet<Vector2I> wanted)
+    {
+        var state = SurfaceState;
+        var near = new Rect2I(center - Vector2I.One * 2, Vector2I.One * 5);
+        foreach (var model in state.Towns.OrderBy(t => SurfaceRegionPlan.Territory(state, t.Id) is { } rect && wanted.Any(rect.HasPoint) ? 0 : 1))
+        {
+            if (SurfaceRegionPlan.Territory(state, model.Id) is not { } area) continue;
+            bool active = wanted.Any(area.HasPoint);
+            if (!area.Intersects(near) || (!active && _worldTowns.ContainsKey(model.Id)))
+            {
+                RetireTown(model.Id, area.Intersects(near));
+                continue;
+            }
+            int damage = DamageOf(model);
+            if (_townJobs.TryGetValue(model.Id, out var old) && old.Damage != damage)
+            {
+                foreach (var key in _surfaceChunks.Keys.Where(area.HasPoint).ToArray())
+                {
+                    UnloadSurfaceRegion(_surfaceChunks[key]);
+                    _surfaceChunks.Remove(key);
+                }
+                RetireTown(model.Id);
+            }
+            if (!_townJobs.TryGetValue(model.Id, out var job))
+            {
+                var resources = _townMaterials ??= SurfaceTownBakeResources.Preload();
+                state.TryTownPlan(model.Id, out _, out var saved);
+                var gates = SurfaceTownPlan.Gates(state, area);
+                job = new(damage, Task.Run(() =>
+                {
+                    lock (resources) return SurfaceTownBake.Bake(state, model, area, saved, gates, damage, resources);
+                }));
+                _townJobs[model.Id] = job;
+            }
+            if (!active) continue;
+            if (!_worldTowns.TryGetValue(model.Id, out var town))
+            {
+                SurfaceTownBakeResult? bake;
+                try { bake = job.Task.GetAwaiter().GetResult(); }
+                catch (Exception e) { GD.PushError($"Town {model.Id}: {e}"); continue; }
+                if (bake == null) continue; // Keep the legacy village on unsuitable terrain.
+                if (state.StoredTerritory(model.Id) == null) state.RememberTown(model.Id, bake.Plan.Origin, bake.Plan.Town);
+                var root = new Node2D
+                {
+                    Name = "WorldTown_" + model.Id,
+                    Position = RegionOrigin(area.Position),
+                    Scale = SurfaceTownPlan.Scale,
+                    YSortEnabled = true,
+                    TextureFilter = CanvasItem.TextureFilterEnum.Nearest
+                };
+                _worldRoot!.AddChild(root);
+                root.SetMeta("territory", area);
+                root.SetMeta("damage", damage);
+                root.SetMeta("buildings", bake.Elevations.Count);
+                town = new(model, bake, root);
+                _worldTowns.Add(model.Id, town);
+                foreach (var dock in bake.Plan.Town.Docks)
+                    town.Decks.Add(new Rect2(town.World(TownProjection.Ground(dock.Deck.Position)),
+                        TownProjection.Ground(dock.Deck.Size) * SurfaceTownPlan.Scale).Grow(-4));
+            }
+            var view = new Rect2I((center - Vector2I.One - area.Position) * SurfaceTownPlan.Slice, SurfaceTownPlan.Slice * 3).Grow(48);
+            StreamTownObjects(town, view);
+        }
+    }
+
+    private static void AddTownSlice(LiveTown town, OverworldRegionVisual chunk, Vector2I region)
+    {
+        var start = (region - town.Bake.Plan.Territory.Position) * SurfaceTownPlan.Slice - town.Bake.GroundOrigin;
+        using var image = town.Bake.Ground.GetRegion(new Rect2I(start, SurfaceTownPlan.Slice));
+        chunk.AddChild(new Sprite2D
+        {
+            Name = "TownStreet",
+            Centered = false,
+            Texture = ImageTexture.CreateFromImage(image),
+            Scale = SurfaceTownPlan.Scale,
+            ZIndex = -2,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest
+        });
+    }
+
+    private void StreamTownObjects(LiveTown town, Rect2I view)
+    {
+        foreach (var part in town.Bake.Elevations)
+        {
+            var id = part.Building.Id;
+            if (!view.Intersects(part.Placement.Destination))
+            {
+                if (town.Homes.Remove(id, out var previous))
+                {
+                    _townDoors.Remove(previous.Marker);
+                    DetachSurfaceNode(previous.Marker);
+                    DetachSurfaceNode(previous.Owner);
+                }
+                continue;
+            }
+            if (town.Homes.ContainsKey(id)) continue;
+            var owner = new Node2D { YSortEnabled = true };
+            town.Root.AddChild(owner);
+            var tex = ImageTexture.CreateFromImage(part.Art);
+            var house = new SurfaceTownHouse(owner, part.Building, new(part.Placement, tex, new(() => tex)), part.Art, part.Closed,
+                SurfaceState.IsTownDoorOpen(town.Model.Id, id));
+            string en = part.Building.Use.ToString();
+            string zh = en switch
+            {
+                "Hall" => "議事廳",
+                "Inn" => "旅店",
+                "Shop" => "商鋪",
+                "Workshop" => "工坊",
+                "Storehouse" => "倉庫",
+                "Shrine" => "神殿",
+                "Guardhouse" => "衛所",
+                "Farmhouse" => "農舍",
+                _ => "民宅"
+            };
+            var marker = SpawnMarker($"door-{town.Model.Id}-{id}", "house_door", en, "", town.World(house.Portal), "");
+            marker.SetLocalizedText(chinese => chinese ? (zh, house.Closed ? "暫停使用" : "開門") : (en, house.Closed ? "Unsafe" : "Open door"));
+            marker.SetLanguage(_traditionalChinese);
+            marker.DrawRing = false;
+            marker.SetMeta("town_id", town.Model.Id);
+            marker.SetMeta("building_id", id);
+            marker.SetMeta("unsafe", part.Closed);
+            _townDoors[marker] = new(town.Model.Id, id, house);
+            town.Homes[id] = (owner, marker, house);
+        }
+        for (int i = 0; i < town.Bake.Props.Count; i++)
+        {
+            var prop = town.Bake.Props[i];
+            if (!view.Intersects(prop.Destination))
+            {
+                if (town.Fixtures.Remove(i, out var node)) { town.Lamps.Remove(node); DetachSurfaceNode(node); }
+            }
+            else if (!town.Fixtures.ContainsKey(i)) town.Fixtures.Add(i, PlaceTownProp(town, prop));
+        }
+        if (town.Residents.Count == 0) PlaceWorldResidents(town);
+    }
+
+    private static Node2D PlaceTownProp(LiveTown town, TownStreetProp prop)
+    {
+        var rect = prop.Destination;
+        string key = prop.AssetKey;
+        var tex = ProceduralTownPixelArt.SpriteTexture(key, rect);
+        var foot = new Vector2(rect.GetCenter().X, rect.End.Y);
+        var node = new Node2D { Position = foot };
+        var sprite = new Sprite2D
+        {
+            Texture = tex,
+            Centered = false,
+            Position = (Vector2)rect.Position - foot,
+            Scale = (Vector2)rect.Size / tex.GetSize()
+        };
+        int kind = key switch
+        {
+            "civic_linden" or "civic_cherry" => 0,
+            "civic_flowers" => 1,
+            "civic_stall" => 2,
+            "civic_lamp" => 3,
+            "civic_basin" => 4,
+            _ => -1
+        };
+        if (kind >= 0)
+        {
+            if (!town.Effects.TryGetValue(kind, out var material))
+            {
+                material = new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>(kind == 4 ?
+                    "res://World/TownFountainWater.gdshader" : "res://World/TownBreeze.gdshader")
+                };
+                if (kind != 4) material.SetShaderParameter("kind", kind);
+                town.Effects.Add(kind, material);
+            }
+            sprite.Material = material;
+            if (kind != 4) sprite.SetInstanceShaderParameter("phase", foot.X * .012f + foot.Y * .007f);
+        }
+        node.AddChild(sprite);
+        if (kind == 3)
+        {
+            var light = new PointLight2D
+            {
+                Position = Vector2.Up * rect.Size.Y * .77f,
+                Texture = OverworldRegionVisual.VillageGlowTexture,
+                TextureScale = 2.65f,
+                Color = new Color("#ffd394"),
+                Visible = false
+            };
+            node.AddChild(light);
+            town.Lamps.Add(node, light);
+        }
+        var body = TownPropBody.From(key.Replace("ruined_", ""), rect);
+        var size = TownProjection.Ground(body.Bounds.Size);
+        var solid = new StaticBody2D { Position = Vector2.Up * size.Y / 2, CollisionMask = 0 };
+        Shape2D shape = body.Round ? new ConvexPolygonShape2D
+        {
+            Points = Enumerable.Range(0, 16)
+            .Select(i => Vector2.FromAngle(Mathf.Tau * i / 16) * size / 2).ToArray()
+        } : new RectangleShape2D { Size = size };
+        solid.AddChild(new CollisionShape2D { Shape = shape });
+        node.AddChild(solid);
+        town.Root.AddChild(node);
+        return node;
+    }
+
+    private void PlaceWorldResidents(LiveTown town)
+    {
+        var model = town.Model;
+        var axis = town.Bake.Plan.Town.Axis!;
+        var plan = town.Bake.Plan.Town.Layout;
+        var blocked = plan.Buildings.SelectMany(b => b.FootprintCells).ToHashSet();
+        var cells = plan.Parcels.First(p => p.PublicUse == "central_plaza").Cells
+            .Where(c => !blocked.Contains(c)).Select(c => ((Vector2)c + Vector2.One * .5f) * 32)
+            .Where(p => p.DistanceTo(axis.Door) > 64 && !town.Bake.Obstacles.Any(o => o.Blocks(p, 17)))
+            .OrderBy(p => p.DistanceTo(axis.Court)).ToList();
+        if (cells.Count == 0) cells.Add(axis.Door + Vector2.Down * 64);
+        var notice = SpawnMarker(model.Id, "surface_town", model.NameEn, "", town.World(TownProjection.Ground(cells[0])), "");
+        notice.SetLocalizedText(zh => zh ? (model.NameZh, "查看聚落公告") : (model.NameEn, "Settlement notice"));
+        notice.SetLanguage(_traditionalChinese);
+        town.Residents.Add(notice);
+        if (model.IsRuined || _playerCreatureAnimator == null) return;
+        notice.DrawRing = false;
+        notice.ZIndex = 0;
+        var keeper = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("survivor")!, _playerCreatureAnimator);
+        notice.AddChild(keeper);
+        notice.LabelOffsetY = keeper.NameplateHeight;
+        foreach (var cell in cells.Skip(1))
+        {
+            var p = town.World(TownProjection.Ground(cell));
+            if (p.DistanceTo(notice.Position) < 100) continue;
+            var merchant = SpawnMarker(model.Id + "-trader", "merchant", "Merchant", "Trade", p, "");
+            merchant.SetLocalizedText(zh => zh ? ("商人", "買賣物品") : ("Merchant", "Trade"));
+            merchant.SetLanguage(_traditionalChinese);
+            town.Residents.Add(merchant);
+            break;
+        }
+    }
+
+    private void UpdateWorldHomes(float night)
+    {
+        foreach (var live in _worldTowns.Values)
+        {
+            foreach (var lamp in live.Lamps.Values)
+            {
+                lamp.Visible = night > .01f;
+                if (lamp.Visible) lamp.Energy = .9f * night;
+            }
+            var feet = live.Local(_player!.Position);
+            foreach (var entry in live.Homes.Values) entry.Home.Update(feet);
+        }
+    }
+
+    private void RefreshTownDamage()
+    {
+        if (!OnSurface || _surfaceCell is not { } sector || _player == null ||
+            !_worldTowns.Values.Any(t => DamageOf(t.Model) != _townJobs[t.Model.Id].Damage)) return;
+        var position = _player.Position;
+        foreach (var t in _worldTowns.Values)
+            if (DamageOf(t.Model) != _townJobs[t.Model.Id].Damage)
+                foreach (var h in t.Homes.Values)
+                    if (h.Home.Inside) position = h.Marker.Position + Vector2.Down * 22;
+        _streamedAround = null;
+        EnterSurfaceRegion(RemoteSurfaceRegion(position) ?? sector, position, true);
+    }
+
+    // Subtract only the pier deck from ordinary campaign water collision.
+    private static void CutTownDecks(LiveTown town, Vector2 origin, Rect2 water, Action<Vector2, Vector2> block)
+    {
+        void Split(Rect2 rect, int i)
+        {
+            if (!rect.HasArea()) return;
+            if (i == town.Decks.Count) { block(rect.GetCenter(), rect.Size); return; }
+            var deck = town.Decks[i];
+            var cut = rect.Intersection(new Rect2(deck.Position - origin, deck.Size));
+            if (!cut.HasArea()) { Split(rect, i + 1); return; }
+            Split(new(rect.Position, new(rect.Size.X, cut.Position.Y - rect.Position.Y)), i + 1);
+            Split(new(rect.Position.X, cut.End.Y, rect.Size.X, rect.End.Y - cut.End.Y), i + 1);
+            Split(new(rect.Position.X, cut.Position.Y, cut.Position.X - rect.Position.X, cut.Size.Y), i + 1);
+            Split(new(cut.End.X, cut.Position.Y, rect.End.X - cut.End.X, cut.Size.Y), i + 1);
+        }
+        Split(water, 0);
+    }
+
+    // Optional export smoke through the regular read-only camp visit.
+    private void CheckPackagedTown()
+    {
+        TourWorldTowns(false, false);
+        if (_surfaceCell is {} cell && LiveTownAt(cell) is {} town)
+            GD.Print($"CAMPAIGN_TOWN_READY {town.Model.Id} houses={town.Homes.Count}");
+        else GetTree().Quit(1);
+    }
+
+    private void TourWorldTowns(bool camp, bool attacked)
+    {
+        if (camp)
+        {
+            EnterSurfaceRegion(SurfaceState.Camp, _dungeon!.GetSpawnPosition(), true);
+            return;
+        }
+        if (attacked)
+        {
+            foreach (var hit in SurfaceState.EventLog.Reverse().Where(e => e.Kind == OverworldEventKind.BeastAttack ||
+                e.Kind == OverworldEventKind.BanditRaid || e.Kind == OverworldEventKind.TownRuined))
+                if (VisitCampaignTown(hit.EntityId)) return;
+            ShowMessage(Bilingual("No recent attacks on workshop towns. N advances six hours.",
+                "尚無工坊城鎮遇襲紀錄。按 N 推進六小時。"));
+            return;
+        }
+        var towns = SurfaceState.Towns.OrderBy(t => t.Position.DistanceSquaredTo(SurfaceState.Camp))
+            .Where(t => SurfaceRegionPlan.Territory(SurfaceState, t.Id) != null).ToArray();
+        for (int n = 0; n < towns.Length; n++)
+        {
+            int i = _townTourIndex++ % towns.Length;
+            var model = towns[(i % 2 == 0) ? i / 2 : towns.Length - 1 - i / 2];
+            if (VisitCampaignTown(model.Id)) return;
+        }
+        ShowMessage(Bilingual("No workshop towns in this world.", "這個世界沒有工坊城鎮。"));
+    }
+
+    public bool VisitCampaignTown(string id)
+    {
+        if (!OnSurface || SurfaceRegionPlan.Territory(SurfaceState, id) is not { } area) return false;
+        var sector = area.GetCenter();
+        EnsureSurfaceNeighborhood(sector);
+        if (!_worldTowns.TryGetValue(id, out var town))
+        {
+            EnsureSurfaceNeighborhood(_surfaceCell!.Value);
+            _surfaceChunk = _surfaceCell == SurfaceState.Camp ? null : _surfaceChunks[_surfaceCell.Value].Visual;
+            return false;
+        }
+        var p = town.World(TownProjection.Ground(town.Bake.Plan.Town.Axis!.Door)) + Vector2.Down * 46;
+        sector = (Vector2I)SurfaceChartPosition(p).Floor();
+        EnterSurfaceRegion(sector, p, true);
+        ShowMessage(Bilingual($"{town.Model.NameEn} · F6 next town · Shift+F6 camp",
+            $"{town.Model.NameZh} · F6 下一座城鎮 · Shift+F6 返回營地"));
+        return true;
+    }
+}

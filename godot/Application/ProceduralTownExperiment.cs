@@ -15,8 +15,8 @@ internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan La
     public const int Height = 64;
     public const int TilePixels = 32;
     public const int GeneratorVersion = 9;
-    public TownCivicAxis? Axis { get; private init; }
-    public TownDock[] Docks { get; private init; } = [];
+    internal TownCivicAxis? Axis { get; init; }
+    internal TownDock[] Docks { get; init; } = [];
     public bool OnDeck(Vector2 point)
     {
         foreach (var dock in Docks)

@@ -15,7 +15,7 @@ public enum OverworldEventKind { DayAdvanced, SupplyShortage, BanditRaid, BeastM
 /// <summary>Seeded, persistent simulation of the small region surrounding the expedition camp.</summary>
 public sealed partial class OverworldState
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
     public const int Width = 9;
     public const int Height = 7;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -66,7 +66,7 @@ public sealed partial class OverworldState
 
     internal static OverworldState CreateContinentalForTesting(int seed) => Create(seed, 3);
 
-    private static OverworldState Create(int seed, int version)
+    internal static OverworldState Create(int seed, int version)
     {
         var large = version >= 3;
         var state = new OverworldState { Seed = seed, GeographyVersion = version,
@@ -83,6 +83,7 @@ public sealed partial class OverworldState
         state.InitializeEntities();
         state.Visit(state.Camp);
         state.InitializeGeographicSites();
+        state.AddFrontierPacks();
         state._roads = state.BuildRoads();
         return state;
     }
@@ -150,6 +151,7 @@ public sealed partial class OverworldState
 
         AdvanceMegabeast(occupiedEncounter);
         AdvancePacks(occupiedEncounter);
+        AdvanceFrontiers();
         return _eventLog.Where(evt => evt.Day == Day).ToArray();
     }
 
@@ -247,7 +249,13 @@ public sealed partial class OverworldState
             var towns = data.Towns.Select(town => new OverworldTown(town.Id, town.NameEn, town.NameZh,
                 new Vector2I(town.X, town.Y), town.FactionId, town.Population, town.Supplies,
                 town.Integrity, town.DailySupplyUse, town.DailySupplyProduction, town.IsRuined)).ToArray();
-            if (towns.Length != (data.Version == 1 ? 3 : 7) || towns.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != towns.Length
+            bool validTownCount = data.Version == 1 ? towns.Length == 3
+                : data.Version < 6 ? towns.Length == 7
+                : towns.Length is >= 7 and <= 80;
+            bool validFrontierCount = data.Version < 6
+                || towns.Count(town => town.Id.StartsWith("frontier-", StringComparison.Ordinal)) == towns.Length - 7;
+            if (!validTownCount || !validFrontierCount
+                || towns.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != towns.Length
                 || towns.Any(town => !factionIds.Contains(town.FactionId) || !loaded.IsInBounds(town.Position)
                     || !cells[town.Position.Y * expectedGrid.X + town.Position.X].Passable || town.Population < 0
                     || town.Supplies < 0 || town.Integrity is < 0 or > 100 || town.DailySupplyUse < 0 || town.DailySupplyProduction < 0
@@ -268,7 +276,7 @@ public sealed partial class OverworldState
                 || beast.Alive != (beast.Health > 0)) return false;
             loaded.BanditCamp = new OverworldThreat(bandit.Id, new Vector2I(bandit.X, bandit.Y), bandit.Strength,
                 bandit.TargetTownId, bandit.Defeated);
-            loaded.DragonLair = CreateDragonLair(loaded.Seed, loaded._cells, loaded.Camp, loaded.Towns, loaded.BanditCamp.Position, loaded.Geography);
+            loaded.DragonLair = CreateDragonLair(loaded.Seed, loaded._cells, loaded.Camp, loaded.Towns.Where(t=>!t.Id.StartsWith("frontier-", StringComparison.Ordinal)).ToArray(), loaded.BanditCamp.Position, loaded.Geography);
             loaded.Megabeast = new OverworldMegabeast(beast.Id, beast.NameEn, beast.NameZh,
                 new Vector2I(beast.X, beast.Y), beast.Health, beast.MaxHealth, beast.Alive, beast.TargetTownId);
 
@@ -316,6 +324,7 @@ public sealed partial class OverworldState
                 || !loaded.IsInBounds(new Vector2I(evt.X, evt.Y)))) return false;
             loaded._eventLog.AddRange(data.Events.Select(evt => new OverworldEvent(evt.Day, evt.Kind,
                 evt.EntityId, new Vector2I(evt.X, evt.Y), evt.TextEn, evt.TextZh)));
+            loaded.RestoreTownStorage(data.TownPlans, data.OpenTownDoors);
             loaded.InitializeGeographicSites();
             loaded._roads = loaded.BuildRoads();
             state = loaded;
@@ -425,6 +434,7 @@ public sealed partial class OverworldState
                 Site(6, 7, 4, 6, OverworldBiome.Marsh), 3),
         };
         BanditSites = CreateBanditSites();
+        AddFrontierTowns();
     }
 
     private IReadOnlyList<OverworldBanditSite> CreateBanditSites()
@@ -560,6 +570,22 @@ public sealed partial class OverworldState
         foreach (var pack in MonsterPacks)
         {
             if (pack.Position == occupiedEncounter) continue;
+            if (pack.Id.StartsWith("frontier-pack-frontier-", StringComparison.Ordinal))
+            {
+                string targetId = pack.Id["frontier-pack-".Length..];
+                var target = Towns.FirstOrDefault(town => town.Id == targetId && !town.IsRuined);
+                if (target is not null)
+                {
+                    var next = NextStep(pack.Position, target.Position);
+                    if (next != pack.Position && HasDryPassage(pack.Position, next))
+                    {
+                        pack.Position = next;
+                        AddEvent(OverworldEventKind.PackMoved, pack.Id, next,
+                            $"{pack.Species} stalk {target.NameEn}", $"{pack.SpeciesZh}正逼近{target.NameZh}");
+                    }
+                }
+                continue;
+            }
             int hash = unchecked(Seed * 397 ^ Day);
             foreach (char character in pack.Id) hash = unchecked(hash * 31 + character);
             var random = new Random(hash);
@@ -712,6 +738,7 @@ public sealed partial class OverworldState
             connected.Add(selectedDestination);
             destinations.Remove(selectedDestination);
         }
+        AddFrontierRoads(trails);
         return trails;
     }
 
@@ -801,6 +828,7 @@ public sealed partial class OverworldState
             Y = pack.Position.Y, Count = pack.Count, Hostile = pack.Hostile }).ToList(),
         Events = _eventLog.Select(evt => new OverworldEventData { Day = evt.Day, Kind = evt.Kind, EntityId = evt.EntityId,
             X = evt.Position.X, Y = evt.Position.Y, TextEn = evt.TextEn, TextZh = evt.TextZh }).ToList(),
+        TownPlans = TownStorageData, OpenTownDoors = TownDoorData,
     };
 
     private static bool InBounds(Vector2I point, Vector2I size) => point.X >= 0 && point.X < size.X && point.Y >= 0 && point.Y < size.Y;
@@ -832,6 +860,7 @@ public sealed partial class OverworldState
         public OverworldThreatData? BanditCamp { get; set; } public List<OverworldBanditSiteData>? BanditSites { get; set; }
         public OverworldBeastData? Megabeast { get; set; }
         public List<OverworldPackData>? Packs { get; set; } public List<OverworldEventData>? Events { get; set; }
+        public List<TownSnapshotData>? TownPlans { get; set; } public List<string>? OpenTownDoors { get; set; }
     }
     private sealed class OverworldCellData { public int X { get; set; } public int Y { get; set; } public OverworldBiome Biome { get; set; } public bool Passable { get; set; } }
     private sealed class OverworldFactionData { public string Id { get; set; } = ""; public string NameEn { get; set; } = ""; public string NameZh { get; set; } = ""; public int Relation { get; set; } }

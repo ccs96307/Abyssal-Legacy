@@ -50,7 +50,7 @@ func _run() -> void:
 	persistence.SetSavePathOverride("/tmp/abyssal-districts-%d/world.json" % OS.get_process_id())
 	root.add_child(main)
 	await tick(6)
-	main.StartNewWorld("Town Survey")
+	main.StartV5SurfaceForTesting("Town Survey")
 	await tick(8)
 
 	var world := main.get_node("World")
