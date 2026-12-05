@@ -1,0 +1,88 @@
+extends "res://tests/town_bridge_walk.gd"
+
+func run():
+	var seed := int(OS.get_environment("TOWN_SEED"))
+	var target := OS.get_environment("MARKET_TOWN")
+	if target.is_empty():
+		seed = 446593
+		target = "frontier-36"
+	var main = load("res://Scenes/Main.tscn").instantiate()
+	main.WorldSeed = seed
+	var persistence = main.get_node("PersistenceBridge")
+	persistence.RestoreOnReady = false
+	persistence.SaveOnExit = false
+	persistence.SetSavePathOverride("/tmp/town-entry-%d/campaign.json" % OS.get_process_id())
+	root.add_child(main)
+	await tick(6)
+	var t := Time.get_ticks_usec()
+	main.StartNewWorld("Night entry perf")
+	await tick(8)
+	print("WORLD seed=",seed," ms=",(Time.get_ticks_usec()-t)/1000.0)
+	var world = main.get_node("World")
+	var player = world.get_node("Player")
+	t = Time.get_ticks_usec()
+	if not main.VisitCampaignTown(target): return fail("Cannot visit "+target)
+	await tick(16)
+	print("TOWN seed=",seed," id=",target," ms=",(Time.get_ticks_usec()-t)/1000.0)
+	var door: Node2D
+	for child in world.get_children():
+		if child.has_meta("town_id") and child.get_meta("town_id") == target and child.has_meta("building_id") and not child.get_meta("unsafe"):
+			door = child
+			break
+	if door == null: return fail("No safe door")
+	var town = world.get_node("WorldTown_"+target)
+	var home = town.find_child("SurfaceHome_"+str(door.get_meta("building_id")),true,false)
+	if home == null: return fail("Missing door interior for "+str(door.get_meta("building_id")))
+	var panel = home.get_node("HomeFacade") as Sprite2D
+	var gate = home.get_node("HomeGateBlocker/GateBlocker")
+	if gate.disabled: return fail("Door started open")
+	player.position = door.position + Vector2(0, 29)
+	await tick(16)
+	await key(KEY_N)
+	await key(KEY_N)
+	await tick(185)
+	var revision: int = persistence.GetCurrentRevision()
+	var open_peak := 0
+	var open_frames := []
+	t = Time.get_ticks_usec()
+	for frame in 25:
+		if frame == 0 or frame == 4:
+			var press := InputEventKey.new()
+			press.keycode = KEY_E
+			press.physical_keycode = KEY_E
+			press.pressed = frame == 0
+			Input.parse_input_event(press)
+		await process_frame
+		var now := Time.get_ticks_usec()
+		open_frames.append(now - t)
+		open_peak = maxi(open_peak, now - t)
+		t = now
+	print("OPEN PEAK ",open_peak / 1000.0, " ms FRAMES_US ", open_frames)
+	if not gate.disabled or not panel.visible: return fail("Not at open door")
+	if persistence.GetCurrentRevision() <= revision: return fail("Door save was not flushed")
+	for lap in 2:
+		var peak := 0
+		var reveal := -1
+		var measured := []
+		Input.action_press("move_up")
+		t = Time.get_ticks_usec()
+		for frame in 31:
+			await process_frame
+			var now := Time.get_ticks_usec()
+			var elapsed := now - t
+			t = now
+			measured.append(elapsed)
+			peak = maxi(peak, elapsed)
+			if not panel.visible and reveal < 0: reveal = frame
+		Input.action_release("move_up")
+		if reveal < 0 or not home.get_node("TownInterior/RoomLamplight").is_visible_in_tree():
+			return fail("Failed to enter lit room")
+		print("LAP ",lap," SEED ",seed," ",door.get_meta("building_id")," REVEAL ",reveal,
+			" PEAK ",peak / 1000.0," ms FRAMES_US ",measured)
+		if not await drive(player,door.position+Vector2.DOWN*29): return fail("Blocked exit")
+		await tick(12)
+		if not panel.visible: return fail("Missing facade after exit")
+	main.queue_free()
+	await tick(12)
+	print("PASS night entry")
+	quit()

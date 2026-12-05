@@ -22,7 +22,8 @@ internal sealed class TownRoomLighting
         int h = ((cells.Max(c => c.Y) + 1) * row - y0 + Texel - 1) / Texel;
         var lights = room.Root.GetChildren().OfType<Sprite2D>()
             .Where(s => s.Texture.ResourcePath.EndsWith("/lantern.png", StringComparison.Ordinal)
-                || s.Texture.ResourcePath.EndsWith("/hearth.png", StringComparison.Ordinal))
+                || s.Texture.ResourcePath.EndsWith("/hearth.png", StringComparison.Ordinal)
+                || s.Texture.ResourcePath.EndsWith("/smith_forge.png", StringComparison.Ordinal))
             .Select(s => s.Position + (s.Offset + Vector2.Down * (s.Texture.GetHeight() * .15f)) * s.Scale)
             .ToArray();
         var pixels = new byte[w * h * 4];

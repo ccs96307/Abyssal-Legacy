@@ -80,6 +80,33 @@ public partial class FrontierWorldProbe : RefCounted
             planned++;
             gates += exits.Length;
             homes += plan.Town.Layout.Buildings.Count;
+            if (OS.HasEnvironment("CHECK_ROOM_LAYOUTS"))
+                foreach (var building in plan.Town.Layout.Buildings)
+                {
+                    var floor = building.FootprintCells.ToHashSet();
+                    var occupied = new System.Collections.Generic.HashSet<Vector2I>();
+                    var items = TownRoomLayout.Plan(building, floor, occupied);
+                    var label = $"{seed}/{model.Id}/{building.Id} {building.Use}";
+                    if (items.Count == 0 || items.Sum(i => i.Area.Size.X * i.Area.Size.Y) != occupied.Count
+                        || !floor.IsSupersetOf(occupied) || occupied.Contains(building.Entrance.DoorCell)
+                        || ProceduralTownInteriors.ReachableCells(floor, occupied, building.Entrance.InteriorCell).Count
+                            != floor.Count - occupied.Count)
+                        return $"FAIL: floor access or overlap {label}";
+                    bool matched = building.Use.ToString() switch
+                    {
+                        "Hall" => items[0].Id == "cartographer_desk",
+                        "Inn" or "Farmhouse" or "Home" or "Guardhouse" => items[0].Id is "bed" or "alcove_bed",
+                        "Workshop" => items[0].Id is "smith_forge" or "workbench",
+                        "Shop" => items[0].Id == "apothecary_bench",
+                        "Shrine" => items[0].Id == "table",
+                        "Storehouse" => items[0].Id == "farmer_grain_bin",
+                        _ => false,
+                    };
+                    if (!matched) return $"FAIL: missing focal furniture {label} {floor.Count} {items[0].Id}";
+                    if (items[0].Id == "alcove_bed") GD.Print($"Alcove {label} {items[0].Area}");
+                    if (items.Any(i => !TownRoomLayout.HasApproach(i.Area, floor, occupied)))
+                        return $"FAIL: inaccessible fixture {label}";
+                }
             docks += plan.Town.Docks.Length;
             if ((seed == 19371 && model.Id == "frontier-27") ||
                 (seed == 20261205 && model.Id == "frontier-32"))

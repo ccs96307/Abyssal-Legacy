@@ -17,7 +17,9 @@ internal static class ProceduralTownInteriors
         IReadOnlySet<Vector2I> BlockedCells, Vector2 DoorInside, Vector2 DoorOutside, IReadOnlySet<Vector2I> StoneCells);
 
     private static bool StoneFloor(ProceduralTownParcels.Building building, string function) =>
-        building.Use == ProceduralTownParcels.BuildingUse.Hall || function is "service" or "workshop" or "storage" or "storehouse"
+        building.Use == ProceduralTownParcels.BuildingUse.Hall || (function == "service"
+            && building.Use is not (ProceduralTownParcels.BuildingUse.Inn or ProceduralTownParcels.BuildingUse.Farmhouse))
+        || function is "workshop" or "storage" or "storehouse"
             or "hall" or "sanctuary" or "shrine" or "barracks" or "guardhouse";
 
     // Preview the entrance room with the same tile phase as its cutaway.
@@ -29,12 +31,11 @@ internal static class ProceduralTownInteriors
         return GD.Load<Texture2D>(Modular + (stone ? "clean_floor_flagstone.png" : "clean_floor_oak.png"));
     }
 
-    internal static RoomView Build(ProceduralTownParcels.Building building, TownElevation elevation)
+    internal static RoomView Build(ProceduralTownParcels.Building building, TownElevation elevation,
+        TownRoomLayout.Arrangement? layout = null)
     {
         var footprint = building.FootprintCells.ToHashSet();
-        var bounds = new Rect2I(footprint.Min(c => c.X), footprint.Min(c => c.Y),
-            footprint.Max(c => c.X) - footprint.Min(c => c.X) + 1,
-            footprint.Max(c => c.Y) - footprint.Min(c => c.Y) + 1);
+        layout ??= TownRoomLayout.Prepare(building, footprint);
         var sconces = new List<Vector2I>();
         var root = new Node2D { Name = "TownInterior", YSortEnabled = true, ZIndex = 3 };
         root.SetMeta("active_building_id", building.Id);
@@ -84,6 +85,8 @@ internal static class ProceduralTownInteriors
         var rearLantern = GD.Load<Texture2D>(Art + "Furniture/lantern.png");
         var smithToolRack = building.SuggestedNpcProfessions.Contains(ProceduralTownParcels.Profession.Blacksmith)
             ? GD.Load<Texture2D>(Art + "Professions/smith_tool_rack.png") : null;
+        bool hall = building.Use == ProceduralTownParcels.BuildingUse.Hall;
+        var pennant = hall ? GD.Load<Texture2D>(Modular + "civic_pennant.svg") : null;
         foreach (var cell in footprint)
         foreach (var direction in Cardinal)
         {
@@ -107,33 +110,55 @@ internal static class ProceduralTownInteriors
                     Centered = true, Position = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, cell.Y * Cell)),
                     Offset = new Vector2(0, -32), Scale = new Vector2(.5f, TownProjection.HeightScale), ZIndex = -1,
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
+                root.AddChild(new ColorRect { Name = "WallSkirting", MouseFilter = Control.MouseFilterEnum.Ignore,
+                    Position = TownProjection.Ground((Vector2)cell * Cell) + Vector2.Up * 3,
+                    Size = new Vector2(Cell, 3), Color = new Color("#684836", .76f), ZIndex = 0 });
+                if (layout.Items.Any(item => item.WallBacked && item.Area.HasPoint(cell))) continue;
                 bool civic = building.Use is ProceduralTownParcels.BuildingUse.Hall
                     or ProceduralTownParcels.BuildingUse.Shrine or ProceduralTownParcels.BuildingUse.Guardhouse;
                 int accent = Mathf.PosMod(cell.X * 7 + cell.Y * 3 + style, 4);
-                if (building.Use == ProceduralTownParcels.BuildingUse.Storehouse && accent == 0)
-                    AddRearWallAccent(root, smithToolRack ?? rearLantern, cell, "RearWallHanging", -27f, .9f);
-                else if (building.Use == ProceduralTownParcels.BuildingUse.Workshop && accent == 0)
-                    AddRearWallAccent(root, smithToolRack ?? rearLantern, cell, "RearWallToolRack", -29f, .86f);
+                if (hall && accent == 0)
+                    AddRearWallAccent(root, pennant, cell, "CivicPennant", -32f, 1f);
+                else if (smithToolRack is not null && accent == 0)
+                    AddRearWallAccent(root, smithToolRack, cell, "RearWallToolRack", -47f, .62f);
                 else if (rearWindow is not null && (civic ? accent <= 1 : accent == 1))
-                    AddRearWallAccent(root, rearWindow, cell, "RearWallWindow", -18f, 1f);
+                    AddRearWallAccent(root, rearWindow, cell, "RearWallWindow", -29f, 1f);
                 else if (rearLantern is not null && accent == 3)
                     sconces.Add(cell);
             }
             else if (direction == Vector2I.Down)
             {
+                var edge = TownProjection.Ground((Vector2)(cell + Vector2I.Down) * Cell);
+                // The ghost preserves the facade. A solid cut section ends
+                // exactly at the jamb and ties the side posts to the sill.
+                root.AddChild(new Sprite2D { Name = "CutawayFooting", Texture = FrontSill,
+                    Position = edge, Centered = false, Offset = Vector2.Up * 7,
+                    TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var neighbour = cell + Vector2I.Right * side;
+                    if (sidePost is null || (footprint.Contains(neighbour)
+                        && neighbour != building.Entrance.DoorCell && !footprint.Contains(neighbour + Vector2I.Down)))
+                        continue;
+                    root.AddChild(new Sprite2D { Name = "CutawayJoint", Texture = sidePost,
+                        Position = edge + Vector2.Right * (side > 0 ? Cell : 0),
+                        Offset = Vector2.Up * (sidePost.GetHeight() * .5f),
+                        Scale = new Vector2(.75f, 14f / sidePost.GetHeight()),
+                        TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
+                }
                 // Translucent foreground wall stays on the south edge and grows
                 // upward from the floor baseline instead of spilling onto the yard.
                 root.AddChild(new Sprite2D { Name = "SouthWallGhost", Texture = wallPanel,
                     Centered = true, Position = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, (cell.Y + 1) * Cell)),
                     Offset = new Vector2(0, -32), Scale = new Vector2(.5f, TownProjection.HeightScale),
-                    Modulate = new Color(1, 1, 1, .24f), ZIndex = 3,
+                    Modulate = new Color(1, 1, 1, .18f), ZIndex = -1,
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
             }
         }
 
         DrawRoomDivisions(root, building);
-        var blocked = new HashSet<Vector2I>();
-        int furnitureCount = Furnish(root, building, footprint, bounds, blocked, elevation.Facing);
+        var blocked = layout.Blocked;
+        int furnitureCount = Furnish(root, building, footprint, layout);
         var standingLamps = root.GetChildren().OfType<Sprite2D>()
             .Where(s => s.Texture == rearLantern)
             .Select(s => s.Position + s.Offset * s.Scale).ToArray();
@@ -154,138 +179,84 @@ internal static class ProceduralTownInteriors
         return new RoomView(root, footprint, blocked, doorIn, doorOutside, stoneCells);
     }
 
-    private static int Furnish(Node2D root, ProceduralTownParcels.Building building,
-        HashSet<Vector2I> footprint, Rect2I bounds, HashSet<Vector2I> blocked, Vector2I facing)
+    private static Texture2D? _frontSill;
+    private static Texture2D FrontSill
     {
-        string[] rolePieces = building.Use switch
+        get
         {
-            ProceduralTownParcels.BuildingUse.Hall => ["table", "bookshelf", "lantern", "rug"],
-            ProceduralTownParcels.BuildingUse.Inn => ["bed", "bed", "hearth", "table", "rug"],
-            ProceduralTownParcels.BuildingUse.Shop => ["cabinet", "table", "chest", "rug"],
-            ProceduralTownParcels.BuildingUse.Workshop => ["workbench", "chest", "hearth", "cabinet"],
-            ProceduralTownParcels.BuildingUse.Storehouse => ["chest", "cabinet", "chest", "bookshelf"],
-            ProceduralTownParcels.BuildingUse.Shrine => ["lantern", "table", "rug", "potted_plant"],
-            ProceduralTownParcels.BuildingUse.Guardhouse => ["bench", "chest", "table", "lantern"],
-            ProceduralTownParcels.BuildingUse.Farmhouse => ["bed", "hearth", "table", "potted_plant"],
-            _ => ["bed", "hearth", "table", "chest", "potted_plant"],
-        };
-        var door = building.Entrance.InteriorCell;
-        Vector2I across = facing.X != 0 ? Vector2I.Down : Vector2I.Right;
-        bool OnClearApproach(Vector2I cell) => across.X != 0 ? cell.X == door.X : cell.Y == door.Y;
-        var rooms = building.Rooms.Count > 0
-            ? building.Rooms.Select(room => (room.Function, Cells: room.Cells.ToHashSet())).ToList()
-            : new List<(string Function, HashSet<Vector2I> Cells)> { (building.Use.ToString(), footprint) };
-        int placed = 0;
-        bool rugPlaced = false;
-        foreach (var room in rooms)
-        {
-            var roomCells = room.Cells;
-            string[] pieces = NormalizeFunction(room.Function) switch
-            {
-                "sleeping" or "bedroom" => ["bed", "chest", "lantern"],
-                "service" when building.Use == ProceduralTownParcels.BuildingUse.Storehouse
-                    => ["workbench", "cartographer_map_cabinet", "farmer_grain_bin", "chest"],
-                "service" or "work" or "workshop" => ["workbench", "chest", "hearth"],
-                "storage" when building.Use == ProceduralTownParcels.BuildingUse.Storehouse
-                    => ["farmer_drying_rack", "farmer_grain_bin", "bookshelf", "chest"],
-                "storage" => ["chest", "cabinet", "bookshelf"],
-                "sales_floor" or "shop" or "market" => ["table", "cabinet", "chest"],
-                "council" => ["table", "chair", "bookshelf", "lantern", "rug"],
-                "common_room" or "living" => ["table", "bench", "hearth", "rug", "lantern"],
-                "sanctuary" => ["rug", "table", "lantern", "potted_plant"],
-                "barracks" => ["bed", "bed", "chest", "bench"],
-                _ => rolePieces,
-            };
-            var candidateQuery = room.Cells.Where(cell => footprint.Contains(cell)
-                    && cell != door && !OnClearApproach(cell));
-            // Favor wall-adjacent anchors so narrow arms of L/U footprints can
-            // be furnished. OccupiedCells still rejects any sprite that would
-            // extend through a missing cell or outside its room.
-            var candidates = candidateQuery
-                .OrderBy(cell => Math.Min(Math.Min(cell.X - bounds.Position.X,
-                    bounds.End.X - 1 - cell.X), Math.Min(cell.Y - bounds.Position.Y, bounds.End.Y - 1 - cell.Y)))
-                .ThenByDescending(cell => Math.Abs(cell.X - door.X) + Math.Abs(cell.Y - door.Y))
-                .ThenBy(cell => cell.Y).ThenBy(cell => cell.X).ToList();
-
-            int roomPieceLimit = Math.Clamp(roomCells.Count / 5, 1, 5);
-            int roomPiecesPlaced = 0;
-            foreach (string id in pieces)
-            {
-                if (id == "rug")
-                {
-                    var rug = GD.Load<Texture2D>(Art + "Furniture/rug.png");
-                    if (!rugPlaced && rug is not null && candidates.Count > 0)
-                    {
-                        // A loose rug belongs on the floor, including its fringe.
-                        // Center it in the room and shrink only for a narrow wing.
-                        var middle = roomCells.Aggregate(Vector2.Zero, (v, c) => v + (Vector2)c) / roomCells.Count;
-                        bool Wide(Vector2I c) => roomCells.Contains(c + Vector2I.Left)
-                            && roomCells.Contains(c + Vector2I.Right);
-                        var cell = roomCells.OrderBy(c => blocked.Contains(c)).ThenByDescending(Wide)
-                            .ThenBy(c => middle.DistanceSquaredTo(c)).ThenBy(c => c.Y).ThenBy(c => c.X).First();
-                        float fit = Math.Min(.8f, Math.Min((Wide(cell) ? 3 * Cell - 2 : Cell - 2) / (float)rug.GetWidth(),
-                            (Cell - 2) / (float)rug.GetHeight()));
-                        root.AddChild(new Sprite2D { Name = "Interior_rug", Texture = rug,
-                            Position = TownProjection.Ground(Center(cell)),
-                            Scale = new Vector2(fit, fit * TownProjection.DepthScale), ZIndex = -1,
-                            TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
-                        placed++;
-                        rugPlaced = true;
-                    }
-                    continue;
-                }
-                if (roomPiecesPlaced >= roomPieceLimit) continue;
-                string collection = id is "farmer_drying_rack" or "farmer_grain_bin" or "cartographer_map_cabinet" ? "Professions" : "Furniture";
-                var furniture = GD.Load<Texture2D>(Art + $"{collection}/{id}.png");
-                if (furniture is null) continue;
-                float scale = building.Use == ProceduralTownParcels.BuildingUse.Storehouse && id == "bookshelf" ? .68f
-                    : id == "bed" ? .84f : id is "workbench" or "hearth" or "bookshelf" ? .78f : .82f;
-                Vector2 size = furniture.GetSize() * scale;
-                size.Y *= TownProjection.HeightScale / TownProjection.DepthScale;
-                Vector2I? selected = null;
-                HashSet<Vector2I>? occupancy = null;
-                foreach (var candidate in candidates)
-                {
-                    var cells = OccupiedCells(candidate, size).ToHashSet();
-                    if (cells.Count == 0 || cells.Any(cell => !roomCells.Contains(cell) || !footprint.Contains(cell) || cell == door
-                            || OnClearApproach(cell) || blocked.Contains(cell))) continue;
-                    if (!KeepsAisleOpen(footprint, blocked, cells, door)) continue;
-                    selected = candidate;
-                    occupancy = cells;
-                    break;
-                }
-                if (selected is not { } cellAt || occupancy is null) continue;
-                var piece = new Sprite2D { Name = $"Interior_{id}", Texture = furniture,
-                    Centered = true,
-                    Position = TownProjection.Ground(new Vector2((cellAt.X + .5f) * Cell, (cellAt.Y + 1) * Cell)),
-                    // Keep the sprite's bottom edge exactly on the occupied-cell anchor.
-                    Offset = new Vector2(0, -furniture.GetHeight() * .5f),
-                    Scale = new Vector2(scale, scale * TownProjection.HeightScale),
-                    TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
-                if (id == "lantern")
-                {
-                    int left = roomCells.Contains(cellAt + Vector2I.Left) ? 0 : 1;
-                    int right = roomCells.Contains(cellAt + Vector2I.Right) ? 0 : 1;
-                    piece.Position += Vector2.Right * ((left - right) * 6);
-                    MountOnStand(piece);
-                }
-                root.AddChild(piece);
-                blocked.UnionWith(occupancy);
-                placed++;
-                roomPiecesPlaced++;
-            }
+            if (_frontSill != null) return _frontSill;
+            using var image = Image.CreateEmpty(Cell, 7, false, Image.Format.Rgba8);
+            string[] layers = ["#654331", "#dfa96a", "#b27c48", "#986037", "#825335", "#583727", "#3f2a26"];
+            for (int row = 0; row < layers.Length; row++)
+                image.FillRect(new Rect2I(0, row, Cell, 1), new Color(layers[row]));
+            return _frontSill = ImageTexture.CreateFromImage(image);
         }
-        return placed;
     }
 
-    private static bool KeepsAisleOpen(HashSet<Vector2I> floor, HashSet<Vector2I> blocked,
-        HashSet<Vector2I> furniture, Vector2I entrance)
+    private static int Furnish(Node2D root, ProceduralTownParcels.Building building,
+        HashSet<Vector2I> footprint, TownRoomLayout.Arrangement layout)
     {
-        var reached = ReachableCells(floor, blocked.Concat(furniture).ToHashSet(), entrance);
-        return reached.Count == floor.Count - blocked.Count - furniture.Count;
+        var (placed, blocked) = layout;
+        foreach (var (id, area, wallBacked) in placed)
+        {
+            string collection = id.Contains('_') && id != "potted_plant" ? "Professions" : "Furniture";
+            var furniture = GD.Load<Texture2D>(id == "alcove_bed" ? Modular + "alcove_bed.svg"
+                : id == "barrels" ? "res://Assets/Art/ProceduralTown/barrels.png"
+                : Art + $"{collection}/{id}.png");
+            var at = TownProjection.Ground(new Vector2((area.Position.X + area.Size.X * .5f) * Cell,
+                area.End.Y * Cell)) + Vector2.Up;
+            float scale = id == "lantern" ? 1.1f
+                : Math.Min((area.Size.X * Cell - 4f) / furniture.GetWidth(),
+                    ((area.Size.Y + (wallBacked ? 1 : 0)) * Cell * TownProjection.DepthScale + 1f)
+                    / (furniture.GetHeight() * TownProjection.HeightScale));
+            var piece = new Sprite2D { Name = $"Interior_{id}", Texture = furniture,
+                Centered = true, Position = at, Offset = new Vector2(0, -furniture.GetHeight() * .5f),
+                Scale = id == "alcove_bed" ? Vector2.One : new Vector2(scale, scale * TownProjection.HeightScale),
+                TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
+            if (id == "lantern")
+            {
+                var cell = area.Position;
+                int left = footprint.Contains(cell + Vector2I.Left) ? 0 : 1;
+                int right = footprint.Contains(cell + Vector2I.Right) ? 0 : 1;
+                piece.Position += Vector2.Right * ((left - right) * 6);
+                MountOnStand(piece);
+            }
+            root.AddChild(piece);
+            var shade = OverworldRegionVisual.VillageGlowTexture;
+            root.AddChild(new Sprite2D { Name = "ContactShade", Texture = shade, ZIndex = -1,
+                Position = piece.Position + Vector2.Up * 5,
+                Scale = new Vector2(scale * furniture.GetWidth() * 1.36f, 17) / shade.GetSize(),
+                Modulate = new Color(.18f, .09f, .05f, .54f) });
+        }
+        if (building.Use is ProceduralTownParcels.BuildingUse.Workshop or ProceduralTownParcels.BuildingUse.Storehouse)
+            return placed.Count;
+        // The carpet spans whole tiles and can run under the feet of furniture.
+        var axis = building.Entrance.InteriorCell;
+        Vector2I? rugStart = null;
+        int best = int.MaxValue;
+        foreach (var start in footprint.OrderBy(c => c.Y).ThenBy(c => c.X))
+        {
+            int score = 6 * Math.Abs(start.X + 1 - axis.X) + 2 * Math.Abs(start.Y + 2 - axis.Y);
+            for (int y = 0; y < 2; y++)
+            for (int x = 0; x < 3; x++)
+            {
+                var at = start + new Vector2I(x, y);
+                if (!footprint.Contains(at) || at == building.Entrance.DoorCell) score += 1000;
+                if (blocked.Contains(at)) score += 4;
+            }
+            if (score < best) { best = score; rugStart = start; }
+        }
+        if (rugStart is not { } corner || best >= 22) return placed.Count;
+        var rug = GD.Load<Texture2D>(building.Use == ProceduralTownParcels.BuildingUse.Hall
+            ? Modular + "civic_carpet.svg" : Art + "Furniture/rug.png");
+        root.AddChild(new Sprite2D { Name = "Interior_rug", Texture = rug,
+            Position = TownProjection.Ground(((Vector2)corner + new Vector2(1.5f, 1)) * Cell),
+            Scale = new Vector2(90, 37) / rug.GetSize(), ZIndex = -1,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
+        return placed.Count + 1;
     }
 
-    private static HashSet<Vector2I> ReachableCells(HashSet<Vector2I> floor,
+    internal static HashSet<Vector2I> ReachableCells(HashSet<Vector2I> floor,
         HashSet<Vector2I> blocked, Vector2I entrance)
     {
         var reached = new HashSet<Vector2I>();
@@ -402,17 +373,6 @@ internal static class ProceduralTownInteriors
         int y = Mathf.PosMod(worldCell.Y, rows) * Cell;
         var region = new Rect2I(x, y, Cell, Cell);
         return new AtlasTexture { Atlas = atlas, Region = region };
-    }
-
-    private static IEnumerable<Vector2I> OccupiedCells(Vector2I anchor, Vector2 size)
-    {
-        float left = (anchor.X + .5f) * Cell - size.X * .5f;
-        float right = (anchor.X + .5f) * Cell + size.X * .5f - .01f;
-        float top = (anchor.Y + 1) * Cell - size.Y;
-        float bottom = (anchor.Y + 1) * Cell - .01f;
-        for (int y = Mathf.FloorToInt(top / Cell); y <= Mathf.FloorToInt(bottom / Cell); y++)
-        for (int x = Mathf.FloorToInt(left / Cell); x <= Mathf.FloorToInt(right / Cell); x++)
-            yield return new Vector2I(x, y);
     }
 
     private static Texture2D LoadAtlas(string name, int x, int y, int width, int height) =>

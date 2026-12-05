@@ -17,6 +17,7 @@ internal sealed class SurfaceTownHouse
     private readonly HashSet<Vector2I> _footprint;
     private ProceduralTownInteriors.RoomView? _interior;
     private TownRoomLighting? _roomLighting;
+    private TownRoomLayout.Arrangement? _layout;
     private readonly ShaderMaterial _cutaway;
     private PointLight2D? _entryLight;
     private float _lastNight;
@@ -158,9 +159,17 @@ internal sealed class SurfaceTownHouse
             _facade.Show();
             ThresholdLight();
         }
-        if (inFootprint && _open && _interior is null)
+        // Pay the first-entry costs in separate frames during the swing.
+        // Never warm up all reopened buildings in a streamed town. Keep
+        // immediate entry correct when the player rolls across the threshold.
+        bool preparing = _open && _swing > .08f && projectedHeroFeet.DistanceSquaredTo(Portal) < 64 * 64;
+        if (preparing && !inFootprint && _layout is null && _interior is null)
+            _layout = TownRoomLayout.Prepare(_building, _footprint);
+        else if (_open && _interior is null && (inFootprint || preparing))
         {
-            _interior = ProceduralTownInteriors.Build(_building, _exterior.Placement);
+            _interior = ProceduralTownInteriors.Build(_building, _exterior.Placement, _layout);
+            _layout = null;
+            _interior.Root.Hide();
             _interior.Root.Position -= _root.Position;
             _interior.Root.ZIndex = 0;
             foreach (var item in _interior.Root.GetChildren())
@@ -169,6 +178,8 @@ internal sealed class SurfaceTownHouse
             _root.AddChild(_interior.Root);
             AddFurnitureCollisions(_interior);
         }
+        else if (preparing && night > 0 && _interior is not null)
+            _roomLighting ??= new TownRoomLighting(_interior);
         if (inFootprint && _open && _interior is not null)
         {
             _inside = true;

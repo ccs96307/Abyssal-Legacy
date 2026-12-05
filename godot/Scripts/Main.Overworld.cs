@@ -389,7 +389,8 @@ public partial class Main
             door.Home.Open();
             SurfaceState.OpenTownDoor(door.TownId, door.Id);
             _refreshPrompt = true;
-            RequestSnapshot();
+            // Leave the first swing and room preparation frames free of disk I/O.
+            _autosaveTimer = Math.Max(_autosaveTimer, 12f - .12f);
             return;
         }
         if (_surfaceChunk is not { } village || !IsAvailableHouseDoor(marker)) return;

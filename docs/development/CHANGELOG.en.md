@@ -651,6 +651,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Round 13 checked 562 layouts across 12 seeds. Real walks included the dry approach to frontier-36 (446593), a neighbouring town and bridge (224779) and three door styles (330059). Night tests checked the L-shaped mask and exit. Three crossing runs peaked at 12.98, 11.52 and 9.30 ms. These are route samples, not first-entry timings. Linux campaign startup passed. Local comparisons are in `release/reviews/20261206-13/index.html`.
 * The doorway preview omits furniture. Large halls still need better furniture scale and grouping. Footstep checks verified material selection, without listening tests.
 
+## 2026-12-06 — Furnished town interiors at adventurer scale
+
+* Furnish by building use with a main fixture, related pieces and a walkable front or side. Council halls have a map desk, star pennant and carpet. Smiths get a forge and anvil where space permits. Inns and homes prioritize full-length beds. A horizontal oak bed fits narrow wings. Adjusted cutaway joints, shadows, wall trim and lamps.
+* Nearby open doors prepare the furniture layout, room and night light in separate frames. The door state changes immediately. The existing autosave is scheduled within about 0.12 seconds of active play to avoid writing during the first swing frame.
+* Checked layouts of 6,364 buildings in 557 towns on 12 seeds. Sampled campaign walks, day/night images, damage, revisits and map views. Three rendered routes peaked at 4.08 ms during first night entry and 13.05 ms during opening. Lab, campaign restore, damaged homes and Linux campaign startup passed. Evidence is local in `release/reviews/20261206-14/index.html`.
+* Similar floor plans can repeat the same furnishing scheme. Doorway previews still omit furniture. Timing excludes rapid rolls through newly opened doors and is hardware dependent.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
