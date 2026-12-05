@@ -39,7 +39,7 @@ internal sealed class SurfaceTownBakeResources
 }
 
 internal sealed record SurfaceTownBakedElevation(ProceduralTownParcels.Building Building,
-    TownElevation Placement, Image Art, bool Closed, TownWindowLight.Mask? Glazing);
+    TownElevation Placement, Image Art, bool Closed, TownWindowLight.Mask? Glazing, Rect2I DoorFrame, bool Paired);
 
 /// <summary>CPU image output ready for main-thread ImageTexture creation.</summary>
 internal sealed class SurfaceTownBakeResult : IDisposable
@@ -96,7 +96,7 @@ internal static class SurfaceTownBake
         for (int x = 0; x < area.Size.X; x++)
             if (SurfaceRegionPlan.InTerritory(world, area.Position + new Vector2I(x, -1)))
                 neighbors.UnionWith(Enumerable.Range(x * 26 - 1, 28));
-        var placements = ProceduralTownArchitecture.Plan(plan.Town, neighbors);
+        var placements = ProceduralTownArchitecture.Plan(plan.Town, neighbors, campaign: true);
         var width = plan.Town.Streets.Width * Tile;
         var height = plan.Town.Streets.Height * Tile;
         var canvas = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
@@ -149,14 +149,18 @@ internal static class SurfaceTownBake
                 var center = cells.Aggregate(Vector2.Zero, (total, cell) => total + (Vector2)cell) / cells.Count;
                 float snow = Mathf.SmoothStep(.20f, .92f, Climate((center + Vector2.One * .5f) * Tile).Y);
                 var windows = loss?.Closed == true ? null : new TownWindowLight();
+                Rect2I doorFrame = default;
+                bool paired = false;
                 var art = ProceduralTownArchitecture.Assemble(construction, resources.Buildings,
-                    roof: breach, snow: snow, windows: windows);
+                    roof: breach, snow: snow, windows: windows,
+                    recordPortal: (bounds, pair) => (doorFrame, paired) = (bounds, pair));
                 try
                 {
                     if (loss is not null) TownRuinArt.Paint(art, construction, loss, breach);
                     var building = plan.Town.Layout.Buildings.First(item => item.Id == construction.Elevation.BuildingId);
                     bakedElevations.Add(new SurfaceTownBakedElevation(building, construction.Elevation, art,
-                        loss?.Closed ?? false, windows?.Finish(art, loss?.Condition == BuildingCondition.Damaged ? loss.Damage : 0)));
+                        loss?.Closed ?? false, windows?.Finish(art, loss?.Condition == BuildingCondition.Damaged ? loss.Damage : 0),
+                        doorFrame, paired));
                 }
                 catch
                 {

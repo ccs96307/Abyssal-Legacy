@@ -43,16 +43,24 @@ func run():
 		var container=world.get_node("WorldTown_"+entry.get_meta("town_id"))
 		var house=container.find_child("SurfaceHome_"+entry.get_meta("building_id"),true,false)
 		n+=1
+		var front: Sprite2D = house.get_node("HomeFacade")
+		var frame: Vector4 = front.material.get_shader_parameter("door_frame")
+		var bay := Rect2i(int(frame.x), int(frame.y), int(frame.z), int(frame.w))
+		if bay.size.y < 55 or bay.size.x < 24: return fail("Missing or undersized frame at "+str(entry.position))
+		var anchor = front.to_local(entry.position) - front.offset
+		if not Rect2(bay).grow(1).has_point(anchor): return fail("Door separated from threshold")
+		# All campaign elevations share a single projection. Check complete
+		# drawn frames, including double leaves shifted off the routed axis.
+		var corner = front.to_global(front.offset + Vector2(bay.position))
 		for other in pictures:
-			if other.get_parent()==house or other.global_position.y<house.global_position.y: continue
-			var hit=0
-			var from=other.to_local(entry.global_position)-other.offset
-			var im=pictures[other]
-			for dx in range(-12,13,3):
-				for dy in range(-49,0,3):
-					var c=Vector2i(from+Vector2(dx,dy))
-					if c.x>=0 and c.y>=0 and c.x<im.get_width() and c.y<im.get_height() and im.get_pixelv(c).a>.5: hit+=1
-			if hit: return fail("Hidden panel %s behind %s at %s, %s/153 samples" % [entry.name,other.get_parent().name,entry.position,hit])
+			if other == front or other.global_position.y < house.global_position.y: continue
+			var offset = Vector2i((other.to_local(corner) - other.offset).round())
+			var image: Image = pictures[other]
+			var box = Rect2i(offset, bay.size).intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+			for y in range(box.position.y, box.end.y):
+				for x in range(box.position.x, box.end.x):
+					if image.get_pixel(x,y).a > .5:
+						return fail("Hidden frame %s behind %s at %s" % [entry.name, other.get_parent().name, entry.position])
 	print("FRONTS ",n)
 	var home=town.find_child("SurfaceHome_"+house_id,true,false)
 	var facade=home.get_node("HomeFacade")
@@ -63,5 +71,7 @@ func run():
 		var focus=facade.material.get_shader_parameter("head_px")
 		if focus==null or focus.x<0: return fail("No cutaway at left shoulder")
 		if DisplayServer.get_name()!="headless": await capture("corner")
+	main.queue_free()
+	await tick(30)
 	print("PASS panel sampling")
 	quit()

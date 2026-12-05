@@ -118,7 +118,7 @@ internal static class ProceduralTownFacades
         PaintWall(canvas, materials, structure, area);
         // A quiet rendered joint keeps the split volume finished while keeping its
         // seam free of street-facing openings, doors, and display pieces.
-        int belt = ground - TownProjection.ScreenHeight(TownStructure.GroundStorey);
+        int belt = ground - TownProjection.ScreenHeight(structure.BaseStorey);
         if (structure.WallMaterial == "timber")
         {
             DrawBeam(canvas, new Rect2I(x, top, width, 4));
@@ -171,7 +171,7 @@ internal static class ProceduralTownFacades
         int x, int top, int ground, int width, int? portal)
     {
         PaintWall(canvas, materials, building, new Rect2I(x, top, width, ground - top));
-        int groundStoreyHeight = TownProjection.ScreenHeight(TownStructure.GroundStorey);
+        int groundStoreyHeight = TownProjection.ScreenHeight(building.BaseStorey);
         int upperStoreyHeight = TownProjection.ScreenHeight(TownStructure.UpperStorey);
         int lowerTop = ground - groundStoreyHeight;
         int sill = ground - TownProjection.ScreenHeight(12);
@@ -180,8 +180,8 @@ internal static class ProceduralTownFacades
 
         if (portal is int center)
         {
-            // Retain the established portal asset envelope; ordinary door character
-            // comes from the stain on the leaf inside that envelope.
+            // Scale the arch with the ground floor; retain the hinge clearance
+            // on narrow corner bays and leave the workshop double leaf intact.
             string doorKey = use == Use.Workshop && width >= 2 * Tile
                 ? "civic_workshop_door" : "civic_door";
             var door = materials.Get(doorKey) ?? materials.Get("civic_door")!;
@@ -189,7 +189,10 @@ internal static class ProceduralTownFacades
             // usable at an edge threshold by shifting its visual frame inward;
             // the routed threshold itself stays fixed and falls under a leaf.
             int portalClearance = width <= Tile ? 2 : 4;
-            Rect2I module = PortalModuleBounds(center, x, width, door.GetWidth(), portalClearance);
+            bool paired = door.GetWidth() > 40;
+            int desiredWidth = paired ? door.GetWidth()
+                : Math.Min(50, Mathf.RoundToInt(door.GetWidth() * building.BaseStorey / (float)TownStructure.GroundStorey));
+            Rect2I module = PortalModuleBounds(center, x, width, desiredWidth, portalClearance);
             int portalWidth = module.Size.X;
             int portalX = module.Position.X;
             int portalHeight = PortalModuleHeight(door.GetHeight(), door.GetWidth(), portalWidth,
@@ -214,6 +217,7 @@ internal static class ProceduralTownFacades
             Plinth(x, leftEnd);
             Plinth(rightStart, x + width);
             StampProjected(canvas, door, doorZone.Position, portalHeight, portalWidth);
+            building.RecordPortal?.Invoke(doorZone, paired);
             if (!building.Civic && use != Use.Workshop)
                 DressHouseDoor(canvas, building, doorZone, ground);
         }

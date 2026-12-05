@@ -36,13 +36,13 @@ internal static class CompactTownStreets
     // A constant-width terrace wastes the wider end of a tapering shore.
     // Widen individual rows into dry ground, then check the connecting
     // diagonals. Use narrow lanes rather than shrinking house footprints.
-    internal static IEnumerable<TownPlan> CoastalFans(int seed, int w, int h, float[] cost)
+    internal static IEnumerable<TownPlan> CoastalFans(int seed, int w, int h, float[] cost, bool bank = false)
     {
         foreach (var pad in Terraces(w,h,cost).Concat(Terraces(w,h,cost,emergency:true)))
         for (int i = 0; i < 10; i++)
         {
             int route = unchecked(seed + 16777619 * (100 + i));
-            var graph = Plan(route,w,h,cost,pad,true,emergency:true,skew:i>=4,fan:true);
+            var graph = Plan(route,w,h,cost,pad,true,emergency:true,skew:i>=4,fan:true,bank:bank);
             bool Dry(TownRoad road)
             {
                 Vector2 a = road.Points[0], b = road.Points[1];
@@ -152,7 +152,12 @@ internal static class CompactTownStreets
                 int left = pad.Position.X, right = pad.End.X;
                 while (left > 0 && Clear(left-1)) left--;
                 while (right < w && Clear(right)) right++;
+                float split = nodes[i].X;
                 nodes[i] = new(Mathf.Lerp(left+rim,right-rim,x/(float)cols) + Bend(x,cols,right-left),at);
+                // At a diagonal shore, flare the outside streets to match
+                // the dry bank while keeping the internal lane on one column.
+                if (bank && x == 1)
+                    nodes[i].X = split + ((uint)seed % 5) - 2;
             }
             var transverse = y == market ? TownRoadClass.Arterial : TownRoadClass.Lane;
             var longitudinal = (fan ? x == 0 : x == cols / 2) ? TownRoadClass.Secondary : TownRoadClass.Lane;

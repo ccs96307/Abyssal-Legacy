@@ -638,6 +638,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Trees along a shared boundary leave room for their moving crowns. In seed 224779 the fountain and bench are visible again from the neighbouring town.
 * Checked 846 layouts across 18 seeds, walked the shoreline and market routes both ways, reopened 15 isolated test snapshots and launched the standalone Linux build. Visual review sampled selected scenes. Some obsolete entrances may remain closed.
 
+## 2026-12-06 — Walkable coastal market and animated town doors
+
+* Campaign doors use the frame painted on their actual wall section. Single and paired leaves swing inward over 0.24 seconds, revealing a shaded threshold. Revisited doors stay open. Opening no longer copies a whole building texture back from the GPU.
+* Ground floors and arches gain height where rear sightlines allow it. Wings share the same base height. The workshop retains its original floor height. Tapered shore streets can now keep a straight internal lane and a three-house market around the square.
+* Checked 575 layouts on 12 seeds and 147 loaded door frames across ten campaign views. Tested three animations, interior entry, restored doors, pier travel and Linux startup. The animation uses a stylized recess until the hero enters the building.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

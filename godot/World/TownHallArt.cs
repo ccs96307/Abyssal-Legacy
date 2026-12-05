@@ -34,9 +34,11 @@ internal static class TownHallArt
         Box(-32, 78, 65, 78, stone);
         for (int z = 8; z < 77; z += 9) Box(-32, z, 65, 1, stone.Lerp(shade, .4f));
         using var portal = (Image)door.Duplicate();
-        portal.Resize(44, TownProjection.ScreenHeight(structure.DoorHeight), Image.Interpolation.Bilinear);
+        const int portalWidth = 52;
+        portal.Resize(portalWidth, TownProjection.ScreenHeight(structure.DoorHeight), Image.Interpolation.Bilinear);
         image.BlendRect(portal, new Rect2I(Vector2I.Zero, portal.GetSize()),
-            p - new Vector2I(22, portal.GetHeight()));
+            p - new Vector2I(portalWidth / 2, portal.GetHeight()));
+        structure.RecordPortal?.Invoke(new Rect2I(p - new Vector2I(portalWidth / 2, portal.GetHeight()), portal.GetSize()), false);
         // Remove a whole gallery storey and repitch the cap where a full
         // steeple would cover a neighboring street. Keep the dial circular,
         // door, banners, masonry courses and buttresses at native scale.

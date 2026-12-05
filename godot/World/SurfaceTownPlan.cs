@@ -37,7 +37,8 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
         int seed = unchecked(world.Seed ^ town.Position.X * 73856093 ^ town.Position.Y * 19349663);
         return Fit(Candidates(seed, w, h, terrain), world, area, gates)
             ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain), world, area, gates)
-            ?? Fit(CompactTownStreets.Quayside(seed, w, h, terrain), world, area, gates);
+            ?? Fit(CompactTownStreets.Quayside(seed, w, h, terrain), world, area, gates)
+            ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain, bank: true), world, area, gates);
     }
 
     private static SurfaceTownPlan? Fit(IEnumerable<TownPlan> candidates, OverworldState world, Rect2I area, Vector2[] gates)

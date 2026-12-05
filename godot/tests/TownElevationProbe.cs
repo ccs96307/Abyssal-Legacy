@@ -26,7 +26,7 @@ public partial class TownElevationProbe : RefCounted
             if (plan.Volumes.Count(v => v.LowWing && v.Storeys < house.Storeys) != 1)
                 return $"The annex lost its lower eave in {seed}/{house.Building.Id}";
             TownStructure lowWing = plan.Volumes.Single(v => v.LowWing);
-            int expectedRise = Math.Max(0, house.WallHeight - TownStructure.GroundStorey - 12);
+            int expectedRise = Math.Max(0, house.WallHeight - house.BaseStorey - 12);
             if (lowWing.LowWingRise != expectedRise)
                 return $"The annex roof does not preserve its high-wall window reveal in {seed}/{house.Building.Id}";
             example = plan;
@@ -108,7 +108,7 @@ public partial class TownElevationProbe : RefCounted
         }
 
         const int width = 3 * tile, depth = 4 * tile, eave = 96;
-        int wallRise = TownProjection.ScreenHeight(TownStructure.GroundStorey);
+        int wallRise = TownProjection.ScreenHeight(example.Structure.BaseStorey);
         int projectedDepth = Mathf.RoundToInt(depth * TownProjection.DepthScale);
         var rectangle = new HashSet<Vector2I>();
         for (int y = 0; y < depth / tile; y++)

@@ -116,6 +116,7 @@ func run():
 		town=main.get_node("World/WorldTown_"+target)
 		home=town.find_child("SurfaceHome_"+house_id,true,false)
 		if not home.get_node("HomeGateBlocker/GateBlocker").disabled: return fail("Door state lost")
+		if home.get_node("HomeFacade").material.get_shader_parameter("swing") != 1.0: return fail("Restored leaf appears closed")
 		print("PASS market entry, exit and restore")
 		main.queue_free()
 		await tick(30)

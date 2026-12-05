@@ -237,7 +237,7 @@ public partial class Main
             town.Root.AddChild(owner);
             var tex = ImageTexture.CreateFromImage(part.Art);
             var house = new SurfaceTownHouse(owner, part.Building, new(part.Placement, tex, new(() => tex)), part.Glazing, part.Closed,
-                SurfaceState.IsTownDoorOpen(town.Model.Id, id));
+                SurfaceState.IsTownDoorOpen(town.Model.Id, id), part.DoorFrame, part.Paired);
             string en = part.Building.Use.ToString();
             string zh = en switch
             {

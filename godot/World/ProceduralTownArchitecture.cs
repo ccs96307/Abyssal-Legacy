@@ -15,6 +15,7 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
     public const int GroundStorey = 84;
     public const int UpperStorey = 50;
 
+    internal Action<Rect2I, bool>? RecordPortal { get; init; }
     internal TownWindowLight? Windows { get; init; }
     internal bool LowClock { get; init; }
     public int BackClearance { get; init; } = 99;
@@ -37,8 +38,9 @@ internal sealed record TownStructure(Layout.Building Building, IReadOnlySet<Vect
         "terracotta" => "clean_roof_terracotta",
         _ => "clean_roof_cedar",
     };
-    public int WallHeight => GroundStorey + (Storeys - 1) * UpperStorey;
-    public int DoorHeight => Civic ? 80 : 70;
+    public int BaseStorey { get; init; } = GroundStorey;
+    public int WallHeight => BaseStorey + (Storeys - 1) * UpperStorey;
+    public int DoorHeight => BaseStorey - 4;
     public int DoorWidth => Civic ? 44 : 40;
     public Vector2I Facing => Building.Entrance.RouteToRoad.Count > 0
         ? Building.Entrance.RouteToRoad[0] - Building.Entrance.DoorCell : Vector2I.Down;
@@ -58,7 +60,8 @@ internal static class ProceduralTownArchitecture
 {
     private const int Tile = ProceduralTownExperiment.TilePixels;
 
-    internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town, IReadOnlySet<int>? northernFrontage = null)
+    internal static IReadOnlyList<TownConstruction> Plan(ProceduralTownExperiment town,
+        IReadOnlySet<int>? northernFrontage = null, bool campaign = false)
     {
         var finishes = new Dictionary<Vector2I, TownStructure>();
         return town.Layout.Buildings.Where(building => building.FootprintCells.Count > 0)
@@ -89,7 +92,7 @@ internal static class ProceduralTownArchitecture
                     .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
                     .FirstOrDefault()?.First();
                 var house = PlanBuilding(building, town.Layout.Seed, sharedEdges, clearance,
-                    adjoining, town.IsReferenceStreet);
+                    adjoining, town.IsReferenceStreet, campaign);
                 if (building.IsPlazaFront)
                 {
                     var door = building.Entrance.DoorCell;
@@ -107,7 +110,7 @@ internal static class ProceduralTownArchitecture
     }
 
     private static TownConstruction PlanBuilding(Layout.Building building, int seed,
-        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges, int clearance, TownStructure? adjoining, bool reference)
+        IReadOnlySet<(Vector2I Cell, Vector2I Direction)> sharedEdges, int clearance, TownStructure? adjoining, bool reference, bool campaign)
     {
         uint hash = unchecked((uint)seed * 16777619);
         foreach (char character in building.Id) hash = unchecked((hash ^ character) * 16777619);
@@ -157,8 +160,15 @@ internal static class ProceduralTownArchitecture
             }
         }
         var cells = building.FootprintCells.ToHashSet();
+        // Grow the ground floor and the full doorway together, within the
+        // same rear sightline budget as the roof. Both wings inherit this rise.
+        int headroom = Mathf.FloorToInt((clearance * 22 - 15) / TownProjection.HeightScale)
+            - (stories - 1) * TownStructure.UpperStorey;
         var structure = new TownStructure(building, cells, stories, roof, wall, style)
-        { SharedEdges = sharedEdges, BackClearance = clearance, Glaze = glaze };
+        {
+            SharedEdges = sharedEdges, BackClearance = clearance, Glaze = glaze,
+            BaseStorey = campaign ? Math.Clamp(headroom, TownStructure.GroundStorey, 102) : TownStructure.GroundStorey,
+        };
         Vector2[] corners =
         [
             TownProjection.Ground(new Vector2(cells.Min(cell => cell.X) * Tile, cells.Min(cell => cell.Y) * Tile)),
@@ -218,7 +228,7 @@ internal static class ProceduralTownArchitecture
                 !UsableWing(annex) || !UsableWing(core)) continue;
             // Require a broad junction, so a shed never hangs off a single corner.
             if (annex.Count(c => core.Contains(c - direction)) < 3) continue;
-            int clearRise = Math.Max(0, house.WallHeight - TownStructure.GroundStorey - 12);
+            int clearRise = Math.Max(0, house.WallHeight - house.BaseStorey - 12);
             var low = house with
             {
                 Cells = annex, Storeys = 1, HigherWall = -direction, HasLowWing = true,
@@ -301,7 +311,8 @@ internal static class ProceduralTownArchitecture
     }
 
     internal static Image Assemble(TownConstruction building, TownBuildingMaterials materials,
-        bool massingOnly = false, TownRoofBreach? roof = null, float snow = 0, TownWindowLight? windows = null)
+        bool massingOnly = false, TownRoofBreach? roof = null, float snow = 0, TownWindowLight? windows = null,
+        Action<Rect2I, bool>? recordPortal = null)
     {
         var bounds = building.Elevation.Destination;
         var art = Image.CreateEmpty(bounds.Size.X, bounds.Size.Y, false, Image.Format.Rgba8);
@@ -309,13 +320,13 @@ internal static class ProceduralTownArchitecture
         {
             foreach (var volume in building.Volumes)
             {
-                var section = windows == null ? volume : volume with { Windows = windows };
+                var section = windows == null && recordPortal == null ? volume : volume with { Windows = windows, RecordPortal = recordPortal };
                 ProceduralTownFacades.Paint(art, section,
                     bounds.Position, volume.WallHeight, materials, massingOnly);
                 ProceduralTownRoofs.Paint(art, section, bounds.Position, volume.WallHeight, materials, massingOnly, roof, snow);
             }
             if (!massingOnly && building.Structure.Building.IsPlazaFront)
-                TownHallArt.Paint(art, building.Structure, bounds.Position, materials.Get("civic_door")!, snow, windows);
+                TownHallArt.Paint(art, building.Structure with { RecordPortal = recordPortal }, bounds.Position, materials.Get("civic_door")!, snow, windows);
             return art;
         }
         catch

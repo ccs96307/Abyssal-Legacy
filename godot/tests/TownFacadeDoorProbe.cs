@@ -50,7 +50,7 @@ public partial class TownFacadeDoorProbe : RefCounted
             return "Reference routed threshold no longer falls inside the door module";
         int projectedHeight = ProceduralTownFacades.PortalModuleHeight(
             64, sourceWidth, module.Size.X, volume.DoorHeight,
-            TownProjection.ScreenHeight(TownStructure.GroundStorey));
+            TownProjection.ScreenHeight(volume.BaseStorey));
         if (projectedHeight < TownProjection.ScreenHeight(volume.DoorHeight))
             return "Reference edge fitting reduced the character-height doorway";
 
@@ -61,7 +61,7 @@ public partial class TownFacadeDoorProbe : RefCounted
             16, 0, narrowRunWidth, sourceWidth, narrowClearance);
         int narrowHeight = ProceduralTownFacades.PortalModuleHeight(
             64, sourceWidth, narrow.Size.X, volume.DoorHeight,
-            TownProjection.ScreenHeight(TownStructure.GroundStorey));
+            TownProjection.ScreenHeight(volume.BaseStorey));
         if (narrow.Size.X < 28 || narrowHeight < 49
             || narrow.Position.X > 16 || narrow.End.X <= 16)
             return $"One-cell edge doorway is unusable ({narrow.Size.X}px wide, {narrowHeight}px high)";
