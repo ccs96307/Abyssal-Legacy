@@ -156,7 +156,7 @@ internal static class SurfaceTownBake
                     if (loss is not null) TownRuinArt.Paint(art, construction, loss, breach);
                     var building = plan.Town.Layout.Buildings.First(item => item.Id == construction.Elevation.BuildingId);
                     bakedElevations.Add(new SurfaceTownBakedElevation(building, construction.Elevation, art,
-                        loss?.Closed ?? false, windows?.Finish(art)));
+                        loss?.Closed ?? false, windows?.Finish(art, loss?.Condition == BuildingCondition.Damaged ? loss.Damage : 0)));
                 }
                 catch
                 {

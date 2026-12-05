@@ -89,9 +89,14 @@ public partial class Main
         _townTourIndex = 0;
     }
 
-    private void StreamWorldTowns(Vector2I center, HashSet<Vector2I> wanted)
+    // Unfinished bakes beyond the camera remain speculative. Their sectors
+    // must not attach a fallback village while the real plan is in flight.
+    private readonly List<(Rect2I Area, Task Work)> _waitingTowns = [];
+
+    private void StreamWorldTowns(Vector2I center, HashSet<Vector2I> wanted, Rect2? immediate)
     {
         var state = SurfaceState;
+        _waitingTowns.Clear();
         var near = new Rect2I(center - Vector2I.One * 2, Vector2I.One * 5);
         foreach (var model in state.Towns.OrderBy(t => SurfaceRegionPlan.Territory(state, t.Id) is { } rect && wanted.Any(rect.HasPoint) ? 0 : 1))
         {
@@ -126,6 +131,12 @@ public partial class Main
             if (!active) continue;
             if (!_worldTowns.TryGetValue(model.Id, out var town))
             {
+                if (immediate is { } viewBounds && !job.Task.IsCompleted
+                    && !area.HasPoint(center) && !viewBounds.Intersects(SectorBounds(area)))
+                {
+                    _waitingTowns.Add((area, job.Task));
+                    continue;
+                }
                 SurfaceTownBakeResult? bake;
                 try { bake = job.Task.GetAwaiter().GetResult(); }
                 catch (Exception e) { GD.PushError($"Town {model.Id}: {e}"); continue; }

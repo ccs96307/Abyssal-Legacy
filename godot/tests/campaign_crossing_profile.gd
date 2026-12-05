@@ -89,6 +89,25 @@ func run():
 			sample[terrain.position]=h
 		if lap<2: await capture("lap"+str(lap))
 	print("MASKS ",sample)
+	# Stress changing direction while the outer ring is still loading.
+	var camera: Camera2D = player.get_node("Camera2D")
+	var zoom := camera.zoom
+	player.position.y = base.y + 1
+	await tick(2)
+	for lap in 12:
+		var action = "move_up" if lap % 2 == 0 else "move_down"
+		Input.action_press(action)
+		await tick(2)
+		Input.action_release(action)
+		camera.zoom = Vector2.ONE * 0.55 if lap % 3 == 0 else zoom
+		await tick(1)
+		var expected = cell + Vector2i.UP if lap % 2 == 0 else cell
+		if world.get_meta("surface_cell") != expected: return fail("Quick reversal missed seam")
+		if not world.has_node("OverworldRegion_%d_%d" % [expected.x, expected.y]): return fail("No ground after reversal")
+		if world.get_meta("surface_active_chunks") > 9: return fail("Ring grew during reversal")
+	camera.zoom = zoom
+	await tick(24)
+	print("PASS quick reversal and zoom")
 	main.queue_free()
 	await tick(60)
 	print("PASS crossing")

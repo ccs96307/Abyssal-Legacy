@@ -39,7 +39,6 @@ public partial class FogMinimap : Control
     private Vector2I _surfaceCell;
     private Vector2 _surfacePosition;
     private SurfaceChart? _surfaceChart;
-    private Texture2D? _surfaceFog;
     private Texture2D? _surfaceIcons;
     private Texture2D? _dragonIcon;
     private ImageTexture? _surfaceLocalDetail;
@@ -74,7 +73,6 @@ public partial class FogMinimap : Control
         _font ??= PixelUi.Font;
         _surfaceState = null;
         _surfaceChart = null;
-        _surfaceFog = null;
         _overview = false;
         Dungeon = dungeon;
         Player = player;
@@ -93,7 +91,6 @@ public partial class FogMinimap : Control
         _surfaceState = state;
         TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _surfaceChart = SurfaceChart.For(state);
-        _surfaceFog = _surfaceChart.GetFog();
         _surfaceCell = cell;
         _surfaceLocalDetail = null;
         if (_surfaceTrailState != state)
@@ -115,7 +112,6 @@ public partial class FogMinimap : Control
     public void SetSurfaceCell(Vector2I cell, bool resetOverview = false)
     {
         _surfaceCell = cell;
-        _surfaceFog = _surfaceChart?.GetFog();
         if (resetOverview) _overview = false;
         QueueRedraw();
     }
@@ -372,8 +368,8 @@ public partial class FogMinimap : Control
             var localFogSource = new Rect2((origin - _localFogOrigin) * LocalDetailPixels, extent * LocalDetailPixels);
             DrawTextureRectRegion(_localFogTexture, frame, localFogSource, Colors.White, false, false);
         }
-        else if (_surfaceFog is not null)
-            DrawTextureRectRegion(_surfaceFog, frame, source, Colors.White, false, !state.IsLargeWorld);
+        else
+            DrawTextureRectRegion(chart.GetFog(), frame, source, Colors.White, false, !state.IsLargeWorld);
 
         const float markerSize = 13;
         foreach (var marker in state.Markers)

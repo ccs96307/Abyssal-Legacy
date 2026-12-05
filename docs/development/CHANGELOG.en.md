@@ -619,6 +619,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * A narrow river mouth can use a single row of full-sized buildings facing a public square. A dry gate skimming a river now seeks a shared dry approach on both sides. Merged wall colliders and reused terrain coordinates reduce redundant work.
 * Structural checks covered 1,032 settlements across 22 seeds. Rendered checks covered 11 neighborhoods, 142 door panel samples and entry through both previously obscured doors. River, pier, stockade, laboratory, save and Linux launch checks passed. The worst observed frame during the final crossing runs was 33.2 ms. Consistent 60 FPS remains open. Local comparison gallery in `release/reviews/20261205-08/index.html`.
 
+## 2026-12-06 — Inhabited ruins and continuous travel
+
+* Surviving glass now carries subdued night light through soot. Obstructed panes, closed homes and collapsed buildings stay dark. A soft ash stain follows damaged footprints on grass and snow, fading with recovered integrity. Paving and water exclusions remain in place.
+* Walking loads visible sectors first. Offscreen town bakes can finish in the background and outer terrain attaches over successive frames. The minimap requests full fog only for views that need it. Enemy roster updates include nearby sectors and existing pursuers.
+* Isolated rendered checks covered four towns at seven integrity settings, two additional entry and map sequences, the river bridge and 36 revisited terrain sectors. First crossing peak at seed 19371 fell from 38.7 to 10.2 ms. A snow revisit reached 16.4 ms. These samples do not guarantee 60 FPS. The exported Linux campaign passed startup.
+* Eight worlds produced 380 workshop layouts for 382 towns. Investigate the river gate at 217967 frontier-37 and compact 224779 Stonehearth next. Local comparisons are in `release/reviews/20261206-09/index.html`. Recovery was simulated by changing integrity. Campaign construction stages and visual acceptance remain open.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

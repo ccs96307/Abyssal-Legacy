@@ -47,9 +47,14 @@ internal sealed class TownRuinArt
     private int Aged(int x, int y, int burn)
     {
         int i = Index(x, y);
-        int l = (src[i] * 2 + src[i + 1] * 3 + src[i + 2]) / 6;
-        int Channel(int k, int baseTone) => Math.Min(255, (src[i + k] * (100 - burn) + (l * 49 / 100 + baseTone) * burn) / 100);
-        return Channel(0, 30) << 16 | Channel(1, 23) << 8 | Channel(2, 32);
+        return AgedTone(src[i], src[i + 1], src[i + 2], burn);
+    }
+
+    internal static int AgedTone(int r, int g, int b, int burn)
+    {
+        int l = (r * 2 + g * 3 + b) / 6;
+        int Channel(int k, int baseTone) => Math.Min(255, (k * (100 - burn) + (l * 49 / 100 + baseTone) * burn) / 100);
+        return Channel(r, 30) << 16 | Channel(g, 23) << 8 | Channel(b, 32);
     }
     private void Timber(int x, int y, int dx, int dy)
     {

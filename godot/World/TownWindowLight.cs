@@ -36,7 +36,7 @@ internal sealed class TownWindowLight
         panes.Add((area, stamp.GetData(), strength, module is "casement_herb" or "civic_dormer" or "dial"));
     }
 
-    internal Mask? Finish(Image art)
+    internal Mask? Finish(Image art, int damage = 0)
     {
         if (panes.Count == 0) return null;
         var bounds = panes[0].Area;
@@ -57,10 +57,13 @@ internal sealed class TownWindowLight
                 int r = stamp[i], g = stamp[i + 1], b = stamp[i + 2];
                 bool glass = honey ? r > 174 && g >= 100 && r > g + 10 && g > b + 36
                     : g >= r + 10 && b >= r + 5 && g <= b + 32;
-                if (stamp[i + 3] != 255 || !glass
-                    || !stamp.AsSpan(i, 4).SequenceEqual(pixels.AsSpan(i, 4))) continue;
+                if (!glass || stamp[i + 3] != 255 || pixels[i + 3] != 255) continue;
+                // Soot changes even intact glass. Compare its exact aged colour
+                // so fallen beams and broken panes still erase the emission.
+                int expected = damage > 0 ? TownRuinArt.AgedTone(r, g, b, damage / 3) : r << 16 | g << 8 | b;
+                if ((pixels[i] << 16 | pixels[i + 1] << 8 | pixels[i + 2]) != expected) continue;
                 data[(delta.Y + y) * stride + delta.X + x] =
-                    (byte)Math.Min(255, strength * (132 + g * .60f));
+                    (byte)Math.Min(255, strength * (1f - damage * .003f) * (132 + g * .60f));
                 lit = true;
             }
             if (!lit) continue;

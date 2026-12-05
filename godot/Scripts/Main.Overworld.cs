@@ -42,6 +42,8 @@ public partial class Main
     private readonly Dictionary<string, (Vector2I Home, float Hp)> _surfaceEnemyWounds = new(StringComparer.Ordinal);
     private float _surfaceEnemyCheckElapsed;
     private Vector2I? _streamedAround;
+    private readonly List<Vector2I> _pendingRegions = [];
+    private HashSet<Vector2I> _wantedRegions = [];
 
     private OverworldState SurfaceState => _overworld ??= OverworldState.Create(WorldSeed);
 
@@ -254,6 +256,9 @@ public partial class Main
         _surfaceChunk = null;
         _surfaceCell = null;
         _streamedAround = null;
+        _wantedRegions.Clear();
+        _waitingTowns.Clear();
+        _pendingRegions.Clear();
         _surfaceEnemyCheckElapsed = 0f;
         _worldRoot?.SetMeta("overworld_loaded_regions", 0);
         _worldRoot?.SetMeta("surface_active_chunks", 0);
@@ -290,7 +295,7 @@ public partial class Main
         SurfaceState.EnterCell(region);
         bool wasInitialized = _surfaceCell.HasValue;
         _surfaceCell = region;
-        EnsureSurfaceNeighborhood(region);
+        EnsureSurfaceNeighborhood(region, walking && _surfaceChunks.ContainsKey(region));
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
             ? null : active.Visual;
         if (!wasInitialized || arrivingByFerry)
@@ -347,6 +352,12 @@ public partial class Main
         }
 
         if (_streamedAround != region) EnsureSurfaceNeighborhood(region);
+        if (_pendingRegions.Count > 0)
+        {
+            int count = _surfaceChunks.Count;
+            PopulateSurfaceRing(1);
+            if (_surfaceChunks.Count != count) RefreshSurfaceEnemies();
+        }
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
             ? null : active.Visual;
         _surfaceEnemyCheckElapsed += delta;
@@ -402,10 +413,15 @@ public partial class Main
 
     private SurfaceFieldCache? _surfaceFields;
 
-    private void EnsureSurfaceNeighborhood(Vector2I region)
+    private void EnsureSurfaceNeighborhood(Vector2I region, bool walking = false)
     {
         if (_worldRoot is null) return;
-        if (_streamedAround == region) return;
+        if (_streamedAround == region)
+        {
+            if (!walking && _pendingRegions.Count > 0) PopulateSurfaceRing(int.MaxValue);
+            return;
+        }
+        _pendingRegions.Clear();
 
         var wanted = new HashSet<Vector2I>();
         for (int y = region.Y - SurfaceNeighborhoodRadius; y <= region.Y + SurfaceNeighborhoodRadius; y++)
@@ -431,12 +447,56 @@ public partial class Main
             _surfaceFields?.Stop();
             _surfaceFields = null;
         }
-        StreamWorldTowns(region, wanted);
+        _wantedRegions = wanted;
+        _waitingTowns.Clear();
         // Once loaded, terrain and collision remain stable until the chunk is
         // outside the neighborhood. World changes show when it streams back in.
-        foreach (var candidate in wanted)
-            EnsureSurfaceRegion(candidate);
         _streamedAround = region;
+        PopulateSurfaceRing(walking ? 0 : int.MaxValue, true);
+    }
+
+    private Rect2 SectorBounds(Rect2I area) =>
+        new(RegionOrigin(area.Position), (Vector2)area.Size * OverworldRegionVisual.RegionPixelSize);
+
+    private void PopulateSurfaceRing(int budget, bool changed = false)
+    {
+        if (_worldRoot is null || _player is null) return;
+        var camera = _player.GetNodeOrNull<Camera2D>("Camera2D");
+        if (camera is null) budget = int.MaxValue;
+        var size = camera is null ? Vector2.Zero : camera.GetViewportRect().Size / camera.Zoom;
+        // Include camera lag, limits, and overhanging canopies. Never defer
+        // visible terrain or the player's collision sector, even after zoom.
+        var focus = _player.Position + (camera?.Position ?? Vector2.Zero);
+        var view = new Rect2(focus - size / 2, size);
+        if (camera is not null)
+            view = view.Merge(new Rect2(_worldRoot.ToLocal(camera.GetScreenCenterPosition()) - size / 2, size));
+        view = view.Grow(185);
+        if (changed || _waitingTowns.Any(t => t.Work.IsCompleted || budget == int.MaxValue
+            || view.Intersects(SectorBounds(t.Area))))
+        {
+            StreamWorldTowns(_streamedAround!.Value, _wantedRegions, budget == int.MaxValue ? null : view);
+            _pendingRegions.Clear();
+            foreach (var candidate in _wantedRegions)
+                if (!_surfaceChunks.ContainsKey(candidate)) _pendingRegions.Add(candidate);
+            if (budget != int.MaxValue) budget = 0; // Town attachment gets its own frame.
+        }
+        Rect2 Bounds(Vector2I cell) => new(RegionOrigin(cell), OverworldRegionVisual.RegionPixelSize);
+        if (budget != int.MaxValue)
+            _pendingRegions.Sort((a, b) => Bounds(a).GetCenter().DistanceSquaredTo(focus)
+                .CompareTo(Bounds(b).GetCenter().DistanceSquaredTo(focus)));
+        for (int i = 0; i < _pendingRegions.Count;)
+        {
+            var cell = _pendingRegions[i];
+            if (_waitingTowns.Any(t => t.Area.HasPoint(cell))
+                || (budget <= 0 && cell != _streamedAround && !view.Intersects(Bounds(cell))))
+            {
+                i++;
+                continue;
+            }
+            EnsureSurfaceRegion(cell);
+            _pendingRegions.RemoveAt(i);
+            budget--;
+        }
         _worldRoot.SetMeta("overworld_loaded_regions", _surfaceChunks.Count);
         _worldRoot.SetMeta("surface_active_chunks", _surfaceChunks.Count);
     }
@@ -677,6 +737,10 @@ public partial class Main
     private void RefreshSurfaceEnemies()
     {
         if (_player is null || _worldRoot is null) return;
+        // Keep distant pursuers eligible without expanding every distant
+        // stockade and pack into an individual roster on each attachment.
+        var homes = _surfaceEnemies.Values.Select(e => e.Home).ToHashSet();
+        homes.UnionWith(_surfaceChunks.Keys);
         var wanted = new Dictionary<string, SurfaceEnemyPlan>(StringComparer.Ordinal);
         var model = SurfaceState;
         if (model.Megabeast is { Alive: true } beast && beast.Position != model.Camp)
@@ -684,7 +748,7 @@ public partial class Main
 
         foreach (var site in model.BanditSites)
         {
-            if (site.Defeated || site.Position == model.Camp) continue;
+            if (site.Defeated || site.Position == model.Camp || !homes.Contains(site.Position)) continue;
             for (int i = 0; i < site.Headcount; i++)
             {
                 string id = $"surface-{site.Id}-{i}";
@@ -695,7 +759,7 @@ public partial class Main
         }
         foreach (var pack in model.MonsterPacks)
         {
-            if (!pack.Hostile || pack.Position == model.Camp) continue;
+            if (!pack.Hostile || pack.Position == model.Camp || !homes.Contains(pack.Position)) continue;
             var skin = pack.Id switch
             {
                 "pack-mire-goblins" => "goblin_archer",

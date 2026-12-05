@@ -10,6 +10,69 @@ internal static class TownRuinGround
     private const int CellWidth = 32;
     private const int CellHeight = 22;
 
+    // Ground outside the paving is transparent in campaign towns. Tinting its
+    // RGB alone leaves fresh meadow or snow showing through collapsed rooms.
+    // Interpolate from the footprint cells, including recessed courtyards.
+    private static void SettleAsh(byte[] pixels, int stride, ProceduralTownExperiment town,
+        Vector2I origin, TownAftermath state)
+    {
+        int w = town.Streets.Width, h = town.Streets.Height;
+        var field = new int[w + 2, h + 2];
+        foreach (var lot in town.Layout.Buildings)
+        {
+            int depth = Math.Clamp((state.Buildings[lot.Id].Damage - 42) * 6, 0, 238);
+            if (depth == 0) continue;
+            foreach (var cell in lot.FootprintCells)
+            for (int dy = -2; dy <= 2; dy++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                int x = cell.X + dx, y = cell.Y + dy;
+                if ((uint)x >= w || (uint)y >= h || town.Streets.TerrainCost[y * w + x] >= 20) continue;
+                int weight = (dx * dx + dy * dy) switch
+                {
+                    0 => 100, 1 => 59, 2 => 39, 4 => 15, 5 => 9, _ => 0
+                };
+                if (x == 0 || x == w - 1 || y == 0 || y == h - 1) weight = 0;
+                field[x + 1, y + 1] = Math.Max(field[x + 1, y + 1], depth * weight / 100);
+            }
+        }
+        // Bilinear patches between cell centres. Fade to zero within three tiles
+        // beyond the wall; preserve existing opaque paving and blocked water.
+        for (int y = 0; y <= h; y++)
+        for (int x = 0; x <= w; x++)
+        {
+            int a = field[x, y], b = field[x + 1, y];
+            int c = field[x, y + 1], d = field[x + 1, y + 1];
+            if (a + b + c + d == 0) continue;
+            for (int j = 0; j < CellHeight; j++)
+            {
+                int gy = y * CellHeight - CellHeight / 2 + j;
+                int py = gy - origin.Y;
+                if ((uint)gy >= h * CellHeight || (uint)py >= pixels.Length / (4 * stride)) continue;
+                int left = a + (c - a) * j / CellHeight;
+                int right = b + (d - b) * j / CellHeight;
+                for (int k = 0; k < CellWidth; k++)
+                {
+                    int gx = x * CellWidth - CellWidth / 2 + k;
+                    int px = gx - origin.X;
+                    if ((uint)gx >= w * CellWidth || (uint)px >= stride
+                        || town.Streets.TerrainCost[gy / CellHeight * w + gx / CellWidth] >= 20) continue;
+                    int i = (py * stride + px) * 4;
+                    int existing = pixels[i + 3];
+                    int ash = (left + (right - left) * k / CellWidth) * (255 - existing) / 255;
+                    if (ash == 0) continue;
+                    int alpha = ash + existing;
+                    // Broad, low-contrast flakes beneath surviving shadows.
+                    int tone = (int)(Hash((uint)(gx / 6 + gy / 3 * 1301)) % 9);
+                    pixels[i] = (byte)((pixels[i] * existing + (90 + tone) * ash) / alpha);
+                    pixels[i + 1] = (byte)((pixels[i + 1] * existing + (72 + tone) * ash) / alpha);
+                    pixels[i + 2] = (byte)((pixels[i + 2] * existing + (69 + tone) * ash) / alpha);
+                    pixels[i + 3] = (byte)alpha;
+                }
+            }
+        }
+    }
+
     internal static void Paint(Image canvas, ProceduralTownExperiment town, Vector2I origin, TownAftermath state)
     {
         ArgumentNullException.ThrowIfNull(canvas);
@@ -41,6 +104,7 @@ internal static class TownRuinGround
             bytes[i + 1] = (byte)(g + (v + 6 - g) * t / 100);
             bytes[i + 2] = (byte)(b + (v + 5 - b) * t / 100);
         }
+        SettleAsh(bytes, stride, town, origin, state);
         canvas.SetData(stride, canvas.GetHeight(), false, Image.Format.Rgba8, bytes);
         for (int cy = 0; cy < height; cy++)
             for (int cx = 0; cx < width; cx++)
