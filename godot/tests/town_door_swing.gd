@@ -59,6 +59,10 @@ func run():
 			await capture("%s%02d" % [kind, n])
 		if not blocker.disabled or last != 1 or moving < 4 or panel.texture != texture:
 			return fail("Open: "+str(blocker.disabled)+" phase: "+str(last)+" frames: "+str(moving)+" Incomplete swing or replacement texture at "+str(entry.position))
+		var floor_tex: Texture2D = panel.material.get_shader_parameter("entry_floor")
+		var expected = "clean_floor_oak.png" if kind == "single" else "clean_floor_flagstone.png"
+		if not floor_tex or not floor_tex.resource_path.ends_with(expected):
+			return fail("Threshold material mismatch at "+str(entry.position))
 		print("DOOR ",kind," moving frames ",moving," ",entry.position)
 		if visited.size() == 3: break
 	if visited.size() != 3: return fail("Missing door type")

@@ -22,6 +22,11 @@ public partial class OverworldRegionVisual
         if (ground == Ground.Stone || _stepPaving?[i] >= 128) return "Stone";
         if (ground is Ground.Sand or Ground.Tilled || _stepTrail?[i] >= 128) return "Dirt";
         if (ground == Ground.Dirt && _trail.Count == 0) return "Dirt";
+        if (_geography?.IsCoupled == true)
+        {
+            var climate = ClimateAtFoot(local);
+            if (climate.X > .53f && climate.Y < .54f) return "Dirt";
+        }
         return "Grass";
     }
 }

@@ -644,6 +644,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Ground floors and arches gain height where rear sightlines allow it. Wings share the same base height. The workshop retains its original floor height. Tapered shore streets can now keep a straight internal lane and a three-house market around the square.
 * Checked 575 layouts on 12 seeds and 147 loaded door frames across ten campaign views. Tested three animations, interior entry, restored doors, pier travel and Linux startup. The animation uses a stylized recess until the hero enters the building.
 
+## 2026-12-06 — From the waterfront to a lamplit room
+
+* Town paving now tapers into a stone lip at exterior edges. Gates and pier approaches stay open, including across streamed regions. Dry ground and indoor footsteps select earth, flagstone or oak according to the visible surface.
+* An open doorway shows the entrance room's floor, shadowed jambs and warm night light. Inside, one lazily built light texture follows the projected floor and rear walls, with pools around lamps and hearths, soft edges and a slight flicker. Stands draw back from side walls, wall lamps avoid the stands, and partition seams meet a narrow inlaid threshold.
+* Round 13 checked 562 layouts across 12 seeds. Real walks included the dry approach to frontier-36 (446593), a neighbouring town and bridge (224779) and three door styles (330059). Night tests checked the L-shaped mask and exit. Three crossing runs peaked at 12.98, 11.52 and 9.30 ms. These are route samples, not first-entry timings. Linux campaign startup passed. Local comparisons are in `release/reviews/20261206-13/index.html`.
+* The doorway preview omits furniture. Large halls still need better furniture scale and grouping. Footstep checks verified material selection, without listening tests.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

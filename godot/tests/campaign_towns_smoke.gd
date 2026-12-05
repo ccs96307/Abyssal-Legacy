@@ -91,7 +91,13 @@ func run():
 	Input.action_release("move_up")
 	await tick(6)
 	if home.get_node("HomeFacade").visible: return fail("Interior not revealed "+str(player.position-threshold))
-	if main.call("FootstepSurface") != "Wood": return fail("House floor sounds wrong")
+	var material = ""
+	for tile in home.get_node("TownInterior").get_children():
+		if tile is Sprite2D and tile.texture is AtlasTexture and tile.get_rect().has_point(tile.to_local(player.global_position)):
+			var atlas: String = tile.texture.atlas.resource_path
+			if atlas.ends_with("clean_floor_flagstone.png"): material = "Stone"
+			if atlas.ends_with("clean_floor_oak.png"): material = "Wood"
+	if main.call("FootstepSurface") != material: return fail("House footfall differs from floor tile: "+material)
 	await capture("interior")
 	if not target.is_empty():
 		Input.action_press("move_down")

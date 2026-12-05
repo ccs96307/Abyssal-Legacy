@@ -2,9 +2,10 @@ extends "res://tests/town_bridge_walk.gd"
 
 func run():
 	var coast := OS.get_environment("TOWN_SEED") == "330059"
-	var target := "town-willowstead" if coast else "town-stonehearth"
+	var dry := OS.get_environment("TOWN_SEED") == "446593"
+	var target := "frontier-36" if dry else "town-willowstead" if coast else "town-stonehearth"
 	var main = load("res://Scenes/Main.tscn").instantiate()
-	main.WorldSeed = 330059 if coast else 224779
+	main.WorldSeed = 446593 if dry else 330059 if coast else 224779
 	var persistence = main.get_node("PersistenceBridge")
 	persistence.RestoreOnReady = false
 	persistence.SaveOnExit = false
@@ -17,6 +18,9 @@ func run():
 	var player: CharacterBody2D = world.get_node("Player")
 	if not main.VisitCampaignTown(target): return fail("Cannot visit campaign town " + target)
 	await tick(16)
+	if dry:
+		await dry_market(main, world, player, target)
+		return
 	if coast:
 		await shore_walk(main, world, player, target)
 		return
@@ -48,7 +52,9 @@ func run():
 	await key(KEY_E)
 	if not await drive(player,door+Vector2.UP*66): return fail("Unable to enter hall")
 	await capture("room")
-	if main.call("FootstepSurface") != "Wood": return fail("Not inside")
+	var home = town.find_child("SurfaceHome_"+hall.get_meta("building_id"),true,false)
+	if home.get_node("HomeFacade").visible or main.call("FootstepSurface") != "Stone":
+		return fail("Hall interior or stone footfall missing")
 	await key(KEY_N)
 	await key(KEY_N)
 	await tick(200)
@@ -101,3 +107,75 @@ func shore_walk(main, world, player, target):
 	await tick(32)
 	print("PASS shore walk")
 	quit()
+
+func dry_market(main, world, player, target):
+	var town = world.get_node("WorldTown_" + target)
+	var hall = town.find_child("SurfaceHome_b-block-001-p00-00",true,false)
+	var door:Vector2 = hall.get_node("HomeGateBlocker").global_position
+	var way = [door+Vector2(496,44), door+Vector2(285,44), door+Vector2(240,44), door+Vector2(0,44)]
+	player.position = way[0]
+	await tick(28)
+	var origin = world.get_meta("surface_cell")
+	# A side with no road gate used to end in an opaque wall of paving.
+	var stones = world.get_node("OverworldRegion_113_178/TownStreet").texture.get_image()
+	for y in range(215,345,8):
+		if stones.get_pixel(831,y).a > 0.1 or stones.get_pixel(811,y).a < 0.95:
+			return fail("Missing eastern plaza rim at "+str(y))
+	for leg in 2:
+		for n in way.size():
+			if not await drive(player,way[n],260):
+				await capture("fail")
+				return fail("Stopped at "+str(player.position)+" to "+str(way[n]))
+			var expected = "Dirt" if world.get_meta("surface_cell") == origin else "Stone"
+			if main.call("FootstepSurface") != expected: return fail("Wrong material on coastal approach")
+			print("SURFACE ",leg,"/",n, " ",player.position, " ",world.get_meta("surface_cell")," ",main.call("FootstepSurface"))
+			await capture("walk%d-%d" % [leg,n])
+		if leg == 0:
+			if origin == world.get_meta("surface_cell"):return fail("Did not cross")
+			await key(KEY_E)
+			if not await drive(player, door+Vector2.UP*56):return fail("Door blocked")
+			if hall.get_node("HomeFacade").visible:return fail("Still outside")
+			if main.call("FootstepSurface") != "Stone": return fail("Wrong civic floor sound")
+			await capture("room")
+			await key(KEY_N)
+			await key(KEY_N)
+			await tick(190)
+			var light := hall.get_node_or_null("TownInterior/RoomLamplight") as PointLight2D
+			if not light or not light.is_visible_in_tree() or light.energy <= 0:
+				return fail("Hall went dark after entering at night")
+			if not check_room_mask(light): return fail("Light leaks outside hall")
+			await capture("inside-night")
+			await tick(17)
+			await capture("inside-pulse")
+		way.reverse()
+	if hall.get_node("TownInterior/RoomLamplight").is_visible_in_tree():
+		return fail("Interior light still visible outdoors")
+	var spill = hall.get_node_or_null("ThresholdLight")
+	if spill == null or not spill.visible: return fail("Dark doorstep at night")
+	if origin != world.get_meta("surface_cell"): return fail("Did not return")
+	main.queue_free()
+	await tick(32)
+	print("PASS coastal plaza traversal")
+	quit()
+
+# Measure the projected L-shaped room from its visible tiles, including
+# the two rows occupied by the rear wall but excluding the open corner.
+func check_room_mask(light: PointLight2D) -> bool:
+	var cells := {}
+	for tile in light.get_parent().get_children():
+		if tile is Sprite2D and tile.texture is AtlasTexture and "clean_floor_" in tile.texture.atlas.resource_path:
+			cells[Vector2i(tile.position / Vector2(32, 22))] = true
+	var img := light.texture.get_image()
+	var black := 0
+	var bright := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var pt := light.position + (Vector2(x + 0.5, y + 0.5) - Vector2(img.get_size()) * 0.5) * light.texture_scale
+			var cell := Vector2i((pt / Vector2(32, 22)).floor())
+			var pixel := img.get_pixel(x, y)
+			if cell not in cells and cell + Vector2i.DOWN not in cells and cell + Vector2i.DOWN * 2 not in cells:
+				if pixel.a > 0 or pixel.r > 0: return false
+				black += 1
+			elif pixel.r > 0.65:
+				bright += 1
+	return black > 0 and bright > 0

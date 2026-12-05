@@ -16,13 +16,18 @@ internal sealed class SurfaceTownHouse
     private readonly Sprite2D _facade;
     private readonly HashSet<Vector2I> _footprint;
     private ProceduralTownInteriors.RoomView? _interior;
+    private TownRoomLighting? _roomLighting;
     private readonly ShaderMaterial _cutaway;
     private PointLight2D? _entryLight;
     private float _lastNight;
     private readonly bool _lit;
     private bool _inside;
     private bool _open;
-    private Vector2 _portalLocal;
+    private readonly Vector2 _portalLocal;
+    private readonly Rect2I _frame;
+    private Sprite2D? _spill;
+    private float _swing;
+    private static CanvasItemMaterial? _spillMaterial;
 
     private bool _lastBehind;
     private Vector2 _lastHeadPx = new(-1000, -1000);
@@ -30,6 +35,7 @@ internal sealed class SurfaceTownHouse
     internal SurfaceTownHouse(Node2D parent, ProceduralTownParcels.Building building,
         TownWalkElevation exterior, TownWindowLight.Mask? glazing, bool closed, bool opened, Rect2I frame, bool paired)
     {
+        _frame = frame;
         _building = building;
         _exterior = exterior;
         Closed = closed;
@@ -73,7 +79,11 @@ internal sealed class SurfaceTownHouse
         _open = opened && !closed;
         _cutaway.SetShaderParameter("door_frame", new Vector4(frame.Position.X, frame.Position.Y, frame.Size.X, frame.Size.Y));
         _cutaway.SetShaderParameter("paired", paired);
-        if (_open) _cutaway.SetShaderParameter("swing", 1f);
+        if (_open)
+        {
+            ShowThreshold();
+            Swing(1f);
+        }
         SetGateState();
     }
 
@@ -82,12 +92,58 @@ internal sealed class SurfaceTownHouse
     internal bool Closed { get; }
     internal bool Inside => _inside;
 
+    private void ShowThreshold()
+    {
+        _cutaway.SetShaderParameter("entry_floor", ProceduralTownInteriors.EntranceFloor(_building));
+        _cutaway.SetShaderParameter("floor_origin", (Vector2)_exterior.Placement.Destination.Position);
+        _cutaway.SetShaderParameter("floor_projection", TownProjection.DepthScale);
+        _cutaway.SetShaderParameter("gallery_lit", _lit && _building.IsPlazaFront);
+    }
+
+    private void Swing(float phase)
+    {
+        _swing = phase;
+        _cutaway.SetShaderParameter("swing", phase);
+        ThresholdLight();
+    }
+
+    // One soft additive sprite on the paving, sorted below people and walls.
+    // A street of open doors needs no additional dynamic light passes.
+    private void ThresholdLight()
+    {
+        float glow = _swing * _lastNight;
+        if (glow <= 0 || _inside || _frame.Size.X == 0)
+        {
+            _spill?.Hide();
+            return;
+        }
+        if (_spill == null)
+        {
+            _spillMaterial ??= new CanvasItemMaterial
+            {
+                BlendMode = CanvasItemMaterial.BlendModeEnum.Add,
+                LightMode = CanvasItemMaterial.LightModeEnum.Unshaded
+            };
+            _spill = new Sprite2D
+            {
+                Name = "ThresholdLight", ZIndex = -1,
+                Texture = OverworldRegionVisual.VillageGlowTexture, Material = _spillMaterial,
+                Position = _facade.Position + _facade.Offset + new Vector2(_frame.GetCenter().X, _frame.End.Y + 2),
+                Scale = new Vector2(_frame.Size.X / 45f, 1.16f),
+            };
+            _root.AddChild(_spill);
+        }
+        _spill.Modulate = new Color(1f, .64f, .30f, .30f * glow);
+        _spill.Show();
+    }
+
     internal void Open()
     {
         if (Closed || _open) return;
         _open = true;
+        ShowThreshold();
         // Node-bound animation stops on unload. Revisited doors start fully open.
-        _facade.CreateTween().TweenMethod(Callable.From<float>(t => _cutaway.SetShaderParameter("swing", t)),
+        _facade.CreateTween().TweenMethod(Callable.From<float>(Swing),
             0f, 1f, .24).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         SetGateState();
     }
@@ -100,6 +156,7 @@ internal sealed class SurfaceTownHouse
             _inside = false;
             _interior?.Root.Hide();
             _facade.Show();
+            ThresholdLight();
         }
         if (inFootprint && _open && _interior is null)
         {
@@ -116,8 +173,11 @@ internal sealed class SurfaceTownHouse
         {
             _inside = true;
             _interior.Root.Show();
+            if (night > 0) _roomLighting ??= new TownRoomLighting(_interior);
+            _roomLighting?.Update(night);
             _facade.Hide();
             _entryLight?.Hide();
+            _spill?.Hide();
             return;
         }
 
@@ -133,11 +193,12 @@ internal sealed class SurfaceTownHouse
         }
         if (_entryLight != null && _entryLight.Visible != (night > 0))
             _entryLight.Visible = night > 0;
-        if (_lit && _lastNight != night)
+        if ((_lit || _open) && _lastNight != night)
         {
             _cutaway.SetShaderParameter("night", Mathf.SmoothStep(0, 1, night));
             if (_entryLight != null) _entryLight.Energy = .54f * night;
             _lastNight = night;
+            if (_open) ThresholdLight();
         }
         var localHero = projectedHeroFeet - _root.Position;
         Vector2 chest = localHero - Vector2.Down * 29f;
@@ -154,6 +215,14 @@ internal sealed class SurfaceTownHouse
             _lastBehind = behind;
             _lastHeadPx = headPx;
         }
+    }
+
+    internal string? InteriorSurface(Vector2 projectedPoint)
+    {
+        if (!_open || _interior == null) return null;
+        var cell = ProjectedCell(projectedPoint);
+        if (!_interior.FloorCells.Contains(cell)) return null;
+        return _interior.StoneCells.Contains(cell) ? "Stone" : "Wood";
     }
 
     internal bool Walkable(Vector2 projectedPoint)

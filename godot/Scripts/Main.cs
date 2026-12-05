@@ -244,8 +244,11 @@ public partial class Main : Node2D
             if (ground == "Wood") return ground;
             if (LiveTownAt(feet) is { } town)
             {
-                if (town.OnDeck(_player.Position) || town.Homes.Values.Any(h => h.Home.Inside)) return "Wood";
-                var at = (Vector2I)town.Local(_player.Position).Floor() - town.Bake.GroundOrigin;
+                if (town.OnDeck(_player.Position)) return "Wood";
+                var townFeet = town.Local(_player.Position);
+                foreach (var home in town.Homes.Values)
+                    if (home.Home.InteriorSurface(townFeet) is { } material) return material;
+                var at = (Vector2I)townFeet.Floor() - town.Bake.GroundOrigin;
                 var pavement = town.Bake.Ground;
                 if (new Rect2I(Vector2I.Zero, pavement.GetSize()).HasPoint(at)
                     && pavement.GetPixelv(at).A > .8f) return "Stone";

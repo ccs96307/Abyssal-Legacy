@@ -6,6 +6,10 @@ uniform vec2 light_origin;
 uniform float night = 0.0;
 
 uniform vec4 door_frame;
+uniform sampler2D entry_floor : filter_nearest, repeat_enable;
+uniform vec2 floor_origin;
+uniform float floor_projection = 1.0;
+uniform bool gallery_lit = false;
 uniform bool paired = false;
 uniform float swing = 0.0;
 
@@ -31,20 +35,35 @@ vec3 doorway(vec2 pixel, vec3 base, out vec2 panel_px) {
     float sill = 1.0 - 2.0 / door_frame.w;
     if (u <= 0.0 || u >= 1.0 || p.y >= sill || p.y < crown(u)) return base;
 
-    // A recessed passage, with warm floorboards catching daylight at the sill.
-    float depth = clamp((p.y - 0.57) / 0.39, 0.0, 1.0);
+    // Look down onto the same tile coordinates as the walkable room.
+    // The arch shades the top; a slanted strip of daylight reaches the sill.
+    vec2 on_floor = (floor_origin + pixel) / vec2(1.0, floor_projection);
+    vec3 tile = texture(entry_floor, on_floor / vec2(textureSize(entry_floor, 0))).rgb;
+    float front = smoothstep(0.24, 0.97, p.y);
     float edge = min(u, 1.0 - u);
-    vec3 ink = vec3(0.13, 0.09, 0.14);
+    float reveal = smoothstep(0.03, 0.16, edge);
+    float sun = smoothstep(0.52, 0.56, p.y + 0.18 * (u - 0.5));
+    vec3 ink = vec3(0.19, 0.12, 0.15);
     vec3 wood = vec3(0.62, 0.38, 0.22);
-    float row = mod(floor((sill - p.y) * door_frame.w), 5.0);
-    float bay = min(1.0, 3.2 * edge);
-    vec3 wall = mix(ink, vec3(0.29, 0.18, 0.16), bay * p.y);
-    if (abs(p.y - 0.56) < 0.021) wall *= 0.75;
-    float daylight = step(0.48 - 0.14 * depth, u) * (1.0 - night);
-    vec3 floor_color = wood + vec3(0.09, 0.07, 0.04) * daylight;
-    vec3 room = mix(wall, floor_color * (row < 1.0 ? 0.72 : 1.0), depth);
-    if (edge < 0.045 + 0.09 * (1.0 - depth))
-        room = mix(ink, wood, 0.19 + 0.29 * depth);
+    vec3 day = mix(ink, tile, 0.095 + 0.51 * front + 0.30 * sun);
+    // Warm reflected light inside, returning to outdoor blue at the step.
+    float pulse = 1.0 + 0.018 * sin(TIME * 2.2 + floor_origin.x);
+    vec3 amber = tile * vec3(1.04, 0.88, 0.64) * pulse;
+    vec3 dusk = mix(ink, amber, 0.15 + 0.21 * front + 0.42 * sin(3.14159 * front));
+    vec3 ambient = mix(vec3(1.0), vec3(88.0,105.0,135.0) / 255.0, night);
+    // The clock gallery already has a warm point light over this arch.
+    if (gallery_lit) ambient += night * vec3(0.32, 0.19, 0.075);
+    vec3 room = mix(ink, mix(day, dusk, night), 0.38 + 0.62 * reveal) / ambient;
+
+    // The inner jamb and the open leaf cast narrow shadows across the
+    // landing. A lit bevel marks the last board or slab before the step.
+    float lip = (sill - p.y) * door_frame.w;
+    float recess = 1.0 - smoothstep(0.07, 0.12, edge + 0.13 * front);
+    float shadow_edge = paired ? edge : u;
+    float shadow = 1.0 - smoothstep(0.0, 0.06, shadow_edge - 0.30 * (1.0-front));
+    room *= (1.0 - recess * 0.43) * (1.0 - 0.22 * shadow);
+    if (lip < 1.0) room *= 0.54;
+    else if (lip < 2.0) room *= 1.10;
 
     bool right_leaf = paired && u > 0.5;
     float half_width = paired ? 0.5 : 1.0;
@@ -68,6 +87,13 @@ void fragment() {
         vec2 panel_px;
         vec3 color = doorway(pixel, texture(TEXTURE, UV).rgb, panel_px);
         if (panel_px.x >= 0.0) color *= texture(TEXTURE, panel_px * TEXTURE_PIXEL_SIZE).rgb;
+        // Let the jamb and sill catch reflected light without bleaching
+        // the crest or the surrounding facade.
+        vec2 p = (pixel - door_frame.xy) / door_frame.zw;
+        float edge = abs(abs(p.x - 0.5) - (paired ? 0.355 : 0.281));
+        float rim = (1.0 - smoothstep(0.01, 0.12, edge)) * smoothstep(0.26, 0.52, p.y);
+        float sill = step(1.0 - 2.0 / door_frame.w, p.y) * (1.0 - smoothstep(0.23, 0.46, abs(p.x - 0.5)));
+        color += vec3(0.52, 0.23, 0.066) * max(rim, sill) * night * swing;
         COLOR.rgb = tint.rgb * color;
     }
     if (night > 0.001) {

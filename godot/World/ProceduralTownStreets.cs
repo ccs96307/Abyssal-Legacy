@@ -356,6 +356,31 @@ internal static class ProceduralTownStreets
             }
         }
 
+        // Clipping the sample window at the map edge used to treat a cut
+        // through solid paving as 100% paved. Continue only the real exits.
+        // Else reserve room for the same stone rim, rounded corner and shadow
+        // as elsewhere. This acts on the town outline, never streamed slices.
+        var mouths = approaches?.Where(path => path.Length > 0).Select(path => path[^1])
+            .Concat(town.Docks.Select(dock => (Vector2)dock.Start)).ToArray() ?? Array.Empty<Vector2>();
+        float[] Border(int length, Vector2 start, Vector2 along)
+        {
+            var weights = new float[length];
+            foreach (var mouth in mouths)
+            {
+                var delta = mouth - start;
+                if (Math.Abs(delta.Cross(along)) > 16) continue;
+                int center = Mathf.RoundToInt(delta.Dot(along));
+                for (int i = Math.Max(0, center - 52); i <= Math.Min(length - 1, center + 52); i++)
+                    weights[i] = Math.Max(weights[i], 1 - Mathf.SmoothStep(28, 52, Math.Abs(i - center)));
+            }
+            return weights;
+        }
+        var east = Border(height, new(width, 0), Vector2.Down);
+        var west = Border(height, Vector2.Zero, Vector2.Down);
+        var north = Border(width, Vector2.Zero, Vector2.Right);
+        var south = Border(width, new(0, height), Vector2.Right);
+        static float Fade(int d, float mouth) => Mathf.Lerp(Math.Clamp((d + 4f) / 23f, 0f, 1f), 1f, mouth);
+
         float Coverage(int x, int y)
         {
             const int radius = 11;
@@ -363,7 +388,13 @@ internal static class ProceduralTownStreets
             int top = Math.Max(0, y - radius), bottom = Math.Min(height, y + radius + 1);
             int count = area[bottom * stride + right] - area[bottom * stride + left]
                 - area[top * stride + right] + area[top * stride + left];
-            return count / (float)((right - left) * (bottom - top));
+            float amount = count / (float)((right - left) * (bottom - top));
+            if (approaches == null || amount == 0) return amount;
+            if (x < 19 || x >= width - 19)
+                amount *= Fade(Math.Min(x, width - 1 - x), (x < 19 ? west : east)[Math.Clamp(y, 0, height - 1)]);
+            if (y < 19 || y >= height - 19)
+                amount *= Fade(Math.Min(y, height - 1 - y), (y < 19 ? north : south)[Math.Clamp(x, 0, width - 1)]);
+            return amount;
         }
 
         Color shadow = new("#3d4445"), curbShade = new("#877566"), curbFace = new("#d6bf9e"),
