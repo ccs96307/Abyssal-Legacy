@@ -11,7 +11,7 @@ func _run() -> void:
 		quit(1)
 		return
 	if OS.has_environment("TOWN_SWEEP"):
-		var seeds = [19371,20261205,917,45271,217967,224779,273643]
+		var seeds = [19371,20261205,917,45271,217967,224779,273643,330059]
 		if OS.has_environment("EXTRA_TOWN_SEED"): seeds.append(int(OS.get_environment("EXTRA_TOWN_SEED")))
 		for seed_value in seeds:
 			result=load("res://tests/FrontierWorldProbe.cs").new().Sweep(seed_value)

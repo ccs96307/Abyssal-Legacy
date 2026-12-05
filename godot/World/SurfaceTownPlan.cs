@@ -20,7 +20,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
     internal static SurfaceTownPlan? Make(OverworldState world, OverworldTown town, Rect2I area,
         ProceduralTownExperiment? stored, Vector2[] gates)
     {
-        if (stored != null) return Connect(world, area, stored, gates) ?? new(area, stored, []);
+        if (stored != null) return RestoreAccess(world, area, stored, gates);
         int w = area.Size.X * 26, h = area.Size.Y * 25;
         var terrain = new float[w * h];
         Vector2 origin = (Vector2)area.Position * OverworldRegionVisual.RegionPixelSize;
@@ -68,6 +68,30 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                 return joined with { Town = harbor };
             }
         return null;
+    }
+
+    // New towns require all gates. On a saved layout a single obsolete
+    // crossing must not erase the other approaches or move occupied homes.
+    internal static SurfaceTownPlan RestoreAccess(OverworldState world, Rect2I area,
+        ProceduralTownExperiment stored, Vector2[] gates)
+    {
+        var linked = Connect(world, area, stored, gates);
+        if (linked is null)
+        {
+            linked = new(area, stored, []);
+            var accepted = new List<Vector2>();
+            foreach (var gate in gates)
+            {
+                // Recheck the whole subset so shared spans and bridge
+                // separation still obey the normal routing rules.
+                if (Connect(world, area, stored, [.. accepted, gate]) is not { } next) continue;
+                linked = next;
+                accepted.Add(gate);
+            }
+        }
+        if (stored.Docks.Length == 0 || linked.Bridges.Count == 0) return linked;
+        var harbor = SurfaceHarbor.Fit(world, linked.Origin, stored, saved: true, crossings: linked.Bridges.ToArray());
+        return linked with { Town = harbor };
     }
 
     internal static SurfaceTownPlan? Connect(OverworldState world, Rect2I area,

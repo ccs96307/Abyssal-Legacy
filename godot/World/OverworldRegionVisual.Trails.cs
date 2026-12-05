@@ -114,6 +114,17 @@ public partial class OverworldRegionVisual
         Vector2 across = horizontal ? Vector2.Down : Vector2.Right;
         Vector2 Edge(float f) => ((Vector2)owner + along + across * f) * RegionPixelSize;
         bool Wet(Vector2 p) => river.Sample(p).Coverage >= .18f;
+        // Campaign lots sample the centre of each projected construction
+        // cell. A near-shore trail can pass its point probes while either
+        // of the two bordering lot cells is still classified as water.
+        bool DryLotPair(float fraction)
+        {
+            int count = horizontal ? SurfaceTownPlan.Slice.Y / 22 : SurfaceTownPlan.Slice.X / 32;
+            var center = Edge((Mathf.Floor(fraction * count) + .5f) / count);
+            var half = along * SurfaceTownPlan.Scale * new Vector2(16, 11);
+            bool Dry(Vector2 p) => geo.OceanCoverage(p) < .18f && geo.LakeCoverage(p) < .18f && !Wet(p);
+            return Dry(center - half) && Dry(center + half);
+        }
         var at = Edge(offset);
         // Keep real bridges. A channel running along the road has no
         // opposite abutments and needs a parallel entrance on dry ground.
@@ -121,7 +132,7 @@ public partial class OverworldRegionVisual
         {
             if (RiverBanks(river, at, along, out _, out _)) return offset;
         }
-        else if (!(Wet(at + along * 23) || Wet(at - along * 23))) return offset;
+        else if (!(Wet(at + along * 23) || Wet(at - along * 23)) && DryLotPair(offset)) return offset;
         for (int i = 1; i <= 24; i++)
         {
             float f = offset + ((i + 1) / 2) * (i % 2 == 0 ? .025f : -.025f);
@@ -131,7 +142,7 @@ public partial class OverworldRegionVisual
             for (int a = -2; a <= 2 && dry; a++)
             for (int b = -1; b <= 1; b++)
                 if (Wet(p + along * (24 * a) + across * (30 * b))) { dry = false; break; }
-            if (dry) return f;
+            if (dry && DryLotPair(f)) return f;
         }
         return offset;
     }

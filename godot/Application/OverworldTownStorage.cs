@@ -22,6 +22,10 @@ public sealed partial class OverworldState
             new JsonStringEnumConverter() }
     };
 
+    // Snapshot identity changes only for the town that was republished.
+    internal object? StoredPlanToken(string id) => _townPlans.GetValueOrDefault(id);
+    internal void RefreshTownChart() => ChartPlanRevision++;
+
     internal int ChartPlanRevision { get; private set; }
 
     internal void RememberTown(string id, Vector2I origin, ProceduralTownExperiment plan, byte[]? encoded = null)

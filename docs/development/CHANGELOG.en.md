@@ -632,6 +632,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Long approaches move inward where space permits, keeping curbs on the canvas. Trees respect the view of entrance turns. A stone course meets the timber deck at town landings.
 * All 744 towns in a 16-seed structural survey used workshop plans. The three former fallbacks gained 7, 3 and 6 buildings. Walked the north gate, bridges and piers, checked night lights and revisits, and verified the Linux export. A 25.0 ms crossing outlier remains unexplained. The survey does not establish visual quality or accessibility at every site. See `release/reviews/20261206-10/index.html` locally.
 
+## 2026-12-06 — Coastal entrances and views across town boundaries
+
+* Field roads check the two bordering construction cells when seeking dry ground. Willowstead in seed 330059 now keeps its 21-building plan, four approaches, bridge and pier. A blocked approach on a stored layout no longer discards the other usable routes. The map refreshes when the live plan changes.
+* Trees along a shared boundary leave room for their moving crowns. In seed 224779 the fountain and bench are visible again from the neighbouring town.
+* Checked 846 layouts across 18 seeds, walked the shoreline and market routes both ways, reopened 15 isolated test snapshots and launched the standalone Linux build. Visual review sampled selected scenes. Some obsolete entrances may remain closed.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

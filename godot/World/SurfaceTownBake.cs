@@ -106,7 +106,7 @@ internal static class SurfaceTownBake
         try
         {
             obstacles = ProceduralTownStreets.Render(canvas, plan.Town with { Streets = plan.PublicStreets }, resources.Surface, props, placements,
-                approaches: plan.Approaches, climateAt: Climate,
+                approaches: plan.Approaches, climateAt: Climate, occupiedNorth: neighbors,
                 bridgeClearances: plan.Bridges.Select(b => new Rect2(b.Deck.Position / SurfaceTownPlan.Scale,
                     b.Deck.Size / SurfaceTownPlan.Scale).Grow(32)));
 

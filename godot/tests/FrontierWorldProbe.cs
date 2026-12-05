@@ -26,6 +26,7 @@ public partial class FrontierWorldProbe : RefCounted
         foreach (var model in world.Towns)
         {
             bool fixture = seed == 19371 && model.Id is "town-ashcross" or "town-saltreach";
+            fixture |= seed == 330059 && model.Id == "town-willowstead";
             fixture |= seed == 273643 && model.Id == "town-lumenwatch";
             fixture |= (seed == 217967 && model.Id == "frontier-37")
                 || (seed == 224779 && model.Id == "town-stonehearth");

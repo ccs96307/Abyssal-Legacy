@@ -403,7 +403,8 @@ public static class SurfaceAtlasArt
         public int Seed { get; }
         public SurfaceGeography? Geography { get; }
         private readonly SurfaceRivers? _rivers;
-        private readonly Dictionary<string, TownOverlay> _townOverlays = new(StringComparer.Ordinal);
+        private sealed record OverlayEntry(TownOverlay Art, object? Snapshot, WeakReference<SurfaceTownPlan>? Live);
+        private readonly Dictionary<string, OverlayEntry> _townOverlays = new(StringComparer.Ordinal);
         private readonly LinkedList<string> _townOverlayLru = new();
         private readonly Dictionary<string, LinkedListNode<string>> _townOverlayNodes = new(StringComparer.Ordinal);
         public OverworldBiome[,] Biomes { get; }
@@ -540,11 +541,17 @@ public static class SurfaceAtlasArt
 
         internal bool TryGetTownOverlay(OverworldState state, string id, out TownOverlay overlay, SurfaceTownPlan? linked = null)
         {
-            if (_townOverlays.TryGetValue(id, out overlay!))
+            var token = state.StoredPlanToken(id);
+            _townOverlays.TryGetValue(id, out var previous);
+            if (previous != null && ReferenceEquals(token, previous.Snapshot)
+                && (linked == null || (previous.Live != null && previous.Live.TryGetTarget(out var live)
+                    && ReferenceEquals(linked, live))))
             {
+                overlay = previous.Art;
                 TouchTownOverlay(id);
                 return true;
             }
+            var source = linked == null ? null : new WeakReference<SurfaceTownPlan>(linked);
             var origin = linked?.Origin ?? default;
             var plan = linked?.Town;
             if (plan == null && !state.TryTownPlan(id, out origin, out plan))
@@ -554,7 +561,10 @@ public static class SurfaceAtlasArt
             }
             Vector2 Project(Vector2 point) => (Vector2)origin + point * TownTile * TownScale;
             if (linked == null && state.StoredTerritory(id) is { } territory)
-                linked = SurfaceTownPlan.Connect(state, territory, plan, SurfaceTownPlan.Gates(state, territory));
+            {
+                linked = SurfaceTownPlan.RestoreAccess(state, territory, plan, SurfaceTownPlan.Gates(state, territory));
+                plan = linked.Town;
+            }
             var roads = (linked?.PublicStreets ?? plan.Streets).Roads.Where(road => road.Class != TownRoadClass.Boundary)
                 .Select(road => new TownRoadOverlay(road.Width, road.Points.Select(Project).ToArray())).ToArray();
             if (linked?.Approaches is { } approaches)
@@ -578,7 +588,15 @@ public static class SurfaceAtlasArt
                 docks,
                 new Rect2(origin, new Vector2(plan.Streets.Width * TownTile * TownScale.X,
                     plan.Streets.Height * TownTile * TownScale.Y)));
-            _townOverlays[id] = overlay;
+            _townOverlays[id] = new(overlay, token, source);
+            if (previous != null)
+            {
+                // A loaded plan supersedes even a chart opened before arrival.
+                // Reuse the LRU node and invalidate the HUD's raster once.
+                TouchTownOverlay(id);
+                if (source != null) state.RefreshTownChart();
+                return true;
+            }
             var node = _townOverlayLru.AddFirst(id);
             _townOverlayNodes[id] = node;
             while (_townOverlays.Count > TownOverlayCapacity)

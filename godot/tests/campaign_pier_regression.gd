@@ -2,6 +2,7 @@ extends SceneTree
 
 # Seed, landward end, berth and street anchor in unprojected town pixels.
 const PIERS := {
+	"town-willowstead@330059": [330059, Vector2(96, 1876), Vector2(96, 2048), Vector2(96, 1440)],
 	"frontier-37@217967": [217967, Vector2(1144, 931), Vector2(1224, 931), Vector2(1144, 931)],
 	"town-stonehearth@224779": [224779, Vector2(268, 397), Vector2(168, 397), Vector2(336, 379)],
 	"town-lumenwatch@273643": [273643, Vector2(864, 1454), Vector2(864, 1586), Vector2(864, 1472)],

@@ -19,7 +19,8 @@ internal static class ProceduralTownStreets
     internal static IReadOnlyList<TownPropBody> Render(Image canvas, ProceduralTownExperiment town,
         IReadOnlyDictionary<string, Image> textures, List<TownStreetProp> props,
         IReadOnlyList<TownConstruction> structures, bool audit = false, List<Vector2[]>? approaches = null,
-        Func<Vector2, Vector2>? climateAt = null, IEnumerable<Rect2>? bridgeClearances = null)
+        Func<Vector2, Vector2>? climateAt = null, IEnumerable<Rect2>? bridgeClearances = null,
+        IReadOnlySet<int>? occupiedNorth = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(town);
@@ -196,7 +197,7 @@ internal static class ProceduralTownStreets
         }
         PlaceStreetProps(canvas, town, textures, built, roadCells, reserved, publicCells,
             fountainCourtKeepout, solidPropAnchors, fountainSettingCenter, props, rng, projectedRoofs,
-            includesCurb, approaches);
+            includesCurb, approaches, occupiedNorth);
         var plazaCells = town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza")
             .SelectMany(p => p.Cells).ToHashSet();
         int lamps = 0, benches = 0;
@@ -479,7 +480,7 @@ internal static class ProceduralTownStreets
         HashSet<Vector2I> buildings, IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved,
         HashSet<Vector2I> publicCells, HashSet<Vector2I> fountainCourtKeepout, HashSet<Vector2I> solidPropAnchors,
         Vector2I? settingCenter, List<TownStreetProp> props, Random rng, IReadOnlyList<Rect2> projectedRoofs,
-        Func<int, int, bool> includesCurb, List<Vector2[]>? approaches)
+        Func<int, int, bool> includesCurb, List<Vector2[]>? approaches, IReadOnlySet<int>? occupiedNorth)
     {
         // At the dirt/stone handoff, a trunk can clear the street while its
         // crown still hides the turn. Reserve the projected approach for trees.
@@ -523,6 +524,12 @@ internal static class ProceduralTownStreets
             if (key is "civic_lamp" or "oak_bench"
                 && !FurnitureFits(key, sprite, town, includesCurb, dedicatedPlaza)) return false;
             var projected = ProjectedPropRect(x, y, size.X, size.Y);
+            // Adjacent plazas can reach our boundary. Include wind sway and
+            // protect their sightlines independently of streaming order.
+            if (key is "civic_linden" or "civic_cherry" && occupiedNorth is not null && projected.Position.Y < 6)
+                for (int col = Mathf.FloorToInt((projected.Position.X - 6) / PixelsPerCell);
+                     col <= Mathf.FloorToInt((projected.End.X + 6) / PixelsPerCell); col++)
+                    if (occupiedNorth.Contains(col)) return false;
             if (projectedRoofs.Any(roof => projected.Intersects(roof))) return false;
             if (key is "civic_linden" or "civic_cherry" && town.Axis is { } hall)
             {
