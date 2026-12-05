@@ -115,8 +115,13 @@ public partial class OverworldRegionVisual
         Vector2 Edge(float f) => ((Vector2)owner + along + across * f) * RegionPixelSize;
         bool Wet(Vector2 p) => river.Sample(p).Coverage >= .18f;
         var at = Edge(offset);
-        // Preserve bridges crossing the seam itself.
-        if (Wet(at) || !(Wet(at + along * 23) || Wet(at - along * 23))) return offset;
+        // Keep real bridges. A channel running along the road has no
+        // opposite abutments and needs a parallel entrance on dry ground.
+        if (Wet(at))
+        {
+            if (RiverBanks(river, at, along, out _, out _)) return offset;
+        }
+        else if (!(Wet(at + along * 23) || Wet(at - along * 23))) return offset;
         for (int i = 1; i <= 24; i++)
         {
             float f = offset + ((i + 1) / 2) * (i % 2 == 0 ? .025f : -.025f);

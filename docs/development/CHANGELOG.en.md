@@ -626,6 +626,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Isolated rendered checks covered four towns at seven integrity settings, two additional entry and map sequences, the river bridge and 36 revisited terrain sectors. First crossing peak at seed 19371 fell from 38.7 to 10.2 ms. A snow revisit reached 16.4 ms. These samples do not guarantee 60 FPS. The exported Linux campaign passed startup.
 * Eight worlds produced 380 workshop layouts for 382 towns. Investigate the river gate at 217967 frontier-37 and compact 224779 Stonehearth next. Local comparisons are in `release/reviews/20261206-09/index.html`. Recovery was simulated by changing integrity. Campaign construction stages and visual acceptance remain open.
 
+## 2026-12-06 — Riverbank market towns and continuous approaches
+
+* Roads along a channel now seek a shared dry entrance when the bridge cannot reach both banks. Isolated dry pockets can connect by a short aligned bridge. Narrow terraces have a compact market layout with full-size buildings and south-facing doors. Existing stored building plans stay in place. Access paths are recalculated.
+* Long approaches move inward where space permits, keeping curbs on the canvas. Trees respect the view of entrance turns. A stone course meets the timber deck at town landings.
+* All 744 towns in a 16-seed structural survey used workshop plans. The three former fallbacks gained 7, 3 and 6 buildings. Walked the north gate, bridges and piers, checked night lights and revisits, and verified the Linux export. A 25.0 ms crossing outlier remains unexplained. The survey does not establish visual quality or accessibility at every site. See `release/reviews/20261206-10/index.html` locally.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

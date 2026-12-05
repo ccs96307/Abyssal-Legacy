@@ -146,4 +146,6 @@ func run():
 			await tick(8)
 			print("PASS restored bridge deck")
 	print("PASS town bridges: ", crossings.size() / 2, " forward/back crossings, rails, day/night framing and restore")
+	main.queue_free()
+	await tick(30)
 	quit()

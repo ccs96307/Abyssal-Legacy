@@ -196,7 +196,7 @@ internal static class ProceduralTownStreets
         }
         PlaceStreetProps(canvas, town, textures, built, roadCells, reserved, publicCells,
             fountainCourtKeepout, solidPropAnchors, fountainSettingCenter, props, rng, projectedRoofs,
-            includesCurb);
+            includesCurb, approaches);
         var plazaCells = town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza")
             .SelectMany(p => p.Cells).ToHashSet();
         int lamps = 0, benches = 0;
@@ -479,8 +479,12 @@ internal static class ProceduralTownStreets
         HashSet<Vector2I> buildings, IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved,
         HashSet<Vector2I> publicCells, HashSet<Vector2I> fountainCourtKeepout, HashSet<Vector2I> solidPropAnchors,
         Vector2I? settingCenter, List<TownStreetProp> props, Random rng, IReadOnlyList<Rect2> projectedRoofs,
-        Func<int, int, bool> includesCurb)
+        Func<int, int, bool> includesCurb, List<Vector2[]>? approaches)
     {
+        // At the dirt/stone handoff, a trunk can clear the street while its
+        // crown still hides the turn. Reserve the projected approach for trees.
+        var gates = (approaches ?? []).SelectMany(path => path.TakeLast(4))
+            .Select(p => new Rect2(TownProjection.Ground(p) - new Vector2(32,44), new Vector2(64,70))).ToArray();
         int width = town.Streets.Width, height = town.Streets.Height;
         var dedicatedPlaza = town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza")
             .SelectMany(p => p.Cells).ToHashSet();
@@ -524,6 +528,7 @@ internal static class ProceduralTownStreets
             {
                 // Trunk clearance alone misses a crown leaning across the
                 // clock tower entrance. Reserve a short head-height view.
+                if (gates.Any(gate => gate.Intersects(projected))) return false;
                 var door = TownProjection.Ground(hall.Door);
                 if (new Rect2(door - new Vector2(48,20), new Vector2(96,144)).Intersects(projected))
                     return false;

@@ -117,6 +117,8 @@ func run():
 		home=town.find_child("SurfaceHome_"+house_id,true,false)
 		if not home.get_node("HomeGateBlocker/GateBlocker").disabled: return fail("Door state lost")
 		print("PASS market entry, exit and restore")
+		main.queue_free()
+		await tick(30)
 		quit()
 		return
 	# Find an unobstructed spot on an internal seam and cross using real movement.

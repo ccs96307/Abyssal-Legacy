@@ -142,6 +142,28 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
             }
         bool Dry(Vector2I c) => (uint)c.X < plan.Width && (uint)c.Y < plan.Height
             && plan.TerrainCost[c.Y * plan.Width + c.X] < 20 && !built.Contains(c);
+        void InsetBoundaryRun(List<Vector2> path, Vector2 gate, Vector2I first, Dictionary<Vector2I, TownSpan> jumps)
+        {
+            // The first row is only 16px from the texture edge.
+            // Bring long parallel stretches inside so their 24px
+            // paving and curb are not cut off by the sector seam.
+            var normal = gate.X < 1 ? Vector2.Right : gate.X >= plan.Width * 32 - 1
+                ? Vector2.Left : gate.Y < 1 ? Vector2.Down : Vector2.Up;
+            int start = path.Count;
+            while (start > 1 && (path[start - 1] - gate).Dot(normal) < 24) start--;
+            bool clear = path.Count - start >= 3 && (path[start - 1] - gate).Dot(normal) >= 32;
+            for (int i = start; i < path.Count && clear; i++)
+            {
+                var here = (Vector2I)(path[i] / 32).Floor();
+                clear = Dry(here + (Vector2I)normal) && Dry(here + (Vector2I)normal * 2)
+                    && !jumps.ContainsKey(here) && !jumps.ContainsKey((Vector2I)(path[i - 1] / 32).Floor());
+            }
+            if (clear && Dry(first + (Vector2I)normal))
+            {
+                for (int i = start; i < path.Count; i++) path[i] += normal * 32;
+                path.Add(gate + normal * 28);
+            }
+        }
         foreach (var gate in gates)
         {
             var first = ((Vector2I)(gate / 32).Floor()).Clamp(Vector2I.Zero, new Vector2I(plan.Width - 1, plan.Height - 1));
@@ -152,6 +174,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                 first = (Vector2I)(landing / 32).Floor();
                 if (!Dry(first)) return null;
             }
+            bool triedPocket = landing != gate;
             var back = new Dictionary<Vector2I, Vector2I> { { first, first } };
             var q = new Queue<Vector2I>();
             q.Enqueue(first);
@@ -163,7 +186,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                 if (!q.TryDequeue(out var cell))
                 {
                     // Flood the dry component completely before considering a bridge.
-                    if (river == null || shore.Count == 0) break;
+                    if (river == null) break;
                     foreach (var bank in shore)
                     foreach (var (other, span) in river.Crossings(bank))
                         if (Dry(other) && back.TryAdd(other, bank))
@@ -172,6 +195,20 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                             q.Enqueue(other);
                         }
                     shore.Clear();
+                    if (q.Count == 0)
+                    {
+                        // Dry edge pockets can be narrower than the margin
+                        // required by an interior bridge. Try a gate-aligned
+                        // span only after exhausting the reachable banks.
+                        if (triedPocket || !river.Gate(gate, out landing, pocket: true)) break;
+                        triedPocket = true;
+                        first = (Vector2I)(landing / 32).Floor();
+                        if (!Dry(first)) break;
+                        back.Clear();
+                        jumps.Clear();
+                        back[first] = first;
+                        q.Enqueue(first);
+                    }
                     continue;
                 }
                 if (street.TryGetValue(cell, out var endpoint))
@@ -184,6 +221,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
                     }
                     if (jumps.Count > 0) path.Add(((Vector2)first + Vector2.One * .5f) * 32);
                     if (landing != gate) path.Add(landing);
+                    if (landing == gate && path.Count >= 4) InsetBoundaryRun(path, gate, first, jumps);
                     path.Add(gate);
                     paths.Add(path.ToArray());
                     // Other roads on this bank can share the same bridge.

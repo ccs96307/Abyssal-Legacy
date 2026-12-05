@@ -12,6 +12,30 @@ internal static class SurfaceLandingArt
         var frame = new Rect2I(Vector2I.Zero, layer.GetSize());
         float Water(Vector2I at) => SurfaceHarbor.Water(world, plan.Origin,
             TownProjection.UnprojectGround(at));
+        // The carved wooden cap narrows before it meets the road. A course
+        // of stone tucked underneath prevents a thin strip of grass showing
+        // between the sprite and the rounded paving on the dry bank.
+        foreach (var span in plan.Bridges)
+        {
+            var along = span.Horizontal ? Vector2I.Right : Vector2I.Down;
+            var side = span.Horizontal ? Vector2I.Down : Vector2I.Right;
+            foreach (int sign in new[] { -1, 1 })
+            {
+                var end = (Vector2I)((sign < 0 ? span.Start : span.End) / SurfaceTownPlan.Scale).Round();
+                for (int t = -8; t < 11; t++)
+                for (int k = -18; k <= 18; k++)
+                {
+                    var at = end + along * (t * sign) + side * k;
+                    if (!frame.HasPoint(at) || (Math.Abs(k) > 16 && t > 8)) continue;
+                    if (t >= 0 && Water(at) > .45f) continue;
+                    var uv = (Vector2I)TownProjection.UnprojectGround(at).Floor();
+                    var stone = paving.GetPixel(uv.X % paving.GetWidth(), uv.Y % paving.GetHeight());
+                    if (t == 10 || Math.Abs(k) == 18) stone = stone.Darkened(.30f);
+                    else if (t == 9 || k == -17) stone = stone.Lightened(.18f);
+                    layer.SetPixelv(at, stone);
+                }
+            }
+        }
         foreach (var dock in plan.Town.Docks)
         {
             var deck = new Rect2(TownProjection.Ground(dock.Deck.Position), TownProjection.Ground(dock.Deck.Size));

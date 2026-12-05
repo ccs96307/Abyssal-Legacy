@@ -63,7 +63,7 @@ internal sealed class TownRiverAccess(OverworldState world, Rect2I area, Procedu
 
     // Use the same axis, probe order and bank measurements as the trail on
     // the far side of the seam. Continue straight to a dry cell before turning.
-    internal bool Gate(Vector2 gate, out Vector2 landing)
+    internal bool Gate(Vector2 gate, out Vector2 landing, bool pocket = false)
     {
         landing = gate;
         var p = Pixel * gate;
@@ -73,8 +73,12 @@ internal sealed class TownRiverAccess(OverworldState world, Rect2I area, Procedu
         for (int i = 0; i <= 42; i++)
         {
             float offset = ((i + 1) / 2) * (i % 2 == 0 ? -4 : 4);
-            if (Across(p + axis * offset, axis) is not { } span ||
-                (p - span.Start).Dot(axis) < -10 || (span.End - p).Dot(axis) < -10) continue;
+            if (Across(p + axis * offset, axis) is not { } span) continue;
+            // A sliver of dry bank between the boundary and river can
+            // strand the first road cell. Bridge inward on the shared axis.
+            float near = (inward ? span.Start - p : p - span.End).Dot(axis);
+            float far = (inward ? span.End - p : p - span.Start).Dot(axis);
+            if (near > (pocket ? 36 : 10) || far < (pocket ? 32 : -10)) continue;
             if (!Fits(span) || !Accept(span)) return false;
             landing = (inward ? span.End + axis * 16 : span.Start - axis * 16) / Pixel;
             return true;

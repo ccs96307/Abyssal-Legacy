@@ -65,6 +65,12 @@ internal static class CompactTownStreets
         foreach (var pad in Terraces(w, h, cost, waterfront: true))
         for (int i = 0; i < 12; i++)
             yield return Plan(unchecked(seed + (150 + i) * 16777619), w, h, cost, pad, true, row: true);
+
+        // A narrow north-south terrace can still fit two rows around
+        // a small market when the main approach enters the square at its foot.
+        foreach (var pad in Terraces(w, h, cost, emergency: true))
+        for (int i = 0; i < 12; i++)
+            yield return Plan(unchecked(seed + (190 + i) * 16777619), w, h, cost, pad, true, bank: true);
     }
 
     // Scan the dry heights with a monotone stack. Prefer broad contiguous
@@ -103,7 +109,7 @@ internal static class CompactTownStreets
         }
     }
 
-    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false, bool fan = false, bool row = false)
+    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false, bool fan = false, bool row = false, bool bank = false)
     {
         var rng = new Random(seed);
         int cols = Math.Clamp(pad.Size.X / 14, 2, 5), rows = Math.Clamp(pad.Size.Y / 14, 2, 4);
@@ -111,7 +117,8 @@ internal static class CompactTownStreets
         if (emergency && pad.Size.X >= 14) { cols = 2; rows = 2; }
         if (fan) { cols = 2; rows = pad.Size.Y >= 35 ? 3 : 2; }
         if (row) { cols = 3; rows = 2; }
-        float rim = row ? .51f : emergency ? .8f : 1.5f;
+        if (bank) { cols = 2; rows = 2; }
+        float rim = row || bank ? .51f : emergency ? .8f : 1.5f;
         int market = south ? rows - 1 : rows / 2, court = rng.Next(cols);
         var nodes = new Vector2[(rows + 1) * (cols + 1)];
         var roads = new List<TownRoad>();
@@ -128,6 +135,8 @@ internal static class CompactTownStreets
             nodes[i] = (Vector2)pad.Position + new Vector2(
                 rim + (pad.Size.X - rim * 2) * x / cols + Bend(x, cols, pad.Size.X),
                 rim + (pad.Size.Y - rim * 2) * y / rows + Bend(y, rows, pad.Size.Y));
+            // Keep the lane on one cell centre, giving the non-plaza side more frontage.
+            if (bank && x == 1) nodes[i].X = pad.Position.X + pad.Size.X / 2 + (court == 0 ? -.5f : .5f);
             if (row && y == 1)
                 nodes[i].Y = pad.Position.Y + pad.Size.Y * (.56f + .03f * ((uint)seed % 4));
             if (fan)
@@ -152,6 +161,11 @@ internal static class CompactTownStreets
                 // Short main approach opens onto a cross street below the houses.
                 transverse = y == market ? TownRoadClass.Secondary : TownRoadClass.Lane;
                 longitudinal = y == rows && x == 1 ? TownRoadClass.Arterial : TownRoadClass.Lane;
+            }
+            if (bank)
+            {
+                if (y == rows) transverse = TownRoadClass.Secondary;
+                longitudinal = TownRoadClass.Lane;
             }
             if (x > 0) Link(i - 1, i, transverse);
             if (y > 0) Link(At(x, y - 1), i, longitudinal);
