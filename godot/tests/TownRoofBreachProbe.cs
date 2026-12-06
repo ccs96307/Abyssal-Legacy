@@ -36,6 +36,26 @@ public partial class TownRoofBreachProbe : RefCounted
                 return $"Indistinct or unstable shop silhouette for {trade}";
         }
 
+        var template = ProceduralTownArchitecture.Plan(ProceduralTownExperiment.Generate(1001)).First().Structure;
+        var lofts = new HashSet<string>();
+        foreach (var use in new[] { ProceduralTownParcels.BuildingUse.Home, ProceduralTownParcels.BuildingUse.Inn,
+            ProceduralTownParcels.BuildingUse.Workshop })
+        {
+            var windows = new TownWindowLight();
+            var house = template with { Style=1, WallMaterial="plaster", Windows=windows,
+                Building=template.Building with { Use=use } };
+            using var face = Image.CreateEmpty(100,80,false,Image.Format.Rgba8);
+            face.Fill(Colors.White);
+            bool Draw() => TownLoftFront.Draw(face,house,50,65,46,dx=>24-Math.Abs(dx)/2,1);
+            face.SetPixel(49,55,Colors.Transparent);
+            if (Draw()) return "Loft crossed a gap between wings";
+            face.SetPixel(49,55,Colors.White);
+            if (!Draw() || !lofts.Add(Convert.ToHexString(SHA256.HashData(face.GetData()))))
+                return "Lost loft variant";
+            if ((windows.Finish(face) != null) != (use != ProceduralTownParcels.BuildingUse.Workshop))
+                return "Glazed loft or closed loading shutter lit incorrectly";
+        }
+
         // A snow lip can change material outside the breach, never the
         // shape of the opening or alpha of the standing roof.
         var size = new Vector2I(116, 98);

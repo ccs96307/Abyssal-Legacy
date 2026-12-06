@@ -11,14 +11,14 @@ internal sealed class TownWindowLight
     internal sealed record Mask(Rect2I Bounds, byte[] Data);
     private readonly List<(Rect2I Area, byte[] Stamp, float Strength, bool Honey, bool Enamel)> panes = [];
 
-    internal void Capture(Image canvas, Rect2I area, string module)
+    internal void Capture(Image canvas, Rect2I area, string module, Func<int,int,bool>? allow = null)
     {
         float inset = module switch
         {
             "bay_flowers" or "bay_shutters" or "casement_indigo" or "casement_herb"
                 or "clean_casement" => .28f,
             "bay_oriel" or "bay_tracery" or "civic_lancet" or "lancet_glass" => .12f,
-            "gallery" or "dial" or "trade_enamel" => 0,
+            "gallery" or "loft" or "dial" or "trade_enamel" => 0,
             "civic_dormer" => .39f, "shop_crossgable" => .33f,
             _ => -1, // Signs, awnings, bottles and open shop displays are not glass.
         };
@@ -28,6 +28,10 @@ internal sealed class TownWindowLight
             .Intersection(new Rect2I(Vector2I.Zero, canvas.GetSize()));
         if (!area.HasArea()) return;
         using var stamp = canvas.GetRegion(area);
+        if (allow != null)
+            for (int y=0;y<area.Size.Y;y++)
+            for (int x=0;x<area.Size.X;x++)
+                if (!allow(area.Position.X+x,area.Position.Y+y)) stamp.SetPixel(x,y,Colors.Transparent);
         if (module == "dial")
             for (int y = 0; y < 41; y++)
             for (int x = 0; x < 41; x++)

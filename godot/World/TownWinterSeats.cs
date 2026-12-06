@@ -53,12 +53,25 @@ internal static class TownWinterSeats
             }
             var rim = new Color("78858b");
             var ice = new Color("d6e4ea");
+            // Front feet occupy pixels 1–5 and 56–59 in the 63px cutout.
+            float Shadow(Vector2I q)
+            {
+                float fall = q.Y-box.End.Y;
+                float side = (q.X-box.GetCenter().X-3)/(box.Size.X*.56f);
+                float depth = (fall+3)/12;
+                float cast = .32f*Math.Max(0,1-side*side-depth*depth);
+                float foot = q.X-box.Position.X-box.Size.X*(side<0 ? .05f:.93f);
+                float contact = .43f*Math.Max(0,1-foot*foot/42-fall*fall/28);
+                return Math.Max(cast,contact);
+            }
             void Paver(Vector2I q, int edge)
             {
                 if (edge < 0 || !Safe(q) || street(q.X,q.Y)) return;
                 Color c = stone.GetPixel(q.X*4/3 % stone.GetWidth(),q.Y*4/3 % stone.GetHeight());
-                canvas.SetPixel(q.X,q.Y,edge < 2 ? rim : edge < 4 ? ice :
-                    box.HasPoint(q) ? c.Darkened(.22f) : c.Lerp(ice,.09f));
+                Color paving = edge < 2 ? rim : edge < 4 ? ice : c.Lerp(ice,.09f);
+                float shadow = Shadow(q);
+                if (shadow > 0f) paving = paving.Darkened(shadow);
+                canvas.SetPixel(q.X,q.Y,paving);
                 painted.Add(q/32);
             }
             for (int y=-ry; y<=ry; y++)

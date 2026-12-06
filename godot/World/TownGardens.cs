@@ -11,7 +11,7 @@ internal static class TownGardens
     // Wildflowers are planted on parcel grass itself. A coarse occupancy map is
     // used only for safe placement; it never becomes visible in the artwork.
     internal static void Plant(Image canvas, ProceduralTownExperiment town,
-        Func<int, int, bool> paved, HashSet<Vector2I> reserved, List<TownPropBody> bodies,
+        Func<int, int, bool> paved, HashSet<Vector2I> reserved, List<TownPropBody> bodies, Rect2[] silhouettes,
         Func<Vector2, Vector2>? climateAt = null)
     {
         if (town.Axis is null) return;
@@ -71,6 +71,9 @@ internal static class TownGardens
             if (climate.Y >= .42f && holly.Count < 64 &&
                 !holly.Any(c => (c-pos).LengthSquared() < 115*115))
             {
+                var border = new Vector2(28,24);
+                var bloom = new Rect2(TownProjection.Ground(pos)-border,2*border);
+                if (silhouettes.Any(r => r.Intersects(bloom))) continue;
                 for (int i=0; i<8; i++)
                 {
                     Vector2I q = pos + (Vector2I)(Vector2.Right.Rotated(i*Mathf.Pi/4)*53);
@@ -117,6 +120,42 @@ internal static class TownGardens
             }
             canvas.FillRect(new Rect2I(x-2,y-3,4,4),berry);
             canvas.SetPixel(x-2,y-2,light);
+        }
+        // Flowering hellebores emerge through gaps between the deeper drifts.
+        // Keep the foliage below the traveller and group flower colour by bed.
+        if (rng.Next(3) != 0)
+        {
+            Color petal = rng.Next(2)==0 ? new("d87f92") : new("ac91c9");
+            Color throat = new("ffce64");
+            int n = rng.Next(3,6);
+            for (int i=0;i<n;i++)
+            {
+                int dxStem = i switch {0 => -3, 1 => 7, 2 => -10, 3 => 2, _ => 13};
+                int x = p.X+side*(dxStem+rng.Next(-2,2));
+                int h = rng.Next(8,14);
+                int y = p.Y+(-4+i*4)+rng.Next(-1,2);
+                canvas.FillRect(new Rect2I(x-1,y-h,2,h),deep);
+                for (int j=-5;j<=5;j++)
+                {
+                    int t = Math.Abs(j);
+                    int row = y-(t*t)/5;
+                    canvas.SetPixel(x+j,row,deep);
+                    for (int k=1; k<=Math.Min(4,7-t); k++)
+                        canvas.SetPixel(x+j,row-k,k<=2 ? pine : mint);
+                }
+                // A nodding cup frames the warm centre.
+                y -= h;
+                for (int dx=-4;dx<=4;dx++)
+                for (int dy=-5;dy<=5;dy++)
+                {
+                    int r = dx*dx+dy*dy;
+                    if (r>23 || (dy==-3 && Math.Abs(dx)==3)) continue;
+                    var c = r<=3 ? throat : dy<-1 ? petal.Lerp(light,.66f) :
+                        dy>2 ? petal.Darkened(.24f) : petal;
+                    canvas.SetPixel(x+dx,y+dy,c);
+                }
+            }
+            return;
         }
         Sprig(p.X-side*4,p.Y-6,11);
         Sprig(p.X+side*5,p.Y+rng.Next(1,5),9);

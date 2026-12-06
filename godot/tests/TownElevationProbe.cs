@@ -428,14 +428,14 @@ public partial class TownElevationProbe : RefCounted
         };
         var building = template.Structure.Building with
         {
-            Use = ProceduralTownParcels.BuildingUse.Shop,
+            Use = ProceduralTownParcels.BuildingUse.Home,
             Shape = ProceduralTownParcels.FootprintShape.Rectangle,
             FootprintCells = cells.ToArray(), Entrance = entrance,
         };
         var structure = template.Structure with
         {
             Building = building, Cells = cells, Storeys = 1, RoofMaterial = "slate",
-            WallMaterial = "plaster", Style = 1, HigherWall = Vector2I.Zero,
+            WallMaterial = "plaster", Style = 0, HigherWall = Vector2I.Zero,
             HasLowWing = false, SharedEdges = new HashSet<(Vector2I, Vector2I)>(),
         };
         int wallRise = TownProjection.ScreenHeight(structure.WallHeight);
@@ -472,6 +472,16 @@ public partial class TownElevationProbe : RefCounted
                     return "A north–south ridge failed to place its paired vents on the street gable";
             }
         }
+        // Identical pitch on a shop gets the glazed bell front. Test both
+        // styles at the actual eave rather than counting arbitrary blue pixels.
+        var glazing = new TownWindowLight();
+        var merchant = structure with { Style=1, Windows=glazing,
+            Building=building with { Use=ProceduralTownParcels.BuildingUse.Shop } };
+        image.Fill(Colors.Transparent);
+        ProceduralTownRoofs.Paint(image, merchant, origin, merchant.WallHeight, materials);
+        if (glazing.Finish(image) is not { } window ||
+            !window.Bounds.HasPoint(new Vector2I(centerX,centerY)))
+            return "Missing glazed loft on narrow merchant frontage";
         return "";
     }
 

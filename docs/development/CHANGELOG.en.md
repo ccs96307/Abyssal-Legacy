@@ -719,6 +719,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Winter roofs reveal more tile and differ in snow cover. Cleared stone pads under existing benches lead to nearby streets where space permits. Small winter berry patches follow the verges. Collision, doors, seeds and map fog are unchanged.
 - Linux review covered 11 seeds with 157 paired views, including rejected drafts, daytime approaches, repeated night entries and returns. Fixed gaps in projected metal caps and undersized stepping stones. Tests cover four cap silhouettes, 69 roof damage masks, 12 scene checks and 18 storage assertions. One intermediate shutdown failure did not recur in two final reruns. Roof repetition, sparse planting and weak bench feet remain open art concerns.
 
+## 2026-12-07 · World art review 24
+
+- Narrow southern gables gain bell-shaped glazed lofts, timber-framed peaks or stepped loading lofts. Fit checks preserve gaps and leave some paired vents. One-cell recessed walls without doors now accept slim stairwell windows. Snow reveals ridge tiles and only glass contributes to the new night lighting.
+- Winter public gardens have fitted stone tree surrounds. Field trees remain wild. Flower clusters avoid the projected roofs, lamps and crowns. Bench shadows meet their actual front feet. No changes to world placement, saves, collision or player scale.
+- Reviewed 16 world seeds and saved 204 local pairs including drafts, approaches, night visits, map and animation. Linux startup, 12 scene checks after retests and 18 storage assertions passed. Old and new shutdown stress runs were clean. The earlier intermittent shutdown failure remains unexplained. Compound wings and storefront repetition still merit work.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

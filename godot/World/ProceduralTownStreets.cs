@@ -211,7 +211,11 @@ internal static class ProceduralTownStreets
         var bodies = props.Select(p => TownPropBody.From(p.AssetKey, p.Destination)).ToList();
         reserved.UnionWith(built);
         TownWinterSeats.Paint(canvas, textures["civic_stone"], town, props, bodies, reserved, includesCurb, climateAt);
-        TownGardens.Plant(canvas, town, includesCurb, reserved, bodies, climateAt);
+        TownTreeWells.Plant(canvas, town, publicCells, props, bodies, reserved, includesCurb, climateAt);
+        var silhouettes = props.Select(prop => prop.Destination)
+            .Select(d => ProjectedPropRect(d.Position.X,d.Position.Y,d.Size.X,d.Size.Y))
+            .Concat(projectedRoofs).ToArray();
+        TownGardens.Plant(canvas, town, includesCurb, reserved, bodies, silhouettes, climateAt);
         return bodies;
     }
 

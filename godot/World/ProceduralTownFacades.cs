@@ -324,6 +324,17 @@ internal static class ProceduralTownFacades
                 else left = hanging.End.X + 3;
                 span = right - left;
             }
+            // The back of a one-cell courtyard cannot carry a full shop bay.
+            // Seat a slim stairwell light between its exposed corner posts.
+            if (portal is null && width == Tile && span == Tile && courseHeight >= 26)
+            {
+                var glass = materials.Get("civic_lancet")!;
+                int h = Math.Min(floor==0 ? 35 : 24, courseHeight-8);
+                var bay = new Rect2I(left+6, y+(courseHeight-h)/2,20,h);
+                StampProjected(canvas,glass,bay.Position,h,20);
+                building.Windows?.Capture(canvas,bay,"civic_lancet");
+                return;
+            }
             int count = Math.Max(1, span / (floor == 0 ? 88 : 76));
             // Portal pixels belong only to the ground course. Upper windows remain clear.
             int portalHalf = use == Use.Workshop ? 28 : 24;

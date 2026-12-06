@@ -388,7 +388,12 @@ internal static class ProceduralTownRoofs
                             else if (seam < 10) frost = frost.Lightened(.25f);
                             if (lip < 1.8f) frost = new Color(.48f,.63f,.75f);
                             else if (lip < 4) frost = frost.Lightened(.48f);
-                            color = color.Lerp(frost, weight * (.59f+.09f*snow+.09f*Math.Clamp(lip/22f,0f,1f)));
+                            float cover = .59f+.09f*snow+.09f*Math.Clamp(lip/22f,0f,1f);
+                            // Wind scours the steep sides of raised ridge tiles.
+                            // Retain a thin line of frost along their crown.
+                            if (seam is >= 3 and <= 7)
+                                cover *= Math.Clamp(.47f+.15f*drift,.28f,.73f);
+                            color = color.Lerp(frost, weight * cover);
                         }
                         else if (lip >= -3) color = color.Darkened(weight*.29f);
                     }
@@ -434,7 +439,7 @@ internal static class ProceduralTownRoofs
 
         if (!massingOnly && !structure.LowWing)
             PaintSouthGableWindows(canvas, structure, materials, occupiedCells, distances, stride,
-                cellsWide, left, top, origin, wallRise, Lift);
+                cellsWide, left, top, origin, wallRise, Lift, snow);
 
         if (!massingOnly)
             StampFeatures(canvas, structure, materials, distances, stride, wings,
@@ -479,7 +484,7 @@ internal static class ProceduralTownRoofs
 
     private static void PaintSouthGableWindows(Image canvas, TownStructure structure,
         TownBuildingMaterials materials, bool[] occupied, int[] roofLevels, int stride,
-        int cellsWide, int left, int top, Vector2I origin, int wallRise, Func<int, int> lift)
+        int cellsWide, int left, int top, Vector2I origin, int wallRise, Func<int, int> lift, float snow)
     {
         int cellsDeep = occupied.Length / cellsWide;
         using Image? vent = materials.Get("clean_vent") is { } ventSource
@@ -487,7 +492,8 @@ internal static class ProceduralTownRoofs
         Image? attic = materials.Get("civic_lancet");
         vent?.Resize(14, TownProjection.ScreenHeight(14), Image.Interpolation.Nearest);
 
-        foreach (SouthGableRun run in FindSouthGableRuns(occupied, cellsWide, cellsDeep))
+        bool hasLoft = false;
+        foreach (SouthGableRun run in FindSouthGableRuns(occupied, cellsWide, cellsDeep).OrderByDescending(g => g.CellY))
         {
             int startX = run.StartCellX * Tile;
             int endX = (run.EndCellX + 1) * Tile - 1;
@@ -531,6 +537,15 @@ internal static class ProceduralTownRoofs
             int wallTop = Mathf.RoundToInt(ground.Y) - origin.Y - wallRise;
             int roofTop = wallTop - peakRise;
             int runWidth = endX - startX + 1;
+
+            if (!hasLoft && paneHeight == 0 && !structure.Building.IsPlazaFront &&
+                TownLoftFront.Draw(canvas, structure, centerX, wallTop,
+                    Math.Min(endX-peakX, peakX-startX),
+                    dx => TownProjection.ScreenHeight(lift(roofLevels[mapY*stride+peakX+dx+1])), snow))
+            {
+                hasLoft = true;
+                continue;
+            }
 
             // Give each frontage a legible roof structure. The old repeated
             // short diagonals read as identical studs; these few long members
