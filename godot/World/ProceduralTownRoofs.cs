@@ -361,21 +361,34 @@ internal static class ProceduralTownRoofs
                     if (rim >= 0) color = TownRoofTiles.Fascia[rim];
                     else if (snow > 0)
                     {
-                        // Wind and thaw leave broad scallops above the warm eaves.
-                        // Work in pitched-plane coordinates before adding damage or dormers.
-                        float phase = (left + top * .37f) * .027f;
-                        float drift = MathF.Sin(u * .041f + phase) * 6 + MathF.Cos(u * .093f - phase) * 2;
-                        float half = (ridgeEastWest ? supportDepth : supportWidth) * .5f;
-                        float lip = level - MathF.Max(5, half * (1f - snow * (.91f - .22f * incidence)) + drift);
+                        // Sample in plan coordinates across hips and valleys.
+                        // A continuous melt line avoids a cut at each change
+                        // of normal. Use the normal for lighting, not depth.
+                        float phase = left * .091f + top * .054f;
+                        float drift = MathF.Sin(x * .035f + y * .019f + phase)
+                            + .49f * MathF.Cos(y * .071f - x * .047f + phase)
+                            + .20f * MathF.Sin(x * .18f + y * .104f);
+                        float span = (ridgeEastWest ? supportDepth : supportWidth) * .5f;
+                        float deposit = snow * (.84f + .06f * MathF.Sin(phase));
+                        float melt = span * (1f - deposit + drift * (.34f - .24f*snow));
+                        float lip = level - MathF.Max(4, melt);
+                        float weight = Math.Min(1f,snow*3f);
                         if (lip >= 0)
                         {
-                            var frost = new Color(.58f, .72f, .83f).Lerp(new Color(1f, .985f, .94f),
-                                Math.Clamp(incidence * .85f + crest * .2f, 0f, 1f));
-                            if (lip < 2 || valley || joinsWing) frost = frost.Darkened(.18f);
-                            else if (lip < 4 || seam <= 2) frost = frost.Lightened(.40f);
-                            color = color.Lerp(frost, .84f);
+                            float tone = .18f + (incidence - .42f) * .95f + crest * .39f
+                                + .044f * drift;
+                            // Broad blue reflection at the foot, a narrow soft
+                            // crown and a sharp folded edge at the ridge.
+                            var frost = new Color(.43f,.58f,.77f).Lerp(new Color(1f,.985f,.92f),
+                                Math.Clamp(tone, .07f, .98f));
+                            if (valley || joinsWing) frost = frost.Darkened(.16f);
+                            else if (seam <= 3) frost = new Color(.96f,.99f,1f);
+                            else if (seam < 10) frost = frost.Lightened(.25f);
+                            if (lip < 1.8f) frost = new Color(.48f,.63f,.75f);
+                            else if (lip < 4) frost = frost.Lightened(.48f);
+                            color = color.Lerp(frost, weight * (.70f+.12f*snow+.04f*Math.Clamp(lip/22f,0f,1f)));
                         }
-                        else if (lip >= -2 && snow > .2f) color = color.Darkened(.20f);
+                        else if (lip >= -3) color = color.Darkened(weight*.29f);
                     }
                 }
             for (int screenY = first; screenY <= sy; screenY++)
@@ -423,7 +436,7 @@ internal static class ProceduralTownRoofs
 
         if (!massingOnly)
             StampFeatures(canvas, structure, materials, distances, stride, wings,
-                left, top, origin, wallRise, Lift);
+                left, top, origin, wallRise, Lift, snow);
     }
 
     private static void PaintExposedGables(Image canvas, Image? wall, bool[] occupied,
@@ -669,7 +682,7 @@ internal static class ProceduralTownRoofs
 
     private static void StampFeatures(Image canvas, TownStructure structure, TownBuildingMaterials materials,
         int[] distances, int stride, List<RoofWing> wings, int left, int top, Vector2I origin,
-        int wallRise, Func<int, int> lift)
+        int wallRise, Func<int, int> lift, float snow)
     {
         // The lowered attachment is a simple lean-to plane. Keep the primary
         // mass as the single source of rooftop furniture and silhouettes.
@@ -735,6 +748,8 @@ internal static class ProceduralTownRoofs
                         fitted.SetPixel(x, y, tint);
                     }
                 }
+                if (snow > .15f && feature is "shop_crossgable" or "civic_dormer" or "long_clerestory")
+                    FrostCap(fitted,snow);
                 int sideRoom = Math.Max(8, Math.Min(d / 4, 24));
                 int uphill = Math.Clamp(d / 2 + sideRoom, 1, d - 2);
                     if (feature is "civic_dormer" or "shop_crossgable")
@@ -745,6 +760,12 @@ internal static class ProceduralTownRoofs
             if (main && w >= 86 && !structure.Building.IsPlazaFront)
             {
                 using var projected = TownRoofStack.Draw(structure);
+                // Snow rests on the projecting stack ledge, clear of the flue.
+                if (snow > .15f)
+                    for (int col = 1; col < projected.GetWidth()-1; col++)
+                    for (int row = 10; row < 13; row++)
+                        projected.SetPixel(col,row,projected.GetPixel(col,row).Lerp(
+                            row < 12 ? new Color(.96f,.97f,.93f) : new Color(.62f,.74f,.84f), snow));
                 int chimneyX = ridgeEastWest ? w * (structure.Style % 2 == 0 ? 4 : 1) / 5
                     : w * (structure.Style % 2 == 0 ? 3 : 1) / 4;
                 int chimneyY = ridgeEastWest ? d * 3 / 5 : d * (2 + structure.Style % 3) / 7;
@@ -767,6 +788,28 @@ internal static class ProceduralTownRoofs
                     structure.Windows?.Capture(canvas, new Rect2I(
                         x - part.GetWidth() / 2, y - part.GetHeight() * 45 / 100,
                         part.GetWidth(), part.GetHeight() / 3), light);
+            }
+        }
+    }
+
+    // The fitted copy belongs to this roof. Follow its upper silhouette
+    // without painting through the transparent cutout or the window below.
+    private static void FrostCap(Image part, float depth)
+    {
+        int w = part.GetWidth(), h = part.GetHeight();
+        for (int x = 1; x < w-1; x++)
+        {
+            int y = 0;
+            while (y < h/2 && part.GetPixel(x,y).A < .75f) y++;
+            int cap = Math.Min(h/2-y,Mathf.RoundToInt((3+h*.13f)*depth));
+            for (int j=0;j<cap;j++)
+            {
+                var source = part.GetPixel(x,y+j);
+                if (source.A < .75f) break;
+                var c = j==cap-1 ? new Color(.45f,.59f,.75f) :
+                    x<w/2 || j<2 ? new Color(.98f,.98f,.93f) : new Color(.74f,.84f,.94f);
+                c.A = source.A;
+                part.SetPixel(x,y+j,source.Lerp(c,Math.Min(.91f,depth*1.6f)));
             }
         }
     }

@@ -10,6 +10,12 @@ public partial class OverworldRegionVisual
     private LairForm _form = LairForm.Caldera;
     private float _lairPhase, _lairLean;
     internal List<Rect2>? RelicBounds { get; private set; }
+    private readonly List<LairOutgrowth> _lairOutgrowths = [];
+
+    // Unit directions and lengths are prepared once when relics are placed;
+    // the ground-mask sampler only needs dot products to grow their rock back
+    // into the main court.
+    private readonly record struct LairOutgrowth(Vector2 Start, Vector2 Direction, float Length);
 
     // Keep the same chamber and stair footprint in all worlds. Changes in
     // silhouette come from the arch and its two independently sorted flanks.
@@ -155,6 +161,7 @@ public partial class OverworldRegionVisual
     private void PlaceLairRelics(int seed)
     {
         RelicBounds = [];
+        _lairOutgrowths.Clear();
         // Keep a clear apron around the stairs and the southern approach. The outer two cell band is also left clear so
         // scaled sprites do not get cut off at a neighbouring region seam.
         bool SafePerch(Vector2I p, int width) =>
@@ -190,7 +197,8 @@ public partial class OverworldRegionVisual
                 if (!PlaceRegionFeature(id,anchor,new(width,2))) continue;
                 var sprite = _depthSprites[^1];
                 sprite.Scale = Vector2.One*scale;
-                RelicBounds.Add(sprite.Transform * sprite.GetRect());
+                var bounds = sprite.Transform * sprite.GetRect();
+                RelicBounds.Add(bounds);
                 AddCanopyShadow(sprite, scale*.84f);
                 if (id != "dragon_bones")
                 {
@@ -228,6 +236,19 @@ public partial class OverworldRegionVisual
                 Place("dragon_hoard",3,1f,hoard);
                 Place("dragon_eggs",3,1.08f,eggs);
                 break;
+        }
+
+        // Build connectors only after all relics have been selected. Candidate
+        // scoring above therefore sees the same original land mask and keeps
+        // every seeded perch in its established position.
+        Vector2 outgrowthRoot = new(405 + _lairLean * 12, 350 + Mathf.Sin(_lairPhase) * 8);
+        foreach (var bounds in RelicBounds)
+        {
+            Vector2 perch = new(bounds.GetCenter().X, bounds.End.Y - 15);
+            Vector2 delta = outgrowthRoot - perch;
+            float length = delta.Length();
+            if (length > 1f)
+                _lairOutgrowths.Add(new LairOutgrowth(perch, delta / length, length));
         }
     }
 

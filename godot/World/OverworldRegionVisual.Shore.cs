@@ -125,6 +125,17 @@ public partial class OverworldRegionVisual
                 shape = Mathf.Min(shape,Mathf.Max(q.X-perch.Size.X*.62f,
                     Mathf.Max(q.Y-39,(q.X+q.Y-78)*.707f)));
             }
+        // Narrow rock fingers tie each relic perch back into the court. Their
+        // endpoints and unit vectors are cached at placement time, so this
+        // per-pixel mask path stays to dot products and max operations.
+        foreach (var outgrowth in _lairOutgrowths)
+        {
+            Vector2 delta = local - outgrowth.Start;
+            float along = delta.Dot(outgrowth.Direction);
+            float across = Mathf.Abs(delta.X * outgrowth.Direction.Y - delta.Y * outgrowth.Direction.X);
+            float finger = Mathf.Max(-along, Mathf.Max(along - outgrowth.Length, across - 25f));
+            shape = Mathf.Min(shape, finger);
+        }
         float erosion = Mathf.Sin(local.X*.039f+local.Y*.022f+_lairPhase)
                       + .72f*Mathf.Sin(local.X*.018f-local.Y*.062f);
         float edge = Mathf.Min(shoulder, shape) + erosion*(_form==LairForm.Vault ? 3f : 11f);

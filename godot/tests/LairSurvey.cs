@@ -47,6 +47,8 @@ public partial class LairSurvey : RefCounted
             for (int a = 0; a < relics.Count; a++)
             for (int b = a + 1; b < relics.Count; b++)
                 if (relics[a].Intersects(relics[b])) return $"FAIL: relics overlap {seed}";
+            var rock = CheckRelicRockConnections(visual, relics, seed);
+            if (rock != "PASS") return rock;
             var path = OverworldRegionVisual.PlanTrail(p,"dragon_lair",seed,SurfaceRegionPlan.RoadExits(w,p),
                 SurfaceRegionPlan.SeaEdges(w,p),w.Camp,w.Geography,w.Rivers);
             var result = CheckLane(visual,path.Segments,seed);
@@ -76,6 +78,41 @@ public partial class LairSurvey : RefCounted
         }
         return "PASS";
     }
+
+    private static string CheckRelicRockConnections(OverworldRegionVisual visual, System.Collections.Generic.List<Rect2> relics, int seed)
+    {
+        using var ground = visual.GetNode<Sprite2D>("ContinuousGround").Texture.GetImage();
+        if (ground == null || ground.IsEmpty()) return $"FAIL: missing lair mask {seed}";
+
+        // A connected apron may bend. Flood four-neighbour texels from the
+        // stairs, rather than assuming every relic lies on a straight spoke.
+        // This checks the dry rock field before water and shader compositing.
+        const int step = OverworldRegionVisual.MaskStep;
+        int w = ground.GetWidth(), h = ground.GetHeight();
+        var seen = new bool[w*h];
+        var queue = new System.Collections.Generic.Queue<int>();
+        void Visit(int x, int y)
+        {
+            int i = y*w+x;
+            if ((uint)x >= w || (uint)y >= h || seen[i] || ground.GetPixel(x,y).A < .55f) return;
+            seen[i] = true;
+            queue.Enqueue(i);
+        }
+        Visit(224/step,261/step);
+        while (queue.TryDequeue(out int i))
+        {
+            int x = i%w, y = i/w;
+            Visit(x-1,y); Visit(x+1,y); Visit(x,y-1); Visit(x,y+1);
+        }
+        foreach (var relic in relics)
+        {
+            int x = (int)(relic.GetCenter().X/step), y = (int)((relic.End.Y-15)/step);
+            if ((uint)x >= w || (uint)y >= h || !seen[y*w+x])
+                return $"FAIL: lair rock disconnected from relic {relic} seed {seed}";
+        }
+        return "PASS";
+    }
+
     public string CheckWesternGates()
     {
         // Natural placement strongly favours the other three directions.

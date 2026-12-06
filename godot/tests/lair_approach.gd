@@ -117,9 +117,11 @@ func run():
 	camera.zoom = Vector2.ONE*.66
 	await tick(10)
 	await capture("panorama")
+	if not hint_clear(main, world): return fail("Entrance hint overlaps arch in panorama")
 	camera.zoom = Vector2.ONE*1.5
 	await tick(12)
 	await capture("mouth")
+	if not hint_clear(main, world): return fail("Entrance hint overlaps arch in mouth")
 	for id in ["dragon_bones","dragon_hoard","dragon_eggs"]:
 		var relic := world.get_node_or_null(id) as Sprite2D
 		if not relic: return fail("Absent "+id)
@@ -174,3 +176,9 @@ func run():
 	main.queue_free()
 	await tick(28)
 	quit()
+
+func hint_clear(main: Node, world: Node) -> bool:
+	var prompt = main.find_child("Prompt", true, false) as Control
+	var arch = world.get_node("LairArch") as Sprite2D
+	return prompt.is_visible_in_tree() and not prompt.get_global_rect().intersects(
+		arch.get_global_transform_with_canvas() * arch.get_rect())

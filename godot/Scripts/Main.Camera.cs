@@ -24,7 +24,9 @@ public partial class Main
     {
         if (camera.Zoom.X <= 0 || camera.Zoom.Y <= 0 || worldBounds.Size.X <= 0 || worldBounds.Size.Y <= 0) return;
         camera.SetMeta("campaign_world_bounds", worldBounds);
-        Vector2 halfView = GetViewportRect().Size / camera.Zoom * .5f;
+        // Surface limits constrain viewport edges. An extra half-screen inset
+        // hides the player inside settlements on the outermost world row.
+        Vector2 halfView = OnSurface ? Vector2.Zero : GetViewportRect().Size / camera.Zoom * .5f;
         float left = worldBounds.Position.X + halfView.X;
         float right = worldBounds.End.X - halfView.X;
         float top = worldBounds.Position.Y + halfView.Y;

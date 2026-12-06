@@ -1100,6 +1100,7 @@ public partial class Main : Node2D
         var header = new HBoxContainer { Name = "Header", CustomMinimumSize = new Vector2(324, 22) };
         _floorLabel = OutlinedHudText("FLOOR 00 · ENTRANCE", 11, new Color("#f0cf83")); _floorLabel.CustomMinimumSize = new Vector2(184, 22);
         _heroLabel = OutlinedHudText("Wanderer · Lv 1", 10, new Color("#e5e1d3")); _heroLabel.Name = "HeroLevel"; _heroLabel.CustomMinimumSize = new Vector2(140, 22); _heroLabel.AutowrapMode = TextServer.AutowrapMode.Off; _heroLabel.ClipText = true;
+        _heroLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         header.AddChild(_floorLabel); header.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }); header.AddChild(_heroLabel); rows.AddChild(header);
         _objectiveLabel = OutlinedHudText("Reach the first stair.", 10, new Color("#d0d7cc")); _objectiveLabel.Name = "Objective"; _objectiveLabel.CustomMinimumSize = new Vector2(324, 22); _objectiveLabel.Size = new Vector2(324, 22); rows.AddChild(_objectiveLabel);
         var hpRow = new HBoxContainer { CustomMinimumSize = new Vector2(324, 16) };
@@ -2305,7 +2306,9 @@ public partial class Main : Node2D
             : next?.Kind == "grave" ? T("[LMB] Collect") : T("[E] Interact");
         _promptLabel.Text = next is null ? "" : next.Kind == "coins"
             ? $"{action}  {T(next.DisplayName)} ×{next.Detail}"
-            : $"{action}  {T(next.DisplayName)}\n{T(next.Detail)}";
+            : OnSurface && next.Kind == "house_door"
+                ? $"[E]  {T(next.DisplayName)}  ·  {T(next.Detail)}"
+                : $"{action}  {T(next.DisplayName)}\n{T(next.Detail)}";
         if (next is not null) _promptLabel.AddThemeColorOverride("font_color", next.NameColor);
         _promptPanel.Visible = next is not null;
     }
@@ -2318,7 +2321,7 @@ public partial class Main : Node2D
         if (!_started || _activeCharacter is null) return;
         var p = _floorProgress.TryGetValue(_floor, out var progress) ? progress : new FloorProgress();
         _floorLabel.Text = T($"FLOOR {_floor:00}  ·  {FloorTheme.For(_floor).Name.ToUpperInvariant()}");
-        _heroLabel.Text = $"{_activeCharacter.Name} · {(_traditionalChinese ? "等級" : "Lv")} {_activeCharacter.Level}";
+        _heroLabel.Text = $"{(_traditionalChinese ? "等級" : "Lv")} {_activeCharacter.Level} · {_activeCharacter.Name}";
         _objectiveLabel.Text = T(_floor == 5 ? (p.BossDefeated ? "✦ GUARDIAN DEFEATED · THE FLOOR IS STABLE" : "OBJECTIVE · Defeat the Abyssal Guardian") : $"OBJECTIVE · {ObjectiveText(_floor, p)}");
         if (_floor > 0 && !InWorkshop) _objectiveLabel.Text = $"{SurfaceTimeText()}  ·  {_objectiveLabel.Text}";
         if (OnSurface && _surfaceCell is { } region)

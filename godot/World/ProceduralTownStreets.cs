@@ -75,7 +75,7 @@ internal static class ProceduralTownStreets
             PaintShoreline(canvas, town, textures);
         }
 
-        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, alleys, approaches, out var includesCurb);
+        var isPaved = PaintStreetNetwork(canvas, town, textures["civic_stone"], built, alleys, approaches, climateAt, out var includesCurb);
         if (audit) CheckPaving(town, built, alleys, isPaved);
 
         foreach (var parcel in town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza"))
@@ -270,7 +270,8 @@ internal static class ProceduralTownStreets
     // each edge a rounded curb, including bends, without drawing seams through
     // intersections or repeating the curb across a door or a plaza.
     private static Func<int, int, bool> PaintStreetNetwork(Image canvas, ProceduralTownExperiment town, Image stone,
-        HashSet<Vector2I> buildings, Vector2I[][] alleys, List<Vector2[]>? approaches, out Func<int, int, bool> includesCurb)
+        HashSet<Vector2I> buildings, Vector2I[][] alleys, List<Vector2[]>? approaches,
+        Func<Vector2, Vector2>? climateAt, out Func<int, int, bool> includesCurb)
     {
         int width = canvas.GetWidth(), height = canvas.GetHeight(), stride = width + 1;
         var area = new int[stride * (height + 1)];
@@ -397,6 +398,10 @@ internal static class ProceduralTownStreets
             return amount;
         }
 
+        // Climate changes slowly. Sample only the cells that meet the
+        // curb, once per cell, during the town bake.
+        float[]? frost = climateAt == null ? null : new float[town.Streets.Width * town.Streets.Height];
+        if (frost != null) Array.Fill(frost,-1f);
         Color shadow = new("#3d4445"), curbShade = new("#877566"), curbFace = new("#d6bf9e"),
             curbLight = new("#f5dec2");
         for (int y = 0; y < height; y++)
@@ -420,6 +425,28 @@ internal static class ProceduralTownStreets
             {
                 color = TownCourtPaving.Finish(stone, pattern, width / TownCourtPaving.Step, x, y);
                 if (amount < .67f) color = color.Lerp(shadow, (.67f - amount) * 1.6f);
+            }
+            if (amount < .96f && frost != null)
+            {
+                ref float snow = ref frost[index];
+                if (snow < 0)
+                {
+                    Vector2 center = new((x/PixelsPerCell+.5f)*PixelsPerCell,(y/PixelsPerCell+.5f)*PixelsPerCell);
+                    snow = Mathf.SmoothStep(.45f,.92f,climateAt!(center).Y);
+                }
+                if (snow > .01f)
+                {
+                    // Small banks at the street edge. Keep the lane, plaza
+                    // and every door clear. Break the banks into windrows.
+                    float wave = MathF.Sin(x*.039f+y*.031f)+.45f*MathF.Cos(y*.082f-x*.062f);
+                    float lip = .48f + wave*.265f - amount;
+                    if (lip > -.08f)
+                    {
+                        Color ice = lip < 0 ? new Color(.42f,.52f,.62f) :
+                            lip < .085f ? new Color(.68f,.78f,.86f) : new Color(.94f,.97f,.96f);
+                        color = color.Lerp(ice,snow*(lip < 0 ? .41f : .93f));
+                    }
+                }
             }
             canvas.SetPixel(x, y, color);
         }

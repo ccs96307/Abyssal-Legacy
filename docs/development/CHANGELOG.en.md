@@ -692,6 +692,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Reduced repeated work on the first forest crossing and at checkpoints while keeping verification and backup rotation. Tested 72 generated worlds, 24 synthetic west approaches, 12 input-driven lair routes, a polar crossing, fresh-process restore and Linux startup. The local gallery has 95 comparisons.
 - Peak physics intervals on two release-pack runs per version, old to new. 852227　15.68/15.83 → 11.90/10.16 ms　·　1622939　16.14/14.29 → 8.99/11.06 ms. The worst of 18 ordinary sector crossings changed from 11.31 → 11.02 ms. The polar peak rose from 9.84 to 11.02 ms. This does not measure sustained display FPS. Small isolated rock patches, neighboring stockades and snowy rooflines still need work.
 
+## 2026-12-07 · World art review 20
+
+- Fixed an extra half-screen camera inset at the surface boundary. In northern towns the player could disappear above the frame while walking into a hall. A new indoor framing check now accompanies the door and return test.
+- Roof snow follows adjoining slopes, reveals tile courses and settles on dormers and chimney ledges. Uneven banks follow the curb while the central lane stays clear. Dragon relics share connected rocky ground without changing their seeded positions.
+- Compact town vitals give buildings more room. The level comes before the name, which may be shortened. A one-line door hint sits below notifications. The lair hint avoids the arch and the central star.
+- Checked 75 world layouts, 24 synthetic western approaches, six input-driven lair round trips and five northern hall entries, including Linux release captures. Kept 80 comparisons locally. In 18 measured release crossings the worst process interval was 9.98 → 9.93 ms overall and 6.94 → 8.71 ms in the polar case. Cold town visit 1740 → 1749 ms, door peak 10.65 → 10.63 ms in one paired run. Continuous 60 FPS remains unverified. Repeated snow-tree silhouettes and the hint touching the outer paving ring still merit review.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

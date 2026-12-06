@@ -16,12 +16,21 @@ public partial class Main
     // larger return margin prevents flicker at the edge of a moving camera.
     private void FrameSurfaceLandmarks(float delta)
     {
-        // The stairs sit at the west end of the court. Keep the prompt
-        // over the meadow, between vitals and map, clear of the relics.
+        // Put short surface entrance hints below the toast, between the
+        // minimap and belt. A centered header would hide the crest or tower.
         if (_promptPanel.Visible)
         {
-            Vector2 promptAt = OnSurface && !InWorkshop && _nearestMarker?.Kind == "surface_lair"
-                ? new Vector2(18,185) : new Vector2(_root.Size.X-258,294);
+            bool entrance = OnSurface && !InWorkshop &&
+                _nearestMarker?.Kind is "surface_lair" or "house_door";
+            bool arch = entrance && _nearestMarker!.Kind == "surface_lair";
+            var size = arch ? new Vector2(260, 38) : entrance ? new Vector2(240, 28) : new Vector2(240, 72);
+            _promptLabel.HorizontalAlignment = entrance ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            if (_promptPanel.Size != size) _promptPanel.Size = size;
+            float promptX = arch && _root.Size.X >= 940 ? _root.Size.X - size.X - 118
+                : Mathf.Floor((_root.Size.X - size.X) * .5f);
+            var promptAt = entrance
+                ? new Vector2(promptX, _root.Size.Y - _promptPanel.Size.Y - (arch ? 4 : 9))
+                : new Vector2(_root.Size.X-258,294);
             if (_promptPanel.Position != promptAt) _promptPanel.Position = promptAt;
         }
         if (!OnSurface || InWorkshop)
@@ -87,7 +96,7 @@ public partial class Main
         }
         _dockAge += delta;
         if (_dockAge < .075f) return;
-        CompactVitals(focus);
+        CompactVitals(focus || (_surfaceCell is { } sector && LiveTownAt(sector) != null));
         _vitalsLower = low;
         if (low) right = lower;
         if (move != _vitalsRight || move && _vitals.Position != right.Position)
