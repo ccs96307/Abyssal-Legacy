@@ -7,7 +7,11 @@ vec3 winter_crown(vec3 leaf, vec2 uv, float amount) {
     float cap = smoothstep(0.40,0.60,luma + 0.08 * (0.5-uv.y));
     // Ground flowers below the trunk disappear under snow too.
     float roots = smoothstep(0.87, 0.96, uv.y);
-    crown = max(crown, roots);
+    // Keep orange-brown bark anchored. Only the leaves and flowers
+    // beside the trunk should receive the full ground snow treatment.
+    float bark = smoothstep(0.06, 0.18, leaf.r - leaf.g)
+        * smoothstep(0.07, 0.18, leaf.r - leaf.b);
+    crown = max(crown, roots * (1.0 - 0.90 * bark));
     cap = max(cap, roots * 0.78);
     return mix(leaf, mix(fir, ice, cap), amount * max(green, crown));
 }

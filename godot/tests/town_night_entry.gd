@@ -91,6 +91,9 @@ func run():
 	await key(KEY_N)
 	await tick(185)
 	if OS.has_environment("TOWN_CAPTURE"): await capture("night")
+	var fill = world.get_node_or_null("CampFireLighting/TravelerFill") as PointLight2D
+	if not fill or not fill.visible or fill.energy > .13 or fill.energy < .06:
+		return fail("Unbalanced frontage light")
 	var revision: int = persistence.GetCurrentRevision()
 	var open_peak := 0
 	var open_frames := []
@@ -129,6 +132,7 @@ func run():
 			return fail("Failed to enter lit room")
 		print("LAP ",lap," SEED ",seed," ",door.get_meta("building_id")," REVEAL ",reveal,
 			" PEAK ",peak / 1000.0," ms FRAMES_US ",measured)
+		if fill.visible: return fail("Outdoor fill leaks into room")
 		if OS.has_environment("TOWN_CAPTURE"): await capture("inside"+str(lap))
 		var hero: Rect2 = player.get_global_transform_with_canvas() * Rect2(-31,-82,62,86)
 		if not camera.get_viewport_rect().encloses(hero): return fail("Player cropped indoors at "+str(hero))
@@ -145,6 +149,12 @@ func run():
 		await tick(30)
 		if outside != world.get_meta("surface_cell"): return fail("Did not return")
 		await capture("forestnight")
+		if not fill.visible or fill.energy < .28 or fill.global_position.distance_to(player.global_position+Vector2.UP*28) > 1:
+			return fail("Lost forest lighting after crossing")
+		await key(KEY_N)
+		await key(KEY_N)
+		await tick(75)
+		if fill.visible: return fail("Outdoor fill stayed on after sunrise")
 	main.queue_free()
 	await tick(60)
 	print("PASS night entry")

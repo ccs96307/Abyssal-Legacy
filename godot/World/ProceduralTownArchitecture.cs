@@ -284,8 +284,11 @@ internal static class ProceduralTownArchitecture
                 for (int d = 0; d < projection; d++)
                 {
                     int dx = d * 3 / 4;
-                        float distance = (float)d / projection;
-                        byte density = (byte)(130 * (1 - distance) * (1 - .23f * distance));
+                    float distance = (float)d / projection;
+                    byte density = (byte)(130 * (1 - distance) * (1 - .23f * distance));
+                    // Both half-open runs omit their common corner. Close it
+                    // at each step so light cannot leak through diagonally.
+                    if (south && east) Mark(cornerX + dx, cornerY + d, density);
                     for (int i = 0; i < Tile; i++)
                     {
                         if (south) Mark(cornerX - Tile + i + dx, cornerY + d, density);

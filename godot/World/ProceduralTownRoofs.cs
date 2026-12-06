@@ -351,6 +351,7 @@ internal static class ProceduralTownRoofs
             else if (massingOnly && (x > 1 && wingAtPixel[(y - 1) * width + x - 2] != wingIndex
                 || y > 1 && wingAtPixel[(y - 2) * width + x - 1] != wingIndex))
                 color = TownMassingPalette.Shadow;
+            uint underSnow = 0;
                 // Draw the verge in the sampled plane itself. Stamping the west
                 // edge early lets the following tile columns overwrite its trim.
                 if (!massingOnly)
@@ -375,6 +376,7 @@ internal static class ProceduralTownRoofs
                         float weight = Math.Min(1f,snow*3f);
                         if (lip >= 0)
                         {
+                            if (roof != null && weight > .65f) underSnow = color.ToRgba32();
                             float tone = .18f + (incidence - .42f) * .95f + crest * .39f
                                 + .044f * drift;
                             // Broad blue reflection at the foot, a narrow soft
@@ -399,7 +401,7 @@ internal static class ProceduralTownRoofs
                     int face = slopeY > 0 ? 1 : slopeX > 0 ? 2 : slopeX < 0 ? 3 : 4;
                     int plane = seam <= 7 || valley || joinsWing || gradientY > .35f
                         ? 0 : planeBase + wingIndex * 4 + face;
-                    roof.Record(sx,screenY,plane,u,v,color);
+                    roof.Record(sx,screenY,plane,u,v,color,underSnow);
                 }
             }
 

@@ -442,20 +442,37 @@ public partial class Main
         }
     }
 
-    private void UpdateWorldHomes(float night)
+    private float UpdateWorldHomes(float night)
     {
+        bool indoors = false;
+        float nearestDoor = 200f*200f, nearestLamp = 140f*140f;
         foreach (var live in _worldTowns.Values)
         {
             foreach (var lamp in live.Lamps.Values)
             {
                 lamp.Visible = night > .01f;
-                if (lamp.Visible) lamp.Energy = .9f * night;
+                if (lamp.Visible)
+                {
+                    lamp.Energy = .9f * night;
+                    nearestLamp = Math.Min(nearestLamp, _player!.GlobalPosition.DistanceSquaredTo(lamp.GlobalPosition));
+                }
             }
             foreach (var (kind, material) in live.Effects)
                 if (kind is 0 or 2 or 3) material.SetShaderParameter("hero_feet", _player!.GlobalPosition);
             var feet = live.Local(_player!.Position);
-            foreach (var entry in live.Homes.Values) entry.Home.Update(feet, night);
+            foreach (var entry in live.Homes.Values)
+            {
+                entry.Home.Update(feet, night);
+                indoors |= entry.Home.Inside;
+                if (night > 0)
+                    nearestDoor = Math.Min(nearestDoor, feet.DistanceSquaredTo(entry.Home.Portal));
+            }
         }
+        // Street lamps and lit windows already light the frontage.
+        if (indoors) return 0;
+        float door = Mathf.SmoothStep(64, 200, Mathf.Sqrt(nearestDoor));
+        float street = Mathf.SmoothStep(40, 140, Mathf.Sqrt(nearestLamp));
+        return Mathf.Lerp(.32f, 1f, Math.Min(door, street));
     }
 
     private void RefreshTownDamage()

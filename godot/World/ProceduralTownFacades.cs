@@ -176,6 +176,8 @@ internal static class ProceduralTownFacades
         int lowerTop = ground - groundStoreyHeight;
         int sill = ground - TownProjection.ScreenHeight(12);
         var use = building.Building.Use;
+        bool gallery = use == Use.Inn && width >= 96
+            || use == Use.Home && portal.HasValue && width >= 192;
         Rect2I? signBay = null;
         var trade = building.Building.Trade;
         var emblem = use == Use.Shop && portal.HasValue
@@ -244,11 +246,14 @@ internal static class ProceduralTownFacades
             int bottom = lowerTop - (floor - 1) * upperStoreyHeight;
             PaintCourse(x, x + width, bottom - upperStoreyHeight, bottom, floor);
             Shade(canvas, new Rect2I(x, bottom, width, 4), .17f);
+            if (gallery && floor == 1)
+                TimberGallery(canvas, x + 4, bottom, width - 8, building.Style);
         }
         if (emblem != null && signBay is { } shield)
             TradeSign(canvas, shield.Position, emblem, trade);
-        for (int d = 0; d < 15; d++)
-            Shade(canvas, new Rect2I(x, top + d, width, 1), .40f * (15 - d) / 15);
+        int eaveShade = gallery && building.Storeys == 2 ? 9 : 15;
+        for (int d = 0; d < eaveShade; d++)
+            Shade(canvas, new Rect2I(x, top + d, width, 1), .40f * (eaveShade - d) / eaveShade);
 
         if (emblem != null && signBay is { } marked)
             building.Windows?.Capture(canvas, new Rect2I(marked.Position + new Vector2I(3, 9),
@@ -331,7 +336,8 @@ internal static class ProceduralTownFacades
                     ? (center > portal && portal - x >= 70 ? "casement_herb" : "civic_shop") :
                     building.Civic || building.WallMaterial == "stone" ? "civic_lancet" :
                     use is Use.Workshop or Use.Storehouse ? "clean_casement" :
-                    use == Use.Inn ? "casement_herb" :
+                    gallery && floor == 1 ? "casement_indigo" :
+                    use == Use.Home && floor > 0 && building.Style % 3 == 2 ? "clean_casement" :
                     use == Use.Farmhouse ? "casement_herb" : (building.Style % 3) switch
                     {
                         0 => "clean_casement",
@@ -352,8 +358,11 @@ internal static class ProceduralTownFacades
                             _ => "civic_shop",
                         },
                         Use.Inn => "bay_oriel",
+                        Use.Home when building.LowWing => building.Style % 3 == 1
+                            ? "clean_casement" : "casement_herb",
                         Use.Storehouse => center > portal || i != 0 ? "clean_casement" : "bay_loading",
-                        Use.Workshop => building.Style % 2 == 0 ? "bay_apothecary" : "bay_oriel",
+                        Use.Workshop => center < portal && i == 0 ? "bay_loading"
+                            : building.Style % 2 == 0 ? "bay_apothecary" : "bay_oriel",
                         Use.Guardhouse => "bay_tracery",
                         _ => (building.Style % 3) switch { 0 => "bay_shutters", 1 => "bay_flowers", _ => "bay_oriel" },
                     };
@@ -364,7 +373,7 @@ internal static class ProceduralTownFacades
                 if (windowWidth < (key == "civic_shop" ? 40 : 26)) continue;
                 int openingHeight = Math.Min(ProjectedHeight(opening) * windowWidth / opening.GetWidth(), courseHeight - 4);
                 var aperture = new Rect2I(center - windowWidth / 2,
-                    y + (courseHeight - openingHeight) / 2, windowWidth, openingHeight);
+                    y + (gallery && floor == 1 ? 5 : (courseHeight - openingHeight) / 2), windowWidth, openingHeight);
                 if (signBay is { } sign && sign.Grow(3).Intersects(aperture)) continue;
                 if (reserved.HasArea() && aperture.Intersects(reserved)) continue;
                 if (aperture.Position.X < left + pier + openingMargin ||
@@ -393,6 +402,60 @@ internal static class ProceduralTownFacades
                     Fill(canvas, new Rect2I(center - 1, aperture.End.Y + 3, 1, 1), new Color("#f2c76d"));
                 }
             }
+        }
+    }
+
+    // Keep the balcony on the upper course, clear of the arch and the inn
+    // key. Draw after glass capture so opaque posts interrupt night emission.
+    private static void TimberGallery(Image art, int x, int y, int width, int style)
+    {
+        Color ink = new("492c32"), oak = new("9a553d"), lit = new("df9958"),
+            brass = new("f9d68a"), cloth = style % 2 == 0 ? new("236876") : new("87304b");
+        void Box(int u, int v, int w, int h, Color c) =>
+            Fill(art, new Rect2I(x+u,y+v,w,h),c);
+
+        Shade(art,new Rect2I(x,y-12,width,12),.25f);
+        Box(0,-3,width,3,ink);
+        Box(1,-2,width-2,2,oak);
+        Box(2,-2,width-4,1,lit);
+        int bays = Math.Max(2, (width+22)/48);
+        for (int n=0; n<=bays; n++)
+        {
+            int post = 3 + (width-7)*n/bays;
+            if (n < bays)
+            {
+                int end = 3 + (width-7)*(n+1)/bays;
+                int bars = (end-post)/7;
+                for (int j=1; j<bars; j++)
+                {
+                    int u = post+(end-post)*j/bars;
+                    Box(u-1,-10,3,8,ink);
+                    Box(u-1,-10,2,7,oak);
+                    Box(u-1,-8,1,4,lit);
+                }
+                Box(post,-13,end-post,4,ink);
+                Box(post,-13,end-post,1,lit);
+                Box(post,-12,end-post,2,oak);
+                if (n==0 || n==bays-1)
+                {
+                    int mid=(post+end)/2;
+                    for (int u=-7;u<=7;u++)
+                    {
+                        int h=12-Math.Abs(u)/2;
+                        Box(mid+u,-13,1,h+1,ink);
+                        Box(mid+u,-13,1,h,Math.Abs(u)==6 ? lit : cloth);
+                        Box(mid+u,h-14,1,1,brass);
+                    }
+                    Box(mid-1,-8,3,3,brass);
+                    Box(mid,-10,1,7,brass);
+                }
+            }
+            Box(post-2,-15,5,15,ink);
+            Box(post-1,-14,3,14,oak);
+            Box(post-1,-14,1,13,lit);
+            Box(post-3,-15,7,3,ink);
+            Box(post-2,-16,5,2,lit);
+            Box(post-1,-16,2,1,brass);
         }
     }
 

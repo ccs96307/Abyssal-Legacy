@@ -37,27 +37,34 @@ internal static class NorthernFir
         Color[] needles = [new("2d4746"),new("234f43"),new("30654d"),new("41836a"),
             new("6da57c"),new("95c98e"),new("c0e6a0"),new("e9f4bf")];
         int cx = Width/2;
-        // Flared roots, warm west face and two dark seams.
-        for (int y=59; y<97; y++)
+        // Two low mounds behind the roots, broken at the centre. No solid
+        // white baseline under the trunk when winter_crown applies frost.
+        float phaseRoot = variant * .91f;
+        for (int x=-17; x<=17; x++)
         {
-            int r = 5 + Math.Max(0,y-90);
-            for (int x=-r; x<=r; x++)
-            {
-                if (y>94 && Math.Abs(x)<r-4) continue;
-                int tone = Math.Abs(x)==r || y==96 ? 0 :
-                    x==-r+2 || x==-1 && y>83 ? 3 : x>1 || x==-3 ? 1 : 2;
-                ink.SetPixel(cx+x,y,bark[tone]);
-            }
-        }
-        // A low uneven skirt sits on the trunk anchor and catches the same
-        // snow as the branches. Keep the bottom outline in the ground shade.
-        for (int x=-19; x<=19; x++)
-        {
-            int depth = 6 - Math.Abs(x)/4 + (x*x+variant)%3/2;
-            if (Math.Abs(x)<4) depth -= 3;
-            int bottom = 98-Math.Abs(x)/9;
+            int d = Math.Abs(x);
+            int depth = 5 - Math.Abs(d-10)/2 + (int)(2*MathF.Sin(x*.65f+phaseRoot));
+            int bottom = 97 - d/7 + (int)MathF.Round(MathF.Sin(x*.35f+phaseRoot));
             for (int j=0; j<depth; j++)
                 ink.SetPixel(cx+x,bottom-j,needles[j==0 ? 1 : j>=depth-2 ? 6 : 4]);
+        }
+        // Carved grain follows the bend and flares out only near the ground.
+        int bend = variant%5 - 2;
+        for (int y=59; y<=97; y++)
+        {
+            float foot = Math.Clamp((y-84)/12f,0,1);
+            int mid = (int)MathF.Round(bend * MathF.Sin((y-64)*.095f));
+            int radius = 5 + (int)((7+variant%3)*foot*foot);
+            for (int x=-radius; x<=radius; x++)
+            {
+                float u = x/(float)radius;
+                int end = 95 + (int)MathF.Round(1.7f*MathF.Cos(u*7.1f+bend*.5f));
+                if (y>end) continue;
+                float grain = MathF.Sin(u*10.4f+y*.16f+phaseRoot);
+                int tone = Math.Abs(x)==radius || y==end ? 0 :
+                    grain>.54f && u<.35f ? 3 : grain<-.78f || u>.56f ? 1 : 2;
+                ink.SetPixel(cx+mid+x,y,bark[tone]);
+            }
         }
         // Looking down on the crown: paint from the lowest whorl up,
         // from outer branches toward the lower, foreshortened front sprays.

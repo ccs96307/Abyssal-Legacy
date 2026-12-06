@@ -328,7 +328,8 @@ public partial class Main
         _minimap.SetSurfacePosition(SurfaceChartPosition(_player.GlobalPosition));
         OverworldRegionVisual.UpdateCanopyView(_player.GlobalPosition);
         float night = 0f;
-        if (_worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting") is { } lighting)
+        var lighting = _worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting");
+        if (lighting != null)
         {
             float hour = _overworldSeconds * (24f / SurfaceDayLength);
             float daylight = Mathf.SmoothStep(0f, 1f, (hour - 5f) / 2f)
@@ -336,7 +337,8 @@ public partial class Main
             lighting.SetWorldNightAmount(1f - daylight);
             night = lighting.NightAmount;
         }
-        UpdateWorldHomes(night);
+        float skyFill = UpdateWorldHomes(night);
+        lighting?.FollowTraveler(_player.GlobalPosition, skyFill, delta);
         foreach (var runtime in _surfaceChunks.Values)
         {
             runtime.Visual.UpdateHouseRoofVisibility(_player.GlobalPosition);

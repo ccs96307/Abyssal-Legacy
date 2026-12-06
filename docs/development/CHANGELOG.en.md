@@ -706,6 +706,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Inspected seven settlements and five lair approaches. Walked from the forest into the hall at night and back in 71611. The first fir shapes were too similar and blue. A second pass widened half the crowns and warmed the foliage. Two town visits averaged 1.75 → 1.50 s and 1.90 → 1.67 s. The longest measured interval on the forest walk was 17.31 ms. Sustained 60 FPS remains unverified.
 - Local evidence in `release/reviews/20261207-21/index.html` includes 96 comparisons. Next review covers repeated façades, tree bases, dark forest paths and the diagonal roof mark in 19371. No visual sign-off.
 
+## 2026-12-07 · World art review 22
+
+- Wide two-storey homes and inns now have a carved timber gallery with pennants. Small homes use different windows upstairs, lower wings use smaller casements, and workshop frontages limit loading shutters to one bay. The gallery is a façade detail. Room bounds, collisions and doors are unchanged.
+- Snow breaks away around a damaged roof to expose the original tiles. A zero-damage control confirmed the diagonal mark in 19371 belongs to a damaged building. Fir trunks flare into varied roots and retain warm bark under frost.
+- Soft light follows the traveler at night outdoors, dims near doorways, lamps and campfire, and fades indoors and at dawn. The first pass overlit the windows. Replaying minimap fog in a pixel buffer reduced the reproducible stall approaching the hall.
+- Closed a diagonal light leak where the south and east wall shadows meet. Checked nine Linux towns including one fresh seed after the shadow fix, 69 different breach masks, 18 persistence assertions and a two-sector forest walk. Paired day-walk peaks fell from 17.72/17.64 to 15.07/15.32 ms. These are physics intervals, not a sustained display FPS measurement. Local screenshots and failed drafts in `release/reviews/20261207-22/index.html`. Repeated gables, storefront silhouettes and the sparse snow plazas still need review.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

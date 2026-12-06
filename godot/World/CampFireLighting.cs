@@ -25,6 +25,45 @@ public partial class CampFireLighting : Node2D
         _worldNightTarget = amount;
     }
 
+    private PointLight2D? _travelLight;
+    private float _openSky = 1;
+
+    internal void FollowTraveler(Vector2 feet, float skyFill, float delta)
+    {
+        if (!UseWorldAmbient) return;
+        float fire = Mathf.SmoothStep(45, 170, feet.DistanceTo(_firelight.GlobalPosition));
+        skyFill = Mathf.Min(skyFill, Mathf.Lerp(.25f, 1f, fire));
+        _openSky = Mathf.MoveToward(_openSky, skyFill, delta * 4f);
+        float amount = Mathf.SmoothStep(0, 1, NightAmount) * _openSky;
+        if (amount < .01f)
+        {
+            if (_travelLight != null) _travelLight.Visible = false;
+            return;
+        }
+        if (_travelLight == null)
+        {
+            // A broad, soft fill for silhouette and footing. Leave the
+            // outskirts dark and preserve the amber pools under street lamps.
+            var falloff = new GradientTexture2D
+            {
+                Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial,
+                FillFrom = new Vector2(.5f,.5f), FillTo = new Vector2(1f,.5f),
+                Gradient = new Gradient
+                {
+                    Offsets = new[] { 0f,.15f,.40f,.72f,1f },
+                    Colors = new[] { Colors.White,new Color(.95f,.95f,.95f),
+                        new Color(.58f,.58f,.58f),new Color(.13f,.13f,.13f),Colors.Black }
+                }
+            };
+            _travelLight = new PointLight2D { Name = "TravelerFill", Texture = falloff,
+                TextureScale = 4.75f, Color = new Color("#ffe8ce"), ShadowEnabled = false };
+            AddChild(_travelLight);
+        }
+        _travelLight.Visible = true;
+        _travelLight.GlobalPosition = feet + Vector2.Up * 28;
+        _travelLight.Energy = .30f * amount;
+    }
+
     private string HintText => UseWorldAmbient
         ? (_chinese ? "N　時間 +6 小時" : "N  Advance 6 hours")
         : (_chinese ? "N　白晝 / 夜晚" : "N  Day / Night");

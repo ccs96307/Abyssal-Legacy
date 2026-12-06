@@ -50,6 +50,8 @@ public partial class FogMinimap : Control
     private const int SurfaceTrailLimit = 24000;
     private const int LocalDetailPixels = 22;
     private const int LocalDetailRadius = 10;
+    private const int FogWidth = 5 * LocalDetailPixels, FogHeight = 4 * LocalDetailPixels;
+    private byte[] _fogRgba = [];
     private Image? _localFogImage;
     private ImageTexture? _localFogTexture;
     private Vector2 _localFogOrigin;
@@ -140,8 +142,9 @@ public partial class FogMinimap : Control
     private void ResetLocalFog(Vector2 position)
     {
         _localFogOrigin = LocalFogOriginFor(position);
-        _localFogImage = Image.CreateEmpty(5 * LocalDetailPixels, 4 * LocalDetailPixels, false, Image.Format.Rgba8);
+        _localFogImage = Image.CreateEmpty(FogWidth, FogHeight, false, Image.Format.Rgba8);
         _localFogImage.Fill(new Color("#101a1eff"));
+        _fogRgba = _localFogImage.GetData();
         _localFogTexture = ImageTexture.CreateFromImage(_localFogImage);
     }
 
@@ -149,15 +152,19 @@ public partial class FogMinimap : Control
     {
         if (_surfaceState?.IsLargeWorld != true) return;
         var nextOrigin = LocalFogOriginFor(position);
-        if (_localFogImage is null || nextOrigin != _localFogOrigin)
+        bool recenter = _localFogImage is null || nextOrigin != _localFogOrigin;
+        if (recenter)
         {
             ResetLocalFog(position);
             foreach (var point in _surfaceTrailOrder) StampLocalFog(point);
-            _localFogTexture!.Update(_localFogImage!);
         }
         int bx = Mathf.FloorToInt(position.X * 64f), by = Mathf.FloorToInt(position.Y * 64f);
         long key = ((long)bx << 32) ^ (uint)by;
-        if (!_surfaceTrailBins.Add(key)) return;
+        if (!_surfaceTrailBins.Add(key))
+        {
+            if (recenter) UploadFog();
+            return;
+        }
         _surfaceTrailOrder.Enqueue(position);
         while (_surfaceTrailOrder.Count > SurfaceTrailLimit)
         {
@@ -166,7 +173,15 @@ public partial class FogMinimap : Control
             _surfaceTrailBins.Remove(((long)ox << 32) ^ (uint)oy);
         }
         StampLocalFog(position);
-        _localFogTexture!.Update(_localFogImage!);
+        UploadFog();
+    }
+
+    private void UploadFog()
+    {
+        // Replay can contain thousands of overlapping brush strokes. Cross
+        // the native image boundary once, after all alpha changes are ready.
+        _localFogImage!.SetData(FogWidth, FogHeight, false, Image.Format.Rgba8, _fogRgba);
+        _localFogTexture!.Update(_localFogImage);
     }
 
     private void StampLocalFog(Vector2 position)
@@ -175,11 +190,13 @@ public partial class FogMinimap : Control
         float px = (position.X - _localFogOrigin.X) * LocalDetailPixels;
         float py = (position.Y - _localFogOrigin.Y) * LocalDetailPixels;
         if (px < -LocalDetailRadius || py < -LocalDetailRadius
-            || px >= _localFogImage.GetWidth() + LocalDetailRadius
-            || py >= _localFogImage.GetHeight() + LocalDetailRadius) return;
-        for (int y = Mathf.Max(0, Mathf.FloorToInt(py) - LocalDetailRadius); y <= Mathf.Min(_localFogImage.GetHeight() - 1, Mathf.CeilToInt(py) + LocalDetailRadius); y++)
-        for (int x = Mathf.Max(0, Mathf.FloorToInt(px) - LocalDetailRadius); x <= Mathf.Min(_localFogImage.GetWidth() - 1, Mathf.CeilToInt(px) + LocalDetailRadius); x++)
+            || px >= FogWidth + LocalDetailRadius
+            || py >= FogHeight + LocalDetailRadius) return;
+        for (int y = Mathf.Max(0, Mathf.FloorToInt(py) - LocalDetailRadius); y <= Mathf.Min(FogHeight - 1, Mathf.CeilToInt(py) + LocalDetailRadius); y++)
+        for (int x = Mathf.Max(0, Mathf.FloorToInt(px) - LocalDetailRadius); x <= Mathf.Min(FogWidth - 1, Mathf.CeilToInt(px) + LocalDetailRadius); x++)
         {
+            int alpha = (y * FogWidth + x) * 4 + 3;
+            if (_fogRgba[alpha] == 0) continue;
             float dx = (x + .5f - px) / LocalDetailRadius, dy = (y + .5f - py) / LocalDetailRadius;
             float radius = Mathf.Sqrt(dx * dx + dy * dy);
             if (radius >= 1f) continue;
@@ -189,9 +206,8 @@ public partial class FogMinimap : Control
             float ripple = .07f * Mathf.Sin(worldX * .77f + worldY * .29f)
                 + .05f * Mathf.Sin(worldY * .91f - worldX * .23f);
             float reveal = Mathf.SmoothStep(0f, 1f, (1f - radius + ripple) * 4.2f);
-            Color prior = _localFogImage.GetPixel(x, y);
-            float remaining = prior.A * (1f - reveal * .72f);
-            _localFogImage.SetPixel(x, y, new Color(prior.R, prior.G, prior.B, remaining));
+            float remaining = (_fogRgba[alpha] / 255f) * (1f - reveal * .72f);
+            _fogRgba[alpha] = (byte)(remaining * 255f);
         }
     }
 

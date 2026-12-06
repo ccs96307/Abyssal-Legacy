@@ -11,6 +11,7 @@ internal sealed class TownRoofBreach(Vector2I size)
     private readonly record struct TilePoint(int Plane, short U, short V, uint Color);
     private readonly TilePoint[] surface = new TilePoint[size.X * size.Y];
     private int planeCount;
+    private uint[]? bareTiles;
 
     internal int ReservePlanes(int count)
     {
@@ -19,11 +20,14 @@ internal sealed class TownRoofBreach(Vector2I size)
         return start;
     }
 
-    internal void Record(int x, int y, int plane, int u, int v, Color color)
+    internal void Record(int x, int y, int plane, int u, int v, Color color, uint underSnow = 0)
     {
-        if ((uint)x < size.X && (uint)y < size.Y)
-            surface[x + y * size.X] = new(plane, (short)(u + TownRoofTiles.Bias),
-                (short)(v + TownRoofTiles.Bias), color.ToRgba32());
+        if ((uint)x >= size.X || (uint)y >= size.Y) return;
+        int i = x + y * size.X;
+        surface[i] = new(plane, (short)(u + TownRoofTiles.Bias),
+            (short)(v + TownRoofTiles.Bias), color.ToRgba32());
+        if (underSnow != 0) bareTiles ??= new uint[surface.Length];
+        if (bareTiles != null) bareTiles[i] = underSnow;
     }
 
     private static int Noise(int a, int b, int seed)
@@ -125,6 +129,27 @@ internal sealed class TownRoofBreach(Vector2I size)
                 ? .40 + 1.7 * Score(p, surface[extra], salt ^ 71, cedar) : 9;
             double d = Math.Min(score, secondary) - extent;
             if (d < 0) holes[i] = (byte)(secondary < score ? 2 : 1);
+            else if (d < .42 && bareTiles != null && bareTiles[i] != 0)
+            {
+                // Snow slips away from the opening, revealing the actual tile
+                // courses underneath. Leave a blue cut edge and a bright lip.
+                double rim = .17 + .05 * Math.Sin(p.U*.19 + p.V*.12);
+                if (d < rim)
+                {
+                    int rgb = (int)(bareTiles[i] >> 8);
+                    rgb = Shade(rgb, d < .04 || rim-d < .03 ? 68 : 85);
+                    dst[i*4] = (byte)(rgb >> 16);
+                    dst[i*4+1] = (byte)(rgb >> 8);
+                    dst[i*4+2] = (byte)rgb;
+                }
+                else if (d < rim+.095)
+                {
+                    bool edgeShadow = d < rim+.035;
+                    for (int c=0; c<3; c++)
+                        dst[i*4+c] = (byte)(edgeShadow ? dst[i*4+c]*.76 :
+                            dst[i*4+c]*.64 + 248*.36);
+                }
+            }
             else if (d < .42) // Localized soot, keeping the original tile pattern.
                 for (int c = 0; c < 3; c++) dst[i * 4 + c] = (byte)(dst[i * 4 + c] * (.72 + d * .66));
         }
