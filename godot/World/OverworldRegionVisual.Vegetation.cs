@@ -71,8 +71,18 @@ public partial class OverworldRegionVisual
             sprite.FlipH = (candidate.Variant & 0x100u) != 0u;
             sprite.Position = foot;
             float cold = ClimateAtFoot(sprite.Position).Y;
+            int fir = NorthernFir.Choose(candidate.Variant, cold);
+            if (fir >= 0)
+            {
+                float originalHeight = sprite.Texture.GetHeight();
+                sprite.Texture = NorthernFir.Texture(fir);
+                sprite.Offset = new Vector2(0,-sprite.Texture.GetHeight()/2f);
+                float fit = originalHeight / sprite.Texture.GetHeight();
+                sprite.Scale *= fit;
+                scale *= fit * .81f;
+            }
             if (cold > .20f)
-                sprite.SetInstanceShaderParameter("snow", Mathf.SmoothStep(.20f, .92f, cold));
+                sprite.SetInstanceShaderParameter("snow", (fir >= 0 ? .88f : 1f) * Mathf.SmoothStep(.20f, .92f, cold));
             AddCanopyShadow(sprite, scale);
             _walkable[trunk.X, trunk.Y] = false;
             for (int y = 0; y < footprint.Y; y++)

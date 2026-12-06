@@ -23,13 +23,16 @@ public partial class Main
             bool entrance = OnSurface && !InWorkshop &&
                 _nearestMarker?.Kind is "surface_lair" or "house_door";
             bool arch = entrance && _nearestMarker!.Kind == "surface_lair";
-            var size = arch ? new Vector2(260, 38) : entrance ? new Vector2(240, 28) : new Vector2(240, 72);
+            bool closeArch = arch && _root.Size.X >= 940 && _campaignCamera!.Zoom.X > 1.1f;
+            var size = closeArch ? new Vector2(224, 48) : arch ? new Vector2(260, 38) : entrance ? new Vector2(240, 28) : new Vector2(240, 72);
             _promptLabel.HorizontalAlignment = entrance ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             if (_promptPanel.Size != size) _promptPanel.Size = size;
-            float promptX = arch && _root.Size.X >= 940 ? _root.Size.X - size.X - 118
+            // At close zoom the landing reaches the screen bottom. Dock
+            // beside the toast and above the belt, outside the full circle.
+            float promptX = closeArch ? _root.Size.X - size.X - 16 : arch && _root.Size.X >= 940 ? _root.Size.X - size.X - 118
                 : Mathf.Floor((_root.Size.X - size.X) * .5f);
             var promptAt = entrance
-                ? new Vector2(promptX, _root.Size.Y - _promptPanel.Size.Y - (arch ? 4 : 9))
+                ? new Vector2(promptX, _root.Size.Y - _promptPanel.Size.Y - (closeArch ? 63 : arch ? 4 : 9))
                 : new Vector2(_root.Size.X-258,294);
             if (_promptPanel.Position != promptAt) _promptPanel.Position = promptAt;
         }

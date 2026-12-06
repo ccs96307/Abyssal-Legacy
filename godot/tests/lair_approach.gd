@@ -14,26 +14,6 @@ func _process(_delta):
 		print("DOCK ", frame, " ", dock)
 	return false
 
-# Steer instead of teleporting between waypoints, including the sector boundary.
-func steer(player: CharacterBody2D, goal: Vector2) -> bool:
-	var peak := 0
-	for frame in 240:
-		var direction := goal - player.position
-		if direction.length() < 5:
-			print("WALK ",goal," frames ",frame," peak_us ",peak)
-			return true
-		var actions := actions_for(direction.normalized())
-		for action in actions: Input.action_press(action)
-		var started := Time.get_ticks_usec()
-		await physics_frame
-		var elapsed := Time.get_ticks_usec()-started
-		if elapsed > 16667: print("SLOW ",frame," ",player.position," us ",elapsed)
-		peak = maxi(peak,elapsed)
-		for action in actions: Input.action_release(action)
-	print("STUCK ",player.position," GOAL ",goal)
-	await capture("stuck")
-	return false
-
 func run():
 	var main = load("res://Scenes/Main.tscn").instantiate()
 	main.WorldSeed = int(OS.get_environment("TOWN_SEED")) if OS.has_environment("TOWN_SEED") else 852227
@@ -118,6 +98,11 @@ func run():
 	await tick(10)
 	await capture("panorama")
 	if not hint_clear(main, world): return fail("Entrance hint overlaps arch in panorama")
+	for zoom in [1.10, 1.18, 2.36]:
+		camera.zoom = Vector2.ONE*zoom
+		await tick(10)
+		if not hint_clear(main, world): return fail("Hint obstruction at zoom "+str(zoom))
+		if zoom == 1.18: await capture("normal")
 	camera.zoom = Vector2.ONE*1.5
 	await tick(12)
 	await capture("mouth")
@@ -180,5 +165,14 @@ func run():
 func hint_clear(main: Node, world: Node) -> bool:
 	var prompt = main.find_child("Prompt", true, false) as Control
 	var arch = world.get_node("LairArch") as Sprite2D
+	var cell: Vector2i = world.get_meta("surface_cell")
+	var region = world.get_node("OverworldRegion_%d_%d" % [cell.x,cell.y]) as Node2D
+	if str(region.get_meta("lair_form")) == "Vault":
+		# Match the world-space ellipse in OverworldGround.gdshader.
+		var hint = region.get_global_transform_with_canvas().affine_inverse() * prompt.get_global_rect()
+		var center := Vector2(224,317)
+		var nearest := center.clamp(hint.position,hint.end)
+		if ((nearest-center)*Vector2(1.19,1.4161)).length() < 103:
+			return false
 	return prompt.is_visible_in_tree() and not prompt.get_global_rect().intersects(
 		arch.get_global_transform_with_canvas() * arch.get_rect())

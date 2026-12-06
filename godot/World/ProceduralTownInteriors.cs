@@ -88,6 +88,8 @@ internal static class ProceduralTownInteriors
             ? GD.Load<Texture2D>(Art + "Professions/smith_tool_rack.png") : null;
         bool hall = building.Use == ProceduralTownParcels.BuildingUse.Hall;
         var pennant = hall ? GD.Load<Texture2D>(Modular + "civic_pennant.svg") : null;
+        var rearWallCells = new HashSet<Vector2I>();
+        var occupiedRearWallCells = new HashSet<Vector2I>();
         foreach (var cell in footprint)
         foreach (var direction in Cardinal)
         {
@@ -107,6 +109,7 @@ internal static class ProceduralTownInteriors
             }
             if (direction == Vector2I.Up)
             {
+                rearWallCells.Add(cell);
                 root.AddChild(new Sprite2D { Name = "RearWallPanel", Texture = wallPanel,
                     Centered = true, Position = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, cell.Y * Cell)),
                     Offset = new Vector2(0, -32), Scale = new Vector2(.5f, TownProjection.HeightScale), ZIndex = -1,
@@ -114,16 +117,29 @@ internal static class ProceduralTownInteriors
                 root.AddChild(new ColorRect { Name = "WallSkirting", MouseFilter = Control.MouseFilterEnum.Ignore,
                     Position = TownProjection.Ground((Vector2)cell * Cell) + Vector2.Up * 3,
                     Size = new Vector2(Cell, 3), Color = new Color("#684836", .76f), ZIndex = 0 });
-                if (layout.Items.Any(item => item.WallBacked && item.Area.HasPoint(cell))) continue;
+                if (layout.Items.Any(item => item.WallBacked && item.Area.HasPoint(cell)))
+                {
+                    occupiedRearWallCells.Add(cell);
+                    continue;
+                }
                 bool civic = building.Use is ProceduralTownParcels.BuildingUse.Hall
                     or ProceduralTownParcels.BuildingUse.Shrine or ProceduralTownParcels.BuildingUse.Guardhouse;
                 int accent = Mathf.PosMod(cell.X * 7 + cell.Y * 3 + style, 4);
                 if (hall && accent == 0)
+                {
                     AddRearWallAccent(root, pennant, cell, "CivicPennant", -32f, 1f);
+                    occupiedRearWallCells.Add(cell);
+                }
                 else if (smithToolRack is not null && accent == 0)
+                {
                     AddRearWallAccent(root, smithToolRack, cell, "RearWallToolRack", -47f, .62f);
+                    occupiedRearWallCells.Add(cell);
+                }
                 else if (rearWindow is not null && (civic ? accent <= 1 : accent == 1))
+                {
                     AddRearWallAccent(root, rearWindow, cell, "RearWallWindow", -29f, 1f);
+                    occupiedRearWallCells.Add(cell);
+                }
                 else if (rearLantern is not null && accent == 3)
                     sconces.Add(cell);
             }
@@ -160,16 +176,48 @@ internal static class ProceduralTownInteriors
         DrawRoomDivisions(root, building);
         var blocked = layout.Blocked;
         int furnitureCount = Furnish(root, building, footprint, layout);
+        // Keep the entrance centerline clear and preserve valid sconces. A
+        // 32px center spacing clears the widest wall accents (32px) and the
+        // scaled lamp bulb, so neighboring accent cells remain usable.
+        var entranceAxisX = building.Entrance.InteriorCell.X;
         var standingLamps = root.GetChildren().OfType<Sprite2D>()
             .Where(s => s.Texture == rearLantern)
             .Select(s => s.Position + s.Offset * s.Scale).ToArray();
-        foreach (var cell in sconces)
+        Vector2 BulbPosition(Vector2I cell) => TownProjection.Ground(
+            new Vector2((cell.X + .5f) * Cell, cell.Y * Cell))
+            + Vector2.Up * TownProjection.ScreenHeight(27f * 1.3f);
+        bool ClearOfStandingLamps(Vector2I cell) => !standingLamps.Any(p =>
+            p.DistanceSquaredTo(BulbPosition(cell)) < 38 * 38);
+        bool TrySconce(Vector2I cell, int gap = 2)
         {
-            var bulb = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, cell.Y * Cell))
-                + Vector2.Up * TownProjection.ScreenHeight(27f * 1.3f);
-            if (standingLamps.Any(p => p.DistanceSquaredTo(bulb) < 38 * 38)) continue;
+            if (Math.Abs(cell.X - entranceAxisX) < gap || occupiedRearWallCells.Contains(cell)
+                || !ClearOfStandingLamps(cell)) return false;
             AddRearWallAccent(root, rearLantern, cell, "WallLantern", -27f, 1.3f);
+            occupiedRearWallCells.Add(cell);
+            return true;
         }
+
+        // Reserve existing lamps first. A rear wall is a horizontal run.
+        // Stop searching each side at the first break in that run.
+        var displaced = new List<Vector2I>();
+        foreach (var cell in sconces)
+            if (!TrySconce(cell)) displaced.Add(cell);
+        bool Relocate(Vector2I origin, int gap)
+        {
+            if (TrySconce(origin,gap)) return true;
+            bool west = true, east = true;
+            for (int distance = 1; distance <= 3; distance++)
+            {
+                var left = origin + Vector2I.Left * distance;
+                var right = origin + Vector2I.Right * distance;
+                west &= rearWallCells.Contains(left);
+                east &= rearWallCells.Contains(right);
+                if ((west && TrySconce(left,gap)) || (east && TrySconce(right,gap))) return true;
+            }
+            return false;
+        }
+        foreach (var origin in displaced)
+            if (!Relocate(origin,2)) Relocate(origin,1);
         root.SetMeta("furniture_count", furnitureCount);
         int reachableCount = ReachableCells(footprint, blocked, building.Entrance.InteriorCell).Count;
         root.SetMeta("reachable_floor_cell_count", reachableCount);

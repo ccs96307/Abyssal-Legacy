@@ -303,7 +303,8 @@ public partial class Main
     {
         var rect = prop.Destination;
         string key = prop.AssetKey;
-        var tex = ProceduralTownPixelArt.SpriteTexture(key, rect);
+        var tex = key == "civic_linden" && prop.Fir >= 0
+            ? NorthernFir.Texture(prop.Fir) : ProceduralTownPixelArt.SpriteTexture(key, rect);
         var foot = new Vector2(rect.GetCenter().X, rect.End.Y);
         var node = new Node2D { Position = foot };
         var sprite = new Sprite2D
@@ -339,7 +340,7 @@ public partial class Main
             {
                 Vector2 worldFoot = (Vector2)town.Bake.Plan.Origin + foot * SurfaceTownPlan.Scale;
                 float cold = SurfaceState.Geography!.ClimateSurfaceBlend(worldFoot).Y;
-                sprite.SetInstanceShaderParameter("snow", Mathf.SmoothStep(.20f, .92f, cold));
+                sprite.SetInstanceShaderParameter("snow", (prop.Fir >= 0 ? .88f : 1f) * Mathf.SmoothStep(.20f, .92f, cold));
             }
             if (kind != 4) sprite.SetInstanceShaderParameter("phase", foot.X * .012f + foot.Y * .007f);
         }

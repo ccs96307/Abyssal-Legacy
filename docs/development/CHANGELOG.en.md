@@ -699,6 +699,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Compact town vitals give buildings more room. The level comes before the name, which may be shortened. A one-line door hint sits below notifications. The lair hint avoids the arch and the central star.
 - Checked 75 world layouts, 24 synthetic western approaches, six input-driven lair round trips and five northern hall entries, including Linux release captures. Kept 80 comparisons locally. In 18 measured release crossings the worst process interval was 9.98 → 9.93 ms overall and 6.94 → 8.71 ms in the polar case. Cold town visit 1740 → 1749 ms, door peak 10.65 → 10.63 ms in one paired run. Continuous 60 FPS remains unverified. Repeated snow-tree silhouettes and the hint touching the outer paving ring still merit review.
 
+## 2026-12-07 · World art review 21
+
+- Snowy forests and streets now mix broadleaf crowns with eight fir silhouettes according to climate. The crowns retain wind motion, player transparency and trunk anchors. Both maps use the local snow field and show a separate snowland symbol. Fog stays intact.
+- Rear wall lamps move off the doorway axis where space permits. The close-up lair prompt clears the vault seal. Street painting now writes packed pixels and reuses stone samples.
+- Inspected seven settlements and five lair approaches. Walked from the forest into the hall at night and back in 71611. The first fir shapes were too similar and blue. A second pass widened half the crowns and warmed the foliage. Two town visits averaged 1.75 → 1.50 s and 1.90 → 1.67 s. The longest measured interval on the forest walk was 17.31 ms. Sustained 60 FPS remains unverified.
+- Local evidence in `release/reviews/20261207-21/index.html` includes 96 comparisons. Next review covers repeated façades, tree bases, dark forest paths and the diagonal roof mark in 19371. No visual sign-off.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -7,7 +7,7 @@ using Layout = AbyssalLegacy.Application.ProceduralTownParcels;
 
 namespace AbyssalLegacy;
 
-internal sealed record TownStreetProp(string AssetKey, Rect2I Destination);
+internal sealed record TownStreetProp(string AssetKey, Rect2I Destination, int Fir = -1);
 
 /// <summary>Pixel-art terrain, paving and street furniture for the procedural town plan.</summary>
 internal static class ProceduralTownStreets
@@ -197,7 +197,7 @@ internal static class ProceduralTownStreets
         }
         PlaceStreetProps(canvas, town, textures, built, roadCells, reserved, publicCells,
             fountainCourtKeepout, solidPropAnchors, fountainSettingCenter, props, rng, projectedRoofs,
-            includesCurb, approaches, occupiedNorth);
+            includesCurb, approaches, occupiedNorth, climateAt);
         var plazaCells = town.Layout.Parcels.Where(p => p.PublicUse == "central_plaza")
             .SelectMany(p => p.Cells).ToHashSet();
         int lamps = 0, benches = 0;
@@ -398,12 +398,22 @@ internal static class ProceduralTownStreets
             return amount;
         }
 
+        // Read the small stone tile once and write the RGBA8 canvas in one
+        // upload. Avoid crossing the native image boundary for every pixel.
+        int stoneWidth = stone.GetWidth(), stoneHeight = stone.GetHeight();
+        var stoneColors = new Color[stoneWidth * stoneHeight];
+        for (int y = 0; y < stoneHeight; y++)
+        for (int x = 0; x < stoneWidth; x++)
+            stoneColors[y * stoneWidth + x] = stone.GetPixel(x, y);
         // Climate changes slowly. Sample only the cells that meet the
         // curb, once per cell, during the town bake.
         float[]? frost = climateAt == null ? null : new float[town.Streets.Width * town.Streets.Height];
         if (frost != null) Array.Fill(frost,-1f);
         Color shadow = new("#3d4445"), curbShade = new("#877566"), curbFace = new("#d6bf9e"),
             curbLight = new("#f5dec2");
+        if (canvas.GetFormat() != Image.Format.Rgba8 || canvas.HasMipmaps())
+            throw new ArgumentException("Street canvas must be unmipped RGBA8.");
+        byte[] pixels = canvas.GetData();
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
@@ -413,7 +423,12 @@ internal static class ProceduralTownStreets
             if (!Permitted(index)) continue;
             Color color;
             if (amount < .35f)
-                color = canvas.GetPixel(x, y).Lerp(shadow, (amount - .18f) * 2.3f);
+            {
+                int pixel = (y * width + x) * 4;
+                Color original = new(pixels[pixel] / 255f, pixels[pixel + 1] / 255f,
+                    pixels[pixel + 2] / 255f, pixels[pixel + 3] / 255f);
+                color = original.Lerp(shadow, (amount - .18f) * 2.3f);
+            }
             else if (amount < .57f)
             {
                 float dx = Coverage(x + 2, y) - amount, dy = Coverage(x, y + 2) - amount;
@@ -423,7 +438,7 @@ internal static class ProceduralTownStreets
             }
             else
             {
-                color = TownCourtPaving.Finish(stone, pattern, width / TownCourtPaving.Step, x, y);
+                color = TownCourtPaving.Finish(stoneColors, stoneWidth, stoneHeight, pattern, width / TownCourtPaving.Step, x, y);
                 if (amount < .67f) color = color.Lerp(shadow, (.67f - amount) * 1.6f);
             }
             if (amount < .96f && frost != null)
@@ -448,8 +463,13 @@ internal static class ProceduralTownStreets
                     }
                 }
             }
-            canvas.SetPixel(x, y, color);
+            int offset = (y * width + x) * 4;
+            pixels[offset] = (byte)(Math.Clamp(color.R, 0f, 1f) * 255f);
+            pixels[offset + 1] = (byte)(Math.Clamp(color.G, 0f, 1f) * 255f);
+            pixels[offset + 2] = (byte)(Math.Clamp(color.B, 0f, 1f) * 255f);
+            pixels[offset + 3] = (byte)(Math.Clamp(color.A, 0f, 1f) * 255f);
         }
+        canvas.SetData(width, height, false, Image.Format.Rgba8, pixels);
         includesCurb = (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
             && Permitted(y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell)
             && Coverage(x, y) >= .35f;
@@ -538,7 +558,7 @@ internal static class ProceduralTownStreets
         HashSet<Vector2I> buildings, IReadOnlySet<Vector2I> roads, IReadOnlySet<Vector2I> reserved,
         HashSet<Vector2I> publicCells, HashSet<Vector2I> fountainCourtKeepout, HashSet<Vector2I> solidPropAnchors,
         Vector2I? settingCenter, List<TownStreetProp> props, Random rng, IReadOnlyList<Rect2> projectedRoofs,
-        Func<int, int, bool> includesCurb, List<Vector2[]>? approaches, IReadOnlySet<int>? occupiedNorth)
+        Func<int, int, bool> includesCurb, List<Vector2[]>? approaches, IReadOnlySet<int>? occupiedNorth, Func<Vector2,Vector2>? climateAt)
     {
         // At the dirt/stone handoff, a trunk can clear the street while its
         // crown still hides the turn. Reserve the projected approach for trees.
@@ -624,7 +644,10 @@ internal static class ProceduralTownStreets
                 }
             }
             if (preview) return true;
-            if (!AddProp(textures, canvas, props, key, x, y, size.X, size.Y)) return false;
+            int fir = key == "civic_linden" && climateAt != null
+                ? NorthernFir.Choose(unchecked((uint)(town.Layout.Seed ^ cell.X*72043 ^ cell.Y*54787)),
+                    climateAt(new Vector2(x+size.X/2,y+size.Y)).Y) : -1;
+            if (!AddProp(textures, canvas, props, key, x, y, size.X, size.Y, fir)) return false;
             solidPropAnchors.Add(cell);
             return true;
         }
@@ -1042,7 +1065,7 @@ internal static class ProceduralTownStreets
     }
 
     private static bool AddProp(IReadOnlyDictionary<string, Image> textures, Image canvas,
-        List<TownStreetProp> props, string key, int x, int y, int width, int height)
+        List<TownStreetProp> props, string key, int x, int y, int width, int height, int fir = -1)
     {
         Image? source = Find(textures, key); if (source is null) return false;
         int sw = source.GetWidth(), sh = source.GetHeight();
@@ -1052,9 +1075,9 @@ internal static class ProceduralTownStreets
         int drawX = x + (width - drawWidth) / 2;
         int drawY = y + height - drawHeight; // bottom-center anchor preserves natural sprite proportions
         if (key is "civic_linden" or "civic_cherry" or "civic_basin" or "civic_lamp" or "civic_stall")
-            PaintCastShadow(canvas, source, drawX, drawY + drawHeight, drawWidth, drawHeight);
+            PaintCastShadow(canvas, fir >= 0 ? NorthernFir.Art(fir) : source, drawX, drawY + drawHeight, drawWidth, drawHeight);
         DrawPropShadow(canvas, drawX, drawY, drawWidth, drawHeight);
-        props.Add(new TownStreetProp(key, new Rect2I(drawX, drawY, drawWidth, drawHeight)));
+        props.Add(new TownStreetProp(key, new Rect2I(drawX, drawY, drawWidth, drawHeight), fir));
         return true;
     }
 

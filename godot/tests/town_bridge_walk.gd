@@ -34,6 +34,26 @@ func actions_for(direction: Vector2) -> Array[String]:
 	elif direction.y < -.25: actions.append("move_up")
 	return actions
 
+# Steer instead of teleporting between waypoints, including the sector boundary.
+func steer(player: CharacterBody2D, goal: Vector2) -> bool:
+	var peak := 0
+	for frame in 240:
+		var direction := goal - player.position
+		if direction.length() < 5:
+			print("WALK ",goal," frames ",frame," peak_us ",peak)
+			return true
+		var actions := actions_for(direction.normalized())
+		for action in actions: Input.action_press(action)
+		var started := Time.get_ticks_usec()
+		await physics_frame
+		var elapsed := Time.get_ticks_usec()-started
+		if elapsed > 16667: print("SLOW ",frame," ",player.position," us ",elapsed)
+		peak = maxi(peak,elapsed)
+		for action in actions: Input.action_release(action)
+	print("STUCK ",player.position," GOAL ",goal)
+	await capture("stuck")
+	return false
+
 func drive(player: CharacterBody2D, target: Vector2, max_frames := 240) -> bool:
 	var direction := player.global_position.direction_to(target)
 	var actions := actions_for(direction)

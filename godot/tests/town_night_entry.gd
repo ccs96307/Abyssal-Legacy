@@ -46,7 +46,30 @@ func run():
 	var panel = home.get_node("HomeFacade") as Sprite2D
 	var gate = home.get_node("HomeGateBlocker/GateBlocker")
 	if gate.disabled: return fail("Door started open")
-	player.position = door.position + Vector2(0, 29)
+	var front: Vector2 = door.position + Vector2.DOWN*29
+	var approach: Array[Vector2] = []
+	var outside: Vector2i
+	if OS.has_environment("FOREST_WALK"):
+		if seed != 71611 or target != "frontier-36": return fail("Forest walk needs 71611 frontier-36")
+		# A fixed path across two sector boundaries, around the hall and
+		# into the plaza. Only the starting point is set directly.
+		for distance in [1144,968,792,616,440,264,88,0]:
+			approach.append(front+Vector2(110,-distance))
+		approach.append(front)
+		player.position=approach[0]
+		await tick(30)
+		outside=world.get_meta("surface_cell")
+		camera.zoom=Vector2.ONE*.78
+		await tick(8)
+		await capture("woods")
+		await tick(30)
+		await capture("boughs")
+		for i in range(1,approach.size()):
+			if not await steer(player,approach[i]):return fail("Blocked approach "+str(i))
+			await capture("street"+str(i))
+		if outside.y+2 != world.get_meta("surface_cell").y: return fail("Missing crossings")
+	else:
+		player.position = front
 	await tick(16)
 	if OS.has_environment("TOWN_CAPTURE"):
 		camera.zoom=Vector2.ONE*.56
@@ -56,6 +79,10 @@ func run():
 		await capture("wind")
 		await key(KEY_M)
 		await capture("map")
+		if not approach.is_empty():
+			var chart = main.find_child("PlayerWorldMap",true,false)
+			var snow = chart.find_child("Icon_snowfield",true,false) as TextureRect
+			if not snow or not snow.texture: return fail("Missing winter atlas symbol")
 		await key(KEY_M)
 		camera.zoom=Vector2.ONE*1.20
 		await tick(15)
@@ -109,7 +136,16 @@ func run():
 		await tick(12)
 		if not panel.visible: return fail("Missing facade after exit")
 	if OS.has_environment("TOWN_CAPTURE"): await capture("exit")
+	if not approach.is_empty():
+		camera.zoom=Vector2.ONE*.78
+		approach.reverse()
+		for i in range(1,approach.size()):
+			if not await steer(player,approach[i]):return fail("Blocked departure "+str(i))
+			await capture("return"+str(i))
+		await tick(30)
+		if outside != world.get_meta("surface_cell"): return fail("Did not return")
+		await capture("forestnight")
 	main.queue_free()
-	await tick(12)
+	await tick(60)
 	print("PASS night entry")
 	quit()

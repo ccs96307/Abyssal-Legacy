@@ -112,15 +112,15 @@ internal static class TownCourtPaving
     }
 
     // Reuse the hand-painted civic stones at a smaller running-bond scale.
-    internal static Color Finish(Image stone, byte[] pattern, int w, int x, int y)
+    internal static Color Finish(Color[] stone, int sw, int sh, byte[] pattern, int w, int x, int y)
     {
         int i = y / Step * w + x / Step;
         byte kind = pattern[i];
-        if (kind == 0) return stone.GetPixel(x * 4 / 3 % stone.GetWidth(), y * 4 / 3 % stone.GetHeight());
+        if (kind == 0) return stone[(y * 4 / 3 % sh) * sw + x * 4 / 3 % sw];
         if (pattern[i-1] != kind || pattern[i+1] != kind || pattern[i-w] != kind || pattern[i+w] != kind)
             return new Color(.79f, .71f, .59f);
         int u = kind == 1 ? x : y, v = kind == 1 ? y : x;
-        return stone.GetPixel((u * 3 / 2) % stone.GetWidth(), (v * 3 / 2) % stone.GetHeight())
+        return stone[(v * 3 / 2 % sh) * sw + u * 3 / 2 % sw]
             .Lerp(kind == 1 ? new Color(.89f, .71f, .52f) : new Color(.66f, .74f, .76f), .17f);
     }
 }

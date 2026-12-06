@@ -271,7 +271,7 @@ public partial class OverworldMapPanel : Control
         if (state.Geography?.IsCoupled == true)
         {
             terrainKeys.Add(("Dryland", "乾燥地", "meadow", new Color("#ffbf81")));
-            terrainKeys.Add(("Snow", "雪原", "highland", new Color("#d8f5ff")));
+            terrainKeys.Add(("Snow", "雪原", "snowfield", Colors.White));
         }
         foreach (var (nameEn, nameZh, iconKey, tint) in terrainKeys)
         {
@@ -451,13 +451,15 @@ public partial class OverworldMapPanel : Control
 
     private static Texture2D? GetIcon(string key)
     {
+        if (key == "snowfield")
+            return GD.Load<Texture2D>("res://Assets/Art/Overworld/Regions/snowfield_icon.svg");
         if (_iconAtlas is null || !IconCells.TryGetValue(key, out var cell)) return null;
         return new AtlasTexture { Atlas = _iconAtlas, Region = new Rect2((Vector2)(cell * 24), new Vector2(24, 24)), FilterClip = true };
     }
 
     internal static string BiomeIcon(string biome) => biome.ToLowerInvariant() switch
     {
-        "ocean" => "ocean", "forest" => "forest", "marsh" => "marsh", "highland" or "snowfield" => "highland",
+        "ocean" => "ocean", "forest" => "forest", "marsh" => "marsh", "highland" => "highland", "snowfield" => "snowfield",
         "drylands" => "meadow", _ => "meadow",
     };
 

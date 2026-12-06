@@ -218,6 +218,20 @@ public static class SurfaceAtlasArt
             land = land.Lerp(new Color("#315b5c"), pool * wet * .43f);
         }
 
+        // Use the same continuous cold field as the ground, including snow
+        // on otherwise temperate mountain peaks. Keep the relief facets
+        // readable in blue shadow. Water, streets and fog go on afterwards.
+        if (geometry.Geography is { IsCoupled: true } climate)
+        {
+            float frost = Smooth(.20f,.92f,climate.ClimateSurfaceBlend(point).Y);
+            if (frost > 0f)
+            {
+                float light = Smooth(.31f,.79f,land.Luminance);
+                Color snow = new Color(.27f,.46f,.54f).Lerp(new Color(.96f,.98f,.96f),light);
+                land = land.Lerp(snow,frost);
+            }
+        }
+
         // Draw narrow sand and shelf contours on either side of the real shoreline.
         float coastGrain = grain * .14f;
         float sand = Smooth(.04f, .42f, ocean + coastGrain);
