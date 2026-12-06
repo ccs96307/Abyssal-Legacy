@@ -23,6 +23,7 @@ internal sealed class TownRoomLighting
         var lights = room.Root.GetChildren().OfType<Sprite2D>()
             .Where(s => s.Texture.ResourcePath.EndsWith("/lantern.png", StringComparison.Ordinal)
                 || s.Texture.ResourcePath.EndsWith("/hearth.png", StringComparison.Ordinal)
+                || s.Texture.ResourcePath.EndsWith("/cook_range.png", StringComparison.Ordinal)
                 || s.Texture.ResourcePath.EndsWith("/smith_forge.png", StringComparison.Ordinal))
             .Select(s => s.Position + (s.Offset + Vector2.Down * (s.Texture.GetHeight() * .15f)) * s.Scale)
             .ToArray();

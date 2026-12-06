@@ -658,6 +658,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * Checked layouts of 6,364 buildings in 557 towns on 12 seeds. Sampled campaign walks, day/night images, damage, revisits and map views. Three rendered routes peaked at 4.08 ms during first night entry and 13.05 ms during opening. Lab, campaign restore, damaged homes and Linux campaign startup passed. Evidence is local in `release/reviews/20261206-14/index.html`.
 * Similar floor plans can repeat the same furnishing scheme. Doorway previews still omit furniture. Timing excludes rapid rolls through newly opened doors and is hardware dependent.
 
+## 2026-12-06 — Shop streets and river-mouth towns
+
+* A whole-town allocation gives shops distinct trades before repeating them. Bilingual door labels, enamel signs, window dressing, counters and lighting agree. Existing plans derive the same trades without new save fields. Trading rules are unchanged.
+* When other layouts fail, try a divided northern row, civic frontage and southern square on a narrow dry bank. Retain the terrain, access and four-block checks. A weathered stone apron blends dragon ground into the surrounding biome.
+* Checked 569 towns and 6,406 interiors across 12 seeds. Walked selected shop, pier and district routes, checked day/night images and save restoration, and launched the Linux export. The worst final crossing sample was 10.39 ms. The lair beside the river town still lacks a spatial buffer. Similar stores can repeat furnishings.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

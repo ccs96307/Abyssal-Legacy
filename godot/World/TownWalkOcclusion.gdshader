@@ -104,8 +104,12 @@ void fragment() {
             vec3 ambient = mix(vec3(1.0), vec3(88.0,105.0,135.0) / 255.0, night);
             vec3 flame = vec3(1.18, 0.73, 0.24) * pane + vec3(0.0,0.22,0.34) * pow(pane,4.0);
             float breath = 0.98 + 0.02 * sin(TIME * 2.3 + light_origin.x);
-            COLOR.rgb *= 1.0 - night * smoothstep(0.18,0.40,pane);
-            COLOR.rgb += flame * night * breath / ambient;
+            if (pane > 254.5 / 255.0) {
+                COLOR.rgb *= mix(vec3(1.0), vec3(0.92,0.88,0.81) * breath / ambient, night);
+            } else {
+                COLOR.rgb *= 1.0 - night * smoothstep(0.18,0.40,pane);
+                COLOR.rgb += flame * night * breath / ambient;
+            }
         }
     }
     if (head_px.x > -500.0) {

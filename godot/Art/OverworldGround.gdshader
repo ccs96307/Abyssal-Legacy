@@ -141,15 +141,9 @@ void fragment() {
     float moisture = min(1.0, terrain.g / .38) * (1.0 - salt_bank);
     float wet = smoothstep(.29, .77, moisture * (1.0 - terrain.b) + fine * .22);
     vec3 ground = mix(mix(shoulder, mud, wet), dusty_path, trail);
-    if (volcanic) {
-        float burnt = smoothstep(.18, .60, terrain.a + fine * .31);
-        float rock_edge = smoothstep(.41, .70, terrain.a + fine * .33);
-        vec3 stone = texture(basalt, p / 164.0).rgb;
-        vec3 ashes = mix(mud * vec3(.74, .65, .68), stone, .38);
-        ground = mix(ground, ashes, burnt * .91);
-        ground = mix(ground, stone, rock_edge);
-    } else {
-        float sand = smoothstep(.14, .85, terrain.a + fine * .14 + road_grain * .09);
+    if (!volcanic || salt_bank > 0.0) {
+        float sand_mask = volcanic ? smoothstep(.012, .22, waterways.g) : terrain.a;
+        float sand = smoothstep(.14, .85, sand_mask + fine * .14 + road_grain * .09);
         float grit = floor((noise_at(p * .31) * .72 + shade * .28) * 5.0) / 5.0;
         vec3 beach = mix(vec3(.81,.68,.46), vec3(.90,.78,.55), grit);
         float ridges = sin(p.y*.28 + p.x*.085 + clusters*2.2);
@@ -174,7 +168,7 @@ void fragment() {
         beach = mix(beach, damp_sand, smoothstep(.25, .50, terrain.b) * salt_bank);
         ground = mix(ground, beach, sand * (1.0 - trail * .63));
     }
-    if (climate_enabled && !volcanic) {
+    if (climate_enabled) {
         vec2 climate = texture(climate_mask, UV).rg;
         float wear = smoothstep(.22, .73, shade + fine * .16);
         float grain = dot(grass_value, vec3(.29, .57, .14));
@@ -185,6 +179,20 @@ void fragment() {
         float cover = smoothstep(.17, .91, climate.g + (swale - .5) * .26 + fine * .10);
         winter = cover;
         ground = mix(ground, snow, cover * (1.0 - trail * .74));
+    }
+    if (volcanic) {
+        // Allow the neighbouring biome to continue under a weathered scree
+        // apron. Fade before the stream boundary even at contour peaks.
+        vec2 margin = min(at, vec2(1.0) - at) * region_extent;
+        float border = smoothstep(14.0, 120.0, min(margin.x, margin.y));
+        float debris = (terrain.a + fine * .15) * border;
+        float shale = smoothstep(.05, .55, debris);
+        float core = smoothstep(.58, .98, debris);
+        vec3 stone = texture(basalt, p / 164.0).rgb;
+        vec3 scree = vec3(.42, .34, .28) + stone * vec3(.68, .61, .45);
+        ground = mix(ground, scree, shale);
+        ground = mix(ground, stone, core);
+        winter *= 1.0 - shale;
     }
     if (paving_enabled) {
         vec3 paver = texture(paving, p / vec2(textureSize(paving, 0))).rgb;

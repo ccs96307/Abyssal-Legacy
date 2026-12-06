@@ -387,7 +387,7 @@ internal sealed class TownBuildingMaterials
     internal Image? Get(string key)
     {
         if (_loaded.TryGetValue(key, out var image)) return image;
-        string path = $"{Folder}Modular/{key}.png";
+        string path = $"{Folder}Modular/{key}" + (key.EndsWith("_emblem", StringComparison.Ordinal) ? ".svg" : ".png");
         if (!ResourceLoader.Exists(path) && LegacyParts.TryGetValue(key, out string? legacy))
             path = $"{Folder}{legacy}.png";
         if (ResourceLoader.Exists(path))

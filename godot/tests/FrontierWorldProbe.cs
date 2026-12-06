@@ -27,8 +27,8 @@ public partial class FrontierWorldProbe : RefCounted
         {
             bool fixture = seed == 19371 && model.Id is "town-ashcross" or "town-saltreach";
             fixture |= seed == 446593 && model.Id == "frontier-36";
-            fixture |= seed == 330059 && model.Id == "town-willowstead";
-            fixture |= seed == 273643 && model.Id == "town-lumenwatch";
+            fixture |= (seed is 330059 or 800011) && model.Id == "town-willowstead";
+            fixture |= (seed is 273643 or 852227) && model.Id == "town-lumenwatch";
             fixture |= (seed == 217967 && model.Id == "frontier-37")
                 || (seed == 224779 && model.Id == "town-stonehearth");
             fixture |= (seed == 141223 && model.Id == "town-saltreach")
@@ -46,7 +46,9 @@ public partial class FrontierWorldProbe : RefCounted
                 if (plan == null) return "FAIL: dry terrace lost";
                 world.RememberTown(model.Id, plan.Origin, plan.Town);
                 if (!world.TryTownPlan(model.Id, out _, out var saved)
-                    || saved.GeometryFingerprint() != plan.Town.GeometryFingerprint())
+                    || saved.GeometryFingerprint() != plan.Town.GeometryFingerprint()
+                    || !saved.Layout.Buildings.OrderBy(b => b.Id).Select(b => (b.Id, b.Trade))
+                        .SequenceEqual(plan.Town.Layout.Buildings.OrderBy(b => b.Id).Select(b => (b.Id, b.Trade))))
                     return "FAIL: compact plan changed after storage";
             }
             if (seed == 19371 && model.Id == "town-lumenwatch" && (plan?.Bridges.Count ?? 0) == 0)
@@ -77,6 +79,10 @@ public partial class FrontierWorldProbe : RefCounted
             }
             if (seed == 33989 && model.Id == "town-willowstead" && streets.Roads.Count >= plan.Town.Streets.Roads.Count)
                 return "FAIL: unused streets on southern coast";
+            var shops = plan.Town.Layout.Buildings
+                .Where(b => b.Use == AbyssalLegacy.Application.ProceduralTownParcels.BuildingUse.Shop).ToArray();
+            if (shops.Select(b => b.Trade).Distinct().Count() != Math.Min(4, shops.Length))
+                return $"FAIL: repeated trade before full coverage in {seed}/{model.Id}";
             planned++;
             gates += exits.Length;
             homes += plan.Town.Layout.Buildings.Count;
@@ -97,11 +103,13 @@ public partial class FrontierWorldProbe : RefCounted
                         "Hall" => items[0].Id == "cartographer_desk",
                         "Inn" or "Farmhouse" or "Home" or "Guardhouse" => items[0].Id is "bed" or "alcove_bed",
                         "Workshop" => items[0].Id is "smith_forge" or "workbench",
-                        "Shop" => items[0].Id == "apothecary_bench",
+                        "Shop" => items[0].Id == AbyssalLegacy.Application.TownShops.Details(building.Trade).Counter,
                         "Shrine" => items[0].Id == "table",
                         "Storehouse" => items[0].Id == "farmer_grain_bin",
                         _ => false,
                     };
+                    if (building.Use == AbyssalLegacy.Application.ProceduralTownParcels.BuildingUse.Shop)
+                        GD.Print($"SHOP {label} {building.Trade}");
                     if (!matched) return $"FAIL: missing focal furniture {label} {floor.Count} {items[0].Id}";
                     if (items[0].Id == "alcove_bed") GD.Print($"Alcove {label} {items[0].Area}");
                     if (items.Any(i => !TownRoomLayout.HasApproach(i.Area, floor, occupied)))

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="42" viewBox="0 0 60 42" shape-rendering="crispEdges">
+<!-- Rear legs peek above the top, with sturdy front legs below the linen -->
+<path fill="#392522" d="M5 2h5v5H5zM50 2h5v5h-5zM5 31h6v10H5zM49 31h6v10h-6z"/>
+<path fill="#9b6038" d="M6 3h3v4H6zM51 3h3v4h-3zM6 32h4v8H6zM50 32h4v8h-4z"/>
+<path fill="#d0904d" d="M7 3h1v3H7zM7 33h1v6H7zM51 33h1v6h-1z"/>
+<!-- Thick oak rim and shadowed tabletop -->
+<path fill="#39251f" d="M3 4h54v2h2v18h-2v3H3v-2H1V6h2z"/>
+<path fill="#8b512e" d="M3 6h54v2h1v15h-2v2H4v-2H2V7h1z"/>
+<path fill="#c07a3e" d="M4 6h51v1H4zM3 8h1v13H3zM56 8h1v13h-1z"/>
+<path fill="#e0a45b" d="M5 7h49v1H5zM4 9h1v10H4z"/>
+<!-- Three deep, hand-built display trays -->
+<path fill="#573624" d="M5 9h16v12H5zM22 9h16v12H22zM39 9h16v12H39z"/>
+<path fill="#a76b3d" d="M6 10h14v10H6zM23 10h14v10H23zM40 10h14v10H40z"/>
+<path fill="#d29556" d="M6 10h14v1H6zM23 10h14v1H23zM40 10h14v1H40zM6 19h14v1H6zM23 19h14v1H23zM40 19h14v1H40z"/>
+<path fill="#73462e" d="M7 12h12v6H7zM24 12h12v6H24zM41 12h12v6H41z"/>
+<!-- Ruby apples, each with a bright pixel and tiny leaf -->
+<path fill="#a72c32" d="M7 13h2v-1h2v1h2v-1h2v1h2v4h-2v1H9v-1H7z"/>
+<path fill="#e24b3c" d="M8 13h2v1h1v2H9v1H8zM13 13h2v1h2v2h-2v1h-2z"/>
+<path fill="#ffad62" d="M8 13h1v1H8zM14 14h1v1h-1z"/>
+<path fill="#56773d" d="M10 11h2v2h-2zM15 11h2v2h-2z"/>
+<path fill="#83a64d" d="M11 11h2v1h-2zM16 11h2v1h-2z"/>
+<path fill="#a72c32" d="M14 14h2v-1h2v1h2v4h-2v1h-4v-1h-2v-2h2z"/>
+<path fill="#e24b3c" d="M15 14h2v1h1v2h-2v1h-1zM19 14h1v2h-1z"/>
+<path fill="#ffad62" d="M15 14h1v1h-1z"/>
+<path fill="#56773d" d="M16 12h2v2h-2z"/>
+<!-- Golden lemons with dimple highlights -->
+<path fill="#9b6a24" d="M25 15h2v-2h2v-1h5v1h2v2h-2v2h-7v-1h-2z"/>
+<path fill="#e6ae37" d="M26 14h2v-1h5v1h2v2h-2v1h-6v-1h-1z"/>
+<path fill="#ffdc65" d="M27 14h3v1h-3zM28 15h1v1h-1z"/>
+<path fill="#9b6a24" d="M25 12h2v-1h5v1h2v2h-2v1h-6v-1h-1z"/>
+<path fill="#e6ae37" d="M26 12h2v-1h3v1h2v1h-2v1h-4v-1h-1z"/>
+<path fill="#ffdc65" d="M27 12h2v1h-2zM30 12h1v1h-1z"/>
+<path fill="#6a853b" d="M31 10h2v2h-2z"/>
+<!-- A tidy bunch of green cabbages, scallions and leafy greens -->
+<path fill="#2f5e37" d="M42 14h3v-2h3v-1h3v2h2v5h-2v1h-9v-2h-1v-2h1z"/>
+<path fill="#5b913f" d="M43 14h2v-2h2v2h2v-2h2v3h-2v1h-2v2h-3v-2h-2z"/>
+<path fill="#8bb653" d="M44 14h2v2h-2zM48 13h2v2h-2zM50 16h2v1h-2z"/>
+<path fill="#396b3c" d="M42 11h2v2h-2zM46 10h2v2h-2zM51 11h2v2h-2z"/>
+<path fill="#9fbd58" d="M43 11h2v1h-2zM47 10h2v1h-2zM52 11h1v1h-1z"/>
+<path fill="#477b43" d="M41 17h2v-1h2v3h-3v-1h-1zM50 18h3v1h-3z"/>
+<!-- Oak apron and draped cream linen across the customer-facing edge -->
+<path fill="#573526" d="M4 24h52v5h-2v3H6v-2H4z"/>
+<path fill="#9a5b34" d="M5 24h50v3H5z"/>
+<path fill="#d39752" d="M6 24h47v1H6zM6 27h4v3H6zM50 27h4v3h-4z"/>
+<path fill="#e9d3a7" d="M9 25h42v2h2v3h-2v2H10v-2H8v-3h1z"/>
+<path fill="#fff0ca" d="M10 25h36v1H10zM10 27h3v3h-3zM18 27h4v3h-4zM28 27h4v3h-4zM38 27h4v3h-4zM48 27h2v3h-2z"/>
+<path fill="#c1a77d" d="M9 28h2v2H9zM15 30h4v1h-4zM25 30h5v1h-5zM35 30h5v1h-5zM45 30h4v1h-4z"/>
+<path fill="#6b402c" d="M11 32h38v2H11z"/>
+<path fill="#c18145" d="M12 32h36v1H12zM8 35h1v4H8zM52 35h1v4h-1z"/>
+<!-- Small carved apron pegs and foot details -->
+<path fill="#e0a45b" d="M6 26h1v1H6zM53 26h1v1h-1zM10 33h1v1h-1zM49 33h1v1h-1z"/>
+<path fill="#573526" d="M5 39h6v2H5zM49 39h6v2h-6z"/>
+<path fill="#d0904d" d="M6 39h4v1H6zM50 39h4v1h-4z"/>
+</svg>

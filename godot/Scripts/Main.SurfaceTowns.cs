@@ -252,6 +252,11 @@ public partial class Main
                 _ => "民宅"
             };
             var marker = SpawnMarker($"door-{town.Model.Id}-{id}", "house_door", en, "", town.World(house.Portal), "");
+            if (part.Building.Use == ProceduralTownParcels.BuildingUse.Shop)
+            {
+                (en, zh, _) = part.Building.Trade.Details();
+                marker.SetMeta("shop_trade", part.Building.Trade.ToString());
+            }
             marker.SetLocalizedText(chinese => chinese ? (zh, house.Closed ? "暫停使用" : "開門") : (en, house.Closed ? "Unsafe" : "Open door"));
             marker.SetLanguage(_traditionalChinese);
             marker.DrawRing = false;

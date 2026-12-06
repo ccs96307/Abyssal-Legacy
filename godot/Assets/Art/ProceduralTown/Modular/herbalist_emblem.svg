@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" shape-rendering="crispEdges">
+<!-- Green potion vial with a stopper and sprig -->
+<path fill="#18382f" d="M8 2h6v2h2v3h2v2h1v8h-1v2h-2v1H6v-1H4v-2H3V9h1V7h2V4h2z"/>
+<path fill="#9a6338" d="M9 3h4v4H9zM8 1h6v2H8z"/>
+<path fill="#f2c46f" d="M9 2h4v1H9zM7 7h2v2H7z"/>
+<path fill="#3c9a58" d="M7 8h8v1h2v7h-1v2H6v-2H5V9h2z"/>
+<path fill="#61c66b" d="M8 9h6v1h2v4h-2v1H8v-1H6v-4h2z"/>
+<path fill="#a5e77b" d="M8 9h2v1H8zM7 11h1v3H7z"/>
+<path fill="#267648" d="M12 10h2v1h-2zM10 12h2v2h-2z"/>
+<path fill="#79c95c" d="M13 5h2v1h2v2h-3V7h-2zM11 6h2v2h-2z"/>
+</svg>

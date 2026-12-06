@@ -35,6 +35,7 @@ public static class ProceduralTownParcels
         IReadOnlyList<IReadOnlyList<Vector2I>> CollisionGroups, IReadOnlyList<Room> Rooms,
         Entrance Entrance, IReadOnlyList<Profession> SuggestedNpcProfessions)
     {
+        internal ShopTrade Trade { get; init; }
         public bool IsPlazaFront { get; init; }
         /// <summary>Boundary tiles sharing a party wall with another footprint in this block.</summary>
         public IReadOnlyList<Vector2I> SharedWallCells { get; init; } = Array.Empty<Vector2I>();

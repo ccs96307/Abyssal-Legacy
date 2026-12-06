@@ -200,7 +200,7 @@ internal static class ProceduralTownInteriors
         foreach (var (id, area, wallBacked) in placed)
         {
             string collection = id.Contains('_') && id != "potted_plant" ? "Professions" : "Furniture";
-            var furniture = GD.Load<Texture2D>(id == "alcove_bed" ? Modular + "alcove_bed.svg"
+            var furniture = GD.Load<Texture2D>(id is "alcove_bed" or "bakery_counter" or "grocer_counter" ? Modular + id + ".svg"
                 : id == "barrels" ? "res://Assets/Art/ProceduralTown/barrels.png"
                 : Art + $"{collection}/{id}.png");
             var at = TownProjection.Ground(new Vector2((area.Position.X + area.Size.X * .5f) * Cell,
@@ -211,7 +211,7 @@ internal static class ProceduralTownInteriors
                     / (furniture.GetHeight() * TownProjection.HeightScale));
             var piece = new Sprite2D { Name = $"Interior_{id}", Texture = furniture,
                 Centered = true, Position = at, Offset = new Vector2(0, -furniture.GetHeight() * .5f),
-                Scale = id == "alcove_bed" ? Vector2.One : new Vector2(scale, scale * TownProjection.HeightScale),
+                Scale = id is "alcove_bed" or "bakery_counter" or "grocer_counter" ? Vector2.One : new Vector2(scale, scale * TownProjection.HeightScale),
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
             if (id == "lantern")
             {
@@ -228,6 +228,8 @@ internal static class ProceduralTownInteriors
                 Scale = new Vector2(scale * furniture.GetWidth() * 1.36f, 17) / shade.GetSize(),
                 Modulate = new Color(.18f, .09f, .05f, .54f) });
         }
+        if (building.Use == ProceduralTownParcels.BuildingUse.Shop
+            && building.Trade is ShopTrade.Bakery or ShopTrade.Grocer) return placed.Count;
         if (building.Use is ProceduralTownParcels.BuildingUse.Workshop or ProceduralTownParcels.BuildingUse.Storehouse)
             return placed.Count;
         // The carpet spans whole tiles and can run under the feet of furniture.

@@ -177,6 +177,9 @@ internal static class ProceduralTownFacades
         int sill = ground - TownProjection.ScreenHeight(12);
         var use = building.Building.Use;
         Rect2I? signBay = null;
+        var trade = building.Building.Trade;
+        var emblem = use == Use.Shop && portal.HasValue
+            ? materials.Get(trade.ToString().ToLowerInvariant() + "_emblem") : null;
 
         if (portal is int center)
         {
@@ -206,6 +209,15 @@ internal static class ProceduralTownFacades
             bool leftKey = leftEnd - x >= 40;
             if (key is not null && (leftKey || x + width - rightStart >= 40))
                 signBay = new Rect2I(leftKey ? leftEnd - 34 : rightStart + 6, lowerTop + 10, 28, 23);
+            if (emblem != null)
+            {
+                if (leftEnd - x >= 36)
+                    signBay = new Rect2I(leftEnd - 33, lowerTop + 12, 30, 35);
+                else if (x + width - rightStart >= 36)
+                    signBay = new Rect2I(rightStart + 3, lowerTop + 12, 30, 35);
+                else if (building.Storeys > 1)
+                    signBay = new Rect2I(x + (width - 30) / 2, lowerTop - 37, 30, 35);
+            }
             PaintCourse(x, leftEnd, lowerTop, sill, 0);
             PaintCourse(rightStart, x + width, lowerTop, sill, 0);
             if (key is not null && signBay is { } bay)
@@ -233,8 +245,14 @@ internal static class ProceduralTownFacades
             PaintCourse(x, x + width, bottom - upperStoreyHeight, bottom, floor);
             Shade(canvas, new Rect2I(x, bottom, width, 4), .17f);
         }
+        if (emblem != null && signBay is { } shield)
+            TradeSign(canvas, shield.Position, emblem, trade);
         for (int d = 0; d < 15; d++)
             Shade(canvas, new Rect2I(x, top + d, width, 1), .40f * (15 - d) / 15);
+
+        if (emblem != null && signBay is { } marked)
+            building.Windows?.Capture(canvas, new Rect2I(marked.Position + new Vector2I(3, 9),
+                new Vector2I(24, 22)), "trade_enamel");
 
         void Plinth(int left, int right)
         {
@@ -326,8 +344,13 @@ internal static class ProceduralTownFacades
                 {
                     key = use switch
                     {
-                        Use.Shop when portal.HasValue && (center > portal.Value || i != 0) => "bay_apothecary",
-                        Use.Shop => building.Style % 2 == 0 ? "market_bay_fitting" : "herbal_loggia",
+                        Use.Shop => trade switch
+                        {
+                            ShopTrade.Herbalist => i % 2 == 0 ? "herbal_loggia" : "bay_apothecary",
+                            ShopTrade.Bakery => "market_bay_fitting",
+                            ShopTrade.Chartmaker => "bay_oriel",
+                            _ => "civic_shop",
+                        },
                         Use.Inn => "bay_oriel",
                         Use.Storehouse => center > portal || i != 0 ? "clean_casement" : "bay_loading",
                         Use.Workshop => building.Style % 2 == 0 ? "bay_apothecary" : "bay_oriel",
@@ -342,7 +365,7 @@ internal static class ProceduralTownFacades
                 int openingHeight = Math.Min(ProjectedHeight(opening) * windowWidth / opening.GetWidth(), courseHeight - 4);
                 var aperture = new Rect2I(center - windowWidth / 2,
                     y + (courseHeight - openingHeight) / 2, windowWidth, openingHeight);
-                if (floor == 0 && signBay is { } sign && sign.Grow(3).Intersects(aperture)) continue;
+                if (signBay is { } sign && sign.Grow(3).Intersects(aperture)) continue;
                 if (reserved.HasArea() && aperture.Intersects(reserved)) continue;
                 if (aperture.Position.X < left + pier + openingMargin ||
                     aperture.End.X > right - pier - openingMargin) continue;
@@ -371,6 +394,42 @@ internal static class ProceduralTownFacades
                 }
             }
         }
+    }
+
+    private static void TradeSign(Image wall, Vector2I origin, Image emblem, ShopTrade trade)
+    {
+        // Wrought bracket, two suspension links and a bevelled enamel board.
+        // Paint on the facade so cutaways, roof occlusion and damage apply too.
+        void Ink(int x, int y, int w, int h, string rgb) =>
+            Fill(wall, new Rect2I(origin + new Vector2I(x, y), new Vector2I(w, h)), new Color(rgb));
+        Ink(0,0,30,3,"#382932");
+        Ink(1,0,28,1,"#bd8252");
+        foreach (int x in new[] { 5,22 })
+        {
+            Ink(x,1,3,7,"#32252e");
+            Ink(x+1,2,1,5,"#e6bb74");
+        }
+        Ink(2,6,26,29,"#432b32");
+        Ink(0,8,30,25,"#382531");
+        Ink(2,7,26,26,"#ac7142");
+        Ink(2,7,26,1,"#f8cf86");
+        Ink(2,8,1,23,"#edb76d");
+        Ink(3,9,24,22,trade switch
+        {
+            ShopTrade.Bakery => "#702d37",
+            ShopTrade.Grocer => "#244239",
+            ShopTrade.Chartmaker => "#273352",
+            _ => "#293547"
+        });
+        wall.BlendRect(emblem, new Rect2I(Vector2I.Zero, emblem.GetSize()), origin + new Vector2I(4,9));
+        Ink(4,31,22,1,"#dba453");
+        foreach (int pin in new[] { 4,25 })
+        {
+            Ink(pin,10,1,1,"#ffe3a0");
+            Ink(pin,29,1,1,"#c69251");
+        }
+        Ink(13,33,4,2,"#895333");
+        Ink(14,32,2,2,"#f4ba60");
     }
 
     private static void DressHouseDoor(Image canvas, TownStructure building, Rect2I door, int ground)

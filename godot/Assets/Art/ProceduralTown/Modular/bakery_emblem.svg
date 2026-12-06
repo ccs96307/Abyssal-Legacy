@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" shape-rendering="crispEdges">
+<!-- Warm, crusty loaf with three scoring cuts -->
+<path fill="#593522" d="M4 17v-2H3v-5h1V8h2V6h3V5h5v1h3v2h2v2h1v5h-1v2h-2v2H6v-1z"/>
+<path fill="#bc7131" d="M5 16v-2H4v-4h2V8h3V7h5v1h3v2h2v4h-1v2h-2v1H7v-1z"/>
+<path fill="#e7a648" d="M7 15v-2H6v-2h2V9h3V8h3v1h2v2h1v3h-2v2H8v-1z"/>
+<path fill="#f5ca70" d="M7 10h2V9h3v1h-2v2H8v2H7zM13 9h2v1h1v2h-2v-1h-1z"/>
+<path fill="#a85a2c" d="M10 9h2v3h-2zM13 10h2v3h-2zM7 12h2v3H7z"/>
+<path fill="#6a3c27" d="M8 18h8v1H8z"/>
+</svg>

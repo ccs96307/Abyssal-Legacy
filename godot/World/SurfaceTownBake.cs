@@ -26,7 +26,7 @@ internal sealed class SurfaceTownBakeResources
 
         var buildings = new TownBuildingMaterials();
         foreach (string file in ResourceLoader.ListDirectory("res://Assets/Art/ProceduralTown/Modular"))
-            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || file.EndsWith("_emblem.svg", StringComparison.Ordinal))
                 _ = buildings.Get(Path.GetFileNameWithoutExtension(file));
         // Legacy material fallbacks live beside the modular atlas. Resolve them
         // before a worker starts so TownBuildingMaterials.Get is cache-only there.

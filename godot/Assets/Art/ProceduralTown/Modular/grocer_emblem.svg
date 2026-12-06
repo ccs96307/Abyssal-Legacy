@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" shape-rendering="crispEdges">
+<!-- Three bright apples in a woven market basket -->
+<path fill="#53392f" d="M3 13h2v-2h2V9h2V8h4v1h2v2h2v2h2v5h-1v2H5v-2H4v-1H3z"/>
+<path fill="#d83f3b" d="M5 12h2v-2h3v1h2v-1h3v2h2v4h-2v2H7v-2H5z"/>
+<path fill="#ef5944" d="M6 12h2v-1h2v2h-1v2H7v-2H6zM12 12h2v-1h2v2h-1v2h-2v-2h-1z"/>
+<path fill="#ba3038" d="M10 13h2v3h-2z"/>
+<path fill="#5b8d42" d="M9 8h2v2H9zM12 8h3v1h2v2h-3V10h-2z"/>
+<path fill="#9dc45b" d="M14 9h2v1h-2z"/>
+<path fill="#b8793e" d="M5 16h12v1H5zM6 18h11v1H6zM7 20h9v1H7z"/>
+<path fill="#e1aa5b" d="M5 17h12v1H5zM6 19h11v1H6z"/>
+<path fill="#805032" d="M4 15h2v1H4zM16 15h2v1h-2z"/>
+</svg>

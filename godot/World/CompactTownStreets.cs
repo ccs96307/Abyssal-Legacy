@@ -73,9 +73,18 @@ internal static class CompactTownStreets
             yield return Plan(unchecked(seed + (190 + i) * 16777619), w, h, cost, pad, true, bank: true);
     }
 
+    // At a river mouth the dry strip may only fit one civic frontage.
+    // Two northern plots and a hall share a longitudinal street and a forecourt.
+    internal static IEnumerable<TownPlan> Strand(int seed, int w, int h, float[] cost)
+    {
+        foreach (var pad in Terraces(w, h, cost, strand: true))
+        for (int i = 0; i < 16; i++)
+            yield return Plan(unchecked(seed + (220 + i) * 16777619), w, h, cost, pad, true, strand: true);
+    }
+
     // Scan the dry heights with a monotone stack. Prefer broad contiguous
     // sites, but keep alternatives on another bank for external gate access.
-    private static IEnumerable<Rect2I> Terraces(int w, int h, float[] cost, bool emergency = false, bool waterfront = false)
+    private static IEnumerable<Rect2I> Terraces(int w, int h, float[] cost, bool emergency = false, bool waterfront = false, bool strand = false)
     {
         var heights = new int[w + 1];
         var stack = new Stack<(int Left, int Height)>();
@@ -95,7 +104,7 @@ internal static class CompactTownStreets
                 bool qualifies = emergency
                     ? !standard && ((siteWidth >= 14 && last.Height >= 17) || (siteWidth >= 10 && last.Height >= 33))
                     : standard;
-                if (waterfront ? siteWidth >= 22 && last.Height >= 11 : qualifies) sites.Add(new Rect2I(left, y + 1 - last.Height, siteWidth, last.Height));
+                if (strand ? siteWidth >= 12 && last.Height >= 26 : waterfront ? siteWidth >= 22 && last.Height >= 11 : qualifies) sites.Add(new Rect2I(left, y + 1 - last.Height, siteWidth, last.Height));
             }
             if (run > 0 && (stack.Count == 0 || stack.Peek().Height < run)) stack.Push((left, run));
         }
@@ -109,7 +118,7 @@ internal static class CompactTownStreets
         }
     }
 
-    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false, bool fan = false, bool row = false, bool bank = false)
+    private static TownPlan Plan(int seed, int w, int h, float[] cost, Rect2I pad, bool south, bool emergency = false, bool skew = false, bool fan = false, bool row = false, bool bank = false, bool strand = false)
     {
         var rng = new Random(seed);
         int cols = Math.Clamp(pad.Size.X / 14, 2, 5), rows = Math.Clamp(pad.Size.Y / 14, 2, 4);
@@ -118,7 +127,8 @@ internal static class CompactTownStreets
         if (fan) { cols = 2; rows = pad.Size.Y >= 35 ? 3 : 2; }
         if (row) { cols = 3; rows = 2; }
         if (bank) { cols = 2; rows = 2; }
-        float rim = row || bank ? .51f : emergency ? .8f : 1.5f;
+        if (strand) { cols = 1; rows = 3; }
+        float rim = row || bank || strand ? .51f : emergency ? .8f : 1.5f;
         int market = south ? rows - 1 : rows / 2, court = rng.Next(cols);
         var nodes = new Vector2[(rows + 1) * (cols + 1)];
         var roads = new List<TownRoad>();
@@ -167,6 +177,14 @@ internal static class CompactTownStreets
                 transverse = y == market ? TownRoadClass.Secondary : TownRoadClass.Lane;
                 longitudinal = y == rows && x == 1 ? TownRoadClass.Arterial : TownRoadClass.Lane;
             }
+            if (strand)
+            {
+                if (y > 0 && y < rows)
+                    nodes[i].Y = pad.Position.Y + .5f + Mathf.Round((pad.Size.Y - 5 - ((uint)seed % 4)) * y / 2f);
+                transverse = y == rows ? TownRoadClass.Arterial : TownRoadClass.Lane;
+                if (y == 0) transverse = TownRoadClass.Secondary;
+                longitudinal = TownRoadClass.Lane;
+            }
             if (bank)
             {
                 if (y == rows) transverse = TownRoadClass.Secondary;
@@ -178,6 +196,26 @@ internal static class CompactTownStreets
             Vector2[] face = [nodes[At(x - 1, y - 1)], nodes[At(x, y - 1)], nodes[i], nodes[i - 1]];
             float area = Math.Abs((face[2] - face[0]).Cross(face[3] - face[1])) * .5f;
             blocks.Add(new TownBlock(blocks.Count, face, area));
+        }
+        if (strand)
+        {
+            // Divide the broad northern row in two with a continuous service
+            // alley. Split both transverse edges as well to keep real T nodes.
+            float x = pad.Position.X + pad.Size.X / 2 + ((seed & 4) == 0 ? -.5f : .5f);
+            int top = nodes.Length, foot = top + 1;
+            nodes = [.. nodes, new Vector2(x, nodes[0].Y), new Vector2(x, nodes[2].Y)];
+            for (int a = 0; a <= 2; a += 2)
+            {
+                roads.RemoveAll(r => r.StartNode == a && r.EndNode == a + 1);
+                var rank = a == 0 ? TownRoadClass.Secondary : TownRoadClass.Lane;
+                Link(a, top + a / 2, rank);
+                Link(top + a / 2, a + 1, rank);
+            }
+            Link(top, foot, TownRoadClass.Lane);
+            TownBlock Face(int id, int a, int b, int c, int d) =>
+                new(id, [nodes[a], nodes[b], nodes[c], nodes[d]], (nodes[b].X - nodes[a].X) * (nodes[d].Y - nodes[a].Y));
+            blocks[0] = Face(0, 0, top, foot, 2);
+            blocks.Add(Face(blocks.Count, top, 1, 3, foot));
         }
         var center = (nodes[At(court, market)] + nodes[At(court + 1, market + 1)]) * .5f;
         TownExit[] exits = [new("west", nodes[At(0, market)]), new("east", nodes[At(cols, market)])];

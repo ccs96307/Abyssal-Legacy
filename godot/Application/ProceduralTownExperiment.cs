@@ -11,6 +11,8 @@ namespace AbyssalLegacy.Application;
 
 internal sealed record ProceduralTownExperiment(TownPlan Streets, Layout.Plan Layout)
 {
+    private readonly Layout.Plan _layout = TownShops.Assign(Layout);
+    public Layout.Plan Layout { get => _layout; init => _layout = TownShops.Assign(value); }
     public const int Width = 80;
     public const int Height = 64;
     public const int TilePixels = 32;

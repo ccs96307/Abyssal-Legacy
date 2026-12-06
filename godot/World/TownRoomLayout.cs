@@ -34,6 +34,15 @@ internal static class TownRoomLayout
             Use.Hall => [new("cartographer_desk", 3, 2), chair with { Near = "cartographer_desk" },
                 books, bench, maps, lamp, plant],
             Use.Inn => [bed, alcove, table, chair, bed, new("cook_range", 2, 2), chest, bench, lamp],
+            Use.Shop when building.Trade == ShopTrade.Bakery =>
+                [new("bakery_counter", 2, 2), new("cook_range", 2, 2, true),
+                    new("cook_prep_table", 2, 2, true, "cook_range"), new("cook_dish_rack", 2, 2), chest, lamp],
+            Use.Shop when building.Trade == ShopTrade.Grocer =>
+                [new("grocer_counter", 2, 2), new("farmer_grain_bin", 2, 2, true),
+                    new("farmer_drying_rack", 2, 2), new("barrels", 2, 2, true), plant, chest, lamp],
+            Use.Shop when building.Trade == ShopTrade.Chartmaker =>
+                [new("cartographer_desk", 3, 2), new("cartographer_chart_stand", 1, 2),
+                    maps, books, chair with { Near = "cartographer_desk" }, lamp, chest],
             Use.Shop => [new("apothecary_bench", 2, 2), new("apothecary_cabinet", 1, 2, true),
                 new("apothecary_herb_stand", 1, 2), new("barrels", 2, 2, true), chest, plant, lamp],
             Use.Workshop when building.SuggestedNpcProfessions.Contains(ProceduralTownParcels.Profession.Blacksmith)
@@ -103,7 +112,7 @@ internal static class TownRoomLayout
                 if (piece.Id is "hearth" or "cook_range" && result.Any(item =>
                     item.Id is "bed" or "alcove_bed" && item.Area.Grow(1).Intersects(area))) continue;
                 if (piece.Id == "lantern" && result.Any(item =>
-                    (item.Id is "hearth" or "smith_forge" && item.Area.Grow(1).HasPoint(start))
+                    (item.Id is "hearth" or "smith_forge" or "cook_range" && item.Area.Grow(1).HasPoint(start))
                     || item.Area.HasPoint(start + Vector2I.Up))) continue;
                 if (piece.Id == "chair" && companion.Id == null) continue;
                 if (companion.Id != null)
