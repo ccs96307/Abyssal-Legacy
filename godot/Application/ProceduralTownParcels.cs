@@ -533,6 +533,31 @@ public static class ProceduralTownParcels
             .ThenBy(c => c.Entrance.RouteToRoad.Count)
             .ThenByDescending(c => c.Cells.Count).Take(3).ToArray();
         var chosen = ranked[random.Next(ranked.Length)];
+        // A seven-bay U has two narrow wings and a three-bay court.
+        // Transfer one bay to the entry wing only if the whole strip is
+        // buildable and the centred portal still has street access. Do this
+        // after lot selection so the neighbouring lots keep their identities.
+        if (chosen.Shape == FootprintShape.U)
+        {
+            int west = chosen.Cells.Min(p => p.X), east = chosen.Cells.Max(p => p.X);
+            int south = chosen.Cells.Max(p => p.Y);
+            var door = chosen.Entrance.DoorCell;
+            if (east - west == 6 && door.Y == south)
+            {
+                int column = door.X < west + 3 ? west + 2 : east - 2;
+                var wing = chosen.Cells.ToHashSet();
+                for (int y = south; y >= minY; y--)
+                    if (!wing.Add(new Vector2I(column, y))) break;
+                if (wing.All(sites.Contains) &&
+                    MakeEntrance(parcelBuildable, wing, roadCells, parcelId) is { } access &&
+                    wing.Contains(access.DoorCell + Vector2I.Left) &&
+                    wing.Contains(access.DoorCell + Vector2I.Right))
+                {
+                    chosen.Cells = wing;
+                    chosen.Entrance = access;
+                }
+            }
+        }
         var roomCells = MakeRooms(chosen.Cells, chosen.Shape, role);
         var groups = CollisionComponents(chosen.Cells);
         building = new Building($"b-{parcelId}-{buildingIndex:D2}", parcelId, lot.District, role, chosen.Shape,

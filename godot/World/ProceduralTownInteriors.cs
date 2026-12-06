@@ -17,6 +17,7 @@ internal static class ProceduralTownInteriors
         IReadOnlySet<Vector2I> BlockedCells, Vector2 DoorInside, Vector2 DoorOutside, IReadOnlySet<Vector2I> StoneCells);
 
     private static bool StoneFloor(ProceduralTownParcels.Building building, string function) =>
+        building.Use == ProceduralTownParcels.BuildingUse.Shop ? building.Trade == ShopTrade.Bakery :
         building.Use == ProceduralTownParcels.BuildingUse.Hall || (function == "service"
             && building.Use is not (ProceduralTownParcels.BuildingUse.Inn or ProceduralTownParcels.BuildingUse.Farmhouse))
         || function is "workshop" or "storage" or "storehouse"

@@ -18,7 +18,6 @@ public partial class FogMinimap : Control
     private static readonly Color DungeonRim = new("#57706a");
     private static readonly Color DungeonDoor = new("#cba677");
     private const string OverworldIconPath = "res://Assets/Art/Overworld/world_map_icons.png";
-    private const string DragonIconPath = "res://Assets/Art/Overworld/Regions/dragon_map_icon.png";
     private static readonly Dictionary<string, Vector2I> SurfaceIconCells = new()
     {
         ["ocean"] = new(0, 0), ["meadow"] = new(1, 0), ["forest"] = new(2, 0),
@@ -86,8 +85,7 @@ public partial class FogMinimap : Control
     {
         _font ??= PixelUi.Font;
         _surfaceIcons ??= GD.Load<Texture2D>(OverworldIconPath);
-        if (_dragonIcon is null && ResourceLoader.Exists(DragonIconPath))
-            _dragonIcon = GD.Load<Texture2D>(DragonIconPath);
+        _dragonIcon = OverworldRegionVisual.LairMapIcon(state);
         _surfaceState = state;
         TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _surfaceChart = SurfaceChart.For(state);

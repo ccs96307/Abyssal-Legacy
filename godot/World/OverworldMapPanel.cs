@@ -33,7 +33,6 @@ public partial class OverworldMapPanel : Control
     private static readonly Color Brass = new("#bd9a60");
     private static readonly Color Focus = new("#f0ce8b");
     private const string IconAtlasPath = "res://Assets/Art/Overworld/world_map_icons.png";
-    private const string DragonIconPath = "res://Assets/Art/Overworld/Regions/dragon_map_icon.png";
     internal static readonly Dictionary<string, Vector2I> IconCells = new(StringComparer.Ordinal)
     {
         ["ocean"] = new(0, 0), ["meadow"] = new(1, 0), ["forest"] = new(2, 0),
@@ -45,7 +44,7 @@ public partial class OverworldMapPanel : Control
         ["info"] = new(3, 2), ["compass"] = new(4, 2), ["section"] = new(5, 2),
     };
     private static Texture2D? _iconAtlas;
-    private static Texture2D? _dragonIcon;
+    private Texture2D? _dragonIcon;
 
     private readonly Dictionary<Vector2I, OverworldMapCellView> _cellByPosition = new();
     private OverworldMapPanelData? _data;
@@ -112,8 +111,7 @@ public partial class OverworldMapPanel : Control
         _surveySeed = state.Seed;
         _chinese = chinese;
         _iconAtlas ??= GD.Load<Texture2D>(IconAtlasPath);
-        if (_dragonIcon is null && ResourceLoader.Exists(DragonIconPath))
-            _dragonIcon = GD.Load<Texture2D>(DragonIconPath);
+        _dragonIcon = OverworldRegionVisual.LairMapIcon(state);
         _cellByPosition.Clear();
         foreach (var cell in data.Cells)
             if (InBounds(cell.Position)) _cellByPosition[cell.Position] = cell;
@@ -750,7 +748,14 @@ internal partial class OverworldMapCanvas : Control
         if (PlayerLocation is { } player && CellVisible?.Invoke(player) == true)
         {
             var pin = Project(ChartPosition ?? (Vector2)player + Vector2.One * .5f);
-            if (markerGroups.ContainsKey(player)
+            if (markerGroups.TryGetValue(player, out var here) && here.Length == 1)
+            {
+                var symbol = Project((Vector2)player + here[0].Offset);
+                if (!LargeWorld || _zoom >= 22f) symbol += new Vector2(4, 5);
+                if (Mathf.Abs(pin.X - symbol.X) < 19 && Mathf.Abs(pin.Y - symbol.Y) < 19)
+                    pin.Y = symbol.Y + (symbol.Y < 27 ? 20 : -20);
+            }
+            else if (markerGroups.ContainsKey(player)
                 && pin.DistanceSquaredTo(Project((Vector2)player + Vector2.One * .5f)) < 10 * 10)
                 pin -= new Vector2(8, 10);
             DrawIcon("player", new Rect2(pin - Vector2.One * 8, Vector2.One * 16), Colors.White);

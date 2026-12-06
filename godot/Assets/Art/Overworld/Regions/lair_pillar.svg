@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="101" height="81" shape-rendering="crispEdges">
+<polygon fill="#271e27" points="30,13 69,13 69,72 30,72"/>
+<polygon fill="#53454a" points="31,14 68,14 68,71 31,71"/>
+<polygon fill="#978173" points="32,15 65,15 65,69 32,69"/>
+<polygon fill="#d6bd91" points="31,14 67,14 67,16 31,16"/>
+<polygon fill="#bda485" points="31,16 33,16 33,69 31,69"/>
+<polygon fill="#4d3734" points="38,15 61,15 61,58 38,58"/>
+<polygon fill="#203841" points="40,17 58,17 58,56 40,56"/>
+<polygon fill="#36545b" points="42,19 56,19 56,54 42,54"/>
+<polygon fill="#dbbb7f" points="34,19 36,19 36,59 34,59"/>
+<polygon fill="#dbbb7f" points="63,19 65,19 65,59 63,59"/>
+<polygon fill="#221d29" points="49,20 57,29 49,38 41,29"/>
+<polygon fill="#ba783a" points="49,21 56,29 49,37 42,29"/>
+<polygon fill="#ffdd90" points="49,22 55,29 49,36 43,29"/>
+<polygon fill="#233948" points="49,23 54,29 49,35 44,29"/>
+<polygon fill="#176980" points="49,24 53,29 49,34 45,29"/>
+<polygon fill="#56d9c4" points="49,24 49,33 45,29"/>
+<polygon fill="#fff8da" points="49,25 48,29 46,28"/>
+<polygon fill="#221d29" points="49,36 57,45 49,54 41,45"/>
+<polygon fill="#ba783a" points="49,37 56,45 49,53 42,45"/>
+<polygon fill="#ffdd90" points="49,38 55,45 49,52 43,45"/>
+<polygon fill="#233948" points="49,39 54,45 49,51 44,45"/>
+<polygon fill="#176980" points="49,40 53,45 49,50 45,45"/>
+<polygon fill="#56d9c4" points="49,40 49,49 45,45"/>
+<polygon fill="#fff8da" points="49,41 48,45 46,44"/>
+<polygon fill="#271e27" points="27,55 72,55 72,63 27,63"/>
+<polygon fill="#53454a" points="28,56 71,56 71,62 28,62"/>
+<polygon fill="#978173" points="29,57 68,57 68,60 29,60"/>
+<polygon fill="#d6bd91" points="28,56 70,56 70,58 28,58"/>
+<polygon fill="#bda485" points="28,58 30,58 30,60 28,60"/>
+<polygon fill="#271e27" points="24,62 75,62 75,69 24,69"/>
+<polygon fill="#53454a" points="25,63 74,63 74,68 25,68"/>
+<polygon fill="#978173" points="26,64 71,64 71,66 26,66"/>
+<polygon fill="#d6bd91" points="25,63 73,63 73,65 25,65"/>
+<polygon fill="#bda485" points="25,65 27,65 27,66 25,66"/>
+<polygon fill="#271e27" points="21,68 78,68 78,79 21,79"/>
+<polygon fill="#53454a" points="22,69 77,69 77,78 22,78"/>
+<polygon fill="#978173" points="23,70 74,70 74,76 23,76"/>
+<polygon fill="#d6bd91" points="22,69 76,69 76,71 22,71"/>
+<polygon fill="#bda485" points="22,71 24,71 24,76 22,76"/>
+<polygon fill="#271e27" points="26,13 73,13 73,20 26,20"/>
+<polygon fill="#53454a" points="27,14 72,14 72,19 27,19"/>
+<polygon fill="#978173" points="28,15 69,15 69,17 28,17"/>
+<polygon fill="#d6bd91" points="27,14 71,14 71,16 27,16"/>
+<polygon fill="#bda485" points="27,16 29,16 29,17 27,17"/>
+<polygon fill="#271e27" points="23,5 76,5 76,15 23,15"/>
+<polygon fill="#53454a" points="24,6 75,6 75,14 24,14"/>
+<polygon fill="#978173" points="25,7 72,7 72,12 25,12"/>
+<polygon fill="#d6bd91" points="24,6 74,6 74,8 24,8"/>
+<polygon fill="#bda485" points="24,8 26,8 26,12 24,12"/>
+<polygon fill="#362633" points="23,5 31,0 68,0 76,5"/>
+<polygon fill="#b9a189" points="27,5 32,1 67,1 72,5"/>
+<polygon fill="#64453c" points="29,9 32,9 32,12 29,12"/>
+<polygon fill="#e2b368" points="29,9 31,9 31,10 29,10"/>
+<polygon fill="#64453c" points="39,9 42,9 42,12 39,12"/>
+<polygon fill="#e2b368" points="39,9 41,9 41,10 39,10"/>
+<polygon fill="#64453c" points="49,9 52,9 52,12 49,12"/>
+<polygon fill="#e2b368" points="49,9 51,9 51,10 49,10"/>
+<polygon fill="#64453c" points="59,9 62,9 62,12 59,12"/>
+<polygon fill="#e2b368" points="59,9 61,9 61,10 59,10"/>
+<polygon fill="#64453c" points="69,9 72,9 72,12 69,12"/>
+<polygon fill="#e2b368" points="69,9 71,9 71,10 69,10"/>
+<polygon fill="#392b2a" points="30,69 32,69 32,77 30,77"/>
+<polygon fill="#d2a880" points="32,70 33,70 33,76 32,76"/>
+<polygon fill="#392b2a" points="59,69 61,69 61,77 59,77"/>
+<polygon fill="#d2a880" points="61,70 62,70 62,76 61,76"/>
+<polygon fill="#604532" points="32,19 37,19 37,55 32,55"/>
+<polygon fill="#be9459" points="32,20 34,20 34,55 32,55"/>
+<polygon fill="#f8d596" points="32,20 33,20 33,54 32,54"/>
+<polygon fill="#342a2d" points="30,20 39,20 39,25 30,25"/>
+<polygon fill="#dbab64" points="31,21 38,21 38,23 31,23"/>
+<polygon fill="#fff1bf" points="31,21 35,21 35,22 31,22"/>
+<polygon fill="#342a2d" points="30,48 39,48 39,53 30,53"/>
+<polygon fill="#dbab64" points="31,49 38,49 38,51 31,51"/>
+<polygon fill="#fff1bf" points="31,49 35,49 35,50 31,50"/>
+<polygon fill="#604532" points="62,19 67,19 67,55 62,55"/>
+<polygon fill="#be9459" points="62,20 64,20 64,55 62,55"/>
+<polygon fill="#f8d596" points="62,20 63,20 63,54 62,54"/>
+<polygon fill="#342a2d" points="60,20 69,20 69,25 60,25"/>
+<polygon fill="#dbab64" points="61,21 68,21 68,23 61,23"/>
+<polygon fill="#fff1bf" points="61,21 65,21 65,22 61,22"/>
+<polygon fill="#342a2d" points="60,48 69,48 69,53 60,53"/>
+<polygon fill="#dbab64" points="61,49 68,49 68,51 61,51"/>
+<polygon fill="#fff1bf" points="61,49 65,49 65,50 61,50"/>
+<polygon fill="#e4d0a8" points="26,4 31,1 46,1 43,4"/>
+<polygon fill="#624f4c" points="58,1 67,1 73,4 62,4"/>
+<polygon fill="#493836" points="34,5 35,5 35,11 34,11"/>
+<polygon fill="#493836" points="58,5 59,5 59,11 58,11"/>
+<polygon fill="#dbb477" points="28,14 67,14 67,15 28,15"/>
+<polygon fill="#f6d699" points="30,14 40,14 40,15 30,15"/>
+<polygon fill="#dbb477" points="28,57 67,57 67,58 28,58"/>
+<polygon fill="#f6d699" points="30,57 40,57 40,58 30,58"/>
+<polygon fill="#dbb477" points="28,64 67,64 67,65 28,65"/>
+<polygon fill="#f6d699" points="30,64 40,64 40,65 30,65"/>
+<polygon fill="#382731" points="43,6 55,6 55,16 43,16"/>
+<polygon fill="#bd7a44" points="44,6 54,6 54,15 44,15"/>
+<polygon fill="#51414a" points="45,7 53,7 53,14 45,14"/>
+<polygon fill="#221d29" points="49,5 53,10 49,15 45,10"/>
+<polygon fill="#ba783a" points="49,6 53,10 49,14 45,10"/>
+<polygon fill="#ffdd90" points="49,6 52,10 49,14 46,10"/>
+<polygon fill="#233948" points="49,7 52,10 49,13 46,10"/>
+<polygon fill="#176980" points="49,7 51,10 49,13 47,10"/>
+<polygon fill="#56d9c4" points="49,8 49,12 47,10"/>
+<polygon fill="#fff8da" points="49,8 48,10 47,9"/>
+<polygon fill="#382731" points="43,69 55,69 55,79 43,79"/>
+<polygon fill="#bd7a44" points="44,69 54,69 54,78 44,78"/>
+<polygon fill="#51414a" points="45,70 53,70 53,77 45,77"/>
+<polygon fill="#221d29" points="49,68 53,73 49,78 45,73"/>
+<polygon fill="#ba783a" points="49,69 53,73 49,77 45,73"/>
+<polygon fill="#ffdd90" points="49,69 52,73 49,77 46,73"/>
+<polygon fill="#233948" points="49,70 52,73 49,76 46,73"/>
+<polygon fill="#176980" points="49,70 51,73 49,76 47,73"/>
+<polygon fill="#56d9c4" points="49,70 49,75 47,73"/>
+<polygon fill="#fff8da" points="49,71 48,73 47,72"/>
+</svg>

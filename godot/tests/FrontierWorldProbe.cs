@@ -110,6 +110,12 @@ public partial class FrontierWorldProbe : RefCounted
                     };
                     if (building.Use == AbyssalLegacy.Application.ProceduralTownParcels.BuildingUse.Shop)
                     {
+                        if (seed == 19371 && model.Id == "town-stonehearth" && building.Id == "b-block-000-p00-00")
+                        {
+                            foreach (var row in new[] { building.Entrance.DoorCell, building.Entrance.InteriorCell })
+                                if (!floor.Contains(row+Vector2I.Left) || !floor.Contains(row+Vector2I.Right))
+                                    return $"FAIL: map shop wing too narrow {label}";
+                        }
                         var foyer = new Rect2I(building.Entrance.InteriorCell-Vector2I.One, Vector2I.One*3);
                         if (items.Skip(1).Any(i => i.Area.Intersects(foyer)))
                             return $"FAIL: shop threshold crowded {label}";

@@ -313,10 +313,11 @@ public partial class OverworldRegionVisual : Node2D
                 PlaceTexture("Landmarks/Mycelium.png", new Vector2I(22,13), new Vector2I(2,2));
                 break;
             case "dragon_lair":
+                ChooseLairForm(seed);
                 PlaceDragonMouth();
                 PlaceLairRelics();
-                PlaceRegionFeature("highland_crag", new Vector2I(11,4), new Vector2I(3,2), tint: new Color("#aba4b5"));
-                PlaceRegionFeature("highland_crag", new Vector2I(22,5), new Vector2I(3,2), tint: new Color("#aba4b5"));
+                PlaceLairCrag(new(11,4));
+                PlaceLairCrag(new(22,5));
                 break;
             case "camp":
                 // The legacy SunlitCamp scene supplies the props and collision.

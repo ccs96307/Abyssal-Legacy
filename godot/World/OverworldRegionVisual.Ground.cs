@@ -41,8 +41,10 @@ public partial class OverworldRegionVisual
             int cell = Mathf.FloorToInt(sample);
             terrainX[x + 1] = (cell, sample - cell);
         }
+        bool ordinary = samples != null && _kind is not ("bandit" or "dragon_lair");
         for (int y = -1; y <= height; y++)
         {
+            bool bare = !soil;
             int cachedCellX = int.MinValue;
             Color topLeft = default, topRight = default, bottomLeft = default, bottomRight = default;
             int cellY = 0;
@@ -65,12 +67,6 @@ public partial class OverworldRegionVisual
                     SurfaceFieldCache.WriteWater(waterMask, ((y + 1) * stride + x + 1) * 4,
                         _rivers, regionOrigin + local, sea, lake);
                 if (exterior) continue;
-                if (samples != null && !soil && sea == 0 && lake == 0 && _kind is not ("bandit" or "dragon_lair"))
-                {
-                    int dry = y * width + x;
-                    rgba[dry * 4] = trail[dry];
-                    continue;
-                }
                 Color surface = default;
                 if (soil)
                 {
@@ -86,9 +82,19 @@ public partial class OverworldRegionVisual
                         topRight = TerrainMask(cell + Vector2I.Right);
                         bottomLeft = TerrainMask(cell + Vector2I.Down);
                         bottomRight = TerrainMask(cell + Vector2I.One);
+                        bare = topLeft == default && topRight == default &&
+                            bottomLeft == default && bottomRight == default;
                     }
-                    surface = topLeft.Lerp(topRight, factorX)
+                    if (!bare) surface = topLeft.Lerp(topRight, factorX)
                         .Lerp(bottomLeft.Lerp(bottomRight, factorX), factorY);
+                }
+                // A single damp tile used to force 38,400 colour blends
+                // throughout the forest. Dry spans need only their trail byte.
+                if (ordinary && bare && sea == 0 && lake == 0)
+                {
+                    int dry = y * width + x;
+                    rgba[dry * 4] = trail[dry];
+                    continue;
                 }
                 if (samples == null && climateMask is not null)
                 {
@@ -145,6 +151,7 @@ public partial class OverworldRegionVisual
         material.SetShaderParameter("loam", Load(RegionArt + "surface_loam.png"));
         material.SetShaderParameter("basalt", Load("res://Assets/Art/DungeonTiles/BasaltPaving.png"));
         material.SetShaderParameter("volcanic", _kind == "dragon_lair");
+        if (_kind == "dragon_lair") material.SetShaderParameter("lair_form",(int)_form);
         material.SetShaderParameter("region_origin", regionOrigin);
         material.SetShaderParameter("region_extent", RegionPixelSize);
         material.SetShaderParameter("pixel_pitch", SunlitCamp.PixelScale);

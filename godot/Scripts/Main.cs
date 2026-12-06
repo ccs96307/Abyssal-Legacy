@@ -1852,7 +1852,9 @@ public partial class Main : Node2D
             case "surface_ferry": CrossSurfaceFerry(m); return;
             case "surface_landmark": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "surface_bell": RingWatchBell(m); return;
-            case "surface_lair": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
+            case "surface_lair":
+                if (_surfaceChunk?.StirLair() == true) _audio.Sound("Relic");
+                return;
             case "house_door": InteractSurfaceHouseDoor(m); break;
             case "guide": ShowMessage(Bilingual("Ilyra: Follow the east trail into the wilds. The stair sits north of the trail.",
                 "伊萊拉：沿著東側小徑就能走到野外。地城階梯在小徑北側。")); break;

@@ -81,9 +81,12 @@ public partial class OverworldRegionVisual
         }
     }
 
-    private static float LairCoverage(Vector2 local)
+    private float LairCoverage(Vector2 local)
     {
         Vector2 p = (local - new Vector2(459, 325)) / new Vector2(397, 245);
+        // Keep the stairs anchored, but weather the eastern scree into
+        // different lobes and recesses. The ground fades at sector borders.
+        p.Y += .18f * Mathf.Sin(p.X*4.1f + _lairPhase) * Mathf.SmoothStep(-.5f,.8f,p.X);
         float radius = p.Length();
         float contour = .047f * Mathf.Sin(local.X * .039f + local.Y * .022f)
             + .045f * Mathf.Sin(local.X * .018f - local.Y * .062f)

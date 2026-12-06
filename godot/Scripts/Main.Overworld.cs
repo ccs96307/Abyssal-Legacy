@@ -605,14 +605,15 @@ public partial class Main
         }
         if (!camp && cell.Passable && SurfaceState.IsDragonLairAt(region))
         {
+            var detail = chunk.LairDetail;
             var marker = SpawnMarker(SurfaceState.DragonLair.Id, "surface_lair",
                 Bilingual(SurfaceState.DragonLair.NameEn, SurfaceState.DragonLair.NameZh),
-                Bilingual("An ancient lair opens into the stone. The entrance stands clear.", "古老巢穴敞開在石壁中，入口仍然暢通。"),
+                Bilingual(detail.En, detail.Zh),
                 SafeSurfacePoint(RegionOrigin(region) + new Vector2(224, 272), chunk), "");
             marker.DrawRing = false;
             marker.SetLocalizedText(zh => zh
-                ? (SurfaceState.DragonLair.NameZh, "古老巢穴敞開在石壁中，入口仍然暢通。")
-                : (SurfaceState.DragonLair.NameEn, "An ancient lair opens into the stone. The entrance stands clear."));
+                ? (SurfaceState.DragonLair.NameZh, detail.Zh)
+                : (SurfaceState.DragonLair.NameEn, detail.En));
             runtime.OwnedNodes.Add(marker);
         }
     }

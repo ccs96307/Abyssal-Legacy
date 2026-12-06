@@ -13,6 +13,7 @@ uniform sampler2D waterways_mask : filter_linear, repeat_disable;
 uniform sampler2D climate_mask : filter_linear, repeat_disable;
 uniform bool climate_enabled = false;
 uniform bool volcanic = false;
+uniform int lair_form = 1;
 uniform vec2 region_origin;
 uniform vec2 region_extent;
 uniform float pixel_pitch = 1.7777778;
@@ -188,8 +189,11 @@ void fragment() {
         float debris = (terrain.a + fine * .15) * border;
         float shale = smoothstep(.05, .55, debris);
         float core = smoothstep(.58, .98, debris);
-        vec3 stone = texture(basalt, p / 164.0).rgb;
+        // Slightly bend long seams. Keep broad slabs smaller than a person.
+        vec2 slip = 5.2*sin(p.yx*vec2(.023,.034))+2.3*sin(p*.041);
+        vec3 stone = texture(basalt, (p+slip) / 119.0).rgb;
         vec3 scree = vec3(.42, .34, .28) + stone * vec3(.68, .61, .45);
+        if (lair_form==2) scree=scree.bgr*vec3(1.0,1.11,1.15);
         ground = mix(ground, scree, shale);
         // Follow the dark joints in the actual rock rather than overlaying
         // a second crack pattern. Broad heat pockets break up the repeat.
@@ -198,7 +202,47 @@ void fragment() {
         float pulse = .76 + .16*sin(TIME*2.7+p.y*.051) + .08*sin(TIME*4.1-p.x*.07);
         stone = stone*vec3(1.05,1.14,.86)+vec3(.025,.036,.014);
         stone += heat*vec3(.16,.055,.016) + heat*seam*pulse*vec3(1.05,.43,.088);
+        if (lair_form == 2) stone = stone.bgr*vec3(.76,1.29,1.13);
+        if (lair_form == 0) {
+            vec2 offset = (at*region_extent - vec2(224.0,317.0))*1.19;
+            float rim = length(offset * vec2(1.,1.19));
+            if (rim < 102.) {
+                vec2 q = abs(offset);
+                float diamond = min(q.x + q.y * 2.8, q.y + q.x * 2.8);
+                float spoke = atan(offset.y * 1.19, offset.x + .01) * (12./3.14159265);
+                float course = rim > 76.0 ? 0. : .5;
+                float joint = fract(spoke + course);
+                vec3 inlay = vec3(.20,.24,.26) + texture(basalt,p/108.).rgb*.39;
+                if (rim > 56.) {
+                    inlay += (rim>76. ? vec3(.10,.082,.06) : vec3(.019,.01,.0));
+                    if (joint<.08 || abs(rim-76.)<1.4) inlay*=.57;
+                    else if (joint<.15) inlay+=.08;
+                }
+                vec3 gilt = vec3(.71,.49,.24) + .12*light - .095*offset.y/80.;
+                if (abs(rim-94.)<2.2 || abs(rim-56.)<1.5 || diamond<44.)
+                    inlay=gilt*(joint<.07 ? .75 : 1.);
+                if (diamond<32.) inlay=offset.x*offset.y>0. ? vec3(.24,.67,.66) : vec3(.16,.38,.42);
+                if (rim<6.) inlay=vec3(.96,.79,.54);
+                if (abs(rim-66.)+abs(joint-.56)*20.<5.) inlay=gilt;
+                stone=mix(stone,inlay,1.0-smoothstep(98.,102.,rim));
+            }
+        }
         ground = mix(ground, stone, core);
+        // Isolated scree fragments anchor the grassy bank to the solid
+        // stone. Shade a few-pixel upper facet and the lee side, not noise.
+        if (debris>.015 && debris<.8 && border>.3 && trail<.12) {
+            vec2 cell = floor(p/12.);
+            float which = hash(cell);
+            if (which>.54) {
+                vec2 off = mod(p,12.)-vec2(3.+5.*hash(cell+vec2(17.,4.)),3.+4.*hash(cell+vec2(2.,41.)));
+                float size = 1.2+2.0*(which-.54)*1.9;
+                float edge = max(abs(off.x-.27*off.y)+abs(.63*off.y),abs(off.y)*1.65);
+                vec3 chip = (lair_form==2 ? vec3(.25,.38,.46) : vec3(.39,.33,.34));
+                chip += (.08-.13*(off.x+2.*off.y)/size);
+                if (edge<size) ground=mix(ground,chip,.81);
+                else if (edge<size+.9 && off.y>.0) ground*=.78;
+            }
+        }
         winter *= 1.0 - shale;
     }
     if (paving_enabled) {

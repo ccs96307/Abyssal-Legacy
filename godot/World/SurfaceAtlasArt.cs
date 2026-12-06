@@ -107,6 +107,8 @@ public static class SurfaceAtlasArt
             image.SetPixel(x, y, Sample(geometry, worldPoint.X, worldPoint.Y, pixelsPerSector, stockRoad));
         }
         if (townPlans.Length > 0) ChartGeometry.DrawTownPlans(image, state, origin, extent, townPlans, pixelsPerSector, exploredOnly);
+        if (exploredOnly && state.IsLargeWorld && pixelsPerSector >= 4)
+            SurfaceChart.FeatherDetail(image,state,origin,extent);
         return ImageTexture.CreateFromImage(image);
     }
 

@@ -670,6 +670,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - A watch bell beside the trail swings, rings and gives a bearing with E. The lair now has a walkable stone stair, depth-sorted cliffs, animated fire and relics. This is a landmark, with no new dragon battle. Shop layouts vary by building and trade, keeping secondary furnishings away from the entrance. Terrain outside the view can wait for its samples and the crossing checkpoint.
 - Checked 56 world seeds, walked five lair approaches and returns, and checked 571 towns across 12 seeds. Compared 418 shops. Linux package startup passed. In five timed walks with exported assets and assembly under the development engine, the longest physics interval was 24.01 ms. Stable 60 FPS remains unverified. Local comparisons are in `release/reviews/20261206-16/index.html`.
 
+## 2026-12-06 · World art review 17
+
+- Lair entrances use climate and world seed to select a winged stone vault, a crystal geode or a magma vent. Stone contours, mineral highlights, sparks, directional overlap and an E-triggered echo share the same walkable steps. The map and minimap use the corresponding icon once discovered. Zoomed exploration edges are feathered inside visited sectors. The player pin moves aside when it obscures a single landmark.
+- Newly planned seven-bay U buildings can trade a strip of courtyard for a wider, centred entrance when buildable and connected to a street. Saved footprints stay intact. Shops have one floor finish through the threshold, stone for bakeries and oak elsewhere.
+- Skip unnecessary forest ground interpolation. Compared matched sector masks, input-driven round trips on eight worlds, six shop entries and six regression suites. The layout sweep covered 666 settlements across 14 seeds. Tested an isolated Linux build. 58 comparisons, traces and timings are local in `release/reviews/20261206-17/`.
+- Still visible in some views are HUD overlap, similar stair layouts and ambiguous rear depth. Occasional crossing stalls exceed the 60 FPS budget. See the execution log for measurement limits.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

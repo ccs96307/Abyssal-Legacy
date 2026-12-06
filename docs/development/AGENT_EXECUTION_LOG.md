@@ -1083,3 +1083,34 @@ Evidence under `release/reviews/20261206-16`, including the interactive index an
 - Medium impact, interiors. Comparing furniture signatures relative to the doorway across 418 shops gives bakeries 51→70, map shops 50→69, grocers 48→56, herbalists 50→55. Rechecked the cabinet and lamp clearance in foyer-19371 and foyer-781307. The U-shaped map shop still puts the hero close to a side wall. Preserve saved footprints and entrances. Survey covered 571 towns, 932 gates, 6,495 buildings and 55 piers. Input test storewalk-330059 and five campaign, door, damage, saved access and lab regressions passed.
 - Performance. RTX 5070 Ti Laptop, compatibility, fixed simulation step, VSync off. Without screenshots 852227 peaked at 34.58 ms at the bell crossing and 30.91 ms at the lair. Directional streaming margins, deferred offscreen data and separate checkpoint frames reduced debug peaks to 17.95–22.08 and 18.74–19.40 ms. The three reference crossing tests each preserved all 12 sector mask sets, including fast reversals. Peak across 18 measured legs 16.53 ms. Initial 446593 night entry reported resource leaks on shutdown after PASS. The verbose repeat exited cleanly. The Linux binary reached CAMPAIGN_TOWN_READY in isolation. Its release template ignored the external test script, so the development engine ran the shipped PCK and DLL for additional timed walks. Physics interval peaks in ms: [('pack-lair_approach-1182631', 8.62), ('pack-lair_approach-19371', 12.13), ('pack-lair_approach-852227', 18.98), ('pack-watch', 16.29), ('pack-watch_bell_walk-852227', 24.01)]. This does not measure presented FPS.
 - Next priority. Trace remaining cold-load spikes at 852227 and inspect the narrow U-wing at 19371. Lair silhouettes and compositions still repeat. Verify the transition into different biomes and revisit extreme long-zoom boundaries. No player saves touched.
+
+## 2026-12-06 · World art review 17
+
+Baseline bf6bad0. Native GPT-6 Luna tasks entrance17 (ProceduralTownParcels.cs), perf17 (read-only timing review), review17 (independent visual review, repeated after revisions). Primary implemented and verified final code. Evidence folders are relative to release/reviews/20261206-17. The gallery links full resolution captures. No player saves used.
+
+- High impact, map shop at 19371 Stonehearth b-block-000-p00-00. A two-cell wing left the hero against the jamb. Rejected entrance17's wider route tolerance after the same walk in tolerance-19371 left the portal at (2920.615,1808). Transferring a buildable strip from the court in wing-19371 moved it to (2883.692,1808). A fixture assertion checks door and inner row clearance. Compared room0 to store relative to the relocated door. Reviewer flagged a possible floor hole, confirmed as open court outside the U. At 1192638 Lumenwatch b-block-002-p04-00 the oak/stone divide cut through the shop. Unified finishes and footstep zones. A thin vertical join is still visible near the entry. Additional visits at 781307 Reedhaven.
+- High impact, repeated dragon lairs at 19371 (124,133), 852227 (126,135), 1302715 (129,135). Primary authored modular vector components on the rock sprites. Reviewer flagged busy crystal clusters, flat crest, rear silhouette and detached dais. Reduced the crest, shaded the mineral facets and laid the symbol into the landing. Discarded a fade that showed steps through the mouth in echo and an orange lichen treatment in strata. Replaced the latter with rock veins. In depth, foreground opacity used the underlying rock alone and punched a hole through the upper trim. In cover and atlas, restore the assembled silhouette across the legs. Independent recheck confirmed improvement. The torso can still line up with the apex.
+- Medium impact, map. Chose marker from the same climate rule, verified hidden before visit and visible afterwards. Reviewer flagged pin overlap. Moved the pin vertically only near a single marker and inked unknown detail texels to prevent a thin leak at fractional zoom. Reviewed at native size. The displaced pin is approximate. Input-driven atlas routes through day and night, E activation and return also passed for 1192638, 1262687 and holdouts 1352750, 1402785, 1532876. Rear checks used fixed positions. Some capture processes timed out waiting for screen draws. Repeated using forced rendering, including retry-852227. No timing inference from screenshots.
+- Sweep checked 666 towns, 1,047 gates, 7,575 buildings, 76 piers and 500 shops in 14 worlds. Ran the added threshold assertion separately at 19371. Six regression suites in regressions.log, legacy bell at 852227 and shop street at 330059 passed. Linux executable reached CAMPAIGN_TOWN_READY. Release assets and DLL were walked with the development engine and no readbacks. Frame intervals below are between physics ticks, fixed step, compatibility, VSync off, RTX 5070 Ti Laptop. They do not measure display FPS.
+- Investigated perf17's suggestions with temporary per-stage tracing. Actual mask size is 240 × 160. One damp tile forced dry forest interpolation. Ground generation at 852227 (128,126) took 12.7 then 5.8 ms in diagnostic runs. Three matched crossing fixtures kept identical mask hashes on 12 sectors each. Debug worst case rose from 16.53 to 19.55 ms. Release timing varies. The local gain is insufficient to infer a world-wide gain.
+
+```text
+20261206-16 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [11.465, 14.175, 9.178, 8.859, 10.474, 10.814]
+20261206-17 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [12.695, 10.493, 17.501, 9.979, 10.491, 10.588]
+location and masks match True
+20261206-16 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [11.438, 9.719, 13.103, 12.679, 10.363, 16.529]
+20261206-17 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [13.485, 19.549, 12.159, 11.813, 14.618, 14.611]
+location and masks match True
+20261206-16 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [6.338, 6.412, 6.259, 6.29, 12.457, 7.295]
+20261206-17 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [7.448, 6.933, 6.955, 6.494, 7.323, 6.727]
+location and masks match True
+extreme peak ms 7.916 True
+pack0-lair_approach peak ms 16.206 True
+pack0-watch_bell_walk peak ms 17.116 True
+pack1-lair_approach peak ms 16.709 True
+pack1-watch_bell_walk peak ms 11.88 True
+pack2-lair_approach peak ms 11.217 True
+pack2-watch_bell_walk peak ms 12.96 True
+```
+
+Next priorities are cold crossings, landmark visibility under the HUD at 1402785 out3 and 1532876 out2, and variety in the common stairs and east-facing relic layout. Full seed coverage, audio timbre and final art approval remain open.

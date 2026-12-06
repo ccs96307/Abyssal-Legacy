@@ -75,11 +75,21 @@ func run():
 	camera.zoom = Vector2.ONE*1.5
 	await tick(12)
 	await capture("mouth")
+	if OS.has_environment("TOWN_CAPTURE"):
+		var hud = main.find_child("GameUI",true,false)
+		hud.hide()
+		await tick(2)
+		await capture("portrait")
+		hud.show()
 	if main.call("FootstepSurface") != "Stone": return fail("Expected stone at lair threshold")
 	await key(KEY_M)
 	await capture("map")
 	panel = main.find_child("PlayerWorldMap",true,false)
 	if not panel or not panel.find_child("Icon_dragon_lair",true,false): return fail("No discovered lair icon")
+	var icon = panel.find_child("Icon_dragon_lair",true,false) as TextureRect
+	var expected = {"Vault":"lair_vault_icon.svg","Geode":"lair_geode_icon.svg","Caldera":"dragon_map_icon.png"}
+	if not icon.texture.resource_path.ends_with(expected[str(cave.get_meta("lair_form"))]):
+		return fail("Lair silhouette does not match the chart")
 	await key(KEY_M)
 	await key(KEY_N)
 	await key(KEY_N)
@@ -91,6 +101,14 @@ func run():
 	if not await steer(player, origin+Vector2(224,261)): return fail("Blocked return to stairs")
 	await tick(8)
 	await capture("landing")
+	print("FORM ",cave.get_meta("lair_form"))
+	var arch = world.get_node("LairArch")
+	await key(KEY_E)
+	if arch.material.get_shader_parameter("echo")<.8: return fail("No lair response")
+	await tick(22)
+	await capture("echo")
+	await tick(85)
+	if arch.material.get_shader_parameter("echo")>.01: return fail("Lingering lair response")
 	camera.zoom=Vector2.ONE*.66
 	route.reverse()
 	route.append(start)
