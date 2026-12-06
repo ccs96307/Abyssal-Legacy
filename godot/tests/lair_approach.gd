@@ -50,6 +50,7 @@ func run():
 	var camp: Vector2i = world.get_meta("surface_cell")
 	var state = JSON.parse_string(main.CaptureSnapshot().overworld_state)
 	var site = state.lairSpur
+	print("SPUR ",site)
 	var end := Vector2i(site.x, site.y)
 	var direction := Vector2i(site.junctionX, site.junctionY) - end
 	var origin: Vector2 = world.get_node("OverworldRegion_%d_%d" % [camp.x, camp.y]).position + Vector2(end-camp)*Vector2(960,640)
@@ -62,7 +63,21 @@ func run():
 	if gate.distance_to(sector.position + sector.TrailGateAt(-direction)) > 1:
 		return fail("Different gates across the lair seam")
 	var start := gate + Vector2(direction) * 72
-	player.position = start
+	if site.has("from"):
+		var path = load("res://tests/LairSurvey.cs").new().BendPath(main.WorldSeed)
+		var base: Vector2 = sector.position
+		var outside: Vector2 = (path[0]-path[1]).normalized()
+		player.position = base + path[0] + outside*44
+		await tick(20)
+		player.get_node("Camera2D").zoom = Vector2.ONE*.66
+		for i in path.size():
+			if Vector2(path[i]).distance_to(path[-1]) < 96: break
+			if not await steer(player,base+path[i]): return fail("Blocked coastal bend")
+			if i % 4 == 0: await capture("bend"+str(i))
+		if not await steer(player,start): return fail("Bend misses lair gate")
+		cave = world.get_node("OverworldRegion_%d_%d" % [end.x, end.y])
+	else:
+		player.position = start
 	await tick(20)
 	var camera: Camera2D = player.get_node("Camera2D")
 	camera.zoom = Vector2.ONE*.66
@@ -79,6 +94,8 @@ func run():
 	if direction == Vector2i.UP:
 		route.append(origin + Vector2(435,134))
 		route.append(origin + Vector2(435,316))
+	if direction == Vector2i.LEFT:
+		route.append(origin + Vector2(107,326))
 	if direction == Vector2i.RIGHT:
 		route.append(origin + Vector2(801,313))
 		route.append(origin + Vector2(542,313))

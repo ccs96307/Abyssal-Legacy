@@ -691,6 +691,10 @@ public partial class Main
         if (BlocksEdge(region + Vector2I.Down)) Block(new Vector2(extent.X / 2, extent.Y + 8), new Vector2(extent.X, 16));
         if (BlocksEdge(region + Vector2I.Left)) Block(new Vector2(-8, extent.Y / 2), new Vector2(16, extent.Y));
         if (BlocksEdge(region + Vector2I.Right)) Block(new Vector2(extent.X + 8, extent.Y / 2), new Vector2(16, extent.Y));
+        // Collision is assembled in water runs, but town lookup scans every
+        // streamed town territory. Resolve it once per region, not once per run.
+        var liveTown = LiveTownAt(region);
+        bool cutsTownDecks = liveTown?.Decks.Count > 0;
         for (int y = 0; y < OverworldRegionVisual.RegionSizeCells.Y; y++)
         {
             int x = 0;
@@ -700,8 +704,8 @@ public partial class Main
                 int start = x++;
                 while (x < OverworldRegionVisual.RegionSizeCells.X && !chunk.IsWalkableCell(new Vector2I(x, y))) x++;
                 var water = new Rect2(start * tile, y * tile, (x - start) * tile, tile);
-                if (LiveTownAt(region) is { } town && town.Decks.Count != 0)
-                    CutTownDecks(town, chunk.Position, water, Block);
+                if (cutsTownDecks)
+                    CutTownDecks(liveTown!, chunk.Position, water, Block);
                 else Block(water.GetCenter(), water.Size);
             }
         }

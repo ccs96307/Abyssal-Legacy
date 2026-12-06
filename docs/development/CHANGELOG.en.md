@@ -685,6 +685,13 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Reused terrain swatches and skipped dry-ground interpolation. The worst of 18 comparable crossing intervals using shipped assets changed from 11.65 to 14.81 ms. Results vary. One debug crossing took 28.88 ms. Sustained 60 FPS is unverified.
 - Ran 11 input-driven routes, 33 lair layout and save checks, HUD, campaign, stockade and damage regressions and an isolated Linux launch. See 81 paired scenes in the local `release/reviews/20261207-18/index.html`. The broad stone apron and minimap overlap at the edge of the screen still need attention.
 
+## 2026-12-07 · World art review 19
+
+- Lair roads now turn into the stairs. Gilt-edged paving meets the vault seal, blue stone crosses folded crystal seams and scorched stone follows the lava. Site outlines change with the seed. Relics have rock underfoot. The interaction card sits to the left, away from the entrance and treasure.
+- In tight valleys a new world can add one dry bend to a lair branch. In 3322257 this moves the lair off a through road, from one to four sectors away from the nearest town. Existing anchors and explored areas persist. Local curves and relic positions can change. The optional extra bend needs this release to load.
+- Reduced repeated work on the first forest crossing and at checkpoints while keeping verification and backup rotation. Tested 72 generated worlds, 24 synthetic west approaches, 12 input-driven lair routes, a polar crossing, fresh-process restore and Linux startup. The local gallery has 95 comparisons.
+- Peak physics intervals on two release-pack runs per version, old to new. 852227　15.68/15.83 → 11.90/10.16 ms　·　1622939　16.14/14.29 → 8.99/11.06 ms. The worst of 18 ordinary sector crossings changed from 11.31 → 11.02 ms. The polar peak rose from 9.84 to 11.02 ms. This does not measure sustained display FPS. Small isolated rock patches, neighboring stockades and snowy rooflines still need work.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

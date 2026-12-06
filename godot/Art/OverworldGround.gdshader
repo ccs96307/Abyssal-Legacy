@@ -232,6 +232,40 @@ void fragment() {
             }
         }
         ground = mix(ground, stone, core);
+        // Stonework gradually replaces dirt on the same continuous road.
+        // Local coordinates preserve the mortar at distant world positions.
+        if (terrain.r > .01 && debris > .01) {
+            vec2 here = floor(at*region_extent);
+            float worn = smoothstep(.30,.69,terrain.r+road_grain*.12);
+            float seal = lair_form == 0 ? smoothstep(98.,103.,length(
+                (here-vec2(224.,317.))*vec2(1.19,1.4161))) : 1.;
+            vec3 walkway;
+            if (lair_form == 0) {
+                vec2 grid = here + vec2(12.*mod(floor(here.y/15.),2.),0.);
+                vec2 slab = mod(grid,vec2(24.,15.));
+                float grout = min(slab.x,slab.y);
+                float variation = hash(floor(grid/vec2(24.,15.)));
+                walkway = mix(vec3(.40,.43,.43),vec3(.58,.54,.46),variation*.76);
+                float facet = dot(texture(basalt,(p+slip)/101.).rgb,vec3(.33))-.10;
+                walkway += light*.08 + facet*.34 + .045*(1.-slab.y/14.);
+                float rim = texture(TEXTURE,at).r;
+                // Set a narrow gilt fillet into the last course of blocks.
+                if (rim > .54 && rim < .79) walkway = rim > .61 && rim < .71
+                    ? vec3(.83,.64,.36)+facet*.37 : vec3(.31,.28,.27);
+                worn = smoothstep(.38,.51,rim);
+                if (grout<1.) walkway *= .63;
+                else if (grout<2.) walkway += vec3(.11,.09,.052);
+                else if (slab.y>=14.) walkway *= .84;
+            } else {
+                // Worn faces of the local stone, with unlit, recessed joints.
+                float value = dot(texture(basalt,(p+slip)/119.).rgb,vec3(.33333));
+                walkway = lair_form==2 ? vec3(.32,.44,.52) : vec3(.49,.36,.29);
+                walkway += (value-.11)*.72;
+                walkway *= 1.-seam*.25;
+            }
+            vec3 entry = mix(dusty_path,walkway,smoothstep(.18,.68,debris));
+            ground = mix(ground,entry,seal*worn*shale);
+        }
         // Isolated scree fragments anchor the grassy bank to the solid
         // stone. Shade a few-pixel upper facet and the lee side, not noise.
         if (debris>.015 && debris<.8 && border>.3 && trail<.12) {

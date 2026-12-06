@@ -6,6 +6,9 @@ public partial class OverworldRegionVisual
 {
     internal const int MaskStep = 4;
 
+    // Compile this large mask loop up front. Tier transitions during a first
+    // forest crossing cost several milliseconds on the scene thread.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     private void AddContinuousGround(SurfaceFieldCache.Samples? samples, SurfaceFieldCache.GroundKey inputs)
     {
         if (samples?.Layer is { } cached && cached.Inputs == inputs)

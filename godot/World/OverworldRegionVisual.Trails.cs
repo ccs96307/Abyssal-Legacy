@@ -65,7 +65,37 @@ public partial class OverworldRegionVisual
         Vector2 hub = RegionPixelSize * .5f + new Vector2(rng.RandfRange(-123, 123), rng.RandfRange(-85, 85));
         if (kind == "camp") hub = new Vector2(456, 375);
         if (kind is "settlement" or "town" or "ruin") hub = new Vector2(484, 345);
-        if (kind == "dragon_lair") hub = new Vector2(333, 297);
+        if (kind == "dragon_lair" && rivers?.Crossings.Any(c => c.Sector == coordinate) != true)
+        {
+            // Turn beside the buttresses and meet the foot of the actual
+            // stairs. The atlas, prop clearance and ground use these curves.
+            hub = new Vector2(224,317);
+            foreach (var gate in entrances)
+            {
+                if (gate.Inward == Vector2.Down)
+                {
+                    Vector2 turn = new(432,198);
+                    AddTrailCurve(segments,gate.Point,gate.Point+Vector2.Down*85,turn+Vector2.Up*78,turn);
+                    AddTrailCurve(segments,turn,turn+Vector2.Down*126,hub+Vector2.Right*110,hub);
+                }
+                else if (gate.Inward == Vector2.Right)
+                {
+                    // A high western gate would otherwise cut through the
+                    // left buttress. Finish the turn before its x=128 edge.
+                    Vector2 corner = new(110,317);
+                    AddTrailCurve(segments,gate.Point,gate.Point+Vector2.Right*52,corner+Vector2.Left*48,corner);
+                    segments.Add(new TrailSegment(corner,hub));
+                }
+                else
+                {
+                    Vector2 tangent = gate.Inward == Vector2.Up ? new Vector2(142,16) : Vector2.Right*168;
+                    AddTrailCurve(segments, gate.Point, gate.Point+gate.Inward*96, hub+tangent, hub);
+                }
+            }
+            segments.Add(new TrailSegment(hub,new Vector2(224,268)));
+            return (segments, hub, entrances.Count > 1);
+        }
+        if (kind == "dragon_lair") hub = new Vector2(333,297); // Legacy river crossings.
         Vector2 origin = (Vector2)coordinate * RegionPixelSize;
         if (geography is not null && geography.OceanCoverage(origin + hub) >= .12f)
             hub = RegionPixelSize * .5f;

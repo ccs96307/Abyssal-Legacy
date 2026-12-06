@@ -81,16 +81,53 @@ public partial class OverworldRegionVisual
         }
     }
 
+    // An ancient cut terrace, twin crystal seams or branching lava tongues.
+    // All three share the landing, not the footprint. Signed distances are
+    // sampled into the ground mask once and reused for prop and step tests.
     private float LairCoverage(Vector2 local)
     {
-        Vector2 p = (local - new Vector2(459, 325)) / new Vector2(397, 245);
-        // Keep the stairs anchored, but weather the eastern scree into
-        // different lobes and recesses. The ground fades at sector borders.
-        p.Y += .18f * Mathf.Sin(p.X*4.1f + _lairPhase) * Mathf.SmoothStep(-.5f,.8f,p.X);
-        float radius = p.Length();
-        float contour = .047f * Mathf.Sin(local.X * .039f + local.Y * .022f)
-            + .045f * Mathf.Sin(local.X * .018f - local.Y * .062f)
-            + .034f * Mathf.Sin(local.Y * .027f);
-        return Mathf.Clamp(.52f + (1f - radius + contour) * 3.0f, 0, 1);
+        float lean = _lairLean;
+        Vector2 d = (local - new Vector2(248, 256)).Abs();
+        float shoulder = Mathf.Max(d.X-146, Mathf.Max(d.Y-155, (d.X+d.Y-249)*.707f));
+        float x = local.X-310, y = local.Y-298;
+        float shape;
+        if (_form == LairForm.Vault)
+        {
+            // Main nave, chamfered apse and an offset transverse wing.
+            float ax = Mathf.Abs(x-128-46*lean), ay = Mathf.Abs(y-16);
+            shape = Mathf.Max(ax-230, Mathf.Max(ay-102,(ax+ay-287)*.707f));
+            shape = Mathf.Min(shape, Mathf.Max(ax-96, Mathf.Abs(y-36*lean)-191));
+        }
+        else
+        {
+            float side = lean < 0 ? -1f : 1f;
+            float across = side*y;
+            if (_form == LairForm.Geode)
+            {
+                float point = Mathf.Abs(across-.30f*x+77);
+                shape = Mathf.Max((point+.19f*Mathf.Abs(x-165))-122, x-422-60*lean);
+                float fan = Mathf.Abs(across+.45f*x-98);
+                shape = Mathf.Min(shape, Mathf.Max((fan+.27f*Mathf.Abs(x-110))-110,x-310+61*lean));
+            }
+            else
+            {
+                float flow = across-56*Mathf.Sin(x*.012f+_lairPhase);
+                shape = Mathf.Max(Mathf.Abs(flow-.22f*x)-137+.20f*x, x-420+76*lean);
+                shape = Mathf.Min(shape, Mathf.Max(Mathf.Abs(across+.39f*x)-89+.12f*x,x-341-56*lean));
+            }
+            shape = Mathf.Max(shape,-x-55);
+        }
+        // Carry the rock beneath relics that would otherwise float on grass.
+        if (RelicBounds != null)
+            foreach (var perch in RelicBounds)
+            {
+                var q = (local - new Vector2(perch.GetCenter().X,perch.End.Y-15)).Abs();
+                shape = Mathf.Min(shape,Mathf.Max(q.X-perch.Size.X*.62f,
+                    Mathf.Max(q.Y-39,(q.X+q.Y-78)*.707f)));
+            }
+        float erosion = Mathf.Sin(local.X*.039f+local.Y*.022f+_lairPhase)
+                      + .72f*Mathf.Sin(local.X*.018f-local.Y*.062f);
+        float edge = Mathf.Min(shoulder, shape) + erosion*(_form==LairForm.Vault ? 3f : 11f);
+        return Mathf.Clamp(.60f-edge/78f,0,1);
     }
 }

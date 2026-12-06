@@ -61,7 +61,7 @@ public partial class WorldPersistenceBridge : Node
             var record = MainSnapshotAdapter.FromMainSnapshot(snapshot, worldId, revision);
             if (_currentRecord is not null && _currentRecord.Seed != record.Seed)
                 throw new SaveConflictException("The active session seed changed while using this save slot. Choose or create a distinct world slot.");
-            _currentRecord = _store!.Save(record);
+            _currentRecord = _store!.SaveOwned(record);
             LastError = string.Empty;
             return true;
         }

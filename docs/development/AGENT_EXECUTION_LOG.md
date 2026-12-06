@@ -1161,3 +1161,37 @@ pack-repeat-qa18old-852227 peak ms 9.333 True
 Next priorities. Profile slow checkpoint frames on reversal, address repeated oval stone courts and the hard-to-read transition from road to apron. Review snowy roofs and adjacent streets in 71611 (233,10). The minimap can still cover bones at the left edge of 1402785 out3, and the interaction prompt covers part of the courtyard at long zoom. No final art approval implied.
 
 Follow-up timing isolation. On 852227 and 1622939 the two new lair runs peaked above both older runs. Using identical GodotSharp dependencies and copying the new pack into tmpfs reproduced this result (match and ram logs). Temporary instrumented ExportRelease code in ticks-852227 measured 12.77 ms in world update/streaming on frame 119 and 12.57 ms in the snapshot request on frame 887. On 1622939 the costly return at (-380,6820) coincided with frame 1096's checkpoint, although the instrumented interval fell to 5.98 ms. This locates the work but does not isolate the cause of the regression. Removed instrumentation and verified Main.cs byte for byte. Preserve the atomic save and recovery contract during follow-up work.
+
+## 2026-12-07 · Round 19 · Lair approaches in the campaign
+
+Started on clean main 5fac9bb. Isolated user homes, process-specific save slots, native Godot Compatibility and the project SDK. Captures, failed candidates, console logs and paired HTML are local in release/reviews/20261207-19. No player data migration was run.
+
+- Native GPT-6 Luna save19 maintained a sorted discovery index in OverworldState.cs. Reviewed all writers, limited indexing to large maps and tested out-of-order repeats plus restore. Additional dead-end proposal in OverworldState.Lair.cs failed 3322257 and was discarded. GPT-6 Luna stream19 hoisted town lookup out of collision runs in Main.Overworld.cs. Bridge traversal and stockade checks passed. Neither specialist ran a build.
+- Primary implemented trail, shader, rock coverage and HUD changes. High impact on 19371 at local (224,234). The ground shader blended solid rock over the road and the prompt covered the eastern apron. First stone road read as a flat grey strip. Compared third-19371/mouth against second and added bevelled gilded edging with local stone texture. Geodes and calderas use worn local rock. Compare 3023096, 3036103 and 3114145. The displayed route can curve away from the shortest walkable shortcut.
+- High impact on 3322257. Reproduced dragon on a through route (125,129), one sector from Firford. The camp road component had only 28 sectors and no vacant fully dry neighboring site. Rejected a western spur through a stockade (gap-3322257). Now check a coastal bend at (133,132), including both margins of the generated street, before the final approach at (133,133). Walked from the inland gate along the actual curve and returned across the lair seam. The neighboring stockade remains visible. Fallback search is bounded to one intermediate region. If this too fails the old site remains. A legacy save without a spur retains its anchor.
+- GPT-6 Luna review19 inspected original-size screenshots in two rounds. Confirmed the first attempt on 852227 trapped the test walk at (-952,7030) against bones. Moved the southern bend to protect that lane. Reviewed the passing rerun, untouched 3374285, the coastal bend and final 19371/3088131. Primary revisited third-19371/out3 to check the unusual bridge appearance. Player is walking on adjacent basalt, not clipped. Minor edge overlap by HUD remains possible. Isolated rock patches under distant relics still look like islands.
+- Survey checked 72 seeds for spacing, single approach, 12 px clearance sampled every 8 px, relic overlap, reveal and old/new route round trips. No natural west gate in this sample. Checked 24 synthetic western gates separately. 12 distinct input fixtures passed approach, interaction and return. Camera and fixture positions are scripted. Checked day, night, wide, close, map and 21-frame pulse samples. 95 gallery pairs include scene changes and failed designs. No claim of manual campaign completion or art approval.
+- Nine smoke suites returned success. The first isolated cross-process harness used a different child save path and variable mana regeneration timing. Correcting the nested script path and fixing the simulation step passed migration and restore in fresh processes. Linux executable reached Willowstead with 11 houses. Only the freshly constructed bridge record transfers ownership. Public store writes still clone, with the same validation, disk flush, readback, revision checks and backup rotation.
+- Initial 852227 release peaks stayed above 16 ms. Temporarily instrumented 127,134 on frame 119. First forest ground build took 10.76 ms, return 0.012 ms. Optimizing the mask loop on first use reduced two experimental peaks to 8.49 and 8.18 ms. Compilation timing is a likely contributor. Startup cost has not been benchmarked. Removed probes. One initial 1622939 run warned about resources at shutdown. One initial 19371 sample missed a pending off-screen sector. Final non-lair measurements allow 75 settling frames outside each timed leg. All 12 sectors per track matched. Fixed-step, VSync off, same Godot runner and release DLL layout for both versions. Physics intervals on lair walks and process intervals elsewhere do not measure presentation FPS.
+
+Final build measured below. The polar peak increased. Final paired runs had no shutdown warnings. A rendered replay of 19371 also passed on the shipped pack. Next inspect snow on roofs, trees and streets together, and the visibility of nearby hostile sites under the HUD.
+
+~~~text
+qa19old 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [8.833, 8.699, 11.307, 10.946, 10.906, 10.867]
+qa19new 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [9.158, 7.841, 8.1, 9.501, 9.772, 9.74]
+location and masks match True
+qa19old 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [6.7, 9.968, 10.054, 7.977, 6.82, 7.143]
+qa19new 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [7.33, 6.948, 6.361, 8.647, 6.046, 5.52]
+location and masks match True
+qa19old 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [5.665, 5.278, 5.685, 9.836, 5.015, 5.179]
+qa19new 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [6.668, 4.344, 4.351, 11.023, 5.805, 5.272]
+location and masks match True
+pack-1622939-1-qa19old peak ms 16.14 True
+pack-1622939-2-qa19new peak ms 8.99 True
+pack-1622939-3-qa19new peak ms 11.06 True
+pack-1622939-4-qa19old peak ms 14.294 True
+pack-852227-1-qa19old peak ms 15.678 True
+pack-852227-2-qa19new peak ms 11.897 True
+pack-852227-3-qa19new peak ms 10.162 True
+pack-852227-4-qa19old peak ms 15.826 True
+~~~

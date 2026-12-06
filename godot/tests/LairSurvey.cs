@@ -7,6 +7,22 @@ namespace AbyssalLegacy.Tests;
 
 public partial class LairSurvey : RefCounted
 {
+    // Return the actual intermediate street, ordered from its inland gate.
+    // Only needed by the two-edge approach fixture.
+    public Vector2[] BendPath(int seed)
+    {
+        var w = OverworldState.Create(seed);
+        var points = w.Roads.Single(r=>r.Id=="trail-dragon").Points;
+        Vector2I bend = points[1];
+        var path = OverworldRegionVisual.PlanTrail(bend,SurfaceRegionPlan.Kind(w,bend),seed,
+            SurfaceRegionPlan.RoadExits(w,bend),SurfaceRegionPlan.SeaEdges(w,bend),w.Camp,w.Geography,w.Rivers,false);
+        var route = path.Segments.Select(line=>line.A).Append(path.Segments[^1].B).ToArray();
+        var middle = OverworldRegionVisual.RegionPixelSize*.5f;
+        Vector2 normal = points[0]-bend;
+        if ((route[0]-middle).Dot(normal) < (route[^1]-middle).Dot(normal)) Array.Reverse(route);
+        return route;
+    }
+
     public string Check(int seed)
     {
         var w = OverworldState.Create(seed);
@@ -31,11 +47,19 @@ public partial class LairSurvey : RefCounted
             for (int a = 0; a < relics.Count; a++)
             for (int b = a + 1; b < relics.Count; b++)
                 if (relics[a].Intersects(relics[b])) return $"FAIL: relics overlap {seed}";
+            var path = OverworldRegionVisual.PlanTrail(p,"dragon_lair",seed,SurfaceRegionPlan.RoadExits(w,p),
+                SurfaceRegionPlan.SeaEdges(w,p),w.Camp,w.Geography,w.Rivers);
+            var result = CheckLane(visual,path.Segments,seed);
+            if (result != "PASS") return result;
             GD.Print($"RELICS {seed} {visual.GetMeta("lair_form")} " + string.Join(" ",relics));
         }
         finally { visual.Free(); }
+        w.Visit(p);
+        w.Visit(w.Camp);
+        w.Visit(p);
         string json = w.ToJson();
         if (!OverworldState.TryFromJson(json,out var saved) || saved!.DragonLairLocation != p
+            || !saved.Visited.SequenceEqual(w.Visited) || saved.VisitedCount != w.VisitedCount
             || saved.WatchSector != w.WatchSector || saved.RoadExitsAt(p) != w.RoadExitsAt(p)
             || !saved.Roads.SelectMany(r => r.Points).SequenceEqual(w.Roads.SelectMany(r => r.Points)))
             return $"FAIL: stored lair route changed {seed}";
@@ -49,6 +73,43 @@ public partial class LairSurvey : RefCounted
                     .SequenceEqual(w.Roads.Where(r => r.Id != "trail-dragon").SelectMany(r => r.Points))
                 || w.Towns.Any(t => SurfaceRegionPlan.Territory(w,t.Id) != SurfaceRegionPlan.Territory(legacy,t.Id)))
                 return $"FAIL: legacy terrain anchor or settlement moved {seed}";
+        }
+        return "PASS";
+    }
+    public string CheckWesternGates()
+    {
+        // Natural placement strongly favours the other three directions.
+        for (int seed=1; seed<=24; seed++)
+        {
+            var gates = OverworldRegionExits.West;
+            var region = new OverworldRegionVisual(new(11,11),"dragon_lair",seed,gates);
+            try
+            {
+                var path = OverworldRegionVisual.PlanTrail(new(11,11),"dragon_lair",seed,gates,OverworldRegionExits.None,null);
+                var result = CheckLane(region,path.Segments,seed);
+                if (result != "PASS") return result;
+            }
+            finally { region.Free(); }
+        }
+        return "PASS";
+    }
+
+    private static string CheckLane(OverworldRegionVisual visual,
+        System.Collections.Generic.List<OverworldRegionVisual.TrailSegment> segments, int seed)
+    {
+        if (segments.Count == 0 || segments[^1].B != new Vector2(224,268))
+            return $"FAIL: route stops short of stairs {seed}";
+        foreach (var line in segments)
+        {
+            int steps = Math.Max(1,Mathf.CeilToInt(line.A.DistanceTo(line.B)/8));
+            for (int j=0; j<=steps; j++)
+            foreach (var pad in new[] {Vector2.Zero, Vector2.Left, Vector2.Right, Vector2.Up, Vector2.Down})
+            {
+                var at = line.A.Lerp(line.B,j/(float)steps) + pad*12;
+                var cell = (Vector2I)(at/32).Floor();
+                if (cell.X>=0 && cell.X<30 && cell.Y>=0 && cell.Y<20 && !visual.IsWalkableCell(cell))
+                    return $"FAIL: blocked trail {seed} at {at}";
+            }
         }
         return "PASS";
     }

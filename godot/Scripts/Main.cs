@@ -1116,7 +1116,9 @@ public partial class Main : Node2D
 
         _promptPanel = Panel("Prompt", new Vector2(-258, 294), new Vector2(240, 72), new Color(0.06f, 0.08f, 0.09f, 0.94f), new Color("#8b744d"));
         _promptPanel.AnchorLeft = 1; _promptPanel.AnchorRight = 1; _root.AddChild(_promptPanel); _promptPanel.Visible = false;
-        _promptLabel = Txt("", 10, new Color("#f3dda7")); _promptLabel.Position = new Vector2(8, 4); _promptLabel.Size = new Vector2(224, 64); _promptLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart; _promptPanel.AddChild(_promptLabel);
+        var promptFrame = _promptPanel.GetThemeStylebox("panel");
+        promptFrame.ContentMarginLeft = promptFrame.ContentMarginRight = 9;
+        _promptLabel = Txt("", 11, new Color("#f3dda7")); _promptLabel.Position = new Vector2(8, 4); _promptLabel.Size = new Vector2(224, 64); _promptLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart; _promptPanel.AddChild(_promptLabel);
 
         _toastPanel = Panel("MessageToast", new Vector2(-220, -94), new Vector2(440, 48), new Color(0.055f, 0.075f, 0.09f, 0.88f), new Color("#5b746b"));
         _toastPanel.AnchorLeft = 0.5f; _toastPanel.AnchorRight = 0.5f; _toastPanel.AnchorTop = 1; _toastPanel.AnchorBottom = 1; _root.AddChild(_toastPanel); _toastPanel.Visible = false;

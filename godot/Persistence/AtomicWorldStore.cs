@@ -66,7 +66,14 @@ public sealed class AtomicWorldStore
     /// Write the complete snapshot to a same-directory staging file, flush it to disk, read/validate it,
     /// rotate a verified primary to backup, then atomically replace the primary. Caller state is not mutated.
     /// </summary>
-    public WorldRecord Save(WorldRecord snapshot)
+    public WorldRecord Save(WorldRecord snapshot) => SaveCore(snapshot, copy: true);
+
+    // Only for the bridge's freshly adapted record. It transfers exclusive
+    // ownership and discards the record on failure. Disk verification stays
+    // identical to Save, which still isolates caller-owned objects.
+    internal WorldRecord SaveOwned(WorldRecord record) => SaveCore(record, copy: false);
+
+    private WorldRecord SaveCore(WorldRecord snapshot, bool copy)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         lock (_gate)
@@ -101,7 +108,7 @@ public sealed class AtomicWorldStore
                 }
             }
 
-            var record = DeepClone(snapshot);
+            var record = copy ? DeepClone(snapshot) : snapshot;
             record = WorldRecordMigrator.Migrate(record);
             if (primaryBeforeWrite?.Record is { } previous)
             {

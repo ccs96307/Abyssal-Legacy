@@ -8,7 +8,7 @@ public partial class OverworldRegionVisual
 {
     private enum LairForm { Vault, Caldera, Geode }
     private LairForm _form = LairForm.Caldera;
-    private float _lairPhase;
+    private float _lairPhase, _lairLean;
     internal List<Rect2>? RelicBounds { get; private set; }
 
     // Keep the same chamber and stair footprint in all worlds. Changes in
@@ -37,6 +37,7 @@ public partial class OverworldRegionVisual
         _form = FormAt(_coordinate, _geography, seed);
         uint key = unchecked((uint)seed);
         _lairPhase = (key % 157)*.04f;
+        _lairLean = Mathf.Cos(_lairPhase);
         SetMeta("lair_form", _form.ToString());
     }
 

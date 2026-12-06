@@ -16,6 +16,14 @@ public partial class Main
     // larger return margin prevents flicker at the edge of a moving camera.
     private void FrameSurfaceLandmarks(float delta)
     {
+        // The stairs sit at the west end of the court. Keep the prompt
+        // over the meadow, between vitals and map, clear of the relics.
+        if (_promptPanel.Visible)
+        {
+            Vector2 promptAt = OnSurface && !InWorkshop && _nearestMarker?.Kind == "surface_lair"
+                ? new Vector2(18,185) : new Vector2(_root.Size.X-258,294);
+            if (_promptPanel.Position != promptAt) _promptPanel.Position = promptAt;
+        }
         if (!OnSurface || InWorkshop)
         {
             CompactVitals(false);

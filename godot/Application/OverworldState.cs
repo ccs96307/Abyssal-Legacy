@@ -28,6 +28,7 @@ public sealed partial class OverworldState
 
     private bool[] _visited = new bool[Width * Height];
     private int _visitedCount;
+    private readonly SortedSet<int> _revealedIndices = new();
     private readonly List<OverworldEvent> _eventLog = new();
     private readonly HashSet<(Vector2I First, Vector2I Second)> _roadEdges = new();
     public int Seed { get; private set; }
@@ -117,7 +118,12 @@ public sealed partial class OverworldState
     {
         if (!IsInBounds(position) || (!IsLargeWorld && CellAt(position) is not { Passable: true })) return false;
         int index = position.Y * GridSize.X + position.X;
-        if (!_visited[index]) { _visited[index] = true; _visitedCount++; }
+        if (!_visited[index])
+        {
+            _visited[index] = true;
+            _visitedCount++;
+            if (IsLargeWorld) _revealedIndices.Add(index);
+        }
         return true;
     }
 
@@ -242,7 +248,11 @@ public sealed partial class OverworldState
                 bool visited = large ? revealed.Contains(i) : data.Visited![i];
                 if (visited && !large && !cells[i].Passable) return false;
                 loaded._visited[i] = visited;
-                if (visited) loaded._visitedCount++;
+                if (visited)
+                {
+                    loaded._visitedCount++;
+                    if (large) loaded._revealedIndices.Add(i);
+                }
             }
 
             var factions = data.Factions.Select(faction => new OverworldFaction(faction.Id, faction.NameEn, faction.NameZh, faction.Relation)).ToArray();
@@ -852,7 +862,7 @@ public sealed partial class OverworldState
         Version = GeographyVersion, Seed = Seed, Day = Day, CampX = Camp.X, CampY = Camp.Y,
         LairSpur = _lairRoute,
         Cells = IsLargeWorld ? new List<OverworldCellData>() : _cells.Select(cell => new OverworldCellData { X = cell.Position.X, Y = cell.Position.Y, Biome = cell.Biome, Passable = cell.Passable }).ToList(),
-        Visited = IsLargeWorld ? null : _visited.ToList(), Revealed = IsLargeWorld ? Enumerable.Range(0, _visited.Length).Where(i => _visited[i]).ToList() : null,
+        Visited = IsLargeWorld ? null : _visited.ToList(), Revealed = IsLargeWorld ? _revealedIndices.ToList() : null,
         Factions = Factions.Select(faction => new OverworldFactionData { Id = faction.Id, NameEn = faction.NameEn, NameZh = faction.NameZh, Relation = faction.Relation }).ToList(),
         Towns = Towns.Select(town => new OverworldTownData { Id = town.Id, NameEn = town.NameEn, NameZh = town.NameZh,
             X = town.Position.X, Y = town.Position.Y, FactionId = town.FactionId, Population = town.Population, Supplies = town.Supplies,
