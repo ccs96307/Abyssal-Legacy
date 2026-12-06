@@ -1,0 +1,85 @@
+extends "res://tests/lair_approach.gd"
+
+func run():
+	var legacy := OS.has_environment("OLD_TOWN")
+	var main = load("res://Scenes/Main.tscn").instantiate()
+	main.WorldSeed = 852227
+	var bridge = main.get_node("PersistenceBridge")
+	bridge.RestoreOnReady = false
+	bridge.SaveOnExit = false
+	bridge.SetSavePathOverride(ProjectSettings.globalize_path("user://watch-%d.json" % OS.get_process_id()))
+	root.add_child(main)
+	await tick(6)
+	main.StartNewWorld("River town")
+	await tick(8)
+	if legacy:
+		var snapshot=main.CaptureSnapshot()
+		var re=RegEx.new()
+		re.compile('"lairSpur":.[^}]*},')
+		snapshot.overworld_state=re.sub(snapshot.overworld_state,"")
+		main.RestoreSnapshot(snapshot)
+		await tick(24)
+	var world = main.get_node("World")
+	var player: CharacterBody2D = world.get_node("Player")
+	if not main.VisitCampaignTown("town-lumenwatch"): return fail("Lost river town")
+	await tick(24)
+	var post = world.get_node("OverworldRegion_127_126")
+	var origin: Vector2 = post.position
+	var gate: Vector2 = origin + post.TrailGateAt(Vector2i.LEFT)
+	var bell = world.get_node("WatchBell")
+	var marker = world.get_node("Marker_watch_bell")
+	if (post.Kind=="dragon_lair") != legacy: return fail("Saved site changed")
+	var front: Vector2 = bell.position + Vector2(0,30)
+	var start := gate - Vector2(56,0)
+	var lane := gate + Vector2(29,0)
+	var flank := Vector2(lane.x,front.y)
+	var rear := front - Vector2(0,100)
+	print("WALK ",gate-origin, " to ",front-origin)
+	player.position=start
+	await tick(20)
+	var camera: Camera2D=player.get_node("Camera2D")
+	camera.zoom=Vector2.ONE*.57
+	await capture("approach")
+	for point in [lane,flank,front]:
+		if not await steer(player,point):return fail("Blocked bell approach")
+		await tick(6)
+	camera.zoom=Vector2.ONE*1.28
+	await capture("rest")
+	marker.SetLanguage(false)
+	if marker.DisplayName!="Watch bell":return fail("English")
+	marker.SetLanguage(true)
+	await key(KEY_E)
+	if bell.material.get_shader_parameter("strike")<.8:return fail("No strike")
+	await capture("ring")
+	await tick(16)
+	await capture("beat")
+	Input.action_press("move_up")
+	await tick(30)
+	Input.action_release("move_up")
+	if player.position.y < bell.position.y:return fail("Walked through plinth")
+	await key(KEY_N)
+	await key(KEY_N)
+	await tick(156)
+	if not await steer(player,front):return fail("Blocked retreat")
+	await capture("night")
+	for point in [flank,Vector2(lane.x,rear.y),rear]:
+		if not await steer(player,point):return fail("Blocked bell flank")
+	await tick(6)
+	await capture("rear")
+	for point in [Vector2(lane.x,rear.y),lane,start]:
+		if not await steer(player,point):return fail("Blocked return")
+	await tick(12)
+	if world.get_meta("surface_cell")!=Vector2i(126,126):return fail("Did not return")
+	camera.zoom=Vector2.ONE*.57
+	await capture("return")
+	var saved_position: Vector2=bell.position
+	if not main.VisitCampaignTown("town-stonehearth"):return fail("Visit")
+	await tick(20)
+	if world.has_node("WatchBell"):return fail("Unloaded bell leaked")
+	if not main.VisitCampaignTown("town-lumenwatch"):return fail("Revisit")
+	await tick(20)
+	if world.get_node("WatchBell").position != saved_position:return fail("Bell moved")
+	print("PASS watch route legacy=",legacy)
+	main.queue_free()
+	await tick(30)
+	quit()

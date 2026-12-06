@@ -18,6 +18,8 @@ public partial class OverworldRegionVisual
             if (deck.Covers(local)) return "Wood";
         var ground = _ground[cell.X, cell.Y];
         if (_bridge[cell.X, cell.Y] || ground == Ground.Wood) return "Wood";
+        if (_kind == "dragon_lair" && (LairCoverage(local) >= .57f ||
+            new Rect2(192,192,64,96).HasPoint(local))) return "Stone";
         int i = (int)local.Y / MaskStep * ((int)RegionPixelSize.X / MaskStep) + (int)local.X / MaskStep;
         if (ground == Ground.Stone || _stepPaving?[i] >= 128) return "Stone";
         if (ground is Ground.Sand or Ground.Tilled || _stepTrail?[i] >= 128) return "Dirt";

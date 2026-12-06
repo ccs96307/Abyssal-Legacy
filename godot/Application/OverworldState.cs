@@ -85,6 +85,7 @@ public sealed partial class OverworldState
         state.InitializeGeographicSites();
         state.AddFrontierPacks();
         state._roads = state.BuildRoads();
+        state.PlanLair();
         state.MoveWildPacksOutOfSettlementTerritories();
         return state;
     }
@@ -328,6 +329,7 @@ public sealed partial class OverworldState
             loaded.RestoreTownStorage(data.TownPlans, data.OpenTownDoors);
             loaded.InitializeGeographicSites();
             loaded._roads = loaded.BuildRoads();
+            if (data.LairSpur is { } route && !loaded.UseLairRoute(route)) return false;
             state = loaded;
             return true;
         }
@@ -560,13 +562,13 @@ public sealed partial class OverworldState
         // connected dry ground outside the gates, then allow their siege AI in.
         foreach (var pack in MonsterPacks)
         {
-            if (!IsSettlementTerritory(pack.Position)) continue;
+            if (pack.Position != WatchSector && !IsSettlementTerritory(pack.Position)) continue;
             var queue = new Queue<Vector2I>();
             var seen = new HashSet<Vector2I> { pack.Position };
             queue.Enqueue(pack.Position);
             while (queue.TryDequeue(out var p))
             {
-                if (!reserved.Contains(p) && !IsSettlementTerritory(p) && IsDrySite(p))
+                if (p != WatchSector && !reserved.Contains(p) && !IsSettlementTerritory(p) && IsDrySite(p))
                 {
                     pack.Position = p;
                     reserved.Add(p);
@@ -627,7 +629,7 @@ public sealed partial class OverworldState
                 .Select(direction => pack.Position + direction)
                 .Where(position => IsInBounds(position) && position != Camp && CellAt(position) is { Passable: true }
                     && IsDrySite(position) && HasDryPassage(pack.Position, position)
-                    && !IsSettlementTerritory(position)).ToArray();
+                    && position != WatchSector && !IsSettlementTerritory(position)).ToArray();
             if (options.Length == 0) continue;
             pack.Position = options[random.Next(options.Length)];
             AddEvent(OverworldEventKind.PackMoved, pack.Id, pack.Position,
@@ -848,6 +850,7 @@ public sealed partial class OverworldState
     private OverworldData ToData() => new()
     {
         Version = GeographyVersion, Seed = Seed, Day = Day, CampX = Camp.X, CampY = Camp.Y,
+        LairSpur = _lairRoute,
         Cells = IsLargeWorld ? new List<OverworldCellData>() : _cells.Select(cell => new OverworldCellData { X = cell.Position.X, Y = cell.Position.Y, Biome = cell.Biome, Passable = cell.Passable }).ToList(),
         Visited = IsLargeWorld ? null : _visited.ToList(), Revealed = IsLargeWorld ? Enumerable.Range(0, _visited.Length).Where(i => _visited[i]).ToList() : null,
         Factions = Factions.Select(faction => new OverworldFactionData { Id = faction.Id, NameEn = faction.NameEn, NameZh = faction.NameZh, Relation = faction.Relation }).ToList(),
@@ -892,6 +895,8 @@ public sealed partial class OverworldState
     private sealed class OverworldData
     {
         public int Version { get; set; } public int Seed { get; set; } public int Day { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LairRoute? LairSpur { get; set; }
         public int CampX { get; set; } public int CampY { get; set; }
         public List<OverworldCellData>? Cells { get; set; } public List<bool>? Visited { get; set; } public List<int>? Revealed { get; set; }
         public List<OverworldFactionData>? Factions { get; set; } public List<OverworldTownData>? Towns { get; set; }

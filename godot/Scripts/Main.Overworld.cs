@@ -322,7 +322,7 @@ public partial class Main
     }
 
     /// <summary>Called from Main._Process; physical sector crossings reveal only the entered cell.</summary>
-    private void UpdateSurfaceStreaming(float delta)
+    private void UpdateSurfaceStreaming(float delta, bool checkpoint)
     {
         if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
         _minimap.SetSurfacePosition(SurfaceChartPosition(_player.GlobalPosition));
@@ -355,7 +355,7 @@ public partial class Main
         if (_pendingRegions.Count > 0)
         {
             int count = _surfaceChunks.Count;
-            PopulateSurfaceRing(1);
+            PopulateSurfaceRing(checkpoint ? 0 : 1);
             if (_surfaceChunks.Count != count) RefreshSurfaceEnemies();
         }
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
@@ -471,6 +471,11 @@ public partial class Main
         var view = new Rect2(focus - size / 2, size);
         if (camera is not null)
             view = view.Merge(new Rect2(_worldRoot.ToLocal(camera.GetScreenCenterPosition()) - size / 2, size));
+        // Feet are the sort pivot. Tall sprites south of the viewport can
+        // project into it, but a northern sector only casts short shadows
+        // below its edge. An isotropic margin forced three invisible chunks
+        // onto the crossing frame at long zoom. Keep town rooftops conservative.
+        var terrainView = view.GrowIndividual(108,44,108,185);
         view = view.Grow(185);
         if (changed || _waitingTowns.Any(t => t.Work.IsCompleted || budget == int.MaxValue
             || view.Intersects(SectorBounds(t.Area))))
@@ -489,7 +494,8 @@ public partial class Main
         {
             var cell = _pendingRegions[i];
             if (_waitingTowns.Any(t => t.Area.HasPoint(cell))
-                || (budget <= 0 && cell != _streamedAround && !view.Intersects(Bounds(cell))))
+                || (budget != int.MaxValue && cell != _streamedAround && !terrainView.Intersects(Bounds(cell))
+                    && (budget <= 0 || _surfaceFields?.Ready(cell) == false)))
             {
                 i++;
                 continue;
@@ -521,18 +527,20 @@ public partial class Main
             geography: SurfaceState.Geography, rivers: SurfaceState.Rivers, villageId: town?.Id,
             district: settlement?.District ?? SettlementDistrict.Core,
             districtExits: SurfaceRegionPlan.LocalDistrictExits(SurfaceState, region), plannedTown: liveTown != null, fields: _surfaceFields,
-            townBridges: liveTown?.Bake.Plan.Bridges.Count > 0)
+            townBridges: liveTown?.Bake.Plan.Bridges.Count > 0, watchFocus: WatchFocus(region))
         {
             Name = $"OverworldRegion_{region.X}_{region.Y}",
             Position = RegionOrigin(region),
             ZIndex = camp ? -12 : 0,
         };
+        var bell = chunk.Watch;
         _worldRoot.AddChild(chunk);
         chunk.AttachDepthSprites(_worldRoot);
         var runtime = new SurfaceRegionRuntime { Visual = chunk };
         _surfaceChunks[region] = runtime;
         if (liveTown != null) AddTownSlice(liveTown, chunk, region);
         BuildSurfaceCollision(chunk, region);
+        if (bell != null) AddWatchMarker(runtime, bell);
         BuildGeographicSites(runtime, region);
 
         if (liveTown == null && !camp && cell.Passable && town is not null && settlement is not null)
@@ -600,7 +608,11 @@ public partial class Main
             var marker = SpawnMarker(SurfaceState.DragonLair.Id, "surface_lair",
                 Bilingual(SurfaceState.DragonLair.NameEn, SurfaceState.DragonLair.NameZh),
                 Bilingual("An ancient lair opens into the stone. The entrance stands clear.", "古老巢穴敞開在石壁中，入口仍然暢通。"),
-                SafeSurfacePoint(RegionOrigin(region) + new Vector2(240, 272), chunk), "");
+                SafeSurfacePoint(RegionOrigin(region) + new Vector2(224, 272), chunk), "");
+            marker.DrawRing = false;
+            marker.SetLocalizedText(zh => zh
+                ? (SurfaceState.DragonLair.NameZh, "古老巢穴敞開在石壁中，入口仍然暢通。")
+                : (SurfaceState.DragonLair.NameEn, "An ancient lair opens into the stone. The entrance stands clear."));
             runtime.OwnedNodes.Add(marker);
         }
     }

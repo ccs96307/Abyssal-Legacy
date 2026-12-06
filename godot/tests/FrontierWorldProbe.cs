@@ -47,8 +47,8 @@ public partial class FrontierWorldProbe : RefCounted
                 world.RememberTown(model.Id, plan.Origin, plan.Town);
                 if (!world.TryTownPlan(model.Id, out _, out var saved)
                     || saved.GeometryFingerprint() != plan.Town.GeometryFingerprint()
-                    || !saved.Layout.Buildings.OrderBy(b => b.Id).Select(b => (b.Id, b.Trade))
-                        .SequenceEqual(plan.Town.Layout.Buildings.OrderBy(b => b.Id).Select(b => (b.Id, b.Trade))))
+                    || !saved.Layout.Buildings.OrderBy(b => b.Id).Select(b => (b.Id, b.Trade, b.InteriorKey))
+                        .SequenceEqual(plan.Town.Layout.Buildings.OrderBy(b => b.Id).Select(b => (b.Id, b.Trade, b.InteriorKey))))
                     return "FAIL: compact plan changed after storage";
             }
             if (seed == 19371 && model.Id == "town-lumenwatch" && (plan?.Bridges.Count ?? 0) == 0)
@@ -109,7 +109,12 @@ public partial class FrontierWorldProbe : RefCounted
                         _ => false,
                     };
                     if (building.Use == AbyssalLegacy.Application.ProceduralTownParcels.BuildingUse.Shop)
-                        GD.Print($"SHOP {label} {building.Trade}");
+                    {
+                        var foyer = new Rect2I(building.Entrance.InteriorCell-Vector2I.One, Vector2I.One*3);
+                        if (items.Skip(1).Any(i => i.Area.Intersects(foyer)))
+                            return $"FAIL: shop threshold crowded {label}";
+                        GD.Print($"SHOP {label} {building.Trade} style={building.InteriorKey%3}");
+                    }
                     if (!matched) return $"FAIL: missing focal furniture {label} {floor.Count} {items[0].Id}";
                     if (items[0].Id == "alcove_bed") GD.Print($"Alcove {label} {items[0].Area}");
                     if (items.Any(i => !TownRoomLayout.HasApproach(i.Area, floor, occupied)))

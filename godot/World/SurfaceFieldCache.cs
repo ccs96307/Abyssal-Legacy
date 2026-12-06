@@ -12,7 +12,7 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
 {
     internal readonly record struct GroundKey(string Kind, int Seed, OverworldRegionExits Roads,
         OverworldRegionExits Shore, Vector2I? Camp, int BanditTier, string? Village,
-        SettlementDistrict District, OverworldRegionExits Lanes, bool Planned);
+        SettlementDistrict District, OverworldRegionExits Lanes, bool Planned, Vector2? WatchFocus = null);
     internal sealed record GroundLayer(GroundKey Inputs, Texture2D Terrain, ShaderMaterial Material, byte[] Trail, byte[]? Paving);
     internal readonly record struct CollisionSample(float Sea, float Lake, float River);
     internal sealed record Samples(Vector2[] Coverage, byte[] Water, byte[] Climate, CollisionSample[] Collision)
@@ -60,6 +60,8 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
             });
         }
     }
+
+    internal bool Ready(Vector2I region) => _cells[region].IsValueCreated;
 
     internal Samples Get(Vector2I region) => _cells[region].Value;
 

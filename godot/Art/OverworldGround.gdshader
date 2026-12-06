@@ -191,6 +191,13 @@ void fragment() {
         vec3 stone = texture(basalt, p / 164.0).rgb;
         vec3 scree = vec3(.42, .34, .28) + stone * vec3(.68, .61, .45);
         ground = mix(ground, scree, shale);
+        // Follow the dark joints in the actual rock rather than overlaying
+        // a second crack pattern. Broad heat pockets break up the repeat.
+        float seam = 1.0 - smoothstep(.043,.081,dot(stone,vec3(.33333)));
+        float heat = smoothstep(.55,.79,noise_at(p*.015)+.09*sin(p.x*.043+p.y*.031));
+        float pulse = .76 + .16*sin(TIME*2.7+p.y*.051) + .08*sin(TIME*4.1-p.x*.07);
+        stone = stone*vec3(1.05,1.14,.86)+vec3(.025,.036,.014);
+        stone += heat*vec3(.16,.055,.016) + heat*seam*pulse*vec3(1.05,.43,.088);
         ground = mix(ground, stone, core);
         winter *= 1.0 - shale;
     }

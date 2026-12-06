@@ -47,7 +47,13 @@ internal static class TownShops
             trades[shop.Id] = chosen;
             sites.Add((door, chosen));
         }
+        uint Key(string id)
+        {
+            uint value = hash;
+            foreach (char ch in id) value = unchecked((value ^ ch) * 16777619u);
+            return value ^ (value >> 16);
+        }
         return plan with { Buildings = plan.Buildings.Select(b =>
-            trades.TryGetValue(b.Id, out var trade) ? b with { Trade = trade } : b).ToArray() };
+            trades.TryGetValue(b.Id, out var trade) ? b with { Trade = trade, InteriorKey = Key(b.Id) } : b).ToArray() };
     }
 }

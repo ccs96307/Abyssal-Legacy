@@ -41,6 +41,7 @@ public partial class ExpeditionAudio : Node
             string name = $"FootWood{gait}{variation}";
             _gameplay[name] = MakePlayer(name, -13, MakeTimberFootstep(gait == "Run", variation == "B"));
         }
+        _effects["WatchBell"] = MakePlayer("WatchBell", -10, MakeBell());
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
@@ -57,6 +58,26 @@ public partial class ExpeditionAudio : Node
         };
         AddChild(player);
         return player;
+    }
+
+    private static AudioStreamWav MakeBell()
+    {
+        const int rate = 22050;
+        byte[] data = new byte[rate * 5];
+        for (int i = 0; i < data.Length / 2; i++)
+        {
+            double t = i / (double)rate;
+            double phase = Math.Tau * 392 * t;
+            // Bronze bell with a low hum, a beating pair and a quick metallic strike.
+            double partials = .12 * Math.Sin(.5 * phase) + .20 * Math.Sin(phase)
+                + .13 * Math.Sin(1.006 * phase) + .09 * Math.Sin(1.197 * phase)
+                + .19 * Math.Sin(2.01 * phase) + .13 * Math.Exp(-7*t) * Math.Sin(4.31 * phase);
+            double envelope = Math.Min(1, 260*t) * Math.Exp(-1.8*t) * Math.Min(1, (2.5-t)*6);
+            short sample = (short)(short.MaxValue * partials * envelope);
+            data[2*i] = (byte)(sample & 255);
+            data[2*i+1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Data = data, MixRate = rate, Format = AudioStreamWav.FormatEnum.Format16Bits };
     }
 
     private static AudioStreamWav MakeTimberFootstep(bool running, bool alternate)

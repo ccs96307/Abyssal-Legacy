@@ -16,7 +16,7 @@ public sealed partial class OverworldState
     {
         if (Geography is null) return Vector2.One * .5f;
         if (GeographicSites.FirstOrDefault(site => site.Id == id) is { } site) return site.Offset;
-        if (id == DragonLair.Id) return new Vector2(.25f, .425f);
+        if (id == DragonLair.Id) return new Vector2(224f / 960, .425f);
         if (id == "camp") return new Vector2(.475f, .5625f);
         if (Towns.Any(town => town.Id == id)) return new Vector2(.5f, .6328125f);
         return Vector2.One * .5f;

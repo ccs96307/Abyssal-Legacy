@@ -159,7 +159,7 @@ public partial class WorldMarker : Node2D
 
     public void SetHighlighted(bool highlighted)
     {
-        if (_label is not null) _label.Visible = highlighted && Kind != "house_door";
+        if (_label is not null) _label.Visible = highlighted && Kind is not ("house_door" or "surface_bell" or "surface_lair");
         QueueRedraw();
     }
 

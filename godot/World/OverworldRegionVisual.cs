@@ -85,7 +85,7 @@ public partial class OverworldRegionVisual : Node2D
         string? banditSiteScale = null, IReadOnlyList<Vector2I>? seaRegions = null,
         SurfaceGeography? geography = null, SurfaceRivers? rivers = null, string? villageId = null,
         SettlementDistrict district = SettlementDistrict.Core, OverworldRegionExits districtExits = OverworldRegionExits.None, bool plannedTown = false,
-        SurfaceFieldCache? fields = null, bool townBridges = false)
+        SurfaceFieldCache? fields = null, bool townBridges = false, Vector2? watchFocus = null)
     {
         _coordinate = regionCoordinate;
         _kind = NormalizeKind(kind);
@@ -112,7 +112,7 @@ public partial class OverworldRegionVisual : Node2D
         _gateAtlas = Load(Art + "Building/wood_gates.png");
         ConfigureShore(seed, seaRegions);
         var inputs = new SurfaceFieldCache.GroundKey(_kind, seed, openExits, seaEdges,
-            campCell, _banditTier, villageId, district, districtExits, plannedTown);
+            campCell, _banditTier, villageId, district, districtExits, plannedTown, watchFocus);
         if(plannedTown)
         {
             // Keep campaign climate, waves and water collision below the
@@ -128,7 +128,7 @@ public partial class OverworldRegionVisual : Node2D
         GenerateTerrain(seed);
         ProjectRivers();
         ProjectMountainRidges(seed);
-        GenerateFeatures(seed);
+        GenerateFeatures(seed, watchFocus);
         AddContinuousGround(fields?.Get(regionCoordinate), inputs);
         AddLakeFish(seed);
     }
@@ -240,7 +240,7 @@ public partial class OverworldRegionVisual : Node2D
         AssignOceanCollision();
     }
 
-    private void GenerateFeatures(int seed)
+    private void GenerateFeatures(int seed, Vector2? watchFocus)
     {
         var rng = NewRandom(seed ^ 0x51A73);
         switch (_kind)
@@ -314,9 +314,7 @@ public partial class OverworldRegionVisual : Node2D
                 break;
             case "dragon_lair":
                 PlaceDragonMouth();
-                PlaceRegionFeature("dragon_eggs", new Vector2I(19,6), new Vector2I(3,2));
-                PlaceRegionFeature("dragon_hoard", new Vector2I(8,11), new Vector2I(3,3));
-                PlaceRegionFeature("dragon_bones", new Vector2I(21,11), new Vector2I(4,2));
+                PlaceLairRelics();
                 PlaceRegionFeature("highland_crag", new Vector2I(11,4), new Vector2I(3,2), tint: new Color("#aba4b5"));
                 PlaceRegionFeature("highland_crag", new Vector2I(22,5), new Vector2I(3,2), tint: new Color("#aba4b5"));
                 break;
@@ -326,6 +324,7 @@ public partial class OverworldRegionVisual : Node2D
                 break;
         }
         DressTerrainVerge(rng, seed);
+        if (watchFocus is { } focus) Watch = BuildWatch(focus);
         PlantCanopies(seed);
         DressFreshwaterBanks(seed);
         if (_kind == "plains") ScatterMeadowFlowers(seed);
@@ -532,10 +531,7 @@ public partial class OverworldRegionVisual : Node2D
         string path = RegionArt + "dragon_mouth.png";
         if (ResourceLoader.Exists(path) && Load(path) is { } texture)
         {
-            var bottomLeft = new Vector2I(anchor.X * TileSize,
-                anchor.Y * TileSize + size.Y * TileSize - texture.GetHeight());
-            _groundOverlays.Add((texture, new Rect2I(bottomLeft,
-                new Vector2I(texture.GetWidth(), texture.GetHeight()))));
+            BuildLairArch(texture);
             // A two-cell-wide, three-cell-deep chamber joins the graphic opening
             // directly to the open basalt plaza.
             BlockFootprint(anchor, size,

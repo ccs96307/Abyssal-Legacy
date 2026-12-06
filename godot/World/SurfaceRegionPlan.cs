@@ -72,6 +72,7 @@ internal static class SurfaceRegionPlan
         var reserved = world.GeographicSites.Select(site => site.Position)
             .Concat(world.BanditSites.Select(site => site.Position))
             .Append(world.Camp).Append(world.DragonLair.Position).ToHashSet();
+        if (world.WatchSector is { } watch) reserved.Add(watch);
         if(world.GeographyVersion < 6) reserved.UnionWith(world.MonsterPacks.Select(p=>p.Position));
         var territoryReserved = reserved.Concat(world.Towns.Select(town => town.Position)).ToHashSet();
         var territoryClaims = new HashSet<Vector2I>();

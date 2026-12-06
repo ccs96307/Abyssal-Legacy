@@ -29,7 +29,7 @@ internal static class TownRoomLayout
         Piece plant = new("potted_plant", 1, 1), hearth = new("hearth", 2, 2);
         Piece bench = new("bench", 2, 1), lamp = new("lantern", 1, 1);
         Piece books = new("bookshelf", 2, 2, true), maps = new("cartographer_map_cabinet", 1, 2, true);
-        return building.Use switch
+        Piece[] pieces = building.Use switch
         {
             Use.Hall => [new("cartographer_desk", 3, 2), chair with { Near = "cartographer_desk" },
                 books, bench, maps, lamp, plant],
@@ -57,6 +57,32 @@ internal static class TownRoomLayout
             Use.Farmhouse => [bed, alcove, new("farmer_seed_table", 2, 2), hearth, chest, new("farmer_drying_rack", 2, 2), plant, lamp],
             _ => [bed, alcove, table, chair, hearth, chest, plant, lamp],
         };
+        if (building.Use != Use.Shop) return pieces;
+
+        // The counter remains the focus. Give the rest of the space to
+        // preparation, storage or consultation, without displacing the oven.
+        int style = (int)(building.InteriorKey % 3);
+        switch (building.Trade)
+        {
+            case ShopTrade.Bakery:
+                if (style == 1) pieces[3] = new("farmer_grain_bin", 2, 2, true, "cook_range");
+                if (style == 2) pieces[3] = bench with { Near = "bakery_counter" };
+                break;
+            case ShopTrade.Grocer:
+                pieces[3] = pieces[3] with { Near = "farmer_grain_bin" };
+                if (style == 1) (pieces[2], pieces[3]) = (pieces[3], pieces[2]);
+                if (style == 2) (pieces[1], pieces[2]) = (pieces[2], pieces[1]);
+                break;
+            case ShopTrade.Chartmaker:
+                if (style == 1) (pieces[1], pieces[4]) = (pieces[4], pieces[1]);
+                if (style == 2) pieces[3] = bench with { Near = "cartographer_chart_stand" };
+                break;
+            case ShopTrade.Herbalist:
+                if (style == 1) (pieces[1], pieces[2]) = (pieces[2], pieces[1]);
+                if (style == 2) pieces[3] = books;
+                break;
+        }
+        return pieces;
     }
 
     internal static List<Item> Plan(ProceduralTownParcels.Building building,
@@ -68,6 +94,9 @@ internal static class TownRoomLayout
         for (int i = 0; i < building.Rooms.Count; i++)
             foreach (var c in building.Rooms[i].Cells) owner[c] = i;
         var ordered = floor.OrderBy(c => c.Y).ThenBy(c => c.X).ToArray();
+        // Break equal-cost ties consistently toward one wing of this shop.
+        if (building.Use == Use.Shop && (building.InteriorKey & 1) != 0)
+            ordered = floor.OrderBy(c => c.Y).ThenByDescending(c => c.X).ToArray();
         var candidates = new List<(Rect2I Area, int Score)>();
         var occupied = new HashSet<Vector2I>();
         foreach (var piece in Program(building))
@@ -92,6 +121,9 @@ internal static class TownRoomLayout
                     var cell = new Vector2I(x, y);
                     valid = floor.Contains(cell) && !blocked.Contains(cell)
                         && (x != door.X || y < door.Y - 2);
+                    // Leave room to turn directly inside a street shop.
+                    if (!primary && building.Use == Use.Shop && Math.Abs(x-door.X) <= 1
+                        && Math.Abs(y-door.Y) <= 1) valid = false;
                     divided |= owner.GetValueOrDefault(cell) != room;
                     axis |= x == door.X;
                 }

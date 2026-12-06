@@ -174,7 +174,8 @@ public partial class Main : Node2D
         if (_workshopSession is not null) return;
         if (!InWorkshop)
         {
-            if (_saveAfterCrossing)
+            bool checkpoint = _saveAfterCrossing;
+            if (checkpoint)
             {
                 _saveAfterCrossing = false;
                 RequestSnapshot();
@@ -182,7 +183,7 @@ public partial class Main : Node2D
             TickCampProduction((float)delta);
             TickRaid((float)delta);
             TickOverworld((float)delta);
-            if (OnSurface) UpdateSurfaceStreaming((float)delta);
+            if (OnSurface) UpdateSurfaceStreaming((float)delta, checkpoint);
             _autosaveTimer += (float)delta;
             if (_autosaveTimer >= 12f) { _autosaveTimer = 0; RequestSnapshot(); }
         }
@@ -1850,6 +1851,7 @@ public partial class Main : Node2D
             case "surface_district": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "surface_ferry": CrossSurfaceFerry(m); return;
             case "surface_landmark": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
+            case "surface_bell": RingWatchBell(m); return;
             case "surface_lair": ShowOverlay(m.DisplayName, m.Detail, Bilingual("Close", "關閉")); return;
             case "house_door": InteractSurfaceHouseDoor(m); break;
             case "guide": ShowMessage(Bilingual("Ilyra: Follow the east trail into the wilds. The stair sits north of the trail.",

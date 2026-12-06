@@ -56,6 +56,8 @@ public partial class OverworldRegionVisual
 
             Vector2I trunk = candidate.Cell + new Vector2I(footprint.X / 2, footprint.Y - 1);
             Vector2 foot = ((Vector2)trunk + Vector2.One * .5f) * TileSize;
+            if (Watch != null && Mathf.Abs(Watch.Position.X - foot.X) < 125
+                && Mathf.Abs(Watch.Position.Y - foot.Y) < 160) continue;
             if (SeaCoverage((Vector2)_coordinate * RegionPixelSize + foot) > .16f) continue;
             string file = TreeVariant(candidate.Variant, small);
             PlaceTexture(NativeTreeArt + file, candidate.Cell, footprint, blocks: false);

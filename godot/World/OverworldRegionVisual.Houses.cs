@@ -131,6 +131,9 @@ public partial class OverworldRegionVisual
     /// <summary>Show the roof outdoors and hide it only when the player stands on the interior floor.</summary>
     public void UpdateHouseRoofVisibility(Vector2 worldPlayerPosition)
     {
+        UpdateRockCover(worldPlayerPosition);
+        if (Watch?.Material is ShaderMaterial bell)
+            bell.SetShaderParameter("hero", Watch.ToLocal(worldPlayerPosition));
         Vector2 local = ToLocal(worldPlayerPosition);
         var cell = new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize));
         foreach (var house in _generatedVillageHouses)

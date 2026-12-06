@@ -664,6 +664,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 * When other layouts fail, try a divided northern row, civic frontage and southern square on a narrow dry bank. Retain the terrain, access and four-block checks. A weathered stone apron blends dragon ground into the surrounding biome.
 * Checked 569 towns and 6,406 interiors across 12 seeds. Walked selected shop, pier and district routes, checked day/night images and save restoration, and launched the Linux export. The worst final crossing sample was 10.39 ms. The lair beside the river town still lacks a spatial buffer. Similar stores can repeat furnishings.
 
+## 2026-12-06 — From a river town to the dragon’s lair
+
+- New worlds prefer a dry dead-end trail at least three sectors from the nearest settlement edge or camp. Store the branch, keep the existing road network and protect the former site from routine pack settlement. Older worlds retain their lair. If no safe branch exists the original site remains.
+- A watch bell beside the trail swings, rings and gives a bearing with E. The lair now has a walkable stone stair, depth-sorted cliffs, animated fire and relics. This is a landmark, with no new dragon battle. Shop layouts vary by building and trade, keeping secondary furnishings away from the entrance. Terrain outside the view can wait for its samples and the crossing checkpoint.
+- Checked 56 world seeds, walked five lair approaches and returns, and checked 571 towns across 12 seeds. Compared 418 shops. Linux package startup passed. In five timed walks with exported assets and assembly under the development engine, the longest physics interval was 24.01 ms. Stable 60 FPS remains unverified. Local comparisons are in `release/reviews/20261206-16/index.html`.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
