@@ -187,6 +187,7 @@ public partial class Main : Node2D
             _autosaveTimer += (float)delta;
             if (_autosaveTimer >= 12f) { _autosaveTimer = 0; RequestSnapshot(); }
         }
+        FrameSurfaceLandmarks((float)delta);
         RegenerateMana((float)delta);
         CollectTouchedLoot();
         if (InWorkshop) UpdateWorkshopPrompt();
@@ -1088,6 +1089,7 @@ public partial class Main : Node2D
         _root.AddChild(_campSign);
         var top = Panel("TopHud", new Vector2(18, 14), new Vector2(350, 140), new Color(.025f, .035f, .04f, .26f), Colors.Transparent);
         top.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _vitals = top;
         _root.AddChild(top);
         var rowMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         rowMargin.AddThemeConstantOverride("margin_left", 12); rowMargin.AddThemeConstantOverride("margin_right", 12);

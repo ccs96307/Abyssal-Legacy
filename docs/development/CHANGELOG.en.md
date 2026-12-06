@@ -677,6 +677,14 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Skip unnecessary forest ground interpolation. Compared matched sector masks, input-driven round trips on eight worlds, six shop entries and six regression suites. The layout sweep covered 666 settlements across 14 seeds. Tested an isolated Linux build. 58 comparisons, traces and timings are local in `release/reviews/20261206-17/`.
 - Still visible in some views are HUD overlap, similar stair layouts and ambiguous rear depth. Occasional crossing stalls exceed the 60 FPS budget. See the execution log for measurement limits.
 
+## 2026-12-07 · World art review 18
+
+- The vitals card narrows around watch bells and dragon lairs. It holds a clear side of the screen while approaching, then returns when the threshold is clear. A short delay filters one-frame camera jumps. Health, stamina, mana and XP stay visible.
+- Vaults have limestone stairs with a gilt teal strip, mineral seams and matching landings. Geodes use broken blue terraces. Retained the original volcanic steps. The full seed, approach direction and available space influence relic placement. Lairs keep their existing world coordinates and paths. Old worlds can show repositioned props.
+- Early exploration opens at a tighter map scale. When a single landmark overlaps the player, a leader links the displaced icon to the site. The exploration mask and developer overview remain separate.
+- Reused terrain swatches and skipped dry-ground interpolation. The worst of 18 comparable crossing intervals using shipped assets changed from 11.65 to 14.81 ms. Results vary. One debug crossing took 28.88 ms. Sustained 60 FPS is unverified.
+- Ran 11 input-driven routes, 33 lair layout and save checks, HUD, campaign, stockade and damage regressions and an isolated Linux launch. See 81 paired scenes in the local `release/reviews/20261207-18/index.html`. The broad stone apron and minimap overlap at the edge of the screen still need attention.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

@@ -605,7 +605,9 @@ internal partial class OverworldMapCanvas : Control
     public void FocusPlayer()
     {
         if (!LargeWorld || Fog is null || Data is null || ChartPosition is not { } focus) return;
-        _zoom = 16f;
+        // An early expedition fills only a few sectors. Show local detail
+        // first and ease toward the regional view as the chart grows.
+        _zoom = Mathf.Clamp(144f / Mathf.Sqrt(Math.Max(State?.VisitedCount ?? 81, 1)), 16f, 56f);
         _pan = focus - (Vector2)Data.GridSize * .5f;
     }
 
@@ -735,6 +737,19 @@ internal partial class OverworldMapCanvas : Control
         {
             var center = Project((Vector2)position + markers[0].Offset);
             if (LargeWorld && !new Rect2(Vector2.Zero, Size).Grow(14).HasPoint(center)) continue;
+            if (markers.Length == 1 && position == PlayerLocation)
+            {
+                // The pin stays on the traveller. Displace a coincident
+                // landmark instead, with a leader back to its actual site.
+                var playerPoint = Project(ChartPosition ?? (Vector2)position + Vector2.One * .5f);
+                if (Mathf.Abs(center.X-playerPoint.X)<19 && Mathf.Abs(center.Y-playerPoint.Y)<20)
+                {
+                    var actual = center;
+                    center.X = playerPoint.X + (playerPoint.X > Size.X-36 ? -23 : 23);
+                    DrawLine(actual,center,new Color("#493e32"),3);
+                    DrawLine(actual,center,new Color("#f0d697"),1);
+                }
+            }
             if (LargeWorld && _zoom < 22f)
             {
                 float iconSize = Mathf.Clamp(sector.X * .56f, 9f, 18f);
@@ -742,32 +757,24 @@ internal partial class OverworldMapCanvas : Control
                 DrawLandmark(center, iconSize, markers[0]);
                 plotted.Add(center);
             }
-            else DrawLandmarks(center, markers, PlayerLocation == position);
+            else DrawLandmarks(center, markers);
         }
 
         if (PlayerLocation is { } player && CellVisible?.Invoke(player) == true)
         {
             var pin = Project(ChartPosition ?? (Vector2)player + Vector2.One * .5f);
-            if (markerGroups.TryGetValue(player, out var here) && here.Length == 1)
-            {
-                var symbol = Project((Vector2)player + here[0].Offset);
-                if (!LargeWorld || _zoom >= 22f) symbol += new Vector2(4, 5);
-                if (Mathf.Abs(pin.X - symbol.X) < 19 && Mathf.Abs(pin.Y - symbol.Y) < 19)
-                    pin.Y = symbol.Y + (symbol.Y < 27 ? 20 : -20);
-            }
-            else if (markerGroups.ContainsKey(player)
+            if (markerGroups.TryGetValue(player, out var here) && here.Length > 1
                 && pin.DistanceSquaredTo(Project((Vector2)player + Vector2.One * .5f)) < 10 * 10)
                 pin -= new Vector2(8, 10);
             DrawIcon("player", new Rect2(pin - Vector2.One * 8, Vector2.One * 16), Colors.White);
         }
     }
 
-    private void DrawLandmarks(Vector2 center, OverworldMapMarkerView[] markers, bool showPlayer)
+    private void DrawLandmarks(Vector2 center, OverworldMapMarkerView[] markers)
     {
         if (markers.Length == 1)
         {
-            var landmark = center + (showPlayer ? new Vector2(4, 5) : Vector2.Zero);
-            DrawLandmark(landmark, 20, markers[0]);
+            DrawLandmark(center, 20, markers[0]);
             return;
         }
 

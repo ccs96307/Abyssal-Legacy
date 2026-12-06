@@ -377,8 +377,14 @@ public partial class FogMinimap : Control
             if (detailed && !IsLocalMarkerVisible(markerPosition)) continue;
             Vector2 markerCenter = Project(markerPosition);
             if (!frame.Grow(-9).HasPoint(markerCenter)) continue;
-            if (marker.Position == _surfaceCell && markerCenter.DistanceSquaredTo(Project(focus)) < 11 * 11)
-                markerCenter -= new Vector2(7, 8);
+            var playerCenter = Project(focus);
+            if (marker.Position == _surfaceCell && Mathf.Abs(markerCenter.X-playerCenter.X)<14
+                && Mathf.Abs(markerCenter.Y-playerCenter.Y)<14)
+            {
+                var site = markerCenter;
+                markerCenter.X = playerCenter.X + (playerCenter.X > frame.End.X-24 ? -16 : 16);
+                DrawLine(site,markerCenter,new Color("#f0d697"),1);
+            }
             if (!frame.Grow(-7).HasPoint(markerCenter)) continue;
             DrawRect(new Rect2(markerCenter - Vector2.One * 6, Vector2.One * 12), new Color("#131c1cbb"));
             DrawSurfaceIcon(SurfaceMarkerIcon(marker.Kind),

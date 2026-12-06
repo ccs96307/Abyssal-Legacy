@@ -7,6 +7,108 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
+    private Control _vitals = null!;
+    private bool _vitalsRight, _vitalsCompact, _vitalsLower;
+    private int _requestedDock;
+    private float _dockAge;
+
+    // Change docks only for important silhouettes crossing the card. The
+    // larger return margin prevents flicker at the edge of a moving camera.
+    private void FrameSurfaceLandmarks(float delta)
+    {
+        if (!OnSurface || InWorkshop)
+        {
+            CompactVitals(false);
+            if (_vitalsRight) _vitals.Position = new Vector2(18,14);
+            _requestedDock = 0;
+            _vitalsRight = _vitalsLower = false;
+            return;
+        }
+        bool focus = false, atThreshold = false;
+        Rect2 left = new(new Vector2(18,14), new Vector2(250,Mathf.Max(140,_vitals.Size.Y)));
+        bool combat = _targetPanel.Visible || _attributeNotice.Visible;
+        Rect2 right = new(new Vector2(_root.Size.X - left.Size.X - (combat ? 18 : 124),
+            combat ? 84 : 14),left.Size);
+        Rect2 lower = new(new Vector2(_root.Size.X-18-left.Size.X,
+            Mathf.Min(142,286-left.Size.Y)),left.Size);
+        float west = 0, east = 0, lowerEast = 0, upperRelics = 0, lowerRelics = 0;
+        foreach (var chunk in _surfaceChunks.Values)
+        {
+            var visual = chunk.Visual;
+            if (visual.Kind == "dragon_lair")
+            {
+                var projection = visual.GetGlobalTransformWithCanvas();
+                var feet = _player!.GlobalPosition - visual.GlobalPosition;
+                atThreshold = Mathf.Abs(feet.X - 224) < 32 && feet.Y >= 190 && feet.Y < 289;
+                Check(projection * new Rect2(103,38,242,239));
+                if (visual.RelicBounds is { } relics)
+                    foreach (var relic in relics)
+                    {
+                        var projected = projection * relic;
+                        if (projected.Intersects(new Rect2(Vector2.Zero,_root.Size)))
+                        {
+                            focus = true;
+                            west += left.Intersection(projected).Area*.30f;
+                        }
+                        upperRelics += right.Intersection(projected).Area;
+                        lowerRelics += lower.Intersection(projected).Area;
+                    }
+            }
+            if (visual.Watch is { } bell)
+                Check(bell.GetGlobalTransformWithCanvas() * bell.GetRect());
+        }
+        // Hold the free side throughout the approach. Switching back as
+        // soon as the crest clears the left edge makes the card jump at
+        // every bend. Switch height only for a substantial new obstruction.
+        float bestEast = Math.Min(east, lowerEast);
+        bool move = focus && right.Position.X > left.End.X &&
+            (_vitalsRight ? west + 700 >= bestEast : west > bestEast + 700);
+        // The visitor has arrived. Return to the familiar corner if clear,
+        // leaving the eastern court visible when looking out from the steps.
+        if (atThreshold && west == 0) move = false;
+        float cost = (lowerEast-east)*4 + lowerRelics-upperRelics;
+        bool low = move && cost < (!_vitalsRight ? 12500 : _vitalsLower ? 17500 : -17500);
+
+        // A sector boundary can change camera limits and zoom on consecutive
+        // frames. Wait for a stable choice before resizing or moving the HUD.
+        int dock = !focus ? 0 : !move ? 1 : low ? 3 : 2;
+        if (_requestedDock != dock)
+        {
+            _requestedDock = dock;
+            _dockAge = 0;
+        }
+        _dockAge += delta;
+        if (_dockAge < .075f) return;
+        CompactVitals(focus);
+        _vitalsLower = low;
+        if (low) right = lower;
+        if (move != _vitalsRight || move && _vitals.Position != right.Position)
+            _vitals.Position = move ? right.Position : left.Position;
+        _vitalsRight = move;
+
+        void Check(Rect2 silhouette)
+        {
+            if (!silhouette.Intersects(new Rect2(Vector2.Zero,_root.Size).Grow(_vitalsCompact ? 52 : 8))) return;
+            focus = true;
+            west += left.Grow(_vitalsRight ? 38 : 3).Intersection(silhouette).Area;
+            lowerEast += lower.Grow(_vitalsRight ? 3 : 38).Intersection(silhouette).Area;
+            east += right.Grow(_vitalsRight ? 3 : 38).Intersection(silhouette).Area;
+        }
+    }
+
+    private void CompactVitals(bool compact)
+    {
+        if (compact == _vitalsCompact && (!compact || _vitals.Size.X <= 250)) return;
+        _vitalsCompact = compact;
+        _floorLabel.CustomMinimumSize = new Vector2(compact ? 110 : 184,22);
+        _heroLabel.CustomMinimumSize = new Vector2(compact ? 104 : 140,22);
+        var rows = _objectiveLabel.GetParent();
+        foreach (var child in rows.GetChildren())
+            if (child is Control row && row.CustomMinimumSize.X > 0)
+                row.CustomMinimumSize = new Vector2(compact ? 222 : 324, row.CustomMinimumSize.Y);
+        _vitals.Size = new Vector2(compact ? 250 : 350,140);
+    }
+
     private ProgressBar _xpBar = null!;
     private Label _xpName = null!, _xpValue = null!;
     private Button _attributeNotice = null!, _campRoutes = null!;

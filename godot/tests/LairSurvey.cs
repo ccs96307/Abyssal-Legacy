@@ -22,6 +22,18 @@ public partial class LairSurvey : RefCounted
             return $"FAIL: crowded or through road {seed}";
         if (w.MonsterPacks.Any(m => m.Position == w.WatchSector))
             return $"FAIL: pack inside watch sector {seed}";
+        var visual = new OverworldRegionVisual(p, "dragon_lair", seed, SurfaceRegionPlan.RoadExits(w,p),
+            SurfaceRegionPlan.SeaEdges(w,p), campCell: w.Camp, geography: w.Geography, rivers: w.Rivers);
+        try
+        {
+            if (visual.RelicBounds is not { Count: 3 } relics || !visual.IsWalkableCell(new(7,7)))
+                return $"FAIL: incomplete lair or blocked threshold {seed}";
+            for (int a = 0; a < relics.Count; a++)
+            for (int b = a + 1; b < relics.Count; b++)
+                if (relics[a].Intersects(relics[b])) return $"FAIL: relics overlap {seed}";
+            GD.Print($"RELICS {seed} {visual.GetMeta("lair_form")} " + string.Join(" ",relics));
+        }
+        finally { visual.Free(); }
         string json = w.ToJson();
         if (!OverworldState.TryFromJson(json,out var saved) || saved!.DragonLairLocation != p
             || saved.WatchSector != w.WatchSector || saved.RoadExitsAt(p) != w.RoadExitsAt(p)

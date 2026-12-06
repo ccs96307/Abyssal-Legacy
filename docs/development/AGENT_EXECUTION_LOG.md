@@ -1114,3 +1114,50 @@ pack2-watch_bell_walk peak ms 12.96 True
 ```
 
 Next priorities are cold crossings, landmark visibility under the HUD at 1402785 out3 and 1532876 out2, and variety in the common stairs and east-facing relic layout. Full seed coverage, audio timbre and final art approval remain open.
+
+## 2026-12-07 · World art review 18
+
+Resumed an interrupted iteration on a757988. Local gallery and timing.txt live under release/reviews/20261207-18. Used isolated test saves. Linux template reached CAMPAIGN_TOWN_READY. Walks with release data ran under the local development engine loading the revision-specific PCK and managed DLL. No player files were changed.
+
+- Native GPT-6 Luna layout18 implemented initial deterministic alcove shuffling in PlaceLairRelics. Primary replaced compressed phase with full seed, moved obstructed/edge perches inward and balanced the promenade and visual clearance before placement. Replaced repeated stair slabs in the vault and geode with two original modular SVG components and cooled the vault ground. Native GPT-6 Luna perf18 cached the interpolation neighborhood in OverworldRegionVisual.Ground.cs. Primary added a dry-mask fast path, compared actual hashes from the release and debug walks and retained the slow runs.
+- Native GPT-6 Luna review18 independently inspected the native captures in several passes. High impact at 19371 (124,133) out3, 1402785 (130,135) out3 and 1532876 (128,118) out2. The fixed vitals obscured the opening. The first compile failed on the Rect2 area accessor, so move captures can contain the old build. Used moved-1402785, narrow and step for successive revisions. A smaller card still hid the relics and the reviewer caught abrupt side changes in review. Lock and court reserved the dock through the approach but obscured the panorama. Restoring it at the steps helped. Primary caught a one-frame reversal at frames 118/119 in final-1622939 (126,135). Stable adds a 75 ms guard and triggers on the relics before the portal is visible. The reviewer rechecked 1622939 out0–5 and the previously obscured out2 cases. In stable-1622939 the dock stays on the right, then returns at frame 414. Remaining overlap at some screen edges is intentional prioritization of the opening and vitals.
+- Medium impact, very small early explored territory reported by reviewer. Default scale now varies with explored sector count. Single-landmark overlap uses a short leader. Compared fog, map and native minimap at the mouth. Multi-marker stacks still use the older offset. The isolated approach fixture starts away from camp so dark surroundings on early maps are expected.
+- Input driven. Stable approaches from 19371, 852227, 1532876, 1402785, 1572904, 1622939, 1773044, 1823079, 1873114, 1963673 and 2113689 passed through a seam, entered the mouth, triggered E, waited for the effect to finish and walked back. The last two were held out from composition adjustments. Back view uses an independent fixed position. Bell and old-world tests both use 852227 even when the folder says 19371. The final survey separately checked 33 seeds for location, saved routes, all three relics, non-intersection and a walkable threshold, producing 30 distinct signatures. Tests.log records HUD guard, camp, large world, geography, stockade, campaign towns, damage, snapshot and dungeon minimap checks. This is sampled coverage.
+- Timing in ms. Compatibility renderer on RTX 5070 Ti Laptop, fixed simulation step, VSync off. Matched 12 sector hashes on each of three routes. Old, budget and final are development builds. qa18old and qa16 refer to the previous and current exported game assets respectively. Each crossing entry lists six peak process-frame intervals, each pack walk measures physics intervals. Excludes screenshots in the measured stretches. One interrupted batch resumed with the last polar fixture. Repeated two lair timings in reverse order. Reducing arithmetic did not reliably reduce frame peaks. No claim about presented FPS.
+
+```text
+old 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [11.678, 10.856, 9.331, 9.565, 9.247, 11.647]
+budget 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [5.734, 6.84, 6.955, 6.725, 6.752, 9.781]
+final 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [6.276, 28.882, 7.304, 6.806, 6.896, 6.406]
+qa18old 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [8.316, 9.759, 11.655, 10.932, 11.001, 10.893]
+qa16 19371 START (126, 128) (-1224.0, 2160.0) base (-1344.0, 2064.0) 12 [13.333, 9.105, 9.531, 12.3, 11.151, 10.867]
+location and masks match True
+old 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [10.788, 10.344, 12.946, 12.711, 8.316, 14.798]
+budget 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [6.874, 7.372, 10.792, 10.114, 9.425, 13.465]
+final 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [6.805, 6.955, 9.793, 9.751, 9.437, 14.394]
+qa18old 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [6.099, 5.691, 5.966, 6.913, 7.333, 7.698]
+qa16 18041 START (128, 130) (696.0, 3440.0) base (576.0, 3344.0) 12 [6.769, 7.05, 7.278, 6.766, 14.807, 5.675]
+location and masks match True
+old 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [8.167, 7.6, 6.713, 11.697, 6.929, 8.39]
+budget 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [6.792, 4.967, 4.666, 4.693, 5.172, 5.326]
+final 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [5.1, 7.6, 4.762, 10.263, 5.073, 4.937]
+qa18old 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [6.052, 5.239, 6.295, 5.873, 8.171, 6.265]
+qa16 71611 START (233, 10) (101540.0, -73360.0) base (101376.0, -73456.0) 12 [5.884, 5.367, 5.84, 6.285, 5.186, 7.705]
+location and masks match True
+pack-qa16-1532876 peak ms 9.203 True
+pack-qa16-1622939 peak ms 14.648 True
+pack-qa16-852227 peak ms 15.882 True
+pack-qa16-watch peak ms 9.707 True
+pack-qa18old-1532876 peak ms 5.773 True
+pack-qa18old-1622939 peak ms 6.787 True
+pack-qa18old-852227 peak ms 9.201 True
+pack-qa18old-watch peak ms 9.666 True
+pack-repeat-qa16-1622939 peak ms 14.663 True
+pack-repeat-qa16-852227 peak ms 15.673 True
+pack-repeat-qa18old-1622939 peak ms 8.284 True
+pack-repeat-qa18old-852227 peak ms 9.333 True
+```
+
+Next priorities. Profile slow checkpoint frames on reversal, address repeated oval stone courts and the hard-to-read transition from road to apron. Review snowy roofs and adjacent streets in 71611 (233,10). The minimap can still cover bones at the left edge of 1402785 out3, and the interaction prompt covers part of the courtyard at long zoom. No final art approval implied.
+
+Follow-up timing isolation. On 852227 and 1622939 the two new lair runs peaked above both older runs. Using identical GodotSharp dependencies and copying the new pack into tmpfs reproduced this result (match and ram logs). Temporary instrumented ExportRelease code in ticks-852227 measured 12.77 ms in world update/streaming on frame 119 and 12.57 ms in the snapshot request on frame 887. On 1622939 the costly return at (-380,6820) coincided with frame 1096's checkpoint, although the instrumented interval fell to 5.98 ms. This locates the work but does not isolate the cause of the regression. Removed instrumentation and verified Main.cs byte for byte. Preserve the atomic save and recovery contract during follow-up work.

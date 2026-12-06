@@ -201,6 +201,10 @@ void fragment() {
         float heat = smoothstep(.55,.79,noise_at(p*.015)+.09*sin(p.x*.043+p.y*.031));
         float pulse = .76 + .16*sin(TIME*2.7+p.y*.051) + .08*sin(TIME*4.1-p.x*.07);
         stone = stone*vec3(1.05,1.14,.86)+vec3(.025,.036,.014);
+        if (lair_form == 0) {
+            stone *= vec3(.91,1.24,1.04);
+            stone += heat*vec3(.012,.086,.099) + heat*seam*pulse*vec3(.04,.31,.36);
+        } else
         stone += heat*vec3(.16,.055,.016) + heat*seam*pulse*vec3(1.05,.43,.088);
         if (lair_form == 2) stone = stone.bgr*vec3(.76,1.29,1.13);
         if (lair_form == 0) {

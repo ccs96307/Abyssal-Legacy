@@ -17,6 +17,7 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
     internal readonly record struct CollisionSample(float Sea, float Lake, float River);
     internal sealed record Samples(Vector2[] Coverage, byte[] Water, byte[] Climate, CollisionSample[] Collision)
     {
+        internal bool HasStandingWater;
         // Main thread only. Reuse immutable textures on a return trip, never live nodes.
         internal GroundLayer? Layer;
     }
@@ -82,6 +83,7 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
             WriteWater(result.Water, ((y + 1) * (width + 2) + x + 1) * 4, rivers, point, sea, lake);
             if (x < 0 || y < 0 || x == width || y == height) continue;
             int i = y * width + x;
+            result.HasStandingWater |= sea != 0 || lake != 0;
             result.Coverage[i] = new Vector2(sea, lake);
             var climate = geography.ClimateSurfaceBlend(point);
             result.Climate[2*i] = (byte)(climate.X * 255);

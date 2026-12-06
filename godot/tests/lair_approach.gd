@@ -1,5 +1,19 @@
 extends "res://tests/town_bridge_walk.gd"
 
+var vitals: Control
+var dock := Vector2.ZERO
+var dock_frame := -100
+
+func _process(_delta):
+	if is_instance_valid(vitals) and vitals.position != dock:
+		var frame := Engine.get_process_frames()
+		if frame - dock_frame < 4:
+			fail("Unstable HUD dock")
+		dock = vitals.position
+		dock_frame = frame
+		print("DOCK ", frame, " ", dock)
+	return false
+
 # Steer instead of teleporting between waypoints, including the sector boundary.
 func steer(player: CharacterBody2D, goal: Vector2) -> bool:
 	var peak := 0
@@ -59,6 +73,8 @@ func run():
 	if not panel or panel.find_child("Icon_dragon_lair",true,false): return fail("Lair exposed before visit")
 	await key(KEY_M)
 	await capture("outside")
+	var card := main.get_node("GameUI/UIRoot/TopHud") as Control
+	vitals = card
 	var route: Array[Vector2] = [gate,gate - Vector2(direction)*95]
 	if direction == Vector2i.UP:
 		route.append(origin + Vector2(435,134))
@@ -71,10 +87,26 @@ func run():
 		if not await steer(player,route[n]): return fail("Approach blocked at " + str(n))
 		await tick(6)
 		await capture("out"+str(n))
+		var portal := world.get_node_or_null("LairArch") as Sprite2D
+		if portal:
+			var bounds := portal.get_global_transform_with_canvas() * portal.get_rect()
+			var opening := Rect2(bounds.position + bounds.size * Vector2(.29,.33),
+				bounds.size * Vector2(.42,.66))
+			if card.get_global_rect().intersects(opening): return fail("Vitals obscure portal at "+str(n))
+		print("CARD ", n, " ", card.get_global_rect())
 	if world.get_meta("surface_cell") != end: return fail("Wrong entrance sector")
+	# A sector change can reapply the gameplay zoom. Explicitly test the
+	# distant composition on the same marker before switching to close-up.
+	camera.zoom = Vector2.ONE*.66
+	await tick(10)
+	await capture("panorama")
 	camera.zoom = Vector2.ONE*1.5
 	await tick(12)
 	await capture("mouth")
+	for id in ["dragon_bones","dragon_hoard","dragon_eggs"]:
+		var relic := world.get_node_or_null(id) as Sprite2D
+		if not relic: return fail("Absent "+id)
+		print(id, " ", relic.position-origin)
 	if OS.has_environment("TOWN_CAPTURE"):
 		var hud = main.find_child("GameUI",true,false)
 		hud.hide()

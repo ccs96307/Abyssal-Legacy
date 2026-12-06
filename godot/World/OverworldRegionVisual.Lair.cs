@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AbyssalLegacy;
 
@@ -8,6 +9,7 @@ public partial class OverworldRegionVisual
     private enum LairForm { Vault, Caldera, Geode }
     private LairForm _form = LairForm.Caldera;
     private float _lairPhase;
+    internal List<Rect2>? RelicBounds { get; private set; }
 
     // Keep the same chamber and stair footprint in all worlds. Changes in
     // silhouette come from the arch and its two independently sorted flanks.
@@ -89,7 +91,12 @@ public partial class OverworldRegionVisual
 
         // The visible stairway and the walkable chamber share a centreline.
         // Its back plane sorts before a visitor. Both jagged flanks sort after.
-        var steps = Load(RegionArt+"dragon_steps.svg");
+        var steps = Load(RegionArt + (_form switch
+        {
+            LairForm.Vault => "lair_vault_steps.svg",
+            LairForm.Geode => "lair_geode_steps.svg",
+            _ => "dragon_steps.svg"
+        }));
         _groundOverlays.Add((steps,new Rect2I(160,166,128,128)));
         var wall = Part(mouth,new Vector2(224,195),1.40f,true);
         // Keep the sort plane north of the landing, with an overhang
@@ -144,17 +151,45 @@ public partial class OverworldRegionVisual
         }
     }
 
-    private void PlaceLairRelics()
+    private void PlaceLairRelics(int seed)
     {
-        // The bank, a ford or the incoming trail can invalidate the default
-        // perch. Look for another alcove instead of silently losing the nest.
-        void Place(string id, int width, float scale, params Vector2I[] anchors)
+        RelicBounds = [];
+        // Keep a clear apron around the stairs and the southern approach. The outer two cell band is also left clear so
+        // scaled sprites do not get cut off at a neighbouring region seam.
+        bool SafePerch(Vector2I p, int width) =>
+            p.X >= 2 && p.Y >= 2 && p.X + width <= RegionSizeCells.X - 2 && p.Y <= RegionSizeCells.Y - 4 &&
+            !(p.X <= 10 && p.X + width > 5 && p.Y >= 5 && p.Y <= 11);
+
+        using var rng = NewRandom(0x4C414952 ^ ((int)_form * 0x1021) ^ seed);
+        void Place(string id, int width, float scale, Vector2I[] candidates)
         {
-            foreach (var anchor in anchors)
+            // A stable per-region shuffle gives each seed a different alcove
+            // arrangement while preserving the same walkable stair footprint.
+            for (int i = candidates.Length - 1; i > 0; i--)
             {
+                int j = rng.RandiRange(0, i);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+            }
+            // Keep the shuffled order among equally good perches. First
+            // separate silhouettes and balance both sides of the promenade.
+            int Penalty(Vector2I anchor)
+            {
+                Vector2 foot = new((anchor.X + width*.5f)*TileSize, (anchor.Y+2)*TileSize);
+                var clearance = new Rect2(foot-new Vector2(width*16+10,88), new Vector2(width*32+20,98));
+                int score = LairCoverage(foot) < .45f ? 1 : 0;
+                if (RelicBounds.Count == 1 && (foot.Y < 310) == (RelicBounds[0].End.Y < 310))
+                    score += 2;
+                foreach (var used in RelicBounds)
+                    if (clearance.Intersects(used)) score += 4;
+                return score;
+            }
+            foreach (var anchor in candidates.OrderBy(Penalty))
+            {
+                if (!SafePerch(anchor, width)) continue;
                 if (!PlaceRegionFeature(id,anchor,new(width,2))) continue;
                 var sprite = _depthSprites[^1];
                 sprite.Scale = Vector2.One*scale;
+                RelicBounds.Add(sprite.Transform * sprite.GetRect());
                 AddCanopyShadow(sprite, scale*.84f);
                 if (id != "dragon_bones")
                 {
@@ -165,9 +200,34 @@ public partial class OverworldRegionVisual
                 return;
             }
         }
-        Place("dragon_eggs",3,1.28f,new(19,6),new(18,4),new(16,12),new(18,13),new(7,13));
-        Place("dragon_hoard",3,1f,new(8,11),new(6,12),new(14,5),new(15,12),new(18,10),new(13,14));
-        Place("dragon_bones",4,1.13f,new(21,11),new(19,13),new(12,13),new(14,4),new(4,11));
+        // For a northern or eastern approach, the southern forecourt is
+        // open. Keep the secondary perch close to the dais. With a southern
+        // road, move it to the side instead so the entry lane remains clear.
+        int nearCourt = _openExits.HasFlag(OverworldRegionExits.South) ? 4 : 8;
+        var eggs = new[] { new Vector2I(16,4), new(18,4), new(16,12), new(18,13), new(12,14), new(19,3), new(nearCourt,13) };
+        var hoard = new[] { new Vector2I(14,5), new(15,12), new(19,11), new(13,14), new(22,13), new(nearCourt,13), new(18,3) };
+        var bones = new[] { new Vector2I(21,11), new(19,13), new(12,13), new(14,4), new(nearCourt,13), new(22,12), new(nearCourt+1,14) };
+
+        // The form changes what catches the eye: a guarded cache in the vault,
+        // a nursery in the geode, and old remains around the caldera.
+        switch (_form)
+        {
+            case LairForm.Vault:
+                Place("dragon_hoard",3,1.08f,hoard);
+                Place("dragon_eggs",3,1.16f,eggs);
+                Place("dragon_bones",4,1.04f,bones);
+                break;
+            case LairForm.Geode:
+                Place("dragon_eggs",3,1.30f,eggs);
+                Place("dragon_hoard",3,.94f,hoard);
+                Place("dragon_bones",4,1.06f,bones);
+                break;
+            default:
+                Place("dragon_bones",4,1.15f,bones);
+                Place("dragon_hoard",3,1f,hoard);
+                Place("dragon_eggs",3,1.08f,eggs);
+                break;
+        }
     }
 
     private void UpdateRockCover(Vector2 hero)

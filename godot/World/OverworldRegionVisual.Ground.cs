@@ -34,15 +34,31 @@ public partial class OverworldRegionVisual
         // per-pixel mask loop only interpolates swatches rather than dividing
         // and flooring the same horizontal positions again.
         var terrainX = soil ? new (int Cell, float Factor)[width + 2] : System.Array.Empty<(int Cell, float Factor)>();
+        // The terrain swatch at a cell is fixed for this region. Cache the
+        // interpolation neighborhood once instead of repeating four bounds
+        // checks and ground lookups for every scanline.
+        int swatchWidth = RegionSizeCells.X + 2;
+        var terrainSwatches = soil ? new Color[swatchWidth * (RegionSizeCells.Y + 2)] : System.Array.Empty<Color>();
         if (soil)
-        for (int x = -1; x <= width; x++)
         {
-            float sample = (x + .5f) * MaskStep / TileSize - .5f;
-            int cell = Mathf.FloorToInt(sample);
-            terrainX[x + 1] = (cell, sample - cell);
+            for (int cellY = -1; cellY <= RegionSizeCells.Y; cellY++)
+            for (int cellX = -1; cellX <= RegionSizeCells.X; cellX++)
+                terrainSwatches[(cellY + 1) * swatchWidth + cellX + 1] = TerrainMask(new Vector2I(cellX, cellY));
+            for (int x = -1; x <= width; x++)
+            {
+                float sample = (x + .5f) * MaskStep / TileSize - .5f;
+                int cell = Mathf.FloorToInt(sample);
+                terrainX[x + 1] = (cell, sample - cell);
+            }
         }
         bool ordinary = samples != null && _kind is not ("bandit" or "dragon_lair");
-        for (int y = -1; y <= height; y++)
+        if (ordinary && !soil && samples is { HasStandingWater: false })
+        {
+            // River banks have their own mask. On dry land only the trail
+            // channel needs writing, without per-sample vector arithmetic.
+            for (int i = 0; i < trail.Length; i++) rgba[i * 4] = trail[i];
+        }
+        else for (int y = -1; y <= height; y++)
         {
             bool bare = !soil;
             int cachedCellX = int.MinValue;
@@ -78,10 +94,11 @@ public partial class OverworldRegionVisual
                     if (cellX != cachedCellX)
                     {
                         cachedCellX = cellX;
-                        topLeft = TerrainMask(cell);
-                        topRight = TerrainMask(cell + Vector2I.Right);
-                        bottomLeft = TerrainMask(cell + Vector2I.Down);
-                        bottomRight = TerrainMask(cell + Vector2I.One);
+                        int swatch = (cell.Y + 1) * swatchWidth + cell.X + 1;
+                        topLeft = terrainSwatches[swatch];
+                        topRight = terrainSwatches[swatch + 1];
+                        bottomLeft = terrainSwatches[swatch + swatchWidth];
+                        bottomRight = terrainSwatches[swatch + swatchWidth + 1];
                         bare = topLeft == default && topRight == default &&
                             bottomLeft == default && bottomRight == default;
                     }

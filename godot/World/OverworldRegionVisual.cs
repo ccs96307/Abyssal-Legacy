@@ -315,7 +315,7 @@ public partial class OverworldRegionVisual : Node2D
             case "dragon_lair":
                 ChooseLairForm(seed);
                 PlaceDragonMouth();
-                PlaceLairRelics();
+                PlaceLairRelics(seed);
                 PlaceLairCrag(new(11,4));
                 PlaceLairCrag(new(22,5));
                 break;
