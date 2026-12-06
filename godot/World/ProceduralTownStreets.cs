@@ -210,6 +210,7 @@ internal static class ProceduralTownStreets
         GD.Print($"TOWN_FURNITURE seed={town.Streets.Seed} lamps={lamps} benches={benches}");
         var bodies = props.Select(p => TownPropBody.From(p.AssetKey, p.Destination)).ToList();
         reserved.UnionWith(built);
+        TownWinterSeats.Paint(canvas, textures["civic_stone"], town, props, bodies, reserved, includesCurb, climateAt);
         TownGardens.Plant(canvas, town, includesCurb, reserved, bodies, climateAt);
         return bodies;
     }

@@ -713,6 +713,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Soft light follows the traveler at night outdoors, dims near doorways, lamps and campfire, and fades indoors and at dawn. The first pass overlit the windows. Replaying minimap fog in a pixel buffer reduced the reproducible stall approaching the hall.
 - Closed a diagonal light leak where the south and east wall shadows meet. Checked nine Linux towns including one fresh seed after the shadow fix, 69 different breach masks, 18 persistence assertions and a two-sector forest walk. Paired day-walk peaks fell from 17.72/17.64 to 15.07/15.32 ms. These are physics intervals, not a sustained display FPS measurement. Local screenshots and failed drafts in `release/reviews/20261207-22/index.html`. Repeated gables, storefront silhouettes and the sparse snow plazas still need review.
 
+## 2026-12-07 · World art review 23
+
+- Large shops now carry glazed roof lanterns shaped for their trade. Fitting respects chimney and rear clearance. Smaller roofs retain existing fixtures. Framing, circular attic windows and chimney caps vary by use. Covered panes stay dark.
+- Winter roofs reveal more tile and differ in snow cover. Cleared stone pads under existing benches lead to nearby streets where space permits. Small winter berry patches follow the verges. Collision, doors, seeds and map fog are unchanged.
+- Linux review covered 11 seeds with 157 paired views, including rejected drafts, daytime approaches, repeated night entries and returns. Fixed gaps in projected metal caps and undersized stepping stones. Tests cover four cap silhouettes, 69 roof damage masks, 12 scene checks and 18 storage assertions. One intermediate shutdown failure did not recur in two final reruns. Roof repetition, sparse planting and weak bench feet remain open art concerns.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

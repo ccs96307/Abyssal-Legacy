@@ -13,6 +13,29 @@ public partial class TownRoofBreachProbe : RefCounted
     // cropped binary masks, ignoring position, roof color and exposed wood.
     public string Check()
     {
+        var outlines = new HashSet<string>();
+        foreach (ShopTrade trade in Enum.GetValues<ShopTrade>())
+        {
+            using var cap = TownRoofLantern.Draw(trade, 0);
+            using var frosted = TownRoofLantern.Draw(trade, 1);
+            for (int x=2; x<49; x++)
+            {
+                bool solid = false;
+                for (int y=15; y<cap.GetHeight()-36; y++)
+                {
+                    bool painted = cap.GetPixel(x,y).A > .99f;
+                    if (solid && !painted) return $"Open cap facet {trade} at {x},{y}";
+                    solid |= painted;
+                }
+            }
+            var dry = cap.GetData();
+            var wet = frosted.GetData();
+            byte[] Mask(byte[] pixels) => pixels.Where((_, i) => i % 4 == 3).ToArray();
+            if (dry.SequenceEqual(wet) || !Mask(dry).SequenceEqual(Mask(wet))
+                || !outlines.Add(Convert.ToHexString(SHA256.HashData(Mask(dry)))))
+                return $"Indistinct or unstable shop silhouette for {trade}";
+        }
+
         // A snow lip can change material outside the breach, never the
         // shape of the opening or alpha of the standing roof.
         var size = new Vector2I(116, 98);

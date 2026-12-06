@@ -9,11 +9,15 @@ internal static class TownRoofStack
     internal static Image Draw(TownStructure house)
     {
         bool forge = house.Building.Use == Use.Workshop;
-        bool twin = house.Building.Use is Use.Inn or Use.Shop || house.Style % 4 == 0;
-        int w = forge ? 30 : twin ? 25 : 20, h = forge ? 58 : 34 + house.Style % 3 * 7;
+        bool inn = house.Building.Use == Use.Inn;
+        bool bakery = house.Building.Use == Use.Shop
+            && house.Building.Trade == AbyssalLegacy.Application.ShopTrade.Bakery;
+        bool twin = !forge && !bakery && (inn || house.Building.Use == Use.Shop || house.Style % 4 == 0);
+        int w = forge ? 30 : twin || bakery ? 25 : 20, h = forge ? 58 : 34 + house.Style % 3 * 7;
         var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
         Color dark = new("392e38"), shade = new("704540"), brick = new("b6684e"),
-            clay = new("da8d5e"), cream = new("f1ce97"), stone = new("bc9877");
+            clay = new("da8d5e"), cream = new("f1ce97"), stone = new("bc9877"),
+            soot = new("342d36"), ember = new("f4a45f");
         void Box(int x, int y, int width, int height, Color c) => img.FillRect(new Rect2I(x, y, width, height), c);
         Box(2, 10, w - 4, h - 12, dark);
         for (int y = 12; y < h - 5; y++)
@@ -36,10 +40,39 @@ internal static class TownRoofStack
         int count = twin ? 2 : 1;
         for (int i = 0; i < count; i++)
         {
-            int x = w / 2 + (twin ? i * 10 - 5 : 0), r = forge && !twin ? 8 : 5;
-            Box(x - r + 1, 3, r * 2 - 2, 10, shade); Box(x - r + 2, 5, r, 7, brick); Box(x - r + 2, 6, 2, 6, clay);
-            Box(x - r, 1, 2 * r, 6, dark); Box(x - r + 1, 0, r * 2 - 2, 5, clay); Box(x - r + 2, 1, 2 * r - 4, 3, dark);
-            Box(x - r + 2, 4, r, 1, cream);
+            int x = w / 2 + (twin ? i * 10 - 5 : 0);
+            int r = forge ? 8 : bakery ? 7 : inn ? 4 : 5;
+            // Trade-specific flues keep the cutout footprint stable while
+            // giving each roof stack a distinct, readable top silhouette.
+            int shaftTop = forge ? 2 : bakery ? 4 : inn ? 5 : 3;
+            Box(x - r + 1, shaftTop + 2, r * 2 - 2, 8, shade);
+            Box(x - r + 2, shaftTop + 3, r * 2 - 4, 7, brick);
+            Box(x - r + 2, shaftTop + 4, 2, 6, clay);
+            Box(x - r, shaftTop, 2 * r, 5, dark);
+            Box(x - r + 1, shaftTop - 1, r * 2 - 2, 4, clay);
+            Box(x - r + 2, shaftTop, 2 * r - 4, 2, soot);
+            Box(x - r + 2, shaftTop + 3, r * 2 - 4, 1, cream);
+            if (forge)
+            {
+                // A broad furnace cowl with a pair of dark flue mouths.
+                Box(x - r - 1, shaftTop + 7, r * 2 + 2, 2, dark);
+                Box(x - 1, shaftTop, 2, 2, cream);
+            }
+            else if (bakery)
+            {
+                // Oven shoulder and glowing arched vent make this single stack
+                // read as a baker's oven rather than a generic domestic flue.
+                Box(x - r - 1, shaftTop + 8, r * 2 + 2, 3, brick);
+                Box(x - 3, 15, 6, 5, dark);
+                Box(x - 2, 16, 4, 3, soot);
+                Box(x - 1, 18, 2, 1, ember);
+            }
+            else if (inn)
+            {
+                // Paired tall, narrow flues with individual rain caps.
+                Box(x - r - 1, shaftTop + 8, r * 2 + 2, 2, shade);
+                Box(x - r + 1, shaftTop - 2, r * 2 - 2, 2, cream);
+            }
         }
         return img;
     }

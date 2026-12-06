@@ -46,6 +46,7 @@ internal static class TownGardens
         var rng = new Random(town.Streets.Seed ^ 0x5A17D31);
         int free = allowed.Count(v => v);
         int target = Math.Clamp(free / 245, 0, 180);
+        var holly = new List<Vector2I>();
         var centers = new List<Vector2I>(target);
         var occupied = new bool[allowed.Length];
         int attempts = Math.Max(300, target * 90);
@@ -65,6 +66,19 @@ internal static class TownGardens
             }
             if (near) continue;
             var climate = climateAt?.Invoke(pos) ?? Vector2.Zero;
+            // Small winter drifts follow the street, with open snow between them.
+            // Keep the meadow RNG and its placement independent of these accents.
+            if (climate.Y >= .42f && holly.Count < 64 &&
+                !holly.Any(c => (c-pos).LengthSquared() < 115*115))
+            {
+                for (int i=0; i<8; i++)
+                {
+                    Vector2I q = pos + (Vector2I)(Vector2.Right.Rotated(i*Mathf.Pi/4)*53);
+                    if ((uint)q.X >= width || (uint)q.Y >= height || !paved(q.X,q.Y)) continue;
+                    holly.Add(pos);
+                    break;
+                }
+            }
             if (climate.Y > .30f || climate.X > .66f) continue;
             centers.Add(pos);
             int mark = Math.Max(0, gy - 11), endY = Math.Min(gh, gy + 12);
@@ -75,7 +89,39 @@ internal static class TownGardens
 
         foreach (var center in centers)
             TownGardenArt.PaintClump(canvas, center, rng);
-        GD.Print($"TOWN_MEADOW seed={town.Streets.Seed} clumps={centers.Count}");
+        foreach (var pos in holly)
+            if (!centers.Any(c => (c-pos).LengthSquared() < 54*54))
+                WinterDrift(canvas, pos, rng);
+        GD.Print($"TOWN_MEADOW seed={town.Streets.Seed} clumps={centers.Count} winter_candidates={holly.Count}");
+    }
+
+    // Low branches embedded in the snow. All painted pixels stay within
+    // the checked 24px radius, including the isolated trailing sprig.
+    private static void WinterDrift(Image canvas, Vector2I p, Random rng)
+    {
+        Color deep = new("355764"), pine = new("39766a"), mint = new("71ab91"),
+            frost = new("bedde3"), light = new("fff6e4"), berry = new("c13e46");
+        int side = rng.Next(2)*2-1;
+        void Sprig(int x,int y,int r)
+        {
+            for (int dx=-r; dx<=r; dx++)
+            {
+                int a = Math.Abs(dx);
+                int top = -r+a*2/3+(a%4==2 ? 2:0);
+                for (int dy=top; dy<=r/2-a/4; dy++)
+                {
+                    var c = dy==r/2-a/4 ? deep : dy-top<2 ? (dx<=0 ? light:frost)
+                        : dy-top<4 ? mint : pine;
+                    canvas.SetPixel(x+dx,y+dy,c);
+                }
+            }
+            canvas.FillRect(new Rect2I(x-2,y-3,4,4),berry);
+            canvas.SetPixel(x-2,y-2,light);
+        }
+        Sprig(p.X-side*4,p.Y-6,11);
+        Sprig(p.X+side*5,p.Y+rng.Next(1,5),9);
+        if (rng.Next(3)!=0) Sprig(p.X-side*11,p.Y+4,8);
+        if (rng.Next(2)==0) Sprig(p.X+side*16,p.Y-5,4);
     }
 
     private static bool FootprintClear(int gx, int gy, int rx, int ry, bool[] allowed, int w, int h)
