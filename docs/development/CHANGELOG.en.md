@@ -725,6 +725,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Winter public gardens have fitted stone tree surrounds. Field trees remain wild. Flower clusters avoid the projected roofs, lamps and crowns. Bench shadows meet their actual front feet. No changes to world placement, saves, collision or player scale.
 - Reviewed 16 world seeds and saved 204 local pairs including drafts, approaches, night visits, map and animation. Linux startup, 12 scene checks after retests and 18 storage assertions passed. Old and new shutdown stress runs were clean. The earlier intermittent shutdown failure remains unexplained. Compound wings and storefront repetition still merit work.
 
+## 2026-12-07 · Surface scale relative to the adventurer
+
+- Camp, wilderness and towns now use 1.875× scenery relative to the same on-screen adventurer. Each 32-unit surface tile spans 60 actor units. Region dimensions, seeds, positions, save format, HUD and dungeon zoom are unchanged. At fixed zoom you see less terrain and a walk between landmarks takes longer.
+- Aligned residents, attacks, movement, dodge, pickups and shadows with the character scale. Single beds use 1 × 2 town cells. Each piece of furniture has a continuous collision footprint. Rooms can furnish differently. Existing textures are reused.
+- Passed 14 regression suites and five Linux pack town visits with repeated night entry. Compared the same inn in seed 7099559 and walked across two sector boundaries and back in 71611. Local evidence is in release/reviews/20261207-scale.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

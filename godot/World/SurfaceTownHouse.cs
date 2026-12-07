@@ -167,7 +167,8 @@ internal sealed class SurfaceTownHouse
             _layout = TownRoomLayout.Prepare(_building, _footprint);
         else if (_open && _interior is null && (inFootprint || preparing))
         {
-            _interior = ProceduralTownInteriors.Build(_building, _exterior.Placement, _layout);
+            var layout = _layout ?? TownRoomLayout.Prepare(_building, _footprint);
+            _interior = ProceduralTownInteriors.Build(_building, _exterior.Placement, layout);
             _layout = null;
             _interior.Root.Hide();
             _interior.Root.Position -= _root.Position;
@@ -176,7 +177,7 @@ internal sealed class SurfaceTownHouse
                 if (item is CanvasItem canvasItem && item.Name.ToString().StartsWith("Clean", StringComparison.Ordinal))
                     canvasItem.ZIndex = -1;
             _root.AddChild(_interior.Root);
-            AddFurnitureCollisions(_interior);
+            AddFurnitureCollisions(layout);
         }
         else if (preparing && night > 0 && _interior is not null)
             _roomLighting ??= new TownRoomLighting(_interior);
@@ -294,17 +295,19 @@ internal sealed class SurfaceTownHouse
         gateBody.GetChild<CollisionShape2D>(0).Disabled = _open;
     }
 
-    private void AddFurnitureCollisions(ProceduralTownInteriors.RoomView room)
+    private void AddFurnitureCollisions(TownRoomLayout.Arrangement layout)
     {
-        if (room.BlockedCells.Count == 0) return;
+        if (layout.Items.Count == 0) return;
         var furniture = new StaticBody2D { Name = "HomeFurnitureCollision", CollisionLayer = 1, CollisionMask = 0 };
-        foreach (var cell in room.BlockedCells)
+        // One solid per item prevents gaps between the cells of a bed or table.
+        foreach (var item in layout.Items)
         {
-            var center = TownProjection.Ground(new Vector2((cell.X + .5f) * Cell, (cell.Y + .5f) * Cell));
+            var size = TownProjection.Ground(item.Area.Size * Cell);
+            var center = TownProjection.Ground(item.Area.Position * Cell) + size * .5f;
             furniture.AddChild(new CollisionShape2D
             {
                 Position = center - _root.Position,
-                Shape = new RectangleShape2D { Size = new Vector2(Cell * .72f, Cell * TownProjection.DepthScale * .65f) },
+                Shape = new RectangleShape2D { Size = size - new Vector2(Cell * .28f, Cell * TownProjection.DepthScale * .35f) },
             });
         }
         _root.AddChild(furniture);

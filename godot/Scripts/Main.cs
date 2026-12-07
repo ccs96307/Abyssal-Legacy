@@ -194,7 +194,7 @@ public partial class Main : Node2D
         else UpdateNearestMarker();
         UpdateHud();
         if (_activeCharacter is not null) { _activeCharacter.Position = _player.GlobalPosition; _activeCharacter.LastFloor = _floor; }
-        bool movingForSteps = _combat is not null && !_combat.IsDodging && !_combat.IsAttacking && _combat.GetRealVelocity().LengthSquared() > 900f;
+        bool movingForSteps = _combat is not null && !_combat.IsDodging && !_combat.IsAttacking && _combat.GetRealVelocity().LengthSquared() > 900f * ActorUnit * ActorUnit;
         if (movingForSteps)
         {
             bool running = _combat!.IsSprinting;
@@ -1441,8 +1441,10 @@ public partial class Main : Node2D
         if (campArt)
         {
             var body = _player.GetNode<AnimatedSprite2D>("RpgMakerSprite");
-            body.Position = new Vector2(0, -37);
-            body.Scale = Vector2.One * SunlitCamp.PixelScale;
+            ((PlayerCombatController)_player).WorldUnit = SurfaceActorUnit;
+            _player.GetNode<CollisionShape2D>("CollisionShape2D").Scale = Vector2.One * SurfaceActorUnit;
+            body.Position = new Vector2(0, -37 * SurfaceActorUnit);
+            body.Scale = Vector2.One * (SunlitCamp.PixelScale * SurfaceActorUnit);
         }
         else
         {
@@ -1520,6 +1522,7 @@ public partial class Main : Node2D
         string? humanSheet = HumanNpcVisual.SheetForMarker(kind);
         marker.Configure(id, kind, name, detail, humanSheet is null ? icon : "");
         marker.Position = position;
+        if (IsTouchLoot(kind)) marker.Scale = Vector2.One * ActorUnit;
         marker.DrawRing = _floor != 0 || kind is not ("guide" or "merchant" or "exit");
         if (humanSheet != null)
         {

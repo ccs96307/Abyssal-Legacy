@@ -18,7 +18,7 @@ public static class SunlitCamp
     {
         var corner = spawn + AtlasOrigin;
         camera.Zoom = Vector2.One * 1.18f;
-        camera.Position = new Vector2(0, -48);
+        camera.Position = new Vector2(0, -48 * Main.SurfaceActorUnit);
         camera.LimitLeft = (int)corner.X;
         camera.LimitTop = (int)corner.Y;
         camera.LimitRight = (int)(corner.X + AtlasSize.X);
@@ -179,7 +179,7 @@ public static class SunlitCamp
         PlaceFlowers("WaysideFlowers", 310, -20, .38f, .98f);
         Place("DryingLine", "Clothesline", -152, 134, .79f, "clothesline", 1.32f);
         world.AddChild(new CampWildlife { Name = "CampWildlife", Position = origin, ShowValley = !map.UseOverworldSurface });
-        Shade(hero, new Vector2(2,-2), 43, 13, true);
-        Shade(keeper, new Vector2(2,-2), 43, 13, true);
+        Shade(hero, new Vector2(2,-2) * Main.SurfaceActorUnit, 43 * Main.SurfaceActorUnit, 13 * Main.SurfaceActorUnit, true);
+        Shade(keeper, new Vector2(2,-2) * Main.SurfaceActorUnit, 43 * Main.SurfaceActorUnit, 13 * Main.SurfaceActorUnit, true);
     }
 }

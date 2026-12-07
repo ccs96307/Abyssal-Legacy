@@ -19,6 +19,8 @@ public partial class PlayerCombatController : CharacterBody2D
     [Export] public NodePath WeaponPivotPath { get; set; } = new("WeaponPivot");
     [Export] public string PlayerGroup { get; set; } = "player";
     [Export] public float MoveSpeed { get; set; } = 180f;
+    /// <summary>World-space scale used by floor transitions to preserve movement and combat proportions.</summary>
+    public float WorldUnit { get; set; } = 1f;
     [Export] public float AttackDamage { get; set; } = 16f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float AttackMoveMultiplier { get; set; } = 0.62f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float RecoveryMoveMultiplier { get; set; } = 0.76f;
@@ -78,7 +80,7 @@ public partial class PlayerCombatController : CharacterBody2D
         if (IsInvulnerable || IsGuarding) return;
         var away = (GlobalPosition - sourcePosition).Normalized();
         if (away.LengthSquared() < 0.01f) away = -_facing;
-        _enemyImpactVelocity = away * speed;
+        _enemyImpactVelocity = away * speed * WorldUnit;
         _enemyImpactTimer = Mathf.Max(_enemyImpactTimer, duration);
     }
 
@@ -160,8 +162,8 @@ public partial class PlayerCombatController : CharacterBody2D
             // Allow steering along or away from the impact while keeping its outward recoil.
             var away = _enemyImpactVelocity.Normalized();
             var steering = move - away * Mathf.Min(0f, move.Dot(away));
-            Velocity = _enemyImpactVelocity + steering * MoveSpeed;
-            _enemyImpactVelocity = _enemyImpactVelocity.MoveToward(Vector2.Zero, 540f * dt);
+            Velocity = _enemyImpactVelocity + steering * MoveSpeed * WorldUnit;
+            _enemyImpactVelocity = _enemyImpactVelocity.MoveToward(Vector2.Zero, 540f * WorldUnit * dt);
             MoveAndSlide();
             return;
         }
@@ -219,12 +221,12 @@ public partial class PlayerCombatController : CharacterBody2D
             float end = RollElapsed / HeroSwordStroke.RollDuration;
             // Integral of a front-loaded speed curve keeps travel independent of tick rate.
             static float Travel(float t) => t * (1.5f - .5f * t);
-            Velocity = _dodgeDirection * (DodgeDistance * (Travel(end) - Travel(start)) / dt);
+            Velocity = _dodgeDirection * (DodgeDistance * WorldUnit * (Travel(end) - Travel(start)) / dt);
             MoveAndSlide();
             if (!IsDodging)
             {
                 EndDodgeBodyPassage();
-                Velocity = move * MoveSpeed;
+                Velocity = move * MoveSpeed * WorldUnit;
                 EmitSignal(SignalName.DodgeEnded);
             }
             return;
@@ -234,9 +236,9 @@ public partial class PlayerCombatController : CharacterBody2D
         IsSprinting = !IsAttacking && !IsGuarding && move.LengthSquared() > .01f
             && (RunMode || Input.IsActionPressed("sprint"));
         float speed = MoveSpeed * (IsGuarding ? .52f : IsSprinting ? SprintMultiplier : 1f);
-        Velocity = move * speed * commitment;
+        Velocity = move * speed * WorldUnit * commitment;
         if (IsAttacking && AttackElapsed >= HeroSwordStroke.Windup && AttackElapsed < HeroSwordStroke.LungeEnd)
-            Velocity += _attackDirection * HeroSwordStroke.LungeSpeed(AttackElapsed);
+            Velocity += _attackDirection * HeroSwordStroke.LungeSpeed(AttackElapsed) * WorldUnit;
         var beforeMove = GlobalPosition;
         MoveAndSlide();
         if (!IsAttacking) return;
@@ -286,7 +288,7 @@ public partial class PlayerCombatController : CharacterBody2D
         {
             if (node is not EnemyCombatant enemy || enemy.IsQueuedForDeletion()) continue;
             var visibleBody = enemy.GetNodeOrNull<AnimatedSprite2D>("CreatureSprite");
-            if (visibleBody?.SpriteFrames is null || GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) > 84 * 84) continue;
+            if (visibleBody?.SpriteFrames is null || GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) > Mathf.Pow(84 * WorldUnit, 2)) continue;
             var frame = visibleBody.SpriteFrames.GetFrameTexture(visibleBody.Animation, visibleBody.Frame);
             if (frame is null || !new Rect2(-frame.GetSize() / 2, frame.GetSize()).HasPoint(visibleBody.ToLocal(point))) continue;
             point = enemy.GlobalPosition;
@@ -347,10 +349,10 @@ public partial class PlayerCombatController : CharacterBody2D
                 if (_hitTargets.Contains(id)) continue;
                 float radius = target switch
                 {
-                    AbyssalGuardian => 25f,
+                    AbyssalGuardian => 25f * WorldUnit,
                     EnemyCombatant enemy when enemy.GetNodeOrNull<AnimatedSprite2D>("CreatureSprite") is { } sprite
-                        => Mathf.Clamp(8f * sprite.Scale.X / .95f, 8, 16),
-                    _ => 8f,
+                        => Mathf.Clamp(8f * sprite.Scale.X / .95f, 8, 16) * WorldUnit,
+                    _ => 8f * WorldUnit,
                 };
                 Vector2 contact = Geometry2D.GetClosestPointToSegment(target.GlobalPosition, hand, tip);
                 if (contact.DistanceSquaredTo(target.GlobalPosition) > radius * radius) continue;

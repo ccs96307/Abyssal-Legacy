@@ -30,8 +30,9 @@ func run():
 	await tick(16)
 	print("TOWN seed=",seed," id=",target," ms=",(Time.get_ticks_usec()-t)/1000.0)
 	var camera: Camera2D = player.get_node("Camera2D")
+	var scene_scale := float(camera.get_meta("scene_scale",1.0))
 	if OS.has_environment("TOWN_CAPTURE"):
-		camera.zoom=Vector2.ONE*.56
+		camera.zoom=Vector2.ONE*scene_scale*.56
 		await tick(12)
 		await capture("plaza")
 	var door: Node2D
@@ -59,7 +60,7 @@ func run():
 		player.position=approach[0]
 		await tick(30)
 		outside=world.get_meta("surface_cell")
-		camera.zoom=Vector2.ONE*.78
+		camera.zoom=Vector2.ONE*scene_scale*.78
 		await tick(8)
 		await capture("woods")
 		await tick(30)
@@ -72,7 +73,7 @@ func run():
 		player.position = front
 	await tick(16)
 	if OS.has_environment("TOWN_CAPTURE"):
-		camera.zoom=Vector2.ONE*.56
+		camera.zoom=Vector2.ONE*scene_scale*.56
 		await tick(15)
 		await capture("wide")
 		await tick(24)
@@ -84,7 +85,7 @@ func run():
 			var snow = chart.find_child("Icon_snowfield",true,false) as TextureRect
 			if not snow or not snow.texture: return fail("Missing winter atlas symbol")
 		await key(KEY_M)
-		camera.zoom=Vector2.ONE*1.20
+		camera.zoom=Vector2.ONE*scene_scale*1.20
 		await tick(15)
 		await capture("front")
 	await key(KEY_N)
@@ -119,7 +120,7 @@ func run():
 		var measured := []
 		Input.action_press("move_up")
 		t = Time.get_ticks_usec()
-		for frame in 31:
+		for frame in ceili(31*scene_scale):
 			await process_frame
 			var now := Time.get_ticks_usec()
 			var elapsed := now - t
@@ -134,14 +135,14 @@ func run():
 			" PEAK ",peak / 1000.0," ms FRAMES_US ",measured)
 		if fill.visible: return fail("Outdoor fill leaks into room")
 		if OS.has_environment("TOWN_CAPTURE"): await capture("inside"+str(lap))
-		var hero: Rect2 = player.get_global_transform_with_canvas() * Rect2(-31,-82,62,86)
+		var hero: Rect2 = player.get_global_transform_with_canvas() * Rect2(Vector2(-31,-82)/scene_scale,Vector2(62,86)/scene_scale)
 		if not camera.get_viewport_rect().encloses(hero): return fail("Player cropped indoors at "+str(hero))
 		if not await drive(player,door.position+Vector2.DOWN*29): return fail("Blocked exit")
 		await tick(12)
 		if not panel.visible: return fail("Missing facade after exit")
 	if OS.has_environment("TOWN_CAPTURE"): await capture("exit")
 	if not approach.is_empty():
-		camera.zoom=Vector2.ONE*.78
+		camera.zoom=Vector2.ONE*scene_scale*.78
 		approach.reverse()
 		for i in range(1,approach.size()):
 			if not await steer(player,approach[i]):return fail("Blocked departure "+str(i))

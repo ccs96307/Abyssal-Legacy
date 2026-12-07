@@ -7,7 +7,7 @@ using Use = AbyssalLegacy.Application.ProceduralTownParcels.BuildingUse;
 
 namespace AbyssalLegacy;
 
-// Floor rectangles are independent of the source atlas. An even-width bed or
+// Floor rectangles are independent of the source atlas. An even-width desk or
 // counter straddles a cell edge without reserving a phantom third column.
 internal static class TownRoomLayout
 {
@@ -24,7 +24,7 @@ internal static class TownRoomLayout
     private static Piece[] Program(ProceduralTownParcels.Building building)
     {
         Piece alcove = new("alcove_bed", 3, 2, true);
-        Piece bed = new("bed", 2, 3, true), table = new("table", 2, 2);
+        Piece bed = new("bed", 1, 2, true), table = new("table", 2, 2);
         Piece chair = new("chair", 1, 2, Near: "table"), chest = new("chest", 1, 1, true, "bed");
         Piece plant = new("potted_plant", 1, 1), hearth = new("hearth", 2, 2);
         Piece bench = new("bench", 2, 1), lamp = new("lantern", 1, 1);

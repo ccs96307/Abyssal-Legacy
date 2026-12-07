@@ -20,6 +20,9 @@ public partial class EnemyCombatant : CharacterBody2D
     [Export] public NodePath HealthPath { get; set; } = new("Health");
     [Export] public string TargetGroup { get; set; } = "player";
     [Export] public float NoticeRange { get; set; } = 184f;
+    /// <summary>World-space unit factor used by zoomed campaign floors.</summary>
+    public float WorldUnit { get; set; } = 1f;
+    private float Units(float value) => value * Mathf.Max(0.001f, WorldUnit);
     [Export] public float AttackRange { get; set; } = 20f;
     [Export] public float MoveSpeed { get; set; } = 34f;
     [Export] public float AttackDamage { get; set; } = 9f;
@@ -62,6 +65,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     public override void _Ready()
     {
+        Scale *= Vector2.One * Mathf.Max(0.001f, WorldUnit);
         AddToGroup("damageable");
         Health = GetNodeOrNull<HealthComponent>(HealthPath);
         SpawnPosition = GlobalPosition;
@@ -91,7 +95,7 @@ public partial class EnemyCombatant : CharacterBody2D
         {
             _knockbackTimer = Mathf.Max(0, _knockbackTimer - dt);
             Velocity = _knockbackVelocity;
-            _knockbackVelocity = _knockbackVelocity.MoveToward(Vector2.Zero, KnockbackSpeed * 8f * dt);
+            _knockbackVelocity = _knockbackVelocity.MoveToward(Vector2.Zero, Units(KnockbackSpeed) * 8f * dt);
             MoveAndSlide();
             return;
         }
@@ -128,26 +132,26 @@ public partial class EnemyCombatant : CharacterBody2D
             default:
                 var offset = Target.GlobalPosition - GlobalPosition;
                 var distance = offset.Length();
-                bool withinAwareness = distance <= NoticeRange * (IsAlerted ? 1.65f : 1f);
+                bool withinAwareness = distance <= Units(NoticeRange) * (IsAlerted ? 1.65f : 1f);
                 bool hasLineOfSight = withinAwareness && HasLineOfSight(Target.GlobalPosition);
-                bool alerted = withinAwareness && (IsAlerted || hasLineOfSight || distance <= 82);
+                bool alerted = withinAwareness && (IsAlerted || hasLineOfSight || distance <= Units(82));
                 SetAlerted(alerted);
                 if (!alerted)
                 {
                     State = CombatState.Idle;
                     Velocity = Vector2.Zero;
                 }
-                else if (hasLineOfSight && Archetype == AttackArchetype.Ranged && distance < AttackRange * 0.38f)
+                else if (hasLineOfSight && Archetype == AttackArchetype.Ranged && distance < Units(AttackRange) * 0.38f)
                 {
                     State = CombatState.Chase;
-                    Velocity = distance > 0 ? -offset.Normalized() * MoveSpeed * 0.8f : Vector2.Zero;
+                    Velocity = distance > 0 ? -offset.Normalized() * Units(MoveSpeed) * 0.8f : Vector2.Zero;
                 }
-                else if (hasLineOfSight && distance <= AttackRange && CooldownTimer <= 0)
+                else if (hasLineOfSight && distance <= Units(AttackRange) && CooldownTimer <= 0)
                 {
                     BeginTelegraph();
                 }
                 else if (hasLineOfSight && Archetype == AttackArchetype.Melee
-                    && distance <= Mathf.Min(AttackRange, 28f) && !HasNode("ContactAura"))
+                    && distance <= Units(Mathf.Min(AttackRange, 28f)) && !HasNode("ContactAura"))
                 {
                     // Wait at striking distance during cooldown rather than pressing into the hero.
                     State = CombatState.Chase;
@@ -160,7 +164,7 @@ public partial class EnemyCombatant : CharacterBody2D
                         : PursuitWaypointOverride?.Invoke(GlobalPosition, Target.GlobalPosition)
                             ?? _dungeon?.PursuitWaypoint(GlobalPosition, Target.GlobalPosition) ?? Target.GlobalPosition;
                     var heading = (destination - GlobalPosition).Normalized();
-                    Velocity = (SteerPack?.Invoke(this, heading) ?? heading) * MoveSpeed;
+                    Velocity = (SteerPack?.Invoke(this, heading) ?? heading) * Units(MoveSpeed);
                 }
                 break;
         }
@@ -186,7 +190,7 @@ public partial class EnemyCombatant : CharacterBody2D
         {
             _chargeDirection = (TelegraphTarget - GlobalPosition).Normalized();
             if (_chargeDirection.LengthSquared() < 0.01f) _chargeDirection = Vector2.Right;
-            _chargeTimer = Mathf.Clamp((TelegraphTarget.DistanceTo(GlobalPosition) + 12f) / Mathf.Max(1, ChargeSpeed), .15f, .56f);
+            _chargeTimer = Mathf.Clamp((TelegraphTarget.DistanceTo(GlobalPosition) + Units(12f)) / Mathf.Max(1, Units(ChargeSpeed)), .15f, .56f);
             _chargeHasHit = false;
             State = CombatState.Recovery;
             EmitSignal(SignalName.AttackCommitted, _chargeDirection, AttackPattern);
@@ -202,12 +206,13 @@ public partial class EnemyCombatant : CharacterBody2D
                     Name = "EnemyBolt",
                     Damage = AttackDamage,
                     Speed = ProjectileSpeed,
+                    WorldUnit = WorldUnit,
                     Source = this,
                     Target = Target,
                     AttackKind = "arcane_bolt",
                 };
                 host.AddChild(projectile);
-                projectile.GlobalPosition = GlobalPosition + AttackDirection * 10f;
+                projectile.GlobalPosition = GlobalPosition + AttackDirection * Units(10f);
                 projectile.Launch(TelegraphTarget);
             }
             EmitSignal(SignalName.AttackCommitted, AttackDirection, AttackPattern);
@@ -235,8 +240,8 @@ public partial class EnemyCombatant : CharacterBody2D
             var forward = delta.Dot(AttackDirection);
             var side = Mathf.Abs(delta.Cross(AttackDirection));
             var wideSweep = AttackPattern == "sweeping_strike";
-            var inStrike = forward >= 0 && forward <= AttackRadius
-                && side <= AttackRadius * (wideSweep ? 0.88f : 0.52f);
+            var inStrike = forward >= 0 && forward <= Units(AttackRadius)
+                && side <= Units(AttackRadius) * (wideSweep ? 0.88f : 0.52f);
             if (inStrike && HasLineOfSight(Target.GlobalPosition) && playerCombat?.IsInvulnerable != true)
             {
                 var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
@@ -254,13 +259,13 @@ public partial class EnemyCombatant : CharacterBody2D
     {
         var before = GlobalPosition;
         _chargeTimer = Mathf.Max(0, _chargeTimer - delta);
-        Velocity = _chargeDirection * ChargeSpeed;
+        Velocity = _chargeDirection * Units(ChargeSpeed);
         MoveAndSlide();
         if (!_chargeHasHit && Target is not null && GodotObject.IsInstanceValid(Target)
             && (Target as PlayerCombatController)?.IsInvulnerable != true)
         {
             var contact = Geometry2D.GetClosestPointToSegment(Target.GlobalPosition, before, GlobalPosition);
-            float radius = Target is PlayerCombatController ? 15f : 18f;
+            float radius = Units(Target is PlayerCombatController ? 15f : 18f);
             if (contact.DistanceTo(Target.GlobalPosition) <= radius && HasLineOfSight(Target.GlobalPosition))
             {
                 var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
@@ -339,7 +344,7 @@ public partial class EnemyCombatant : CharacterBody2D
             var away = (GlobalPosition - player.GlobalPosition).Normalized();
             if (away.LengthSquared() < 0.01f) away = Vector2.Left;
             _knockbackTimer = KnockbackDuration;
-            _knockbackVelocity = away * KnockbackSpeed;
+            _knockbackVelocity = away * Units(KnockbackSpeed);
         }
         // Small enemies are visibly interrupted by a player strike, including a short windup cancel.
         if (CanBeKnockedBack && State == CombatState.Telegraph && (amount >= 10f || source is PlayerCombatController))

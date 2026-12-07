@@ -262,6 +262,8 @@ internal static class ProceduralTownInteriors
                 Centered = true, Position = at, Offset = new Vector2(0, -furniture.GetHeight() * .5f),
                 Scale = id is "alcove_bed" or "bakery_counter" or "grocer_counter" ? Vector2.One : new Vector2(scale, scale * TownProjection.HeightScale),
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
+            // Fit a single sleeper, including the raised headboard.
+            if (id == "bed") piece.Scale = new Vector2(Cell - 1, 2 * Cell * TownProjection.DepthScale + 1) / furniture.GetSize();
             if (id == "lantern")
             {
                 var cell = area.Position;

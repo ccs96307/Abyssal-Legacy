@@ -406,7 +406,7 @@ public partial class Main
     {
         var first = RegionOrigin(Vector2I.Zero);
         var last = RegionOrigin(SurfaceState.GridSize);
-        camera.Position = new Vector2(0, -48);
+        camera.Position = new Vector2(0, -48 * Main.SurfaceActorUnit);
         camera.LimitLeft = Mathf.RoundToInt(first.X);
         camera.LimitTop = Mathf.RoundToInt(first.Y);
         camera.LimitRight = Mathf.RoundToInt(last.X);
@@ -867,14 +867,14 @@ public partial class Main
             if (peer == actor || !GodotObject.IsInstanceValid(peer) || peer.State == EnemyCombatant.CombatState.Dead) continue;
             var gap = point - peer.Position;
             float distance = gap.Length();
-            if (distance >= 72f) continue;
+            if (distance >= 72f * SurfaceActorUnit) continue;
             // Give the front runner right of way. Wind-up, recoil and attacks
             // use their original authored motion; never shove another body.
             float priority = point.DistanceSquaredTo(target) - peer.Position.DistanceSquaredTo(target);
             if (peer.State == EnemyCombatant.CombatState.Chase &&
                 (priority < 0 || (priority == 0 && actor.GetInstanceId() < peer.GetInstanceId()))) continue;
             var away = distance > .01f ? gap / distance : heading.Orthogonal();
-            steer += away * Mathf.Clamp((72f - distance) / 15f, 0f, 2f);
+            steer += away * Mathf.Clamp((72f - distance / SurfaceActorUnit) / 15f, 0f, 2f);
         }
         return steer.LimitLength();
     }
@@ -886,6 +886,7 @@ public partial class Main
         if (_surfaceEnemyWounds.Remove(id, out var previous) && previous.Home == home)
             current = Mathf.Min(current, previous.Hp);
         enemy.Name = id;
+        enemy.WorldUnit = SurfaceActorUnit;
         if (skin == "giant_rat") enemy.SteerPack = SteerSurfacePack;
         Vector2 local = kind == "bandit" ? chunk.BanditSpawnPosition(offset)
             : new Vector2(475 + (offset % 4 - 1) * 63, 275 + (offset / 4) * 69);

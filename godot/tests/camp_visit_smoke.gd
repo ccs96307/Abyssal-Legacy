@@ -305,7 +305,8 @@ func _run() -> void:
 	var sprint_distance := await _measure_travel(player, true)
 	player.global_position = before_move
 	var release_distance := await _measure_travel(player, false)
-	if walk_distance < 18.0 or sprint_distance < walk_distance * 1.45 \
+	var unit := float(player.get("WorldUnit"))
+	if absf(walk_distance / unit - 33.0) > 3.1 or sprint_distance < walk_distance * 1.45 \
 		or absf(release_distance - walk_distance) > 0.5:
 		_fail("WASD travel did not accelerate while Shift was held and return to walking on release (walk %.1f, run %.1f, released %.1f)" % [walk_distance, sprint_distance, release_distance])
 		return
@@ -315,7 +316,7 @@ func _run() -> void:
 	await physics_frame
 	var camp_cell: Vector2i = world.get_meta("overworld_cell")
 	_send_key(KEY_D, true)
-	for _frame in range(216):
+	for _frame in ceili(216 / unit):
 		await physics_frame
 		if world.get_meta("overworld_cell") != camp_cell: break
 	_send_key(KEY_D, false)
@@ -338,11 +339,11 @@ func _run() -> void:
 	player.global_position = stair.global_position + Vector2(0, 48)
 	await physics_frame
 	_send_key(KEY_W, true)
-	for _frame in range(36): await physics_frame
+	for _frame in ceili(36 / unit): await physics_frame
 	_send_key(KEY_W, false)
 	await physics_frame
 	if player.global_position.distance_to(stair.global_position) > 55.0 \
-		or player.global_position.y < stair.global_position.y - 2.0:
+		or player.global_position.y < stair.global_position.y - 2.0 - 6.0 * (1.0 - unit):
 		_fail("The east stair footprint did not stop the live WASD approach within interaction range")
 		return
 	player.global_position = stair.global_position + Vector2(0, -18)

@@ -52,7 +52,7 @@ public partial class Main
     private void CollectTouchedLoot()
     {
         if (_player is null || _worldRoot is null || _activeCharacter is not { Alive: true }) return;
-        const float reach = 18f;
+        float reach = 18f * ActorUnit;
         var drops = _worldRoot.GetChildren().OfType<WorldMarker>()
             .Where(marker => !marker.IsUsed && !marker.IsQueuedForDeletion() && IsTouchLoot(marker.Kind)
                 && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach).ToArray();
@@ -79,7 +79,7 @@ public partial class Main
         Texture2D? texture = icon?.Texture ?? ItemIcon(marker.DisplayName);
         if (texture is null) return;
         bool gold = marker.Kind == "coins";
-        float size = (gold ? 20 : 25) / Mathf.Max(texture.GetWidth(), texture.GetHeight());
+        float size = ActorUnit * (gold ? 20 : 25) / Mathf.Max(texture.GetWidth(), texture.GetHeight());
         Vector2 from = icon?.GlobalPosition ?? marker.GlobalPosition;
         var magnet = new Sprite2D
         {
@@ -91,8 +91,8 @@ public partial class Main
         var tween = magnet.CreateTween();
         tween.TweenMethod(Callable.From<float>(t =>
         {
-            Vector2 goal = hero.GlobalPosition + new Vector2(0, -24);
-            magnet.GlobalPosition = from.Lerp(goal, t) + new Vector2(0, -Mathf.Sin(t * Mathf.Pi) * 15);
+            Vector2 goal = hero.GlobalPosition + new Vector2(0, -24 * ActorUnit);
+            magnet.GlobalPosition = from.Lerp(goal, t) + new Vector2(0, -Mathf.Sin(t * Mathf.Pi) * 15 * ActorUnit);
             magnet.Rotation = (gold ? 1f : .38f) * Mathf.Sin(t * Mathf.Pi);
             magnet.Scale = Vector2.One * size * Mathf.Lerp(1, .45f, t);
             magnet.Modulate = new Color(Colors.White, 1 - Mathf.SmoothStep(.68f, 1, t));
@@ -203,7 +203,7 @@ public partial class Main
             {
                 body.Rotation = side * .14f;
                 body.Scale = _restBodyScale * new Vector2(1.06f, .84f);
-                body.Position = _restBodyPosition + new Vector2(side * 5f, 5f);
+                body.Position = _restBodyPosition + new Vector2(side * 5f, 5f) * ActorUnit;
             }
             _playerHurtTween = body.CreateTween().SetParallel(true);
             _playerHurtTween.TweenProperty(body, "self_modulate", Colors.White, .28);
@@ -215,11 +215,12 @@ public partial class Main
         damage.AddThemeConstantOverride("outline_size", 4);
         damage.AddThemeColorOverride("font_outline_color", new Color("#421d21"));
         damage.Size = new Vector2(80, 20);
-        damage.Position = new Vector2(-40, -86);
+        damage.Position = new Vector2(-40, -86) * ActorUnit;
+        damage.Scale = Vector2.One * ActorUnit;
         damage.ZIndex = 50;
         _player.AddChild(damage);
         var tween = damage.CreateTween();
-        tween.TweenProperty(damage, "position:y", -110f, .48);
+        tween.TweenProperty(damage, "position:y", -110f * ActorUnit, .48);
         tween.Parallel().TweenProperty(damage, "modulate:a", 0f, .48).SetDelay(.18);
         tween.TweenCallback(Callable.From(damage.QueueFree));
     }
@@ -235,14 +236,14 @@ public partial class Main
             var prize = new Sprite2D
             {
                 Name = "ChestReward", Position = start, Texture = texture, ZIndex = 25,
-                Scale = Vector2.One * (25f / Mathf.Max(texture.GetWidth(), texture.GetHeight())),
+                Scale = Vector2.One * (25f * ActorUnit / Mathf.Max(texture.GetWidth(), texture.GetHeight())),
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
             };
             _worldRoot.AddChild(prize);
             var tween = prize.CreateTween();
             tween.TweenProperty(prize, "position", start + new Vector2((i - (contents.Count - 1) * .5f) * 30, -38), .21)
                 .SetDelay(i * .065).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-            tween.TweenProperty(prize, "position", _player.GlobalPosition - Vector2.Down * 28, .35).SetTrans(Tween.TransitionType.Quad);
+            tween.TweenProperty(prize, "position", _player.GlobalPosition - Vector2.Down * (28 * ActorUnit), .35).SetTrans(Tween.TransitionType.Quad);
             tween.Parallel().TweenProperty(prize, "modulate:a", 0f, .32).SetDelay(.06);
             tween.TweenCallback(Callable.From(prize.QueueFree));
         }

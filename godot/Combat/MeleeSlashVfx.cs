@@ -38,7 +38,7 @@ public partial class MeleeSlashVfx : Node2D
         if (_camera is not null)
         {
             var t = _impact / ImpactDuration;
-            _camera.Offset = _direction * (Mathf.Cos((1 - t) * 6.7f) * t * t * _shake);
+            _camera.Offset = _direction * (Mathf.Cos((1 - t) * 6.7f) * t * t * _shake * (_controller?.WorldUnit ?? 1));
         }
         QueueRedraw();
     }
@@ -48,7 +48,8 @@ public partial class MeleeSlashVfx : Node2D
         if (_impact > 0)
         {
             var frame = Mathf.Min(3, (int)((1 - _impact / ImpactDuration) * 4));
-            DrawTextureRectRegion(_spark, new Rect2(ToLocal(_impactWorld) - Vector2.One * 26, Vector2.One * 52),
+            float unit = _controller?.WorldUnit ?? 1;
+            DrawTextureRectRegion(_spark, new Rect2(ToLocal(_impactWorld) - Vector2.One * (26 * unit), Vector2.One * (52 * unit)),
                 new Rect2(frame * 32,0,32,32));
         }
     }

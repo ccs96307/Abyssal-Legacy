@@ -335,7 +335,7 @@ func _run() -> void:
 		flower_player.position = at - Vector2(25, 0)
 		await tick(3)
 		Input.action_press("move_right")
-		await tick(18)
+		await tick(36)
 		Input.action_release("move_right")
 		traversed_flower = flower_player.position.x > at.x + 5
 		break
@@ -402,7 +402,7 @@ func _run() -> void:
 	adventurer.position = lair_origin + Vector2(224, 300)
 	await tick(3)
 	Input.action_press("move_up")
-	await tick(20)
+	await tick(36)
 	Input.action_release("move_up")
 	if not check(adventurer.position.y < lair_origin.y + 256, "Walking did not enter the dragon cavern"): return
 	adventurer.position = lair_origin + Vector2(462, 315)
@@ -424,7 +424,7 @@ func _run() -> void:
 	adventurer.position = shore_origin + Vector2(340, 320)
 	await tick(3)
 	Input.action_press("move_left")
-	await tick(95)
+	await tick(171)
 	Input.action_release("move_left")
 	await tick(4)
 	if not check(active_cell(main) == shore, "A player walked into the ocean"): return
@@ -471,7 +471,7 @@ func _run() -> void:
 	var inward_action := ("move_right" if inward.x > 0 else "move_left") if absf(inward.x) > absf(inward.y) else (
 		"move_down" if inward.y > 0 else "move_up")
 	Input.action_press(inward_action)
-	await tick(8)
+	await tick(15)
 	Input.action_release(inward_action)
 	if not check(bandit_player.position.distance_to(bandit_position) > 4,
 		"The player could not move after clearing the bandit camp"): return

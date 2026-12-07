@@ -4,6 +4,12 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
+    // Preserve saved region coordinates. A 32-unit cell projects to 60 actor
+    // units, matching the town workshop's ~0.82 LPC scale in town coordinates.
+    internal const float SurfaceSceneScale = 60f / 32f;
+    internal const float SurfaceActorUnit = 1f / SurfaceSceneScale;
+    private float ActorUnit => _combat?.WorldUnit ?? 1f;
+
     private const float MinimumCameraZoomScale = .5f;
     private const float MaximumCameraZoomScale = 2f;
     private float _cameraZoomScale = 1f;
@@ -15,6 +21,9 @@ public partial class Main
     {
         _campaignCamera = camera;
         _campaignCameraBounds = worldBounds;
+        float sceneScale = 1f / ActorUnit;
+        camera.SetMeta("scene_scale", sceneScale);
+        baseZoom *= sceneScale;
         _campaignCameraBaseZoom = baseZoom;
         camera.Zoom = Vector2.One * (baseZoom * _cameraZoomScale);
         ApplyCampaignCameraBounds(camera, worldBounds);

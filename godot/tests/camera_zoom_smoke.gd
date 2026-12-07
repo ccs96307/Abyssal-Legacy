@@ -47,9 +47,42 @@ func check_edge_extents(camera: Camera2D, player: Node2D) -> bool:
 	return safe
 
 func _run() -> void:
+	# The slider persists immediately. Never touch existing player preferences.
+	if not check(not FileAccess.file_exists("user://settings.cfg"),
+		"Run camera_zoom_smoke with a fresh temporary XDG_DATA_HOME"): return
 	var main := await create_main(72391)
 	var camera := main.get_node("World/Player/Camera2D") as Camera2D
-	if not check(camera != null and is_equal_approx(camera.zoom.x, 1.18),
+	var player := main.get_node("World/Player")
+	var controller = player
+	var body := player.get_node("RpgMakerSprite") as AnimatedSprite2D
+	var surface_unit := 32.0 / 60.0
+	var surface_camera_zoom := 1.18 / surface_unit
+	if not check(is_equal_approx(controller.WorldUnit, surface_unit)
+		and is_equal_approx(body.scale.x, (48.0 / 27.0) * surface_unit)
+		and is_equal_approx(body.position.y, -37.0 * surface_unit),
+		"Floor 0 actor world unit, rendered size, and vertical offset are inconsistent"): return
+	var top_hud := main.find_child("TopHud", true, false) as Control
+	var stamina_bar := main.find_child("StaminaBar", true, false) as ProgressBar
+	if not check(top_hud != null and top_hud.visible and stamina_bar != null and stamina_bar.visible,
+		"Floor 0 HUD or stamina bar disappeared after actor scaling"): return
+	var start_position: Vector2 = player.global_position
+	Input.action_press("move_right")
+	for _frame in 60: await physics_frame
+	Input.action_release("move_right")
+	var floor0_walk: float = player.global_position.x - start_position.x
+	if not check(absf(floor0_walk - controller.MoveSpeed * surface_unit) < 8,
+		"One second Floor 0 walk measured %.1fpx; expected about %.1fpx" % [floor0_walk, controller.MoveSpeed * surface_unit]): return
+	start_position = player.global_position
+	Input.action_press("move_right")
+	Input.action_press("dodge")
+	await physics_frame
+	Input.action_release("move_right")
+	Input.action_release("dodge")
+	for _frame in 28: await physics_frame
+	var floor0_roll: float = player.global_position.x - start_position.x
+	if not check(absf(floor0_roll - controller.DodgeDistance * surface_unit) < 8,
+		"Floor 0 roll measured %.1fpx; expected about %.1fpx" % [floor0_roll, controller.DodgeDistance * surface_unit]): return
+	if not check(camera != null and is_equal_approx(camera.zoom.x, surface_camera_zoom),
 		"Floor 0 did not retain its default camera framing"): return
 	var settings := main.find_child("SettingsGear", true, false) as Button
 	if not check(settings != null, "Settings control is missing"): return
@@ -59,7 +92,7 @@ func _run() -> void:
 	if not check(zoom_slider != null, "Persistent camera zoom slider is missing"): return
 	zoom_slider.value = 150
 	await tick(2)
-	if not check(is_equal_approx(camera.zoom.x, 1.18 * 1.5),
+	if not check(is_equal_approx(camera.zoom.x, surface_camera_zoom * 1.5),
 		"Camera slider did not update the active Floor 0 camera"): return
 	if not check(check_safe_camera(camera),
 		"Zoomed Floor 0 visible viewport escaped the campaign bounds"): return
@@ -79,12 +112,21 @@ func _run() -> void:
 	await tick(2)
 	var world: Node = main.get_node("World")
 	var stair := world.get_node("Marker_stair_0") as Node2D
-	var player := world.get_node("Player") as Node2D
+	player = world.get_node("Player")
 	player.global_position = stair.global_position
 	await tick(2)
 	main.InteractNearest()
 	await tick(5)
 	if not check(main.CurrentFloor == 1, "Could not enter Floor 1 for cross-floor zoom validation"): return
+	player = main.get_node("World/Player")
+	controller = player
+	body = player.get_node("RpgMakerSprite") as AnimatedSprite2D
+	if not check(is_equal_approx(controller.WorldUnit, 1.0) and is_equal_approx(body.scale.x, 1.5),
+		"Dungeon transfer did not restore full world unit and dungeon hero scale (unit=%s, scale=%s)" % [controller.WorldUnit, body.scale.x]): return
+	top_hud = main.find_child("TopHud", true, false) as Control
+	stamina_bar = main.find_child("StaminaBar", true, false) as ProgressBar
+	if not check(top_hud != null and top_hud.visible and stamina_bar != null and stamina_bar.visible,
+		"HUD or stamina bar disappeared during dungeon transfer"): return
 	camera = main.get_node("World/Player/Camera2D") as Camera2D
 	if not check(is_equal_approx(camera.zoom.x, 1.5), "Saved zoom scale was not applied on Floor 1"): return
 	if not check(check_safe_camera(camera),
@@ -95,9 +137,9 @@ func _run() -> void:
 	await tick(3)
 	main = await create_main(72392)
 	camera = main.get_node("World/Player/Camera2D") as Camera2D
-	if not check(is_equal_approx(camera.zoom.x, 1.18 * 1.5),
+	if not check(is_equal_approx(camera.zoom.x, surface_camera_zoom * 1.5),
 		"Camera zoom setting did not persist into a fresh campaign instance"): return
 	main.queue_free()
 	await tick(2)
-	print("PASS: camera zoom adjusts and persists across floors; actual edge viewport extents stay bounded and minimum zoom fits the 3x3 streamed terrain")
+	print("PASS: Floor 0 walk %.1fpx and roll %.1fpx; camera zoom persists across floors; viewport edges stay bounded and minimum zoom fits streamed terrain" % [floor0_walk, floor0_roll])
 	quit(0)
