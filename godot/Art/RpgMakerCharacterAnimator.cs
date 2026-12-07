@@ -455,6 +455,35 @@ public partial class RpgMakerCharacterAnimator : Node
             }
         }
         RenderPose();
+        if (UseLpcWarrior && _controller?.WorldUnit == Main.SurfaceActorUnit) PublishForegroundPose();
+    }
+
+    private static readonly StringName PoseUniform = "campaign_pose";
+    private static readonly StringName CelsUniform = "campaign_cels";
+    private AtlasTexture? _revealedFrame;
+
+    internal static void ResetForegroundPose()
+    {
+        RenderingServer.GlobalShaderParameterSet(PoseUniform, Vector4.Zero);
+        RenderingServer.GlobalShaderParameterSet(CelsUniform, default(Variant));
+    }
+
+    // Run after RenderPose, including on the frame combat returns to idle.
+    private void PublishForegroundPose()
+    {
+        var frame = InAction ? _sprite.SpriteFrames.GetFrameTexture(_sprite.Animation, _sprite.Frame) as AtlasTexture : null;
+        if (frame == _revealedFrame) return;
+        if (frame == null)
+            ResetForegroundPose();
+        else
+        {
+            if (frame.Atlas != _revealedFrame?.Atlas)
+                RenderingServer.GlobalShaderParameterSet(CelsUniform, frame.Atlas.GetRid());
+            var corner = frame.Region.Position;
+            RenderingServer.GlobalShaderParameterSet(PoseUniform, new Vector4(corner.X, corner.Y,
+                (CurrentAction == "dodge" ? -1f : 1f) / _restScale.X, 1f / _restScale.Y));
+        }
+        _revealedFrame = frame;
     }
 
     private void ConfigureLpcWarrior()

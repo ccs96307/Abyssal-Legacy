@@ -1,5 +1,7 @@
 shader_type canvas_item;
+#include "res://World/TravelerReveal.gdshaderinc"
 
+uniform vec2 hero_projection = vec2(1.16);
 uniform vec2 head_px = vec2(-1000.0);
 uniform sampler2D glazing : hint_default_black, filter_nearest, repeat_disable;
 uniform vec2 light_origin;
@@ -113,7 +115,8 @@ void fragment() {
         }
     }
     if (head_px.x > -500.0) {
-        vec2 delta = (pixel - head_px) / vec2(36.0, 51.0);
-        COLOR.a *= smoothstep(0.82, 1.36, length(delta));
+        // Both workshop and campaign render the hero at ~0.82 LPC units
+        // in the local elevation. Convert to the common surface scale.
+        COLOR.a *= traveler_opacity((UV / TEXTURE_PIXEL_SIZE - head_px) * hero_projection - vec2(0.0,21.5));
     }
 }

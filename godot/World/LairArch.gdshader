@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://World/TravelerReveal.gdshaderinc"
 uniform vec2 hero;
 uniform vec2 opening;
 uniform float echo = 0.;
@@ -77,11 +78,10 @@ void fragment() {
         COLOR.a *= mix(1.,.52,behind*crown*(1.-smoothstep(52.,110.,abs(world.x-hero.x))));
     }
     if (hero.y<sort_y) {
-        float d=length((world-hero+vec2(0.0,42.0))/vec2(35.0,55.0));
-        COLOR.a*=mix(.055+.32*behind,1.,smoothstep(.86,1.38,d));
+        COLOR.a*=mix(traveler_opacity(world-hero),1.,.18*behind);
         // Keep foreground stone across the legs. A fully revealed foot
         // reads as standing on the crest, even when the torso is dim.
-        float feet = smoothstep(-33.,-12.,world.y-hero.y);
+        float feet = smoothstep(-17.,-6.,world.y-hero.y);
         COLOR.a = mix(COLOR.a,solid,behind*feet);
     }
 }

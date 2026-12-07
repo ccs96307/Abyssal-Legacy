@@ -731,6 +731,12 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 - Aligned residents, attacks, movement, dodge, pickups and shadows with the character scale. Single beds use 1 × 2 town cells. Each piece of furniture has a continuous collision footprint. Rooms can furnish differently. Existing textures are reused.
 - Passed 14 regression suites and five Linux pack town visits with repeated night entry. Compared the same inn in seed 7099559 and walked across two sector boundaries and back in 71611. Local evidence is in release/reviews/20261207-scale.
 
+## 2026-12-07 · World art review 25
+
+- Kept the 1.875× surface scale. Fixed the fountain hiding the traveler, oversized holes in roofs, lanterns appearing on heads and tents hiding rolls. Canopies, bells, lairs, palisades and camp props share the visibility rules. Foreground remains across the legs at rest. During rolls and attacks the reveal follows the current animation frame. The descent sign now carries a gold arrow and retains its E prompt.
+- Passed 17 regression suites plus rendered daylight, night and roll checks in the Linux package. Seven seeds, native comparisons and measurements are in release/reviews/20261207-25/index.html. Geography, saves and grid counts are unchanged.
+- Initial test town load took about 1.9 seconds. One night interval reached 110 ms. Equipment silhouette coverage and sustained 60 FPS remain unverified.
+
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).

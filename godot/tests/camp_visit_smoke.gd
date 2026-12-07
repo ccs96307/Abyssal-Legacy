@@ -229,7 +229,9 @@ func _run() -> void:
 		return
 	var pennant := world.get_node("TrailPennant") as Sprite2D
 	var pennant_cloth := pennant.get_node_or_null("PennantCloth") as Sprite2D
-	if pennant_cloth == null or pennant.material != null or not pennant_cloth.material is ShaderMaterial:
+	var pole := pennant.material as ShaderMaterial
+	if pennant_cloth == null or not pennant_cloth.material is ShaderMaterial \
+		or not pole or not pole.shader.resource_path.ends_with("TravelerProp.gdshader"):
 		_fail("The pennant should only animate its separate cloth layer")
 		return
 

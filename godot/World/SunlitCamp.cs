@@ -28,6 +28,7 @@ public static class SunlitCamp
     public static void Dress(Node2D world, DungeonWorld map, Node2D hero, Node2D keeper)
     {
         Vector2 origin = map.GetSpawnPosition();
+        bool campaignReveal = map.UseOverworldSurface;
         var wind = GD.Load<GDScript>("res://Art/CampAtmosphere.gd").New().As<Node2D>();
         wind.Name = "CampAtmosphere";
         world.AddChild(wind);
@@ -89,6 +90,8 @@ public static class SunlitCamp
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest
             };
             world.AddChild(prop);
+            if (campaignReveal && (motion is null || piece == "Pennant"))
+                prop.Material = OverworldRegionVisual.TravelerMaterial;
             if (piece == "Pennant")
             {
                 var cloth = new Sprite2D {
@@ -97,14 +100,14 @@ public static class SunlitCamp
                     TextureFilter = CanvasItem.TextureFilterEnum.Nearest, ZIndex = prop.ZIndex + 1
                 };
                 prop.AddChild(cloth);
-                wind.Call("register_prop", cloth, "banner", windStrength);
+                wind.Call("register_prop", cloth, "banner", windStrength, default(Variant), campaignReveal);
             }
             Shade(world, at + new Vector2(w * .055f, -1), w * .90f, Mathf.Max(6, h * .18f));
             if (motion is not null && piece != "Pennant")
             {
                 if (piece is "Clothesline" or "Tent")
-                    wind.Call("register_prop", prop, motion, windStrength, GD.Load<Texture2D>($"{NativeArt}/Variants/{piece}_{Mathf.RoundToInt(scale * 100)}_Motion.png"));
-                else wind.Call("register_prop", prop, motion, windStrength);
+                    wind.Call("register_prop", prop, motion, windStrength, GD.Load<Texture2D>($"{NativeArt}/Variants/{piece}_{Mathf.RoundToInt(scale * 100)}_Motion.png"), campaignReveal);
+                else wind.Call("register_prop", prop, motion, windStrength, default(Variant), campaignReveal);
             }
             if (piece == "Tree")
                 wind.Call("add_canopy_shadow", at + new Vector2(w * .19f, -h * .09f), new Vector2(w * .69f, h * .26f), .79f);

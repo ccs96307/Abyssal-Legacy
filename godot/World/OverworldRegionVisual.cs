@@ -150,6 +150,12 @@ public partial class OverworldRegionVisual : Node2D
 
     public bool IsWaterCell(Vector2I localCell) => InBounds(localCell) && (_ground[localCell.X, localCell.Y] is Ground.Water or Ground.Ocean) && !_bridge[localCell.X, localCell.Y];
 
+    private static ShaderMaterial? _travelerMaterial;
+    internal static ShaderMaterial TravelerMaterial => _travelerMaterial ??= new ShaderMaterial
+    {
+        Shader = GD.Load<Shader>("res://World/TravelerProp.gdshader")
+    };
+
     /// <summary>
     /// Reparents props to the world's shared Y-sort root so actors can pass in front
     /// of trunks and behind canopies. Call after this region is added to the world.
@@ -159,7 +165,11 @@ public partial class OverworldRegionVisual : Node2D
         if (_attachedDepthRoot == worldYSortRoot) return;
         DetachDepthSprites();
         foreach (var sprite in _depthSprites)
+        {
             sprite.Reparent(worldYSortRoot, keepGlobalTransform: true);
+            if (sprite.Material == null && sprite.ZIndex == 0 && sprite.GetRect().Size.Y * sprite.Scale.Y >= 32)
+                sprite.Material = TravelerMaterial;
+        }
         AttachStreamedDepthNodes(worldYSortRoot);
         _attachedDepthRoot = worldYSortRoot;
     }

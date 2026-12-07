@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://World/TravelerReveal.gdshaderinc"
 uniform float strike = 0.0;
 uniform vec2 hero;
 varying vec2 local;
@@ -17,8 +18,7 @@ void fragment() {
     if (brass && (pt.x < 19.0 || pt.x >= 37.0)) art.a = 0.0;
     if (brass && art.g > .57) art.rgb += vec3(.32,.18,.06)*strike;
     if (hero.y < 0.0) {
-        float cover = length((local-hero+vec2(0.0,24.0))/vec2(21.0,31.0));
-        art.a *= mix(.09, 1.0, smoothstep(.91, 1.24, cover));
+        art.a *= traveler_opacity((local-hero)*(48.0/27.0));
     }
     COLOR = art * tint;
 }

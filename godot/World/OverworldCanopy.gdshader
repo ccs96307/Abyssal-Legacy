@@ -1,5 +1,6 @@
 shader_type canvas_item;
 #include "res://World/WinterCrown.gdshaderinc"
+#include "res://World/TravelerReveal.gdshaderinc"
 instance uniform float snow = 0.0;
 
 uniform vec2 player_position = vec2(-10000.0);
@@ -29,8 +30,7 @@ void fragment() {
 		leaf.a = 0.0;
 	if (snow > 0.001) leaf.rgb = winter_crown(leaf.rgb, sample_uv, snow);
 	if (player_position.y < tree_root_y) {
-		vec2 separation = (world_position - player_position + vec2(0.0, 35.0)) / vec2(43.0, 62.0);
-		leaf.a *= mix(.34, 1.0, smoothstep(.49, 1.03, length(separation)));
+		leaf.a *= traveler_opacity(world_position - player_position);
 	}
 	COLOR = leaf * item_modulate;
 }

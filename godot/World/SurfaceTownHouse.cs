@@ -52,6 +52,7 @@ internal sealed class SurfaceTownHouse
 
         var shader = GD.Load<Shader>("res://World/TownWalkOcclusion.gdshader");
         _cutaway = new ShaderMaterial { Shader = shader };
+        _cutaway.SetShaderParameter("hero_projection", SurfaceTownPlan.Scale);
         if (glazing is not null && !closed)
         {
             using var mask = Image.CreateFromData(glazing.Bounds.Size.X, glazing.Bounds.Size.Y,
@@ -213,7 +214,7 @@ internal sealed class SurfaceTownHouse
             if (_open) ThresholdLight();
         }
         var localHero = projectedHeroFeet - _root.Position;
-        Vector2 chest = localHero - Vector2.Down * 29f;
+        Vector2 chest = localHero - Vector2.Down * (21.5f / SurfaceTownPlan.Scale.Y);
         var spriteRect = _facade.GetRect();
         var facadePoint = chest - _facade.Position;
         // Fade only the drawn texels under the traveller. Testing the

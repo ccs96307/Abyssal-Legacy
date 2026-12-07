@@ -1,5 +1,9 @@
 shader_type canvas_item;
 
+#include "res://World/TravelerReveal.gdshaderinc"
+
+global uniform vec2 campaign_traveler;
+
 uniform int motion_category = 0; // tent, tree, flowers, banner, fire
 uniform float motion_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float wind_amount = 1.0;
@@ -9,8 +13,11 @@ uniform float flame_time = 0.0;
 uniform float phase_offset = 0.0;
 uniform bool support_mask_enabled = false;
 uniform sampler2D support_mask : hint_default_white, filter_nearest, repeat_disable;
+uniform bool traveler_reveal_enabled = false;
 
 varying vec4 item_modulate;
+varying vec2 traveler_canvas_position;
+varying float traveler_depth;
 
 float soft_gate(float value, float low, float high) {
 	return smoothstep(low, high, value);
@@ -18,6 +25,8 @@ float soft_gate(float value, float low, float high) {
 
 void vertex() {
 	item_modulate = COLOR;
+	traveler_canvas_position = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	traveler_depth = MODEL_MATRIX[3].y - campaign_traveler.y;
 }
 
 void fragment() {
@@ -113,4 +122,7 @@ void fragment() {
 	}
 	COLOR = texel * item_modulate;
 	COLOR.rgb *= 1.0 + light_amount;
+	if (traveler_reveal_enabled && traveler_depth > 0.0) {
+		COLOR.a *= traveler_opacity(traveler_canvas_position - campaign_traveler);
+	}
 }

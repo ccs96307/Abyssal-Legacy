@@ -18,6 +18,7 @@ public partial class Main : Node2D
     private const string GraveIcon = "res://Assets/Art/Icons/grave.png";
     private const string PortalIcon = "res://Assets/Art/Icons/portal.png";
     private const int MaxFloor = 5;
+    private static Texture2D? _eastTrailArrowTexture;
 
     [Export] public int WorldSeed { get; set; }
     [Export(PropertyHint.Range, "0,5,1")] public int StartFloor { get; set; } = 0;
@@ -437,7 +438,6 @@ public partial class Main : Node2D
             foreach (var child in _worldRoot.GetChildren())
             {
                 if (child is WorldMarker marker) marker.SetLanguage(_traditionalChinese);
-                if (child is Control { Name: var name } sign && name == "EastTrailSign") TranslateControlTree(sign);
                 child.GetNodeOrNull<EliteIndicator>("EliteIndicator")?.SetLanguage(_traditionalChinese);
             }
             _worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting")?.SetLanguage(_traditionalChinese);
@@ -1296,6 +1296,31 @@ public partial class Main : Node2D
             Inventory = { "Healing Draught", "Healing Draught", "Healing Draught", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Timber", "Stone", "Stone", "Stone", "Stone" } };
     }
 
+    private static Texture2D EastTrailArrowTexture()
+    {
+        if (_eastTrailArrowTexture is not null) return _eastTrailArrowTexture;
+
+        using var image = Image.CreateEmpty(26, 32, false, Image.Format.Rgba8);
+        // Rounded walnut inset with a single high-contrast east arrow.
+        // Cover the house and both ivy glyphs, leaving the carved rim.
+        var edge = new Color("#945332");
+        var walnut = new Color("#583328");
+        var amber = new Color("#e8ad4f");
+        var ivory = new Color("#fff2ba");
+        for (int y = 6; y <= 15; y++)
+        {
+            int inset = Math.Max(0, Math.Max(8 - y, y - 13));
+            for (int x = 3 + inset; x <= 22 - inset; x++)
+            {
+                bool rim = y is 6 or 15 || x == 3 + inset || x == 22 - inset;
+                bool shaft = x >= 6 && x <= 14 && y is 10 or 11;
+                bool point = x >= 14 && x <= 19 - Math.Abs(y - 10) && y >= 7 && y <= 13;
+                image.SetPixel(x, y, shaft || point ? (y <= 10 ? ivory : amber) : rim ? edge : walnut);
+            }
+        }
+        return _eastTrailArrowTexture = ImageTexture.CreateFromImage(image);
+    }
+
     private void BuildFloor(int floor, bool preserveFloorRecord, Vector2? restoredPosition = null,
         bool relocateSurfaceRecords = false)
     {
@@ -1359,23 +1384,20 @@ public partial class Main : Node2D
                 {
                     Texture = boardArt, Offset = Vector2.Up * boardArt.GetHeight() * .5f,
                     Scale = Vector2.One * SunlitCamp.PixelScale, TextureFilter = TextureFilterEnum.Nearest,
+                    Material = OverworldRegionVisual.TravelerMaterial,
+                });
+                board.AddChild(new Sprite2D
+                {
+                    Name = "EastTrailArrow", Texture = EastTrailArrowTexture(),
+                    Offset = Vector2.Up * boardArt.GetHeight() * .5f,
+                    Scale = Vector2.One * SunlitCamp.PixelScale, TextureFilter = TextureFilterEnum.Nearest,
+                    Material = OverworldRegionVisual.TravelerMaterial,
                 });
                 board.AddChild(new CollisionShape2D
                 {
                     Position = Vector2.Up * 5f, Shape = new RectangleShape2D { Size = new Vector2(14f, 12f) },
                 });
                 _worldRoot.AddChild(board);
-                var sign = Panel("EastTrailSign", signFoot - new Vector2(56, 68),
-                    new Vector2(112, 24), new Color("#382c21"), new Color("#b59359"));
-                sign.MouseFilter = Control.MouseFilterEnum.Ignore;
-                sign.ZIndex = 1;
-                sign.Theme = PixelTheme();
-                var legend = Txt("East trail →", 12, new Color("#fff1bc"));
-                legend.Position = new Vector2(8, 4);
-                legend.Size = new Vector2(96, 16);
-                legend.MouseFilter = Control.MouseFilterEnum.Ignore;
-                sign.AddChild(legend);
-                _worldRoot.AddChild(sign);
             }
         }
         else if (_floor == 1)

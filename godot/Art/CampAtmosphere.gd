@@ -37,7 +37,7 @@ func _ready() -> void:
 ## Register a sprite for category-specific UV deformation.
 ## Supply an optional grayscale mask: white deforms, black stays rigid.
 ## Tent ridge/stakes and pennant pole should be black in this mask.
-func register_prop(item: CanvasItem, category: String, strength: float = 1.0, support_mask: Texture2D = null) -> void:
+func register_prop(item: CanvasItem, category: String, strength: float = 1.0, support_mask: Texture2D = null, reveal_enabled: bool = false) -> void:
 	if not is_instance_valid(item):
 		return
 	var normalized_category := category.to_lower()
@@ -54,6 +54,7 @@ func register_prop(item: CanvasItem, category: String, strength: float = 1.0, su
 	material.set_shader_parameter("motion_rate", BANNER_RATE if normalized_category == "banner" else 1.0)
 	material.set_shader_parameter("phase_offset", _next_phase)
 	material.set_shader_parameter("support_mask_enabled", support_mask != null)
+	material.set_shader_parameter("traveler_reveal_enabled", reveal_enabled)
 	if support_mask != null:
 		material.set_shader_parameter("support_mask", support_mask)
 	_records.append({"node": item, "old_material": item.material, "material": material,

@@ -244,8 +244,11 @@ public partial class Main
 
     private bool _saveAfterCrossing;
 
+    private static readonly StringName TravelerUniform = "campaign_traveler";
     private void ResetSurfaceProjection()
     {
+        RpgMakerCharacterAnimator.ResetForegroundPose();
+        RenderingServer.GlobalShaderParameterSet(TravelerUniform, Vector2.One * -1000000);
         _saveAfterCrossing = false;
         foreach (var runtime in _surfaceChunks.Values.ToArray()) UnloadSurfaceRegion(runtime);
         _surfaceChunks.Clear();
@@ -326,6 +329,7 @@ public partial class Main
     {
         if (!OnSurface || _player is null || _worldRoot is null || _dungeon is null) return;
         _minimap.SetSurfacePosition(SurfaceChartPosition(_player.GlobalPosition));
+        RenderingServer.GlobalShaderParameterSet(TravelerUniform, _player.GlobalPosition);
         OverworldRegionVisual.UpdateCanopyView(_player.GlobalPosition);
         float night = 0f;
         var lighting = _worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting");

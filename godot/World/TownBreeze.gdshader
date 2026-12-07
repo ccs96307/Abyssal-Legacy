@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://World/TravelerReveal.gdshaderinc"
 #include "res://World/WinterCrown.gdshaderinc"
 
 // 0 crown, 1 flowerbed, 2 fabric, 3 lantern. Phase belongs to the
@@ -7,6 +8,7 @@ uniform int kind = 0;
 uniform vec2 hero_feet = vec2(-1000000.0);
 varying vec2 from_hero;
 varying float depth;
+varying float lamp_cover;
 instance uniform float phase = 0.0;
 instance uniform float snow = 0.0;
 varying vec2 source_uv;
@@ -19,6 +21,14 @@ void vertex() {
     VERTEX += margin;
     from_hero = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy - hero_feet;
     depth = (MODEL_MATRIX * vec4(0.0, 1.0 / TEXTURE_PIXEL_SIZE.y, 0.0, 1.0)).y - hero_feet.y;
+    if (kind == 3) {
+        // Fade the entire lantern above its plinth together. Fading just
+        // its pole leaves a floating lamp directly over the head.
+        vec2 crown = (MODEL_MATRIX * vec4(vec2(0.5, 0.0) / TEXTURE_PIXEL_SIZE, 0.0, 1.0)).xy;
+        lamp_cover = (1.0 - smoothstep(10.0, 22.0, abs(crown.x - hero_feet.x)))
+                   * smoothstep(0.0, 10.0, depth)
+                   * smoothstep(7.0, 26.0, hero_feet.y - crown.y);
+    }
     source_uv = UV + margin * TEXTURE_PIXEL_SIZE;
 }
 
@@ -78,7 +88,10 @@ void fragment() {
     // Fade only the overlapping part of a foreground fixture. Preserve
     // its foot, the lamp's live point light and the surrounding foliage.
     if (depth > 0.0) {
-        vec2 d = (from_hero + vec2(0.0, 40.0)) / vec2(34.0, 57.0);
-        COLOR.a *= mix(0.22, 1.0, smoothstep(0.75, 1.25, length(d)));
+        if (kind == 3) {
+            COLOR.a *= mix(1.0, 0.16, lamp_cover * (1.0 - smoothstep(0.76, 0.90, uv.y)));
+        } else {
+            COLOR.a *= traveler_opacity(from_hero);
+        }
     }
 }

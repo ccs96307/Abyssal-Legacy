@@ -344,6 +344,14 @@ public partial class Main
             }
             if (kind != 4) sprite.SetInstanceShaderParameter("phase", foot.X * .012f + foot.Y * .007f);
         }
+        else if (rect.Size.Y >= 40)
+        {
+            // Ruined civic fixtures are static. Keep the same image rect
+            // but place the shader's depth origin at the base of the prop.
+            sprite.Position = Vector2.Zero;
+            sprite.Offset = new Vector2(-tex.GetWidth() * .5f, -tex.GetHeight());
+            sprite.Material = OverworldRegionVisual.TravelerMaterial;
+        }
         node.AddChild(sprite);
         if (kind == 3)
         {
@@ -458,7 +466,7 @@ public partial class Main
                 }
             }
             foreach (var (kind, material) in live.Effects)
-                if (kind is 0 or 2 or 3) material.SetShaderParameter("hero_feet", _player!.GlobalPosition);
+                if (kind is 0 or 2 or 3 or 4) material.SetShaderParameter("hero_feet", _player!.GlobalPosition);
             var feet = live.Local(_player!.Position);
             foreach (var entry in live.Homes.Values)
             {
