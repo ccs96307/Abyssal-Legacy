@@ -4,7 +4,7 @@ using Godot;
 
 namespace AbyssalLegacy.Tests;
 
-/// <summary>Regression check for the seed 1012 workshop door fitted at a bay edge.</summary>
+/// <summary>Regression check for facade module centering and facade/interior threshold alignment.</summary>
 public partial class TownFacadeDoorProbe : RefCounted
 {
     public string Check()
@@ -34,37 +34,48 @@ public partial class TownFacadeDoorProbe : RefCounted
         const int sourceWidth = 64, jambClearance = 4;
         Rect2I module = ProceduralTownFacades.PortalModuleBounds(
             thresholdX, runX, runWidth, sourceWidth, jambClearance);
-        // A new plan may center this portal. Also replay the old two-cell
-        // corner bay explicitly, so its edge-fitting regression stays covered.
-        foreach (int edge in new[] { 16, 48 })
-        {
-            var fitted = ProceduralTownFacades.PortalModuleBounds(edge, 0, 64, sourceWidth, jambClearance);
-            if (fitted.Position.X != 4 || fitted.End.X != 60)
-                return "Workshop corner surround no longer fits its full bay";
-        }
-        int leftJamb = module.Position.X - runX;
-        int rightJamb = runX + runWidth - module.End.X;
-        if (leftJamb < jambClearance || rightJamb < jambClearance)
-            return $"Reference workshop surround clips at the frontage edge ({leftJamb}px/{rightJamb}px jambs)";
-        if (thresholdX < module.Position.X || thresholdX >= module.End.X)
-            return "Reference routed threshold no longer falls inside the door module";
+        if (module.Position.X + module.Size.X / 2 != thresholdX)
+            return $"Reference workshop surround is offset from routed threshold ({module.Position.X}+{module.Size.X}/2 != {thresholdX})";
+        if (module.Position.X < runX || module.End.X > runX + runWidth)
+            return "Reference workshop surround extends beyond its frontage run";
+        if (module.Size.X > sourceWidth)
+            return "Reference workshop surround exceeds the source module width";
         int projectedHeight = ProceduralTownFacades.PortalModuleHeight(
             64, sourceWidth, module.Size.X, volume.DoorHeight,
             TownProjection.ScreenHeight(volume.BaseStorey));
         if (projectedHeight < TownProjection.ScreenHeight(volume.DoorHeight))
-            return "Reference edge fitting reduced the character-height doorway";
+            return "Reference centered edge fitting reduced the character-height doorway";
 
-        // A one-cell edge frontage must still leave a usable, clearly framed
-        // opening while its 32px run constrains the 64px double-door art.
-        const int narrowRunWidth = 32, narrowClearance = 2;
-        Rect2I narrow = ProceduralTownFacades.PortalModuleBounds(
-            16, 0, narrowRunWidth, sourceWidth, narrowClearance);
-        int narrowHeight = ProceduralTownFacades.PortalModuleHeight(
-            64, sourceWidth, narrow.Size.X, volume.DoorHeight,
-            TownProjection.ScreenHeight(volume.BaseStorey));
-        if (narrow.Size.X < 28 || narrowHeight < 49
-            || narrow.Position.X > 16 || narrow.End.X <= 16)
-            return $"One-cell edge doorway is unusable ({narrow.Size.X}px wide, {narrowHeight}px high)";
-        return "";
+        // Check both edge orientations. The usable frame may narrow, but the
+        // generated threshold remains the module's exact centerline.
+        foreach (int edge in new[] { 16, 48 })
+        {
+            const int narrowRunWidth = 64, narrowClearance = 2;
+            Rect2I narrow = ProceduralTownFacades.PortalModuleBounds(
+                edge, 0, narrowRunWidth, sourceWidth, narrowClearance);
+            int narrowHeight = ProceduralTownFacades.PortalModuleHeight(
+                64, sourceWidth, narrow.Size.X, volume.DoorHeight,
+                TownProjection.ScreenHeight(volume.BaseStorey));
+            if (narrow.Size.X < 28 || narrowHeight < 49
+                || narrow.Position.X + narrow.Size.X / 2 != edge
+                || narrow.Position.X < narrowClearance || narrow.End.X > narrowRunWidth - narrowClearance)
+                return $"Corner doorway is offset or unusable at {edge}px ({narrow.Size.X}px wide, {narrowHeight}px high)";
+        }
+
+        // Build the actual interior for this same generated entrance and
+        // compare its sill baseline with the shared world-space portal.
+        var room = ProceduralTownInteriors.Build(construction.Structure.Building, construction.Elevation);
+        try
+        {
+            var sill = room.Root.GetNodeOrNull<Sprite2D>("EntranceSill");
+            if (sill?.Texture is not { } texture) return "Generated interior has no entrance sill at its portal";
+            Vector2 sillBottomCenter = sill.Position + (sill.Offset + new Vector2(texture.GetWidth() * .5f, texture.GetHeight())) * sill.Scale;
+            return sillBottomCenter.DistanceTo(construction.Elevation.Portal) <= .01f
+                ? "" : $"Interior sill no longer aligns to generated portal in {construction.Structure.Building.Id}";
+        }
+        finally
+        {
+            room.Root.Free();
+        }
     }
 }

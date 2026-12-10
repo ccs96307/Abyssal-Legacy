@@ -190,10 +190,9 @@ internal static class ProceduralTownFacades
             string doorKey = use == Use.Workshop && width >= 2 * Tile
                 ? "civic_workshop_door" : "civic_door";
             var door = materials.Get(doorKey) ?? materials.Get("civic_door")!;
-            // Keep the entire frame within this frontage run. The door remains
-            // usable at an edge threshold by shifting its visual frame inward;
-            // the routed threshold itself stays fixed and falls under a leaf.
-            int portalClearance = width <= Tile ? 2 : 4;
+            // A corner bay has less room for trim. Keep the arch centered on
+            // the routed threshold even there, and size the surround to fit.
+            int portalClearance = center - x <= Tile / 2 || x + width - center <= Tile / 2 ? 2 : 4;
             bool paired = door.GetWidth() > 40;
             int desiredWidth = paired ? door.GetWidth()
                 : Math.Min(50, Mathf.RoundToInt(door.GetWidth() * building.BaseStorey / (float)TownStructure.GroundStorey));
@@ -529,11 +528,10 @@ internal static class ProceduralTownFacades
 
     internal static Rect2I PortalModuleBounds(int center, int runX, int runWidth, int assetWidth, int clearance)
     {
-        int moduleWidth = Math.Min(assetWidth, Math.Max(1, runWidth - 2 * clearance));
-        int minimumX = runX + clearance;
-        int maximumX = runX + runWidth - moduleWidth - clearance;
-        int moduleX = Mathf.Clamp(center - moduleWidth / 2, minimumX, maximumX);
-        return new Rect2I(moduleX, 0, moduleWidth, 0);
+        int availableHalfWidth = Math.Min(center - runX, runX + runWidth - center) - clearance;
+        // Even pixel widths keep the texture's center and the passage axis identical.
+        int halfWidth = Math.Max(1, Math.Min(assetWidth / 2, availableHalfWidth));
+        return new Rect2I(center - halfWidth, 0, halfWidth * 2, 0);
     }
 
     internal static int PortalModuleHeight(int sourceHeight, int sourceWidth, int moduleWidth,

@@ -131,10 +131,15 @@ public partial class HumanNpcVisual : Node2D
         if (_camp && GodotObject.IsInstanceValid(_player))
             _campAtmosphere ??= _player.GetParent()?.GetNodeOrNull<Node>("CampAtmosphere");
         double elapsed = _camp ? CampVisualBeat.Read(_campAtmosphere) : _time;
-        int frame = CampVisualBeat.FrameAt(elapsed, _body.Hframes);
+        int frame = walking ? CampVisualBeat.FrameAt(elapsed, _body.Hframes) : 0;
         _body.FrameCoords = new Vector2I(frame, _row);
-        _body.Position = _bodyOffset;
-        _body.Scale = Vector2.One * _nativeScale;
+        // Idle uses one clean authored cel; cycling the sparse LPC cels makes
+        // attached details appear frozen while only a few torso pixels blink.
+        // A slow full-silhouette breath carries the outfit and accessories
+        // together, with each NPC's stable position-derived phase.
+        float breath = walking ? 0 : .024f * Mathf.Sin(_time * 2.15f);
+        _body.Scale = new Vector2(_nativeScale, _nativeScale * (1 + breath));
+        _body.Position = _bodyOffset + Vector2.Up * (32 * _nativeScale * breath);
     }
 
     private static void ValidateSheet(Texture2D? texture, string action)

@@ -90,12 +90,23 @@ internal static class ProceduralTownInteriors
         var pennant = hall ? GD.Load<Texture2D>(Modular + "civic_pennant.svg") : null;
         var rearWallCells = new HashSet<Vector2I>();
         var occupiedRearWallCells = new HashSet<Vector2I>();
+        Vector2I outward = elevation.Facing == Vector2I.Zero ? Vector2I.Down : elevation.Facing;
         foreach (var cell in footprint)
         foreach (var direction in Cardinal)
         {
             if (footprint.Contains(cell + direction)) continue;
-            Vector2I outward = elevation.Facing == Vector2I.Zero ? Vector2I.Down : elevation.Facing;
-            if (direction == outward && cell == building.Entrance.DoorCell) continue;
+            if (direction == outward && cell == building.Entrance.DoorCell)
+            {
+                if (outward == Vector2I.Down)
+                    root.AddChild(new Sprite2D
+                    {
+                        Name = "EntranceSill", Texture = EntranceSill,
+                        Position = elevation.Portal, Centered = false,
+                        Offset = new Vector2(-Cell / 2f, -EntranceSill.GetHeight()),
+                        ZIndex = -1, TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+                    });
+                continue;
+            }
             if (direction == Vector2I.Left || direction == Vector2I.Right)
             {
                 if (sidePost is not null)
@@ -229,6 +240,21 @@ internal static class ProceduralTownInteriors
     }
 
     private static Texture2D? _frontSill;
+    private static Texture2D? _entranceSill;
+    private static Texture2D EntranceSill
+    {
+        get
+        {
+            if (_entranceSill != null) return _entranceSill;
+            using var image = Image.CreateEmpty(Cell, 5, false, Image.Format.Rgba8);
+            image.FillRect(new Rect2I(1, 0, Cell - 2, 5), new Color("#563d32"));
+            image.FillRect(new Rect2I(2, 1, Cell - 4, 3), new Color("#ac8c68"));
+            image.FillRect(new Rect2I(3, 1, Cell - 6, 1), new Color("#dfc79e"));
+            image.FillRect(new Rect2I(2, 4, Cell - 4, 1), new Color("#806756"));
+            return _entranceSill = ImageTexture.CreateFromImage(image);
+        }
+    }
+
     private static Texture2D FrontSill
     {
         get

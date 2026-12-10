@@ -748,3 +748,7 @@ On seed 71611 the median time to start a new world fell from 4.45 s to 1.57 s, a
 The world atlas and the newly exposed portion of the minimap use parallel row sampling. At the previously reproducible forest hitch the slowest physics intervals on two traversals were 16.0/15.7 ms before and 6.3/8.4 ms after. Interaction prompts and touch pickup track only relevant objects as scenes enter and leave the tree. The packaged snow-town view at 2560 × 1600 with a 60 FPS cap measured 16.75 ms daytime and 16.74 ms nighttime at the 95th percentile. A first visit still generates town art synchronously where visible.
 
 Five seeds produced identical serialized worlds, road paths, road exits and settlement territories. Four complete overview images matched the previous pixel hashes. The Linux package opened a generated town, and 26 automated checks passed. The execution log describes the benchmark conditions and limits.
+
+## 2026-12-10 — Town thresholds and human NPC idle poses
+
+The facade door, walkable entrance and interior sill now share the generated south-facing threshold. Corner door frames narrow to fit their bay while maintaining door height. Human NPCs breathe from a single composed idle drawing per facing. Their upper body, clothes and accessories move together while the feet stay planted. Walking still uses the nine authored cels.
