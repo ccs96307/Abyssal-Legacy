@@ -30,14 +30,18 @@ public partial class HealthComponent : Node
     {
         if (IsDead || hit.Amount <= 0) return 0;
         bool blocked = GetParent() is PlayerCombatController player && player.TryGuardDamage(hit);
+        float shieldReduction = 0;
+        bool shieldBlocked = !blocked && GetParent() is EnemyCombatant enemy
+            && enemy.TryShieldBlock(hit, out shieldReduction);
         float incoming = blocked ? hit.Amount * .22f : hit.Amount;
+        if (shieldBlocked) incoming *= 1f - shieldReduction;
         var applied = Mathf.Max(1, incoming * (1f - Mathf.Clamp(DamageReduction, 0, 0.95f)) * DamageTakenMultiplier);
         var before = CurrentHealth;
         CurrentHealth = Mathf.Max(0, CurrentHealth - applied);
         applied = before - CurrentHealth;
         Variant sourceVariant = default;
         if (hit.Source is not null) sourceVariant = hit.Source;
-        EmitSignal(SignalName.Damaged, applied, blocked ? "blocked" : hit.Kind, sourceVariant, CurrentHealth);
+        EmitSignal(SignalName.Damaged, applied, blocked ? "blocked" : shieldBlocked ? "shield_blocked" : hit.Kind, sourceVariant, CurrentHealth);
         EmitSignal(SignalName.HealthChanged, CurrentHealth, MaxHealth);
         if (CurrentHealth <= 0)
         {

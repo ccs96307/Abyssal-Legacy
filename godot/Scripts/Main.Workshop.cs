@@ -174,7 +174,7 @@ public partial class Main
         int index = 0;
         foreach (var entry in EnemyWorkshopEntries())
         {
-            var position = new Vector2(278 + index % 4 * 452, 175 + index / 4 * 180);
+            var position = new Vector2(278 + index % 4 * 452, 175 + index / 4 * 144);
             var door = WorkshopRoomArt.EnemyDoor(_worldRoot, position, $"WorkshopDoor_{entry.Id}", entry.Guardian || entry.Elite.Length > 0);
             var preview = BuildWorkshopEnemyPreview(entry.AssetId, position + new Vector2(88, 9));
             preview.Name = $"WorkshopPreview_{entry.Id}";
@@ -328,7 +328,7 @@ public partial class Main
     {
         foreach (var node in _worldRoot!.GetChildren().OfType<Node2D>().ToArray())
         {
-            if (node is not (EnemyCombatant or EnemyProjectile) || !WorkshopArena.HasPoint(node.Position)) continue;
+            if (node is not (EnemyCombatant or EnemyProjectile or EnemyArrowRain) || !WorkshopArena.HasPoint(node.Position)) continue;
             _creatureAnimators.Remove(node);
             node.Free();
         }

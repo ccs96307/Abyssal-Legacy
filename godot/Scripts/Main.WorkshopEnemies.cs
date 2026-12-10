@@ -11,7 +11,7 @@ public partial class Main
 {
     private sealed record WorkshopEnemyEntry(
         string Id, string NameEn, string NameZh, string DetailEn, string DetailZh, string AssetId, int Floor,
-        bool Guardian = false, bool Raider = false, string Elite = "", string Variant = "");
+        bool Guardian = false, bool Raider = false, string Elite = "", string Variant = "", string Archery = "");
 
     private static readonly string[] WorkshopCreatures =
         ["giant_rat", "goblin_archer", "goblin_captain", "cave_spider", "skeleton_warrior", "skeleton_archer", "tomb_guardian"];
@@ -56,6 +56,15 @@ public partial class Main
             "Heavy charge", "重型衝鋒", "skeleton_warrior", 4, Variant: "skeleton_charge"));
         entries.Add(new("contact_spider", "Cave Spider · Contact", "洞穴蜘蛛・接觸傷害",
             "Contact pressure", "接觸傷害", "cave_spider", 3, Variant: "contact"));
+        entries.Add(new("elite_homing_arrow", "Skeleton Archer · Homing Arrow", "精銳骷髏弓手・追蹤箭",
+            "An arrow that curves toward its target", "會轉向追蹤目標的箭", "skeleton_archer", 4,
+            Elite: "arcane", Archery: EnemyCombatant.HomingArrow));
+        entries.Add(new("elite_explosive_arrow", "Skeleton Archer · Explosive Arrow", "精銳骷髏弓手・爆炸箭",
+            "An arrow that ignites a marked impact zone", "落地後引爆標記區域", "skeleton_archer", 4,
+            Elite: "armored", Archery: EnemyCombatant.ExplosiveArrow));
+        entries.Add(new("elite_arrow_rain", "Skeleton Archer · Arrow Rain", "精銳骷髏弓手・箭雨",
+            "Successive volleys fall into one area", "標記區內分波落箭", "skeleton_archer", 4,
+            Elite: "arcane", Archery: EnemyCombatant.ArrowRain));
         return entries;
     }
 
@@ -106,7 +115,9 @@ public partial class Main
         }
         ConfigureEnemyVariant(combatant, actor.GetNode<HealthComponent>("Health"),
             isCryptGuardian ? "crypt_sweep" : entry.Variant);
-        if (entry.Elite.Length != 0) ApplyEliteModifier(combatant, combatant.Name.ToString(), entry.Floor, entry.Elite);
+        if (entry.Elite.Length != 0)
+            ApplyEliteModifier(combatant, combatant.Name.ToString(), entry.Floor, entry.Elite,
+                archeryPattern: entry.Archery.Length == 0 ? null : entry.Archery);
         RegisterMonster(combatant, combatant.Name.ToString(), entry.AssetId, entry.Floor, WorldSeed);
         if (entry.AssetId != "giant_rat" && entry.Variant == "contact")
             combatant.ConfigureContactDamage(combatant.AttackDamage * .52f, .9f);

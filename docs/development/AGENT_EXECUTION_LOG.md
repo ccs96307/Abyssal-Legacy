@@ -1305,3 +1305,14 @@ Native GPT-6 Luna specialist /root/skeleton_runtime identified the fixed project
 Built-in ImageGen made the original two turnaround references using the product owner's screenshot. The primary agent extracted and pixel-registered head views, and authored the native body, arm, shield, sword, and stage-by-stage pose assembly. Prompts and source strips are documented in art-v3/creatures/skeleton. The primary agent verified deterministic atlas output, all 192 occupied cels, binary alpha, and planted idle feet.
 
 Live NVIDIA/OpenGL Floor Four captures recorded the four release centroid errors at 1280 × 720 as 1.36 px north, 0.73 px west, 1.95 px east, and 1.70 px south. The flight anchor is separate from the projectile's swept combat path. The local build completed without warnings or errors, and eight focused Godot regressions passed. The dungeon-variety test completed its assertions before a managed shutdown crash in the parallel batch, then passed an isolated rerun. Runtime frames, same-scale comparisons, and review logs are in release/reviews/20261210-skeletons.
+
+## 2026-12-11 · Skeleton shield defense and elite bow techniques
+
+| Contributor | Model | Work and checks |
+| --- | --- | --- |
+| /root/skeleton_guard | GPT-6 Luna | Implemented frontal shield reaction, its Defense-based reduction, four-direction guard frames, and a seeded Health component fixture. |
+| /root/archery_effects | GPT-6 Luna | Implemented swept projectile behavior, bounded homing, the explosive fuse and cover checks, and the three-wave rain zone. |
+| /root/elite_archery_qa | GPT-6 Luna | Added a focused Godot scene-tree test for 345-pixel ordinary fire, all three elite schedules, bounded homing, explosion cover, dodge invulnerability and rain damage. |
+| /root | Primary session | Integrated long-range aim and close-range movement, deterministic elite assignments, warnings and recovery, bilingual HUD and catalog, workshop doors and encounter cleanup. Ran the visual workshop, campaign seed and export checks. |
+
+The build completed with zero warnings or errors. The deterministic atlas pass verified 124 warrior cels and 80 archer cels, including planted idle feet and the new guard action. Eleven Godot script regressions and the dedicated warrior shield fixture passed. A 1280 × 720 OpenGL workshop playtest recorded one homing hit, one burst hit, and three separate rain hits with distinct warnings. Floor Four seeds 5904289, 71611 and 4034103 collectively yielded all three techniques and reproduced their assignments after save reload. Logs and warning/effect captures are under release/reviews/20261211-elite-archery.

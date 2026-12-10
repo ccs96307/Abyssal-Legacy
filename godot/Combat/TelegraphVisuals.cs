@@ -52,7 +52,16 @@ public partial class TelegraphVisuals : Node2D
                 DrawColoredPolygon(poly, color with { A = 0.13f + progress * 0.15f });
                 DrawPolyline(new[] { poly[0], poly[1], poly[2], poly[3], poly[0] }, color with { A = color.A * pulse }, 2f);
                 break;
-            case "ranged_bolt":
+            case EnemyCombatant.HomingArrow:
+                DrawHomingWarning(targetLocal, progress, pulse);
+                break;
+            case EnemyCombatant.ExplosiveArrow:
+                DrawAreaWarning(targetLocal, EliteArrowSizes.ExplosionRadius, new Color("#fa9d62"), progress, rain: false);
+                break;
+            case EnemyCombatant.ArrowRain:
+                DrawAreaWarning(targetLocal, EliteArrowSizes.RainRadius, new Color("#aebef5"), progress, rain: true);
+                break;
+            case EnemyCombatant.BasicArrow:
                 var boltDirection = targetLocal.Normalized();
                 var boltSide = boltDirection.Orthogonal() * 5f;
                 DrawLine(Vector2.Zero, targetLocal.Round(), color with { A = 0.18f }, 10f);
@@ -81,6 +90,49 @@ public partial class TelegraphVisuals : Node2D
                 DrawLine(Vector2.Zero, targetLocal.Round(), color with { A = color.A * pulse }, 2f);
                 DrawPixelDisk(targetLocal, 7f + (1f - progress) * 6f, color with { A = color.A * pulse }, 2);
                 break;
+        }
+    }
+
+    private void DrawHomingWarning(Vector2 target, float progress, float pulse)
+    {
+        var lilac = new Color("#cea4fa", .48f + progress * .42f);
+        int dots = Mathf.Clamp(Mathf.FloorToInt(target.Length() / 32f), 1, 14);
+        for (int i = 1; i <= dots; i++)
+        {
+            var at = (target * (i / (dots + 1f))).Round();
+            DrawRect(new Rect2(at - Vector2.One, new Vector2(3, 3)), lilac with { A = lilac.A * pulse });
+        }
+        float radius = 12f + 6f * (1f - progress);
+        target = target.Round();
+        Vector2[] diamond = [target + Vector2.Up * radius, target + Vector2.Right * radius,
+            target + Vector2.Down * radius, target + Vector2.Left * radius, target + Vector2.Up * radius];
+        DrawPolyline(diamond, lilac, 2f);
+    }
+
+    private void DrawAreaWarning(Vector2 center, float radius, Color color, float progress, bool rain)
+    {
+        center = center.Round();
+        DrawCircle(center, radius, color with { A = .08f + progress * .08f });
+        DrawPixelDisk(center, radius, color with { A = .55f + progress * .37f }, 2);
+        float movingRim = Mathf.Lerp(radius, radius * .31f, progress);
+        DrawPixelDisk(center, movingRim, color with { A = .43f }, 2);
+
+        var ink = color with { A = .78f };
+        if (rain)
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                var tail = center + new Vector2(i * 18 - 4, -9);
+                var tip = tail + new Vector2(8, 15);
+                DrawLine(tail, tip, ink, 2);
+                DrawLine(tip, tip + new Vector2(-7, -3), ink, 2);
+                DrawLine(tip, tip + new Vector2(1, -7), ink, 2);
+            }
+        }
+        else
+        {
+            DrawLine(center - Vector2.Right * 6, center + Vector2.Right * 6, ink, 2);
+            DrawLine(center - Vector2.Down * 6, center + Vector2.Down * 6, ink, 2);
         }
     }
 

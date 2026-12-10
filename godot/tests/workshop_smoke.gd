@@ -157,7 +157,7 @@ func _run() -> void:
 			var display := hall.get_node_or_null(PREVIEW + id.trim_prefix(DOOR))
 			if not check(display != null and display.has_node("CreatureAnimator") and not display.is_in_group("damageable"),
 				"A door has no peaceful live sprite display: " + id): return
-	if not check(entries.size() == 20 and get_nodes_in_group("damageable").is_empty(),
+	if not check(entries.size() == 23 and get_nodes_in_group("damageable").is_empty(),
 		"Unexpected roster, or the display actors can fight"): return
 
 	for door in entries:
@@ -166,6 +166,9 @@ func _run() -> void:
 		var enemy := hall.get_node_or_null("WorkshopEnemy-" + tag)
 		if not check(enemy != null and get_nodes_in_group("damageable").size() == 1
 			and hall.get_node("Player").position.x > 2112, "Door did not start its named encounter: " + tag): return
+		var pattern_by_door := {"elite_homing_arrow": "homing_arrow", "elite_explosive_arrow": "explosive_arrow", "elite_arrow_rain": "arrow_rain"}
+		if tag in pattern_by_door and not check(enemy.get("EliteArcheryPattern") == pattern_by_door[tag],
+			"Elite archer door selected the wrong technique: " + tag): return
 		if tag == "giant_rat":
 			await photograph("rat-arena")
 			var trial_hero := hall.get_node("Player") as Node2D
@@ -243,7 +246,7 @@ func _run() -> void:
 	if not await take_settings_button(test, "LeaveWorkshop"): return
 	if not check(main.get_node("World") == dungeon_world and get_nodes_in_group("damageable").size() == before_enemies.size()
 		and before_enemies[0].is_inside_tree(), "Returning did not restore the same active dungeon"): return
-	print("PASS: Settings from title, camp and dungeon; 20 named duels and peaceful previews; 26 props; six professions; four-way walk; live changes, reset, and unchanged campaign/save")
+	print("PASS: Settings from title, camp and dungeon; 23 named duels and peaceful previews; 26 props; six professions; four-way walk; live changes, reset, and unchanged campaign/save")
 	quit()
 
 func blocks_footprint(world: Node2D, body: StaticBody2D, label: String) -> bool:

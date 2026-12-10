@@ -103,10 +103,11 @@ public partial class Main
         var rng = new Random(unchecked((int)hash));
         if (rng.NextDouble() >= .20) return;
         string modifier = new[] { "frenzied", "armored", "vampiric", "arcane" }[rng.Next(4)];
-        ApplyEliteModifier(enemy, stableId, floor, modifier);
+        ApplyEliteModifier(enemy, stableId, floor, modifier, identity);
     }
 
-    private void ApplyEliteModifier(EnemyCombatant enemy, string stableId, int floor, string modifier)
+    private void ApplyEliteModifier(EnemyCombatant enemy, string stableId, int floor, string modifier,
+        string? identity = null, string? archeryPattern = null)
     {
         _eliteModifiers[stableId] = modifier;
         Color color = EliteColor(modifier);
@@ -124,12 +125,30 @@ public partial class Main
                 break;
             default: enemy.AttackDamage *= 1.4f; enemy.NoticeRange *= 1.2f; enemy.ProjectileSpeed *= 1.18f; break;
         }
+        if (enemy.IsSkeletonArcher)
+        {
+            uint roll = StableHash((identity ?? stableId) + "|elite-archery") ^ unchecked((uint)WorldSeed);
+            enemy.ConfigureEliteArchery(archeryPattern ?? (roll % 3u) switch
+            {
+                0 => EnemyCombatant.HomingArrow,
+                1 => EnemyCombatant.ExplosiveArrow,
+                _ => EnemyCombatant.ArrowRain,
+            });
+        }
         enemy.AddChild(new EliteIndicator { Name = "EliteIndicator", Tint = color, Modifier = modifier, Chinese = _traditionalChinese });
     }
 
     public string EliteTitleForHud(string stableId) => _eliteModifiers.GetValueOrDefault(stableId, string.Empty) switch
     {
         "frenzied" => T("Frenzied"), "armored" => T("Armored"), "vampiric" => T("Vampiric"), "arcane" => T("Arcane"), _ => string.Empty,
+    };
+
+    private string EliteArcheryName(string pattern) => pattern switch
+    {
+        EnemyCombatant.HomingArrow => Bilingual("Homing Arrow", "追蹤箭"),
+        EnemyCombatant.ExplosiveArrow => Bilingual("Explosive Arrow", "爆炸箭"),
+        EnemyCombatant.ArrowRain => Bilingual("Arrow Rain", "箭雨"),
+        _ => string.Empty,
     };
 
     public static Color EliteColor(string modifier) => modifier switch

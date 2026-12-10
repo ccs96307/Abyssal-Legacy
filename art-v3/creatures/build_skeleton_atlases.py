@@ -11,7 +11,7 @@ CELL = 128
 FOOT = 96
 DIRECTIONS = ("north", "west", "east", "south")
 ACTIONS = {
-    "skeleton_warrior": dict(idle=4, walk=4, attack=8, charge=6, hit=2, death=4),
+    "skeleton_warrior": dict(idle=4, walk=4, attack=8, charge=6, hit=2, death=4, guard=3),
     "skeleton_archer": dict(idle=4, walk=4, attack=6, hit=2, death=4),
 }
 DESTINATION = Path(__file__).resolve().parents[2] / "godot/Assets/Art/CreaturesV3"
@@ -316,7 +316,20 @@ def warrior_pose(facing, action, frame, right, left):
     }[facing]
     rex, rey, rhx, rhy, angle, lex, ley, lhx, lhy = ready
     extent = 26
-    if action == "attack":
+    if action == "guard":
+        # Raise the shield into the incoming lane while keeping the sword hand
+        # low and close to the body.  The three cels show a quick lift, brace,
+        # and settle instead of a static shield pasted onto the idle pose.
+        lift = (6, 10, 9)[frame]
+        poses = {
+            "south": (3, 1, 6, 6, 78, -4, -2, -5, -lift),
+            "north": (-3, 1, -6, 6, 102, -2, -3, -4, -lift),
+            "east": (-2, 1, -4, 6, 125, 3, -2, 8, -lift),
+            "west": (2, 1, 4, 6, 55, -3, -1, -8, -lift),
+        }
+        rex, rey, rhx, rhy, angle, lex, ley, lhx, lhy = poses[facing]
+        extent = 21
+    elif action == "attack":
         rex, rey, rhx, rhy, angle = WARRIOR_SWING[facing][frame]
         if frame == 4:
             lhy -= 3
@@ -373,6 +386,8 @@ def torso_position(facing, action, frame):
     elif action == "death":
         x += frame * 3
         y += frame * 8
+    elif action == "guard":
+        y += (0, -1, 0)[frame]
     return x, y
 
 
@@ -458,7 +473,7 @@ def paint_frame(asset, facing, action, frame, heads, archer_weapon=None):
     far, near = ((right, re, rh), (left, le, lh)) if near_left else ((left, le, lh), (right, re, rh))
     bone(draw, far[0], far[1])
     bone(draw, far[1], far[2], 1.7)
-    if not archer and facing == "east":
+    if not archer and facing == "east" and action != "guard":
         hand(draw, lh, le)
         shield(draw, lh, facing)
     cage(draw, center, facing, archer)
@@ -484,11 +499,14 @@ def paint_frame(asset, facing, action, frame, heads, archer_weapon=None):
     else:
         sword(draw, rh, angle, extent)
         hand(draw, rh, re)
-        if facing != "east":
+        if facing != "east" and action != "guard":
             hand(draw, lh, le)
             shield(draw, lh, facing)
             if facing == "north":
                 hand(draw, lh, le)
+        elif action == "guard":
+            hand(draw, lh, le)
+            shield(draw, lh, facing)
     return canvas
 
 

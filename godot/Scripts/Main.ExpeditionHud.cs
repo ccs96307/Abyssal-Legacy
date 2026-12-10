@@ -257,12 +257,12 @@ public partial class Main
 
     private void TrackLastTarget(Node2D actor)
     {
-        if (actor is not EnemyCombatant || !GodotObject.IsInstanceValid(actor)) return;
+        if (actor is not EnemyCombatant enemy || !GodotObject.IsInstanceValid(actor)) return;
         if (actor.GetNodeOrNull<HealthComponent>("Health") is not { } health) return;
         _latestTarget = health;
         _latestTargetActor = actor;
         _latestTargetName = BilingualEnemyName(actor);
-        _latestTargetAffix = EliteTitleForHud(actor.Name.ToString());
+        _latestTargetAffix = TargetEliteLabel(enemy);
         _latestMaxHealth = health.MaxHealth;
         _latestHealth = health.CurrentHealth;
         _targetUntil = Time.GetTicksMsec() + (health.CurrentHealth <= 0 ? 1100UL : 5500UL);
@@ -278,7 +278,7 @@ public partial class Main
         if (GodotObject.IsInstanceValid(_latestTargetActor) && GodotObject.IsInstanceValid(_latestTarget))
         {
             _latestTargetName = BilingualEnemyName(_latestTargetActor!);
-            _latestTargetAffix = EliteTitleForHud(_latestTargetActor!.Name.ToString());
+            _latestTargetAffix = TargetEliteLabel((EnemyCombatant)_latestTargetActor!);
             _latestMaxHealth = _latestTarget!.MaxHealth;
             _latestHealth = _latestTarget.CurrentHealth;
         }
@@ -287,6 +287,13 @@ public partial class Main
         _targetHealth.Value = _latestHealth;
         _targetAffix.Text = Bilingual($"Elite · {_latestTargetAffix}", $"精銳・{_latestTargetAffix}");
         _targetAffix.Visible = _latestTargetAffix.Length != 0;
+    }
+
+    private string TargetEliteLabel(EnemyCombatant enemy)
+    {
+        string affix = EliteTitleForHud(enemy.Name.ToString());
+        string technique = EliteArcheryName(enemy.EliteArcheryPattern);
+        return technique.Length == 0 ? affix : Bilingual($"{affix} · {technique}", $"{affix}・{technique}");
     }
 
     private string BilingualEnemyName(Node2D actor)

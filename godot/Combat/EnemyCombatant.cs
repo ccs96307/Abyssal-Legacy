@@ -104,6 +104,8 @@ public partial class EnemyCombatant : CharacterBody2D
         }
         if (_targetValidationTimer <= 0) _targetValidationTimer = .25f;
         CooldownTimer = Mathf.Max(0, CooldownTimer - dt);
+        TickShieldGuard(dt);
+        if (_archeryCooldownRemaining > 0) _archeryCooldownRemaining -= dt;
         if (_contactHold > 0) { _contactHold -= dt; Velocity = Vector2.Zero; return; }
         if (_chargeTimer > 0)
         {
@@ -166,10 +168,10 @@ public partial class EnemyCombatant : CharacterBody2D
                     State = CombatState.Idle;
                     Velocity = Vector2.Zero;
                 }
-                else if (hasLineOfSight && Archetype == AttackArchetype.Ranged && distance < Units(AttackRange) * 0.38f)
+                else if (hasLineOfSight && Archetype == AttackArchetype.Ranged && TryRangedBackstep(offset, dt, out var retreat))
                 {
                     State = CombatState.Chase;
-                    Velocity = distance > 0 ? -offset.Normalized() * Units(MoveSpeed) * 0.8f : Vector2.Zero;
+                    Velocity = retreat;
                 }
                 else if (UsesRatContactBite && hasLineOfSight && distance <= Units(RatBiteReach))
                 {
@@ -185,6 +187,11 @@ public partial class EnemyCombatant : CharacterBody2D
                     && distance <= Units(Mathf.Min(AttackRange, 28f)) && !HasNode("ContactAura"))
                 {
                     // Wait at striking distance during cooldown rather than pressing into the hero.
+                    State = CombatState.Chase;
+                    Velocity = Vector2.Zero;
+                }
+                else if (IsSkeletonArcher && hasLineOfSight && distance <= Units(AttackRange))
+                {
                     State = CombatState.Chase;
                     Velocity = Vector2.Zero;
                 }
@@ -206,13 +213,14 @@ public partial class EnemyCombatant : CharacterBody2D
     {
         if (Target is null) return;
         State = CombatState.Telegraph;
-        StateTimer = TelegraphDuration;
+        float windup = TelegraphDuration;
         TelegraphTarget = Target.GlobalPosition;
         AttackDirection = (TelegraphTarget - GlobalPosition).Normalized();
         if (AttackDirection.LengthSquared() < 0.01f) AttackDirection = Vector2.Left;
-        if (Archetype == AttackArchetype.Ranged) AttackPattern = "ranged_bolt";
+        if (Archetype == AttackArchetype.Ranged) AttackPattern = ChooseRangedPattern(ref windup);
         else if (Archetype == AttackArchetype.Charger) AttackPattern = "charge_line";
-        EmitSignal(SignalName.TelegraphStarted, TelegraphTarget, TelegraphDuration, AttackPattern);
+        StateTimer = windup;
+        EmitSignal(SignalName.TelegraphStarted, TelegraphTarget, windup, AttackPattern);
     }
 
     protected virtual void ResolveAttack()
@@ -230,29 +238,15 @@ public partial class EnemyCombatant : CharacterBody2D
 
         if (Archetype == AttackArchetype.Ranged)
         {
-            if (Target is not null && GodotObject.IsInstanceValid(Target) && GetParent() is { } host)
+            if (Target is { } target && IsInstanceValid(target) && GetParent() is { } host)
             {
-                var projectile = new EnemyProjectile
-                {
-                    Name = "EnemyBolt",
-                    Damage = AttackDamage,
-                    Speed = ProjectileSpeed,
-                    WorldUnit = WorldUnit,
-                    Source = this,
-                    Target = Target,
-                    AttackKind = "arcane_bolt",
-                };
-                host.AddChild(projectile);
-                projectile.GlobalPosition = GlobalPosition + AttackDirection * Units(10f);
-                if (GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator") is { } animation
-                    && animation.TryGetProjectileReleasePointToGlobal(out var authoredRelease))
-                    projectile.SetReleaseVisualOrigin(authoredRelease);
-                projectile.Launch(TelegraphTarget);
+                ReleaseRangedAttack(host, target);
+                RecordArrowRelease();
             }
             EmitSignal(SignalName.AttackCommitted, AttackDirection, AttackPattern);
             EmitSignal(SignalName.AttackResolved, false, TelegraphTarget, AttackPattern);
             State = CombatState.Recovery;
-            StateTimer = RecoveryDuration;
+            StateTimer = RangedRecoveryDuration();
             CooldownTimer = Cooldown;
             return;
         }
@@ -340,6 +334,8 @@ public partial class EnemyCombatant : CharacterBody2D
         switch (assetId)
         {
             case "skeleton_archer":
+                ConfigureSkeletonArcher();
+                break;
             case "goblin_archer":
                 Archetype = AttackArchetype.Ranged; AttackPattern = "ranged_bolt"; AttackRange = 112f; AttackRadius = 13f; ProjectileSpeed = 140f; CanBeKnockedBack = true; KnockbackSpeed = 90f; break;
             case "cave_spider":
@@ -411,6 +407,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDamaged(float amount, string kind, Node? source, float current)
     {
+        if (kind == "shield_blocked") return;
         if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
         if (CanBeKnockedBack && source is PlayerCombatController player && amount > 0)
         {

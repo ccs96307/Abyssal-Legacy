@@ -770,3 +770,11 @@ A rendered Linux playtest walked into a giant rat and recorded one 13.62-damage 
 Rebuilt the two skeletons' four-direction idle, walk, attack, hurt, and death animations, including the warrior's shield charge. The revised anatomy, ivory highlights, cloth, hood and weapons use the hero's native pixel scale. The warrior's right hand grips a single aligned sword and the left hand carries the shield. The archer holds the bow in its left hand and draws with the right. The live arrow appears at the arrow rest authored in the release cel.
 
 The atlases contain 192 active cels with a planted idle baseline. In actual Floor Four combat, the first rendered arrow's centroid was within two screen pixels of its bow rest in all four directions. Eight Godot regressions passed, alongside same-scale rendered hero and skeleton comparisons.
+
+## 2026-12-11 — Skeleton shield blocks and elite archery
+
+A skeleton warrior has a 30% chance to raise its shield against eligible hits from the front. Its current Defense determines the extra reduction after armor. A block plants its feet briefly and plays a four-direction guard animation and shield sound. Attacks from the side or behind bypass the active block.
+
+Skeleton archers now attack from up to 400 world pixels, up from 112. Each elite draws one signature technique from its individual seed and keeps firing ordinary shots between uses. The homing arrow curves toward its target, the explosive arrow marks a position before bursting, and arrow rain strikes the marked area in three waves. The workshop has one fight for each technique, and the bilingual bestiary describes their cues.
+
+The workshop playtest rendered all three techniques. Combat checks covered frontal and rear attacks, Defense scaling, a 345-pixel shot, wall cover, dodge invulnerability and three distinct rain hits. Three Floor Four seeds covered all three elite techniques and restored the same assignments from their saves.

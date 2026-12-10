@@ -229,6 +229,11 @@
           "frames": 4,
           "fps": 6,
           "loop": false
+        },
+        "guard": {
+          "frames": 3,
+          "fps": 8,
+          "loop": false
         }
       },
       "action_order": [
@@ -237,7 +242,8 @@
         "attack",
         "charge",
         "hit",
-        "death"
+        "death",
+        "guard"
       ],
       "foot_y": 96
     },

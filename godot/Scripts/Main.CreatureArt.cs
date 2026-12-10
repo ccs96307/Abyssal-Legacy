@@ -57,8 +57,17 @@ public partial class Main
         combatant.Staggered += _ => animator.PlayAction("hit");
         combatant.EnemyDied += _ => animator.PlayAction("death");
         if (host.GetNodeOrNull<HealthComponent>("Health") is { } health)
-            health.Damaged += (_, _, _, current) =>
+            health.Damaged += (_, kind, _, current) =>
             {
+                if (kind == "shield_blocked")
+                {
+                    if (current > 0)
+                    {
+                        animator.PlayAction("guard");
+                        _audio.Sound("ShieldBlock");
+                    }
+                    return;
+                }
                 if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging)
                     animator.PlayAction("hit");
             };

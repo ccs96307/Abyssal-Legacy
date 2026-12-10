@@ -189,6 +189,21 @@ public partial class Main
         yield return new(Bilingual("Monster kill growth", "怪物擊殺成長"), "monster_effort",
             Bilingual("A confirmed kill of the player, a combat NPC, or a hostile monster grants effort to the killer. Kill history changes its name prefix. Elite affixes can appear alongside the kill prefix.",
                 "擊殺主角、可擊殺的 NPC 或敵對怪物後，擊殺者會獲得努力值。前綴會隨擊殺紀錄改變，可與精銳詞綴並存。"));
+        yield return new(Bilingual("Skeleton shield defense", "骷髏盾防"), "skeleton_shield",
+            Bilingual("A skeleton warrior has a 30% chance to raise its shield against an eligible frontal hit. Its defense increases the extra damage reduction of a successful block.",
+                "骷髏戰士有 30% 機率舉盾擋下可格擋的正面攻擊。牠的防禦力越高，成功格擋時的額外減傷越多。"));
+        yield return new(Bilingual("Skeleton archery", "骷髏弓術"), "skeleton_archery",
+            Bilingual("Skeleton archers can launch normal shots up to 400 world pixels away with a clear shooting lane. An elite skeleton archer has one stable specialty and fires normal shots between uses.",
+                "骷髏弓手在射線暢通時能從 400 世界像素外射擊。每隻精銳弓手固定擁有一種絕招，兩次絕招間會射普通箭。"));
+        yield return new(Bilingual("Homing Arrow", "追蹤箭"), "homing_arrow",
+            Bilingual("The arrow curves toward its target during flight. Moving sharply or taking cover can break its approach.",
+                "箭矢會在飛行時轉向目標，可用急轉或利用掩體躲開。"));
+        yield return new(Bilingual("Explosive Arrow", "爆炸箭"), "explosive_arrow",
+            Bilingual("The archer marks a point. The arrow bursts after a short fuse at its landing or collision point.",
+                "弓手先標記落點。箭落地或撞到障礙時點燃引信，短暫延遲後爆炸。"));
+        yield return new(Bilingual("Arrow Rain", "箭雨"), "arrow_rain",
+            Bilingual("Three waves of arrows fall into the same marked area. Leave the area before the volleys land.",
+                "三波箭矢依序落在同一個標記區內，須在箭落下前離開範圍。"));
         yield return new(Bilingual("Elite rolls", "精銳抽取規則"), "elite_roll",
             Bilingual("After the opening enemy, each eligible monster has a 20% chance to spawn with one elite affix.",
                 "開場的第一隻魔物之後，每隻符合條件的魔物有 20% 機率成為精銳，並抽取一個詞綴。"), "elite");
