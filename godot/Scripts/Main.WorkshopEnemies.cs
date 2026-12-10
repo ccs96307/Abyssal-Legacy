@@ -71,6 +71,9 @@ public partial class Main
         entries.Add(new("amber_slime", "Amber Slime", "琥珀史萊姆",
             "Its lit core warns of a spreading ring. Roll inward or take cover.", "核心亮起後會放出擴散震波，可往內翻滾或找牆壁掩護。",
             "amber_slime", 3));
+        entries.Add(new("stone_gargoyle", "Stone Gargoyle", "石像鬼",
+            "Watch the landing mark, move aside, and strike after the dive.", "看清落地標記，避開俯衝，在牠收翼起身時反擊。",
+            "stone_gargoyle", 4));
         return entries;
     }
 
@@ -109,7 +112,7 @@ public partial class Main
             if (health is not null)
             {
                 health.MaxHealth = entry.AssetId == "mimic" ? BaseMimicHealth(floor)
-                    : entry.Guardian ? 330 : entry.Raider ? 28 : floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 };
+                    : entry.Guardian ? 330 : entry.Raider ? 28 : DungeonEnemyBaseHealth(floor);
                 health.CurrentHealth = health.MaxHealth;
             }
         }

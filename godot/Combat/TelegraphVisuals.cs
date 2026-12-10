@@ -50,8 +50,19 @@ public partial class TelegraphVisuals : Node2D
         float pulse = 0.65f + 0.35f * Mathf.Sin(progress * Mathf.Pi * 10f);
         var color = WarningColor with { A = 0.4f + 0.45f * progress };
         var targetLocal = ToLocal(_target);
+        if (_combatant.IsGargoyleAirborne)
+        {
+            // Small, muted ground shadow follows the airborne body while the landing mark stays fixed.
+            float lift = Mathf.Clamp(_combatant.GargoyleFlightHeight / EnemyCombatant.GargoyleMaximumFlightHeight, 0, 1);
+            var shadowCenter = new Vector2(0, 2f + lift * 8f);
+            DrawCircle(shadowCenter, 7f - lift * 2f, new Color("#17151a", .16f + (1f - lift) * .12f));
+            DrawRect(new Rect2(shadowCenter + new Vector2(-5, -1), new Vector2(10, 2)), new Color("#17151a", .24f + (1f - lift) * .18f));
+        }
         if (_remaining > 0) switch (_pattern)
         {
+            case EnemyCombatant.GargoyleDivePattern:
+                DrawGargoyleLanding(targetLocal, color, pulse);
+                break;
             case EnemyCombatant.AmberRipplePattern:
                 DrawAmberRippleTell(progress, pulse, color);
                 break;
@@ -124,6 +135,19 @@ public partial class TelegraphVisuals : Node2D
         DrawAmberRing(EnemyCombatant.AmberRippleEndRadius,
             new Color("#ffd477", .17f + pulse * .12f), 1.5f);
         DrawLine(new Vector2(-5, 0), new Vector2(5, 0), color with { A = .75f }, 2f);
+    }
+
+    private void DrawGargoyleLanding(Vector2 center, Color color, float pulse)
+    {
+        center = center.Round();
+        float radius = EnemyCombatant.GargoyleLandingRadius;
+        // Static stepped boundary and central cross communicate a committed landing area.
+        DrawCircle(center, radius, new Color("#e99e83", .09f));
+        DrawPixelDisk(center, radius, color with { A = .72f * pulse }, 2);
+        DrawLine(center + Vector2.Left * 5, center + Vector2.Right * 5,
+            new Color("#ffd6b7", .78f), 2f);
+        DrawLine(center + Vector2.Up * 5, center + Vector2.Down * 5,
+            new Color("#ffd6b7", .78f), 2f);
     }
 
     private void DrawAmberRing(float radius, Color color, float width, bool dashed = true)
@@ -217,6 +241,13 @@ public partial class TelegraphVisuals : Node2D
     }
     private void OnCommitted(Vector2 direction, string pattern)
     {
+        if (pattern == EnemyCombatant.GargoyleDivePattern)
+        {
+            _remaining = EnemyCombatant.GargoyleFlightDuration;
+            _duration = EnemyCombatant.GargoyleFlightDuration;
+            QueueRedraw();
+            return;
+        }
         if (pattern != EnemyCombatant.AmberRipplePattern) return;
         _amberWaveProgress = 0f;
         _remaining = 0f;

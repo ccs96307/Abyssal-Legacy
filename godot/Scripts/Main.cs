@@ -228,12 +228,15 @@ public partial class Main : Node2D
         {
             if (!GodotObject.IsInstanceValid(pair.Key)) { _creatureAnimators.Remove(pair.Key); continue; }
             if (pair.Key is EnemyCombatant { IsDormantMimic: true }) continue;
+            if (pair.Value.AssetId == "stone_gargoyle" && pair.Key is EnemyCombatant gargoyle && pair.Value.Sprite is { } statue)
+                statue.Position = Vector2.Up * Mathf.Round(gargoyle.GargoyleFlightHeight);
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
             if (_player is not null)
             {
                 var distance = _player.GlobalPosition - pair.Key.GlobalPosition;
-                bool aiming = pair.Key is EnemyCombatant foe && (foe.IsTelegraphing || foe.MimicPhase is
-                    EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery);
+                bool aiming = pair.Key is EnemyCombatant foe && (foe.IsTelegraphing || foe.IsGargoyleAirborne
+                    || foe.AttackPattern == EnemyCombatant.GargoyleDivePattern && foe.State == EnemyCombatant.CombatState.Recovery
+                    || foe.MimicPhase is EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery);
                 if (!aiming && (pair.Key as CharacterBody2D)?.Velocity.LengthSquared() < 1)
                     pair.Value.Face(distance);
                 float reach = pair.Key is AbyssalGuardian ? 104f : 44f;
@@ -1729,7 +1732,7 @@ public partial class Main : Node2D
             var health = enemy.GetNodeOrNull<HealthComponent>("Health");
             if (health is not null)
             {
-                health.MaxHealth = _floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 }; health.CurrentHealth = health.MaxHealth;
+                health.MaxHealth = health.CurrentHealth = DungeonEnemyBaseHealth(_floor);
                 health.Died += killer => OnEnemyDied(id, enemy, killer);
             }
             if (enemy is EnemyCombatant ai)
@@ -1766,7 +1769,7 @@ public partial class Main : Node2D
         if (createdChest) KeepTreasureChestClearOfEnemies();
         SpawnDungeonEvents();
         SpawnDungeonMimic(enemyScene, progress, placed);
-        SpawnDungeonAmberSlime(enemyScene, progress, placed);
+        SpawnDungeonSideEncounter(enemyScene, progress, placed);
     }
 
     private void SpawnGuardian()

@@ -816,3 +816,9 @@ The test workshop adds a peaceful display and a duel door for the Mimic. On Floo
 The Amber Slime swells and lights up its crystal core before releasing a ring-shaped shockwave. The wave travels outward for 0.62 seconds and hits once as it reaches its target. Players can retreat beyond the warning circle, dodge across the moving ring, or take cover behind a wall. The slime stays put while releasing the wave and pauses to reshape before its next attack. It has an original four-direction pixel atlas and an impact sound.
 
 An optional encounter appears in a seeded side room on Floor 3 with the level 11–15 range. The workshop adds its 25th combat door and extends the hall by a row to make space for further doors. Checked 20 cave seeds for placement and level, including eight with a nearby Mimic. Restoring after a Mimic defeat keeps the slime's position and level. Verified that a defeated slime stays gone on restore and the unclaimed coin drop remains.
+
+## 2026-12-11 — Classic monster 03 · Stone Gargoyle
+
+The Stone Gargoyle crouches and marks a landing spot. It opens its wings and follows a short aerial arc to that fixed position. Its shadow stays on the floor and its dive hits only on landing. Step or roll outside the circle, then strike during the 0.65-second recovery while it folds its wings. A wall or gate that closes across the flight path stops the dive without a hit at the unmarked stopping point. The encounter has four-direction pixel animation and a stone impact cue.
+
+The workshop adds a peaceful display and its 26th combat door. A seeded Floor 4 side room can hold a level 16–20 gargoyle. Checked placement, level, and persistence across 24 Floor 4 seeds, including five with a nearby Mimic. The focused duel verifies the visible flight, fixed landing point, single impact, dodge timing, and cover.

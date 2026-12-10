@@ -97,14 +97,19 @@ public partial class EnemyCombatant : CharacterBody2D
             if (ReferenceEquals(Target, _rivalTarget)) _rivalTarget = null;
             if (State == CombatState.Telegraph)
             {
-                State = CombatState.Idle;
-                EmitSignal(SignalName.AttackResolved, false, TelegraphTarget, AttackPattern);
+                if (_isStoneGargoyle) CancelGargoyleDive();
+                else
+                {
+                    State = CombatState.Idle;
+                    EmitSignal(SignalName.AttackResolved, false, TelegraphTarget, AttackPattern);
+                }
             }
             if (IsCharging) Target = null;
             else FindTarget();
         }
         if (_targetValidationTimer <= 0) _targetValidationTimer = .25f;
         CooldownTimer = Mathf.Max(0, CooldownTimer - dt);
+        if (TickGargoyleDive(dt)) return;
         if (TickAmberRipple(dt))
             return;
         TickShieldGuard(dt);
@@ -214,6 +219,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void BeginTelegraph()
     {
+        if (_isStoneGargoyle) { BeginGargoyleTelegraph(); return; }
         if (Target is null) return;
         State = CombatState.Telegraph;
         float windup = TelegraphDuration;
@@ -360,6 +366,9 @@ public partial class EnemyCombatant : CharacterBody2D
             case "amber_slime":
                 ConfigureAmberSlime();
                 break;
+            case "stone_gargoyle":
+                ConfigureGargoyle();
+                break;
         }
     }
 
@@ -444,6 +453,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        ClearGargoyleDive();
         ClearAmberRipple();
         SetMimicRecovery(false);
         State = CombatState.Dead;

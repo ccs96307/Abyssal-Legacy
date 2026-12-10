@@ -949,6 +949,76 @@
       ],
       "foot_y": 96,
       "source_file": "art-v3/creatures/amber-authored/build_amber_slime.py"
+    },
+    {
+      "id": "stone_gargoyle",
+      "name": "Stone Gargoyle",
+      "role": "winged stone sentinel",
+      "file": "stone_gargoyle_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96; 8 frame columns with held terminal cels",
+      "texture_pixels_per_unit": 1.6,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 3,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 6,
+          "fps": 9,
+          "loop": true
+        },
+        "charge": {
+          "frames": 5,
+          "fps": 11.11,
+          "loop": false,
+          "impact_frame": 4
+        },
+        "attack": {
+          "frames": 8,
+          "fps": 12.9,
+          "loop": false,
+          "impact_frame": 4
+        },
+        "recovery": {
+          "frames": 7,
+          "fps": 10.77,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 7,
+          "fps": 8,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "charge",
+        "attack",
+        "recovery",
+        "hit",
+        "death"
+      ],
+      "foot_y": 96,
+      "source_file": "art-v3/creatures/stone-gargoyle-authored/build_stone_gargoyle.py",
+      "sha256": "4a8d59f3ddc13323d40ada1fa419c3241c36467275c9feede5d51f090c0102fd",
+      "size_bytes": 165138
     }
   ]
 }

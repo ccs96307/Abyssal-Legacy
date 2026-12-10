@@ -18,6 +18,8 @@ public partial class Main
     private readonly Dictionary<Node, (HealthComponent Health, HealthComponent.DiedEventHandler OnDeath)> _killableNpcWatches = new();
     private const int MaxNormalFloorEnemies = 50;
 
+    private static float DungeonEnemyBaseHealth(int floor) => floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 };
+
     private void RegisterMonster(EnemyCombatant enemy, string key, string species, int floor, int seed, string? faction = null)
     {
         if (enemy.GetNodeOrNull<HealthComponent>("Health") is not { } health) return;
@@ -126,6 +128,7 @@ public partial class Main
             "giant_rat" => (.96f, 1f, 1.08f, 0f),
             "cave_spider" => (.94f, 1.06f, 1.1f, .01f),
             "amber_slime" => (1.08f, 1f, 1f, .02f),
+            "stone_gargoyle" => (1.03f, 1f, 1f, .06f),
             "mimic" => (1.08f, 1.04f, .88f, .03f),
             "goblin_archer" => (.95f, 1.02f, 1.02f, 0f),
             "goblin_captain" => (1.11f, 1.08f, 1f, .03f),

@@ -33,7 +33,7 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
-                "mimic" => 75, "amber_slime" => 61, _ => 85 };
+                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
             if (mimic)
             {
@@ -58,13 +58,21 @@ public partial class Main
                 "charge_line" when animator.HasAction("charge") => "charge",
                 "mimic_lunge" => "charge",
                 EnemyCombatant.AmberRipplePattern => "charge",
+                EnemyCombatant.GargoyleDivePattern => "charge",
                 _ => boss ? "melee" : "attack",
             };
-            animator.WindUpCombatAction(action, target - host.GlobalPosition, duration);
+            float windup = pattern == EnemyCombatant.GargoyleDivePattern
+                ? EnemyCombatant.GargoyleCrouchDuration : duration;
+            animator.WindUpCombatAction(action, target - host.GlobalPosition, windup);
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
-            if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern)
+            if (pattern == EnemyCombatant.GargoyleDivePattern)
+            {
+                animator.PlayAction("attack");
+                animator.Face(direction);
+            }
+            else if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern)
                 animator.PlayAction("attack", direction);
             else animator.CommitCombatAction(pattern == "charge_line");
             if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
@@ -73,6 +81,12 @@ public partial class Main
         {
             if (pattern == "charge_line") animator.FinishChargeAnimation();
             else if (pattern == EnemyCombatant.AmberRipplePattern) animator.PlayAction("recovery");
+            else if (pattern == EnemyCombatant.GargoyleDivePattern)
+            {
+                bool landed = combatant.State == EnemyCombatant.CombatState.Recovery;
+                animator.PlayAction(landed ? "recovery" : "idle");
+                if (landed) _audio.Sound("StoneLanding");
+            }
             else if (pattern == "mimic_lunge" && combatant.MimicPhase == EnemyCombatant.MimicCombatPhase.Recovery)
                 animator.PlayAction("recovery");
         };
@@ -91,7 +105,7 @@ public partial class Main
                     return;
                 }
                 if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging
-                    && !combatant.IsAmberRippleActive
+                    && !combatant.IsAmberRippleActive && !combatant.IsGargoyleAirborne
                     && combatant.MimicPhase != EnemyCombatant.MimicCombatPhase.Recovery)
                     animator.PlayAction("hit");
             };

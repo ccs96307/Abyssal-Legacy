@@ -46,23 +46,25 @@ public partial class Main
         return null;
     }
 
-    private void SpawnDungeonAmberSlime(PackedScene enemyScene, FloorProgress progress, List<Vector2> enemySites)
+    private void SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress, IReadOnlyList<Vector2> enemySites)
     {
-        if (_floor != 3 || _worldRoot is null) return;
-        const string species = "amber_slime";
+        if (_worldRoot is null || _floor is not (3 or 4)) return;
+        bool fungalCave = _floor == 3;
+        string species = fungalCave ? "amber_slime" : "stone_gargoyle";
+        int siteSalt = fungalCave ? 0x579A1F2D : 0x5E618ADF;
         string id = FloorEnemyPrefix(_floor, progress) + species;
         if (_deadEnemyIds.Contains(id)
-            || FindDungeonEncounterSite(new Random(unchecked(_floorSeed ^ 0x579A1F2D)), enemySites) is not { } position) return;
+            || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites) is not { } position) return;
 
-        var slime = enemyScene.Instantiate<EnemyCombatant>();
-        slime.Name = id;
-        slime.Position = position;
-        AddCreatureVisual(slime, species);
-        var health = slime.GetNode<HealthComponent>("Health");
-        health.MaxHealth = health.CurrentHealth = 48f;
-        health.Died += killer => OnEnemyDied(id, slime, killer);
-        _worldRoot.AddChild(slime);
-        RegisterMonster(slime, id, species, _floor, _floorSeed);
+        var enemy = enemyScene.Instantiate<EnemyCombatant>();
+        enemy.Name = id;
+        enemy.Position = position;
+        AddCreatureVisual(enemy, species);
+        var health = enemy.GetNode<HealthComponent>("Health");
+        health.MaxHealth = health.CurrentHealth = DungeonEnemyBaseHealth(_floor);
+        health.Died += killer => OnEnemyDied(id, enemy, killer);
+        _worldRoot.AddChild(enemy);
+        RegisterMonster(enemy, id, species, _floor, _floorSeed);
     }
 
     private void SpawnDungeonEvents()

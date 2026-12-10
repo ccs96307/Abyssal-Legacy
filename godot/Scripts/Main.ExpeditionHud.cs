@@ -307,6 +307,7 @@ public partial class Main
             ("cave_spider", _) => Bilingual("Cave Spider", "洞穴蜘蛛"),
             ("mimic", _) => Bilingual("Mimic", "擬態寶箱"),
             ("amber_slime", _) => Bilingual("Amber Slime", "琥珀史萊姆"),
+            ("stone_gargoyle", _) => Bilingual("Stone Gargoyle", "石像鬼"),
             ("skeleton_archer", _) => Bilingual("Skeleton Archer", "骷髏弓手"),
             ("skeleton_warrior", _) => Bilingual("Skeleton Warrior", "骷髏戰士"),
             ("tomb_guardian", _) => Bilingual("Tomb Guardian", "墓穴守衛"),

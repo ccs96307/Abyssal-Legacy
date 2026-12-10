@@ -43,6 +43,7 @@ public partial class ExpeditionAudio : Node
         }
         _effects["WatchBell"] = MakePlayer("WatchBell", -10, MakeBell());
         _gameplay["AmberRipple"] = MakePlayer("AmberRipple", -11, MakeAmberRipple());
+        _gameplay["StoneLanding"] = MakePlayer("StoneLanding", -10, MakeStoneLanding());
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
@@ -127,6 +128,28 @@ public partial class ExpeditionAudio : Node
             float bright = MathF.Sin(MathF.Tau * (417f * t - 83f * t * t)) * .22f * MathF.Exp(-24f * t);
             float envelope = MathF.Min(1, t * 360f) * MathF.Exp(-10f * t) * MathF.Min(1, (duration - t) * 90f);
             short sample = (short)((low + bright) * envelope * short.MaxValue);
+            pcm[i * 2] = (byte)(sample & 255);
+            pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Data = pcm, MixRate = sampleRate, Format = AudioStreamWav.FormatEnum.Format16Bits };
+    }
+
+    private static AudioStreamWav MakeStoneLanding()
+    {
+        const int sampleRate = 22050;
+        const float duration = .29f;
+        int sampleCount = (int)(sampleRate * duration);
+        byte[] pcm = new byte[sampleCount * 2];
+        var grains = new Random(0x5BC5);
+        float smoothedNoise = 0;
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = i / (float)sampleRate;
+            smoothedNoise += ((grains.NextSingle() * 2f - 1f) - smoothedNoise) * .22f;
+            float impact = MathF.Sin(MathF.Tau * (87f * t - 63f * t * t)) * .55f * MathF.Exp(-17f * t);
+            float grit = smoothedNoise * .43f * MathF.Exp(-23f * t);
+            float envelope = MathF.Min(1f, t * 650f) * MathF.Min(1f, (duration - t) * 120f);
+            short sample = (short)((impact + grit) * envelope * short.MaxValue);
             pcm[i * 2] = (byte)(sample & 255);
             pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
         }

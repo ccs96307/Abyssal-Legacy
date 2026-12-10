@@ -39,6 +39,7 @@ internal static class DeathMessages
         new("cave_spider", "Cave Spider", "洞穴蜘蛛"),
         new("mimic", "Mimic", "擬態寶箱"),
         new("amber_slime", "Amber Slime", "琥珀史萊姆"),
+        new("stone_gargoyle", "Stone Gargoyle", "石像鬼"),
         new("goblin_captain", "Goblin Captain", "哥布林隊長"),
         new("goblin_archer", "Goblin Archer", "哥布林弓手"),
         new("skeleton_warrior", "Skeleton Warrior", "骷髏戰士"),

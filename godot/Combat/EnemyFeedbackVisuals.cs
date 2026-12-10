@@ -79,6 +79,7 @@ public partial class EnemyFeedbackVisuals : Node2D
     public override void _Draw()
     {
         var offset = HealthBarOffset;
+        if (_enemy is { IsGargoyleAirborne: true } gargoyle) offset.Y -= gargoyle.GargoyleFlightHeight;
         float side = 1f;
         if (_isGiantRat && _alerted && _enemy?.PursuitTarget is { } hero && GodotObject.IsInstanceValid(hero))
         {
@@ -117,7 +118,7 @@ public partial class EnemyFeedbackVisuals : Node2D
                 DrawAlert(new Vector2(offset.X + side * 20, offset.Y + 2 - bob * .25f).Round(), 1);
                 return;
             }
-            DrawAlert(new Vector2(0, HealthBarOffset.Y - 12 - bob).Round(), 2);
+            DrawAlert(new Vector2(0, offset.Y - 12 - bob).Round(), 2);
         }
     }
 

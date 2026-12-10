@@ -1379,3 +1379,14 @@ The 36 floor and seed combinations yielded seven eligible ambushes. Rebuilding t
 | /root | Primary session | Integrated the Floor 3 encounter and scalable workshop rows, aligned the animation phases and collision scale, and authored an impact cue and bilingual names. Verified placement, restore and reward behavior. |
 
 The floor probe checked 20 seeds and eight saves with both the Mimic and slime. The slime maintained its site after the Mimic was marked defeated. A simulated slime defeat produced one persisted coin drop. Built without warnings or errors. The focused workshop, Mimic, chest, floor transition, progression and enemy pursuit regressions passed. The broad headless wrapper stalled at dependency restore and was stopped. The focused logs and normal-zoom captures are under release/reviews/20261211-amber-slime.
+
+## 2026-12-11 · Classic monster 03 · Stone Gargoyle
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/gargoyle_art | GPT-6 Luna | Authored seven action rows in four directions, including the crouch, scalloped stone wings in flight, and a rubble collapse. Registered the atlas and provided its reproducible generator and preview. |
+| /root/gargoyle_combat | GPT-6 Luna | Implemented the locked landing point, body-shaped terrain check, aerial travel and landing hit. Added the separate floor marker and airborne shadow. Verified the local C# build. |
+| /root/gargoyle_qa | GPT-6 Luna | Exercised the real workshop door, flight, timed dodge, late blocker and escape movement after an on-target landing. Captured and reviewed the final poses alongside the adventurer at runtime. |
+| /root | Primary session | Integrated deterministic Floor 4 placement, flight height and animation, actor collision during flight, combat audio and bilingual names. Ran the campaign and workshop regressions and built the Linux release. |
+
+All 24 Floor 4 samples had a valid level 16–20 side encounter. Five contained a Mimic. Marking it defeated did not move the gargoyle on restore. A simulated gargoyle defeat persisted exactly one coin drop and removed the encounter on restore. Rechecked the Floor 3 slime on 20 seeds after sharing the side-encounter spawner. The 26-door workshop, Mimic and slime combat, enemy pursuit, and floor transition regressions passed. Evidence is under release/reviews/20261211-stone-gargoyle.
