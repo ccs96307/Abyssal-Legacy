@@ -26,6 +26,7 @@ public partial class CreatureAnimationComponent : Node
     private bool _combatFacingLocked;
     private bool _windingUp;
     private bool _holdingCharge;
+    private float _appliedTextureDensity = 1f;
     private int _impactFrame;
     private float _windupDuration;
     private float _windupElapsed;
@@ -34,6 +35,7 @@ public partial class CreatureAnimationComponent : Node
 
     public AnimatedSprite2D? Sprite => _sprite;
     public Vector2I CellSize { get; private set; }
+    public float TexturePixelsPerUnit { get; private set; } = 1f;
     public string CurrentAction => _action;
     public string CurrentDirection => _direction;
     public event Action<string>? ActionCompleted;
@@ -70,6 +72,7 @@ public partial class CreatureAnimationComponent : Node
     {
         ArgumentNullException.ThrowIfNull(texture);
         CellSize = ReadCellSize(definition);
+        TexturePixelsPerUnit = Mathf.Max(0.01f, ReadFloat(definition, "texture_pixels_per_unit", 1f));
         _impactFrames.Clear();
         _projectileReleasePoints.Clear();
         var actions = definition["actions"].AsGodotDictionary();
@@ -99,6 +102,14 @@ public partial class CreatureAnimationComponent : Node
             CallDeferred(nameof(AttachSprite), host, _sprite);
         }
         PixelArtFactory.ApplyPixelRules(_sprite);
+        // High-resolution authored cels use more source pixels for the same world-space
+        // character. Apply the density ratio to the caller-provided scale, rather than
+        // replacing it, so equipment/actor scale remains authoritative and Configure is
+        // safe to call repeatedly.
+        _sprite.Scale *= _appliedTextureDensity / TexturePixelsPerUnit;
+        _appliedTextureDensity = TexturePixelsPerUnit;
+        if (TexturePixelsPerUnit > 1f)
+            _sprite.TextureFilter = CanvasItem.TextureFilterEnum.NearestWithMipmaps;
         _sprite.SpriteFrames = BuildSpriteFrames(texture, definition);
         if (definition.ContainsKey("foot_y"))
             _sprite.Offset = new Vector2(_sprite.Offset.X, CellSize.Y * .5f - definition["foot_y"].AsSingle());
@@ -238,6 +249,9 @@ public partial class CreatureAnimationComponent : Node
 
         int columns = texture.GetWidth() / size.X;
         int rowCount = texture.GetHeight() / size.Y;
+        bool hasPackedRects = definition.ContainsKey("frame_rects");
+        var packedRects = hasPackedRects ? definition["frame_rects"].AsGodotArray() : null;
+        int packedFrameIndex = 0;
         var frames = new SpriteFrames();
         if (frames.HasAnimation("default")) frames.RemoveAnimation("default");
         int actionIndex = 0;
@@ -245,23 +259,58 @@ public partial class CreatureAnimationComponent : Node
         {
             if (!actions.ContainsKey(action)) continue;
             var metadata = actions[action].AsGodotDictionary();
-            int count = Mathf.Clamp(ReadInt(metadata, "frames", 1), 1, columns);
+            int count = Mathf.Max(1, ReadInt(metadata, "frames", 1));
+            if (!hasPackedRects) count = Mathf.Min(count, columns);
             float fps = Mathf.Max(0.1f, ReadFloat(metadata, "fps", 6f));
             bool loop = ReadBool(metadata, "loop", false);
             for (int directionIndex = 0; directionIndex < directions.Count; directionIndex++)
             {
                 int row = actionIndex * directions.Count + directionIndex;
-                if (row >= rowCount) throw new InvalidOperationException($"{action}/{directions[directionIndex]} row {row} exceeds creature sheet height.");
+                if (!hasPackedRects && row >= rowCount) throw new InvalidOperationException($"{action}/{directions[directionIndex]} row {row} exceeds creature sheet height.");
                 string name = AnimName(action, directions[directionIndex]);
                 frames.AddAnimation(name);
                 frames.SetAnimationSpeed(name, fps);
                 frames.SetAnimationLoopMode(name, loop ? SpriteFrames.LoopMode.Linear : SpriteFrames.LoopMode.None);
                 for (int column = 0; column < count; column++)
-                    frames.AddFrame(name, PixelArtFactory.MakeRegion(texture, size, column, row));
+                {
+                    if (hasPackedRects)
+                    {
+                        if (packedFrameIndex >= packedRects!.Count)
+                            throw new InvalidOperationException($"Packed creature atlas has too few frame_rects (missing {action}/{directions[directionIndex]}/{column}).");
+                        frames.AddFrame(name, MakePackedRegion(texture, size, packedRects[packedFrameIndex++]));
+                    }
+                    else
+                        frames.AddFrame(name, PixelArtFactory.MakeRegion(texture, size, column, row));
+                }
             }
             actionIndex++;
         }
+        if (hasPackedRects && packedFrameIndex != packedRects!.Count)
+            throw new InvalidOperationException($"Packed creature atlas has {packedRects.Count - packedFrameIndex} unused frame_rects.");
         return frames;
+    }
+
+    private static AtlasTexture MakePackedRegion(Texture2D texture, Vector2I cellSize, Variant frameRect)
+    {
+        var values = frameRect.AsGodotArray();
+        if (values.Count < 6) throw new InvalidOperationException("Each packed frame_rects entry must be [x,y,width,height,offsetX,offsetY].");
+        int x = values[0].AsInt32();
+        int y = values[1].AsInt32();
+        int width = values[2].AsInt32();
+        int height = values[3].AsInt32();
+        int offsetX = values[4].AsInt32();
+        int offsetY = values[5].AsInt32();
+        if (width <= 0 || height <= 0 || offsetX < 0 || offsetY < 0 || offsetX + width > cellSize.X || offsetY + height > cellSize.Y)
+            throw new InvalidOperationException($"Packed creature frame does not fit logical cel {cellSize}: [{x},{y},{width},{height},{offsetX},{offsetY}].");
+        if (x < 0 || y < 0 || x + width > texture.GetWidth() || y + height > texture.GetHeight())
+            throw new InvalidOperationException($"Packed creature frame is outside atlas bounds: [{x},{y},{width},{height}].");
+        return new AtlasTexture
+        {
+            Atlas = texture,
+            Region = new Rect2(x, y, width, height),
+            Margin = new Rect2(offsetX, offsetY, cellSize.X - width, cellSize.Y - height),
+            FilterClip = true,
+        };
     }
 
     public static Rect2 GetFrameRect(Godot.Collections.Dictionary definition, string action, string direction, int frameIndex)
@@ -269,13 +318,34 @@ public partial class CreatureAnimationComponent : Node
         var actions = definition["actions"].AsGodotDictionary();
         if (!actions.ContainsKey(action)) throw new KeyNotFoundException($"No action '{action}'.");
         var size = ReadCellSize(definition);
-        int actionIndex = ReadStringArray(definition, "action_order").IndexOf(action);
-        if (actionIndex < 0) actionIndex = DefaultActionOrder(actions).IndexOf(action);
+        var order = ReadStringArray(definition, "action_order");
+        if (order.Count == 0) order = DefaultActionOrder(actions);
+        int actionIndex = order.IndexOf(action);
         int directionIndex = new List<string>(Directions).IndexOf(direction);
         if (actionIndex < 0 || directionIndex < 0) throw new ArgumentException("Unknown action or cardinal direction.");
         var metadata = actions[action].AsGodotDictionary();
         int count = ReadInt(metadata, "frames", 1);
         if (frameIndex < 0 || frameIndex >= count) throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        if (definition.ContainsKey("frame_rects"))
+        {
+            var rectangles = definition["frame_rects"].AsGodotArray();
+            int packedIndex = 0;
+            foreach (string priorAction in order)
+            {
+                if (!actions.ContainsKey(priorAction)) continue;
+                var priorMetadata = actions[priorAction].AsGodotDictionary();
+                int priorCount = Mathf.Max(1, ReadInt(priorMetadata, "frames", 1));
+                if (priorAction == action)
+                {
+                    packedIndex += directionIndex * count + frameIndex;
+                    if (packedIndex >= rectangles.Count) break;
+                    var packed = rectangles[packedIndex].AsGodotArray();
+                    return new Rect2(packed[0].AsInt32(), packed[1].AsInt32(), packed[2].AsInt32(), packed[3].AsInt32());
+                }
+                packedIndex += priorCount * 4;
+            }
+            throw new InvalidOperationException($"Packed creature frame_rects does not contain {action}/{direction}/{frameIndex}.");
+        }
         int row = actionIndex * 4 + directionIndex;
         return new Rect2(frameIndex * size.X, row * size.Y, size.X, size.Y);
     }

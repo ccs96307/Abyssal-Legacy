@@ -77,5 +77,28 @@ func _run() -> void:
 			push_error("Creature sheet did not produce the complete idle/death direction set: " + asset_id)
 			quit(1)
 			return
+		if asset_id == "skeleton_warrior":
+			var skeleton_sprite: AnimatedSprite2D = animator.Sprite
+			if animator.CellSize != Vector2i(1408, 1408) or animator.TexturePixelsPerUnit != 11.0:
+				push_error("Skeleton warrior did not import its high-resolution logical cel density")
+				quit(1)
+				return
+			var original_scale := skeleton_sprite.scale
+			var first_frame: AtlasTexture = skeleton_sprite.sprite_frames.get_frame_texture("idle_north", 0) as AtlasTexture
+			var definition: Dictionary = CreatureAnimationComponent.FindAssetDefinition(animator.ManifestPath, asset_id)
+			var expected_rect: Rect2 = CreatureAnimationComponent.GetFrameRect(definition, "idle", "north", 0)
+			if first_frame == null or first_frame.region != expected_rect or first_frame.margin.position != Vector2(564, 501) or skeleton_sprite.offset.y != -352:
+				push_error("Skeleton warrior trimmed frame region or logical-cel margin is incorrect")
+				quit(1)
+				return
+			if skeleton_sprite.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS:
+				push_error("High-resolution skeleton warrior did not enable nearest mipmapped filtering")
+				quit(1)
+				return
+			animator.ConfigureFromManifest(asset_id, "res://Assets/Art/CreaturesV3/%s_actions.png" % asset_id, animator.ManifestPath)
+			if not skeleton_sprite.scale.is_equal_approx(original_scale):
+				push_error("Repeated skeleton Configure changed its normalized world scale")
+				quit(1)
+				return
 	print("PASS: creature manifest loading, enemy/boss frame rects, actions, cardinal facing and nearest filtering")
 	quit(0)

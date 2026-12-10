@@ -69,11 +69,12 @@ func _run() -> void:
 	if not require(warrior != null, "Skeleton workshop door failed"): return
 	var hero: Node2D = hall.get_node("Player")
 	var steel: AnimatedSprite2D = warrior.get_node("CreatureSprite")
-	if not require(steel.scale == hero.get_node("RpgMakerSprite").scale and steel.offset.y == -32,
-		"Skeleton and LPC adventurer do not share sprite pitch and the registered ground line"): return
+	if not require((steel.scale * warrior.get_node("CreatureAnimator").TexturePixelsPerUnit).is_equal_approx(hero.get_node("RpgMakerSprite").scale)
+		and is_equal_approx(steel.offset.y * steel.scale.y, -48.0),
+		"Skeleton and LPC adventurer do not share rendered pitch and the registered ground line"): return
 	var frame_art := steel.sprite_frames.get_frame_texture("idle_south", 0) as AtlasTexture
-	var art_rect := frame_art.atlas.get_image().get_region(Rect2i(frame_art.region)).get_used_rect()
-	if not require(art_rect.size.y >= 43 and art_rect.size.y <= 52, "Skeleton's native height is outside the protagonist family"): return
+	var rendered_height := frame_art.region.size.y * steel.scale.y
+	if not require(rendered_height >= 70 and rendered_height <= 82, "Skeleton's rendered height is outside the protagonist family"): return
 
 	hero.global_position = warrior.global_position + Vector2(0, 75)
 	await frames(4)

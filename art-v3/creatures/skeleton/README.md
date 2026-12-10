@@ -1,8 +1,8 @@
 # Skeleton sprite sources
 
-The swordsman and archer were developed from original ImageGen turnarounds based on a gameplay screenshot. The swordsman now uses `warrior_turnaround.png`, the approved full-body reference registered to four 64-pixel cells. Its warm bone, leather pauldron, split cloth and shield remain in the source pixels. Breathing keeps the boots planted. The action builder retains the original skull and chest, and draws the moving limbs, right-hand blade and left-hand shield against the same joined poses. The predecessor's head-only crop remains in `warrior_heads.png`.
+The swordsman uses `warrior_turnaround.png`, the approved, unresampled full-body artwork. The directional drawings retain about 555 painted pixels from feet to skull. The action builder extracts major parts from that same artwork and moves them together with the existing sword, shield and gait poses. The predecessor's head-only crop remains in `warrior_heads.png`.
 
-The archer uses `archer_heads.png` with painted body and weapon poses. Its arrow releases on frame 2, and its bow string follows the drawing hand. Both source strips use the order south, east, west, north. Runtime atlases use 128 × 128 cells with the contact plane at y = 96 and rows ordered by action and then north, west, east, south. Rebuild both atlases with `python3 art-v3/creatures/build_skeleton_atlases.py`.
+The warrior atlas stores each distinct drawing once. The manifest records each trimmed rectangle, its offset within the logical cel and its source texture density. Godot uses that density to keep the original actor size and planted foot line while making the full texture available at closer zooms. The archer uses `archer_heads.png` with painted body and weapon poses. Its arrow releases on frame 2. Rebuild both atlases with `python3 art-v3/creatures/build_skeleton_atlases.py`.
 
 ## ImageGen prompts
 

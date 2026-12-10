@@ -1329,3 +1329,14 @@ The build completed with zero warnings or errors. The deterministic atlas pass v
 Atlas checks found 124 warrior and 80 archer cels with binary alpha and planted idle feet. The archer atlas hash was identical. The 1280 × 720 OpenGL workshop capture shows actual sword contact and the expected recoil. Same-scale comparisons and runtime evidence are under release/reviews/20261211-warrior-field.
 
 A live physics check on seed 718213 distinguishes the visible trunk and water from a clear point 14 pixels above the tree foot in the very same reserved cell. Campaign streaming, village doors, stockade seams, surface combat, elite arrow and shield checks passed.
+
+## 2026-12-11 · Full-resolution skeleton warrior
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/hi_runtime | GPT-6 Luna | Added manifest-driven texture density and packed frame rectangles with full logical offsets, mipmapped nearest sampling and scale idempotence tests. Updated the live sword and charge test to compare world scale and footing. |
+| /root/hi_visual_qa | GPT-6 Luna | Prepared same-scale Godot comparison and reviewed the workshop capture and the original turnaround. |
+| /root/hi_qa | GPT-6 Luna | Reviewed the lossless import, packed texture dimensions, mip filtering, memory cost and normal-scale versus close-up quality risks. |
+| /root | Primary session | Re-registered the unscaled turnaround, rebuilt moving hand/weapon, torso, shin and shield parts from the source, packed 124 cels and verified all four idle sources. Captured the same workshop scene at matched normal and close zooms. |
+
+The atlas is 5117 × 5709, with 112 distinct drawings, four registered idle silhouettes and 124 valid frame rectangles. Rebuilding yielded identical hashes for the atlas, manifest and archer files. At the same Godot transform the resting front view uses 555 source pixels and is 75.68 world pixels tall, versus 50 and 75.00 previously. Both foot planes measure zero relative to the actor. The mipmapped decoded texture is 155,781,520 bytes and is shared by warriors. The build and six focused regressions passed. Same-scene render comparisons and logs are under release/reviews/20261211-warrior-original-resolution.

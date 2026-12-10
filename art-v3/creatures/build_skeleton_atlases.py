@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from skeleton_warrior_art import paint_warrior
+from skeleton_warrior_art import build_warrior
 from undead_archer_poses import archer_pose, bow_release_point, draw_archer_weapon
 
 CELL = 128
@@ -352,11 +352,8 @@ def shoulder_positions(center, facing):
     return tuple(at(center, *point) for point in shoulders)
 
 
-def paint_frame(asset, facing, action, frame, source):
+def paint_archer(facing, action, frame, source):
     canvas = Image.new("RGBA", (CELL, CELL))
-    if asset == "skeleton_warrior":
-        return paint_warrior(source, facing, action, frame, canvas, FOOT, torso_position, warrior_pose)
-
     draw = ImageDraw.Draw(canvas)
     if action == "death" and frame >= 2:
         collapsed(canvas, draw, source, facing, frame)
@@ -395,14 +392,18 @@ def paint_frame(asset, facing, action, frame, source):
 
 def build(asset):
     specs = ACTIONS[asset]
-    archer = asset == "skeleton_archer"
-    with Image.open(PIXEL_SOURCE / ("archer_heads.png" if archer else "warrior_turnaround.png")) as source:
+    if asset == "skeleton_warrior":
+        with Image.open(PIXEL_SOURCE / "warrior_turnaround.png") as artwork:
+            build_warrior(artwork.convert("RGBA"), specs, DIRECTIONS, DESTINATION, CELL, FOOT,
+                          torso_position, warrior_pose)
+        return
+    with Image.open(PIXEL_SOURCE / "archer_heads.png") as source:
         artwork = source.convert("RGBA")
     sheet = Image.new("RGBA", (max(specs.values()) * CELL, len(specs) * len(DIRECTIONS) * CELL))
     for action_index, (action, frames) in enumerate(specs.items()):
         for direction_index, facing in enumerate(DIRECTIONS):
             for frame in range(frames):
-                cel = paint_frame(asset, facing, action, frame, artwork)
+                cel = paint_archer(facing, action, frame, artwork)
                 row = action_index * len(DIRECTIONS) + direction_index
                 sheet.alpha_composite(cel, (frame * CELL, row * CELL))
     sheet.save(DESTINATION / f"{asset}_actions.png", optimize=True)

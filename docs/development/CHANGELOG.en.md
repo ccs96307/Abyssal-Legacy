@@ -786,3 +786,9 @@ Rebuilt the skeleton warrior's four-direction atlas around the approved full-bod
 Ordinary and homing skeleton arrows now sweep a 22-world-pixel hit radius instead of 12. A wall also blocks damage between that wider sweep and the target. The focused replay hits at 20 pixels of lateral offset and misses at 23. It also checks the wider hit against wall cover.
 
 Separated scenery placement clearance from surface movement collision. The empty corners of placement tiles stay walkable, while trees, solid rocks and banks block at their visible ground contact. Reeds and berry bushes are passable. Buildings, waterways and bridge rails keep their own collision rules.
+
+## 2026-12-11 — Full-resolution skeleton warrior
+
+Restored the approved full-body turnaround at its original resolution. The resting front view has 555 painted pixels from boots to skull. Walking and combat assemble high-resolution parts from the same source, including the sword and closed grip, the shoulder armor, and the shield. Game scale is now derived from texture density rather than the number of source pixels in the cel.
+
+The lossless atlas stores 112 distinct drawings for 124 animation cels. A real workshop comparison measured an idle height of 75.68 world pixels, versus 75.00 previously, with the same foot contact. Reviewed normal and close zooms in all four directions and exercised movement, sword contact, charging, guard and the archer regressions.
