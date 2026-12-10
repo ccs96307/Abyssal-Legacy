@@ -1766,6 +1766,7 @@ public partial class Main : Node2D
         if (createdChest) KeepTreasureChestClearOfEnemies();
         SpawnDungeonEvents();
         SpawnDungeonMimic(enemyScene, progress, placed);
+        SpawnDungeonAmberSlime(enemyScene, progress, placed);
     }
 
     private void SpawnGuardian()

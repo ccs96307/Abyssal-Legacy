@@ -33,7 +33,7 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
-                "mimic" => 75, _ => 85 };
+                "mimic" => 75, "amber_slime" => 61, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
             if (mimic)
             {
@@ -57,19 +57,22 @@ public partial class Main
                 "rift_wave" when boss => "rift",
                 "charge_line" when animator.HasAction("charge") => "charge",
                 "mimic_lunge" => "charge",
+                EnemyCombatant.AmberRipplePattern => "charge",
                 _ => boss ? "melee" : "attack",
             };
             animator.WindUpCombatAction(action, target - host.GlobalPosition, duration);
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
-            if (pattern == "contact_bite") animator.PlayAction("attack", direction);
-            else if (pattern == "mimic_lunge") animator.PlayAction("attack", direction);
+            if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern)
+                animator.PlayAction("attack", direction);
             else animator.CommitCombatAction(pattern == "charge_line");
+            if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
         };
         combatant.AttackResolved += (_, _, pattern) =>
         {
             if (pattern == "charge_line") animator.FinishChargeAnimation();
+            else if (pattern == EnemyCombatant.AmberRipplePattern) animator.PlayAction("recovery");
             else if (pattern == "mimic_lunge" && combatant.MimicPhase == EnemyCombatant.MimicCombatPhase.Recovery)
                 animator.PlayAction("recovery");
         };
@@ -88,6 +91,7 @@ public partial class Main
                     return;
                 }
                 if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging
+                    && !combatant.IsAmberRippleActive
                     && combatant.MimicPhase != EnemyCombatant.MimicCombatPhase.Recovery)
                     animator.PlayAction("hit");
             };

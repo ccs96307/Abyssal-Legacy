@@ -12,7 +12,10 @@ public partial class Main
 {
     private sealed record WorkshopPoint(Node2D Visual, Label Sign, Func<string> Title, Action Activate, float Reach);
 
-    private static readonly Rect2 WorkshopHall = new(0, 0, 1920, 2352);
+    private const int WorkshopDoorColumns = 4;
+    private const int WorkshopDoorRowHeight = 144;
+    private int _workshopHallExtension;
+    private Rect2 WorkshopHall => new(0, 0, 1920, 2352 + _workshopHallExtension);
     private static readonly Rect2 WorkshopArena = new(2112, 0, 1152, 672);
     private static readonly Vector2 WorkshopArrival = new(960, 438);
     private readonly List<WorkshopPoint> _workshopPoints = new();
@@ -153,6 +156,9 @@ public partial class Main
         _workshopDuelDone = false;
         _workshopRound++;
         ResetWorkshopObjectFixtures();
+        var encounters = EnemyWorkshopEntries();
+        int doorRows = (encounters.Count + WorkshopDoorColumns - 1) / WorkshopDoorColumns;
+        _workshopHallExtension = Math.Max(0, doorRows - 6) * WorkshopDoorRowHeight;
         _worldRoot = CreateWorldRoot();
         _worldRoot.AddChild(new CanvasModulate { Name = "WorkshopAmbient", Color = Colors.White });
         WorkshopRoomArt.Build(_worldRoot, WorkshopHall, arena: false);
@@ -161,7 +167,7 @@ public partial class Main
         var arrival = MakeWorkshopHeading(new Vector2(960, 68), 22);
         _workshopHallSign = arrival;
         RefreshWorkshopLanguage();
-        var exit = WorkshopProp.Create("waystone", new Vector2(960, 900));
+        var exit = WorkshopProp.Create("waystone", new Vector2(960, 900 + _workshopHallExtension));
         exit.Name = "WorkshopExit";
         _worldRoot.AddChild(exit);
         RegisterWorkshopPoint(exit, () => Bilingual("Return to your previous location", "返回原本的位置"),
@@ -172,9 +178,9 @@ public partial class Main
         RegisterWorkshopPoint(arenaExit, () => Bilingual("Return to the test hall", "返回測試大廳"), ReturnToWorkshopHall, 84f);
 
         int index = 0;
-        foreach (var entry in EnemyWorkshopEntries())
+        foreach (var entry in encounters)
         {
-            var position = new Vector2(278 + index % 4 * 452, 175 + index / 4 * 144);
+            var position = new Vector2(278 + index % WorkshopDoorColumns * 452, 175 + index / WorkshopDoorColumns * WorkshopDoorRowHeight);
             var door = WorkshopRoomArt.EnemyDoor(_worldRoot, position, $"WorkshopDoor_{entry.Id}", entry.Guardian || entry.Elite.Length > 0);
             var preview = BuildWorkshopEnemyPreview(entry.AssetId, position + new Vector2(88, 9));
             preview.Name = $"WorkshopPreview_{entry.Id}";
@@ -183,13 +189,13 @@ public partial class Main
             index++;
         }
 
-        var exhibits = MakeWorkshopHeading(new Vector2(960, 973), 21);
+        var exhibits = MakeWorkshopHeading(new Vector2(960, 973 + _workshopHallExtension), 21);
         exhibits.Name = "WorkshopExhibitSign";
         exhibits.Text = Bilingual("Interactive exhibits", "互動物件展區");
         CreateWorkshopPlayer(WorkshopArrival, WorkshopHall);
         BuildWorkshopArmoryStation();
         BuildWorkshopTownLaboratoryStation();
-        BuildWorkshopObjects(_worldRoot, new Rect2(92, 1010, 1736, 1254));
+        BuildWorkshopObjects(_worldRoot, new Rect2(92, 1010 + _workshopHallExtension, 1736, 1254));
         BuildWorkshopProfessionGallery();
     }
 
@@ -240,8 +246,8 @@ public partial class Main
     private void UpdateWorkshopPrompt()
     {
         if (_root.GetNodeOrNull<Control>("TopHud") is { } hud)
-            hud.Visible = _workshopFight is not null || _player is { Position.Y: >= 1000 }
-                && !WorkshopProfessionRoom.HasPoint(_player.Position);
+            hud.Visible = _workshopFight is not null || _player is { } player && player.Position.Y >= 1000 + _workshopHallExtension
+                && !WorkshopProfessionRoom.HasPoint(player.Position);
         var point = NearbyWorkshopPoint();
         if (NearbyDormantMimic(point?.Visual.GlobalPosition) is not null)
         {

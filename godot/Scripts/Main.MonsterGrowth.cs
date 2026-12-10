@@ -125,6 +125,7 @@ public partial class Main
         {
             "giant_rat" => (.96f, 1f, 1.08f, 0f),
             "cave_spider" => (.94f, 1.06f, 1.1f, .01f),
+            "amber_slime" => (1.08f, 1f, 1f, .02f),
             "mimic" => (1.08f, 1.04f, .88f, .03f),
             "goblin_archer" => (.95f, 1.02f, 1.02f, 0f),
             "goblin_captain" => (1.11f, 1.08f, 1f, .03f),

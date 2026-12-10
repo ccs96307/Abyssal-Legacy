@@ -881,6 +881,74 @@
       ],
       "foot_y": 96,
       "source_file": "art-v3/creatures/mimic-authored/build_mimic.py + art-v3/dungeon/chests/treasure_chest_source.png"
+    },
+    {
+      "id": "amber_slime",
+      "name": "Amber Slime",
+      "role": "mineral-core cave ambusher",
+      "file": "amber_slime_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels; north, west, east, south; foot line at y=96",
+      "texture_pixels_per_unit": 1.5,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 4,
+          "fps": 8,
+          "loop": true
+        },
+        "charge": {
+          "frames": 4,
+          "fps": 4.7,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "attack": {
+          "frames": 4,
+          "fps": 6.5,
+          "loop": false,
+          "impact_frame": 1
+        },
+        "recovery": {
+          "frames": 4,
+          "fps": 8,
+          "loop": false
+        },
+        "hit": {
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "frames": 6,
+          "fps": 7,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "charge",
+        "attack",
+        "recovery",
+        "hit",
+        "death"
+      ],
+      "foot_y": 96,
+      "source_file": "art-v3/creatures/amber-authored/build_amber_slime.py"
     }
   ]
 }

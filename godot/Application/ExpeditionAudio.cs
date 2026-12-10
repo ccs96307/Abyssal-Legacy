@@ -42,6 +42,7 @@ public partial class ExpeditionAudio : Node
             _gameplay[name] = MakePlayer(name, -13, MakeTimberFootstep(gait == "Run", variation == "B"));
         }
         _effects["WatchBell"] = MakePlayer("WatchBell", -10, MakeBell());
+        _gameplay["AmberRipple"] = MakePlayer("AmberRipple", -11, MakeAmberRipple());
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
@@ -110,6 +111,26 @@ public partial class ExpeditionAudio : Node
             Stereo = false,
             LoopMode = AudioStreamWav.LoopModeEnum.Disabled,
         };
+    }
+
+    private static AudioStreamWav MakeAmberRipple()
+    {
+        const int sampleRate = 22050;
+        const float duration = .34f;
+        int sampleCount = (int)(sampleRate * duration);
+        byte[] pcm = new byte[sampleCount * 2];
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = i / (float)sampleRate;
+            // A soft descending impact with a shorter mineral overtone.
+            float low = MathF.Sin(MathF.Tau * (124f * t - 111f * t * t)) * .56f;
+            float bright = MathF.Sin(MathF.Tau * (417f * t - 83f * t * t)) * .22f * MathF.Exp(-24f * t);
+            float envelope = MathF.Min(1, t * 360f) * MathF.Exp(-10f * t) * MathF.Min(1, (duration - t) * 90f);
+            short sample = (short)((low + bright) * envelope * short.MaxValue);
+            pcm[i * 2] = (byte)(sample & 255);
+            pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Data = pcm, MixRate = sampleRate, Format = AudioStreamWav.FormatEnum.Format16Bits };
     }
 
     public override void _ExitTree()

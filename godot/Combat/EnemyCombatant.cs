@@ -105,6 +105,8 @@ public partial class EnemyCombatant : CharacterBody2D
         }
         if (_targetValidationTimer <= 0) _targetValidationTimer = .25f;
         CooldownTimer = Mathf.Max(0, CooldownTimer - dt);
+        if (TickAmberRipple(dt))
+            return;
         TickShieldGuard(dt);
         if (_archeryCooldownRemaining > 0) _archeryCooldownRemaining -= dt;
         if (_contactHold > 0) { _contactHold -= dt; Velocity = Vector2.Zero; return; }
@@ -254,6 +256,7 @@ public partial class EnemyCombatant : CharacterBody2D
         }
 
         EmitSignal(SignalName.AttackCommitted, AttackDirection, AttackPattern);
+        if (StartAmberRipple()) return;
         ApplyContactAttack();
         State = CombatState.Recovery;
         StateTimer = RecoveryDuration;
@@ -354,6 +357,9 @@ public partial class EnemyCombatant : CharacterBody2D
             case "mimic":
                 ConfigureMimic();
                 break;
+            case "amber_slime":
+                ConfigureAmberSlime();
+                break;
         }
     }
 
@@ -418,6 +424,7 @@ public partial class EnemyCombatant : CharacterBody2D
         if (kind == "shield_blocked") return;
         bool wokeMimicThisHit = IsDormantMimic && current > 0;
         if (wokeMimicThisHit) WakeMimic(source as Node2D);
+        if (IsAmberRippleActive) return;
         if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
         if (CanBeKnockedBack && source is PlayerCombatController player && amount > 0)
         {
@@ -437,6 +444,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        ClearAmberRipple();
         SetMimicRecovery(false);
         State = CombatState.Dead;
         SetAlerted(false);

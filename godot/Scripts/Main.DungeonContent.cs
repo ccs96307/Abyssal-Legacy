@@ -12,6 +12,59 @@ public partial class Main
 {
     private readonly record struct DungeonEventScene(string Key, string Name, string Detail, string Icon);
 
+    private Vector2? FindDungeonEncounterSite(Random rng, IReadOnlyList<Vector2> enemySites)
+    {
+        if (_dungeon is not { } dungeon) return null;
+        var fixtures = _persistentMarkers.Where(m => m.Floor == _floor && m.Kind is "chest" or "dungeon_event")
+            .Select(m => m.Position)
+            .Concat(_worldMarkers.Where(m => m.MarkerId.StartsWith("objective-", StringComparison.Ordinal)).Select(m => m.Position))
+            .Concat(dungeon.FurnishingSites.Select(DungeonWorld.CellCenter)).ToArray();
+        var rooms = Enumerable.Range(0, dungeon.GetRoomCount())
+            .Where(r => r != dungeon.GetSpawnRoomId() && r != dungeon.GetExitRoomId())
+            .OrderBy(_ => rng.Next());
+        foreach (int room in rooms)
+        {
+            Rect2I bounds = dungeon.GetRoomBounds(room);
+            if (bounds.Size.X < 3 || bounds.Size.Y < 3) continue;
+            var cells = from y in Enumerable.Range(bounds.Position.Y + 1, bounds.Size.Y - 2)
+                        from x in Enumerable.Range(bounds.Position.X + 1, bounds.Size.X - 2)
+                        let cell = new Vector2I(x, y)
+                        where dungeon.GetRoomIdAt(cell) == room
+                            && dungeon.IsBuildableRoomFloor(cell)
+                            && dungeon.IsBuildableRoomFloor(cell + Vector2I.Down)
+                        orderby rng.Next()
+                        select DungeonWorld.CellCenter(cell);
+            foreach (var point in cells)
+            {
+                if (point.DistanceSquaredTo(dungeon.GetSpawnPosition()) < 360 * 360
+                    || point.DistanceSquaredTo(dungeon.GetDescentPosition()) < 250 * 250
+                    || fixtures.Any(p => p.DistanceSquaredTo(point) < 110 * 110)
+                    || enemySites.Any(p => p.DistanceSquaredTo(point) < 88 * 88)) continue;
+                return point;
+            }
+        }
+        return null;
+    }
+
+    private void SpawnDungeonAmberSlime(PackedScene enemyScene, FloorProgress progress, List<Vector2> enemySites)
+    {
+        if (_floor != 3 || _worldRoot is null) return;
+        const string species = "amber_slime";
+        string id = FloorEnemyPrefix(_floor, progress) + species;
+        if (_deadEnemyIds.Contains(id)
+            || FindDungeonEncounterSite(new Random(unchecked(_floorSeed ^ 0x579A1F2D)), enemySites) is not { } position) return;
+
+        var slime = enemyScene.Instantiate<EnemyCombatant>();
+        slime.Name = id;
+        slime.Position = position;
+        AddCreatureVisual(slime, species);
+        var health = slime.GetNode<HealthComponent>("Health");
+        health.MaxHealth = health.CurrentHealth = 48f;
+        health.Died += killer => OnEnemyDied(id, slime, killer);
+        _worldRoot.AddChild(slime);
+        RegisterMonster(slime, id, species, _floor, _floorSeed);
+    }
+
     private void SpawnDungeonEvents()
     {
         if (_floor is < 1 or > 4 || _dungeon is null) return;

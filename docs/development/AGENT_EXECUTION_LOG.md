@@ -1368,3 +1368,14 @@ A source-pixel comparison with and without the pauldron checked all 24 guard cel
 | /root | Primary session | Scheduled the hourly series, integrated the workshop and optional campaign encounters, and checked animation cues, prompt routing, localized names, existing saves and reward handling. |
 
 The 36 floor and seed combinations yielded seven eligible ambushes. Rebuilding the same snapshot preserved the sampled placement and level on Floors 2–4. After simulated defeat the actor stayed gone and both the coin and weapon markers restored. A normal-zoom playtest covered the visible windup and recovery, with player input verifying the sword bonus and dodge. The 24-door workshop, regular treasure chest, monster progression, floor transitions, enemy pursuit, standard animations and elite archery regressions passed. Build and review evidence is under release/reviews/20261211-mimic.
+
+## 2026-12-11 · Classic monster 02 · Amber Slime
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/slime_art | GPT-6 Luna | Drew and registered the seven four-direction movements. Verified frame changes and the atlas layout with a reproducible generator and contact sheet. |
+| /root/slime_combat | GPT-6 Luna | Implemented the stationary cast and swept annulus, collision-aware damage and cached wall clipping for the warning and wave. Verified the local C# build. |
+| /root/slime_qa | GPT-6 Luna | Exercised the door and cast at play scale, verified delayed contact, single-hit behavior, retreat, a timed inward dodge and wall cover, and reviewed the captured ground effect. |
+| /root | Primary session | Integrated the Floor 3 encounter and scalable workshop rows, aligned the animation phases and collision scale, and authored an impact cue and bilingual names. Verified placement, restore and reward behavior. |
+
+The floor probe checked 20 seeds and eight saves with both the Mimic and slime. The slime maintained its site after the Mimic was marked defeated. A simulated slime defeat produced one persisted coin drop. Built without warnings or errors. The focused workshop, Mimic, chest, floor transition, progression and enemy pursuit regressions passed. The broad headless wrapper stalled at dependency restore and was stopped. The focused logs and normal-zoom captures are under release/reviews/20261211-amber-slime.

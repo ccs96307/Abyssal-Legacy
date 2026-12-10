@@ -810,3 +810,9 @@ Verified all 24 guard cels by comparing opaque shield pixels with and without th
 The Mimic waits with its lid shut. Opening it with E or hitting it starts a visible lid raise, followed by a lunge along a locked direction. Players can dodge sideways and counter while the jaws stay open. The exposed Mimic takes 1.8× damage during recovery. Four-direction pixel animations cover the disguise, windup, lunge, recovery and collapse.
 
 The test workshop adds a peaceful display and a duel door for the Mimic. On Floors 2–4 the seed can add a Mimic ambush with gold and an affixed weapon as rewards. Tested 36 floor and seed combinations and verified spawn position, monster level, defeat state and unclaimed loot after restore. The regular chest, monster progression, floor transition and workshop regression tests passed.
+
+## 2026-12-11 — Classic monster 02 · Amber Slime
+
+The Amber Slime swells and lights up its crystal core before releasing a ring-shaped shockwave. The wave travels outward for 0.62 seconds and hits once as it reaches its target. Players can retreat beyond the warning circle, dodge across the moving ring, or take cover behind a wall. The slime stays put while releasing the wave and pauses to reshape before its next attack. It has an original four-direction pixel atlas and an impact sound.
+
+An optional encounter appears in a seeded side room on Floor 3 with the level 11–15 range. The workshop adds its 25th combat door and extends the hall by a row to make space for further doors. Checked 20 cave seeds for placement and level, including eight with a nearby Mimic. Restoring after a Mimic defeat keeps the slime's position and level. Verified that a defeated slime stays gone on restore and the unclaimed coin drop remains.

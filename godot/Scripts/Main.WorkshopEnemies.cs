@@ -68,6 +68,9 @@ public partial class Main
         entries.Add(new("mimic", "Mimic", "擬態寶箱",
             "A chest ambush with a committed lunge and an exposed maw", "偽裝成寶箱，直線撲擊後露出張開的弱點",
             "mimic", 2));
+        entries.Add(new("amber_slime", "Amber Slime", "琥珀史萊姆",
+            "Its lit core warns of a spreading ring. Roll inward or take cover.", "核心亮起後會放出擴散震波，可往內翻滾或找牆壁掩護。",
+            "amber_slime", 3));
         return entries;
     }
 

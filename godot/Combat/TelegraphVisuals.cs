@@ -12,6 +12,9 @@ public partial class TelegraphVisuals : Node2D
     private string _pattern = "lunge";
     private float _duration, _remaining;
     private bool _isGiantRat;
+    private const int AmberRingSegments = 48;
+    private float _amberWaveProgress = -1f;
+    private readonly float[] _amberVisibleRadius = new float[AmberRingSegments];
 
     public override void _Ready()
     {
@@ -20,24 +23,38 @@ public partial class TelegraphVisuals : Node2D
         _isGiantRat = GetParent()?.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator")?.AssetId == "giant_rat";
         if (_combatant is null) return;
         _combatant.TelegraphStarted += OnTelegraph;
+        _combatant.AttackCommitted += OnCommitted;
         _combatant.AttackResolved += OnResolved;
         _combatant.Staggered += OnStaggered;
+        _combatant.EnemyDied += OnEnemyDied;
     }
     public override void _Process(double delta)
     {
-        if (_remaining <= 0) return;
-        _remaining = Mathf.Max(0, _remaining - (float)delta);
-        QueueRedraw();
+        bool changed = false;
+        if (_remaining > 0)
+        {
+            _remaining = Mathf.Max(0, _remaining - (float)delta);
+            changed = true;
+        }
+        if (_combatant?.IsAmberRippleActive == true)
+        {
+            _amberWaveProgress = _combatant.AmberRippleProgress;
+            changed = true;
+        }
+        if (changed) QueueRedraw();
     }
     public override void _Draw()
     {
-        if (_remaining <= 0 || _combatant is null) return;
+        if ((_remaining <= 0 && _amberWaveProgress < 0f) || _combatant is null) return;
         float progress = 1f - _remaining / Mathf.Max(0.01f, _duration);
         float pulse = 0.65f + 0.35f * Mathf.Sin(progress * Mathf.Pi * 10f);
         var color = WarningColor with { A = 0.4f + 0.45f * progress };
         var targetLocal = ToLocal(_target);
-        switch (_pattern)
+        if (_remaining > 0) switch (_pattern)
         {
+            case EnemyCombatant.AmberRipplePattern:
+                DrawAmberRippleTell(progress, pulse, color);
+                break;
             case "ground_slam":
                 float slamRadius = _combatant is AbyssalGuardian boss ? boss.SlamRadius : 40f;
                 DrawPixelDisk(Vector2.Zero, slamRadius, color with { A = color.A * pulse }, 2);
@@ -90,6 +107,35 @@ public partial class TelegraphVisuals : Node2D
                 DrawLine(Vector2.Zero, targetLocal.Round(), color with { A = color.A * pulse }, 2f);
                 DrawPixelDisk(targetLocal, 7f + (1f - progress) * 6f, color with { A = color.A * pulse }, 2);
                 break;
+        }
+
+        if (_amberWaveProgress >= 0f)
+        {
+            float radius = Mathf.Lerp(EnemyCombatant.AmberRippleStartRadius, EnemyCombatant.AmberRippleEndRadius, _amberWaveProgress);
+            var waveInk = new Color("#ffd46e", .95f * (1f - _amberWaveProgress * .28f));
+            DrawAmberRing(radius - 6f, waveInk with { A = waveInk.A * .28f }, 2f, dashed: false);
+            DrawAmberRing(radius, waveInk, 3f, dashed: false);
+        }
+    }
+
+    private void DrawAmberRippleTell(float progress, float pulse, Color color)
+    {
+        DrawCircle(Vector2.Zero, 8f + progress * 5f, new Color("#f5a52f", .08f + progress * .13f));
+        DrawAmberRing(EnemyCombatant.AmberRippleEndRadius,
+            new Color("#ffd477", .17f + pulse * .12f), 1.5f);
+        DrawLine(new Vector2(-5, 0), new Vector2(5, 0), color with { A = .75f }, 2f);
+    }
+
+    private void DrawAmberRing(float radius, Color color, float width, bool dashed = true)
+    {
+        // Pixel-styled short dashes retain a clear ground-ring silhouette at game zoom.
+        for (int i = 0; i < AmberRingSegments; i += dashed ? 2 : 1)
+        {
+            if (radius > _amberVisibleRadius[i] || radius > _amberVisibleRadius[(i + 1) % AmberRingSegments]) continue;
+            float a = Mathf.Tau * i / AmberRingSegments;
+            float b = Mathf.Tau * (i + 1) / AmberRingSegments;
+            DrawLine(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius,
+                new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * radius, color, width, true);
         }
     }
 
@@ -165,8 +211,45 @@ public partial class TelegraphVisuals : Node2D
     private void OnTelegraph(Vector2 target, float duration, string pattern)
     {
         if (_isGiantRat) return;
-        _target = target; _pattern = pattern; _duration = duration; _remaining = duration; QueueRedraw();
+        _target = target; _pattern = pattern; _duration = duration; _remaining = duration; _amberWaveProgress = -1f;
+        if (pattern == EnemyCombatant.AmberRipplePattern) CacheAmberWallOcclusion();
+        QueueRedraw();
     }
-    private void OnResolved(bool hit, Vector2 point, string pattern) { _remaining = 0; QueueRedraw(); }
+    private void OnCommitted(Vector2 direction, string pattern)
+    {
+        if (pattern != EnemyCombatant.AmberRipplePattern) return;
+        _amberWaveProgress = 0f;
+        _remaining = 0f;
+        _duration = EnemyCombatant.AmberRippleDuration;
+        CacheAmberWallOcclusion();
+        SetProcess(true);
+        QueueRedraw();
+    }
+    private void OnResolved(bool hit, Vector2 point, string pattern) { _remaining = 0; if (pattern == EnemyCombatant.AmberRipplePattern) _amberWaveProgress = -1f; QueueRedraw(); }
     private void OnStaggered(float duration) { _remaining = 0; QueueRedraw(); }
+
+    private void CacheAmberWallOcclusion()
+    {
+        if (_combatant is null) return;
+        float worldUnit = Mathf.Max(.001f, _combatant.WorldUnit);
+        const float maxRadius = EnemyCombatant.AmberRippleEndRadius;
+        for (int i = 0; i < AmberRingSegments; i++)
+        {
+            float angle = Mathf.Tau * i / AmberRingSegments;
+            var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            var end = _combatant.GlobalPosition + direction * (maxRadius * worldUnit);
+            using var ray = PhysicsRayQueryParameters2D.Create(_combatant.GlobalPosition, end, 1);
+            ray.Exclude = [_combatant.GetRid()];
+            var hit = _combatant.GetWorld2D().DirectSpaceState.IntersectRay(ray);
+            _amberVisibleRadius[i] = hit.Count == 0 ? maxRadius
+                : Mathf.Clamp(_combatant.GlobalPosition.DistanceTo((Vector2)hit["position"]) / worldUnit, 0f, maxRadius);
+        }
+    }
+
+    private void OnEnemyDied(Node? killer)
+    {
+        _amberWaveProgress = -1f;
+        _remaining = 0f;
+        QueueRedraw();
+    }
 }
