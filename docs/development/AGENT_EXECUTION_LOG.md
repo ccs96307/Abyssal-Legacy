@@ -1316,3 +1316,16 @@ Live NVIDIA/OpenGL Floor Four captures recorded the four release centroid errors
 | /root | Primary session | Integrated long-range aim and close-range movement, deterministic elite assignments, warnings and recovery, bilingual HUD and catalog, workshop doors and encounter cleanup. Ran the visual workshop, campaign seed and export checks. |
 
 The build completed with zero warnings or errors. The deterministic atlas pass verified 124 warrior cels and 80 archer cels, including planted idle feet and the new guard action. Eleven Godot script regressions and the dedicated warrior shield fixture passed. A 1280 × 720 OpenGL workshop playtest recorded one homing hit, one burst hit, and three separate rain hits with distinct warnings. Floor Four seeds 5904289, 71611 and 4034103 collectively yielded all three techniques and reproduced their assignments after save reload. Logs and warning/effect captures are under release/reviews/20261211-elite-archery.
+
+## 2026-12-11 · Warrior turnaround fidelity, arrow width and meadow collision
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/warrior_visual_qa | GPT-6 Luna | Captured four-direction before and after idles, sword and guard at the same actor sprite scale. Reviewed the sharper skeletal silhouette and the detail retained by downsampling. |
+| /root/arrow_radius | GPT-6 Luna | Identified the fixed 12-pixel radius, implemented the skeleton-specific 22-pixel radius, and exercised hit and miss margins on real projectiles. |
+| /root/field_collision | GPT-6 Luna | Inspected terrain and visible scenery at streamed sector positions. Reproduced the mismatch between dry reserved grid cells and prop bases and checked meadow collision with physics queries. |
+| /root | Primary session | Registered the approved full-body art on the native pixel grid, painted articulated action frames, retained the shared contact plane, added cover checks for the wider hit, and split scenery clearance from physical footing. |
+
+Atlas checks found 124 warrior and 80 archer cels with binary alpha and planted idle feet. The archer atlas hash was identical. The 1280 × 720 OpenGL workshop capture shows actual sword contact and the expected recoil. Same-scale comparisons and runtime evidence are under release/reviews/20261211-warrior-field.
+
+A live physics check on seed 718213 distinguishes the visible trunk and water from a clear point 14 pixels above the tree foot in the very same reserved cell. Campaign streaming, village doors, stockade seams, surface combat, elite arrow and shield checks passed.

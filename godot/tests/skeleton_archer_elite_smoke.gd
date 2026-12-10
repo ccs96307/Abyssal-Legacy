@@ -78,7 +78,49 @@ func _test_long_range() -> void:
 	if not shots.is_empty():
 		_check(float(shots[0].get("MaxTravel")) >= 500.0,
 			"Long-range skeleton arrow travel cap still clips shots near its attack range")
+		_check(is_equal_approx(float(shots[0].get("HitRadius")), 22.0),
+			"Skeleton archer arrow collision radius was not widened")
 	await _remove_pair(pair)
+	_check(await _sidestep_hit(20.0), "A small sidestep evaded a skeleton arrow")
+	_check(not await _sidestep_hit(23.0), "A skeleton arrow hit outside its widened radius")
+	_check(not await _sidestep_hit(20.0, true), "A widened arrow hit sideways through cover")
+
+func _sidestep_hit(lateral_offset: float, cover: bool = false) -> bool:
+	var pair := _make_pair()
+	var source: Node2D = pair[0]
+	var hero: Node2D = pair[1]
+	source.global_position = Vector2(1800, 1900)
+	hero.global_position = Vector2(2000, 2000)
+	var hp: Node = hero.get_node("Health")
+	var before: float = hp.get("CurrentHealth")
+	var wall: StaticBody2D
+	if cover:
+		wall = StaticBody2D.new()
+		wall.position = hero.position + Vector2(0, 10)
+		var shape := CollisionShape2D.new()
+		var rectangle := RectangleShape2D.new()
+		rectangle.size = Vector2(120, 3)
+		shape.shape = rectangle
+		wall.add_child(shape)
+		root.add_child(wall)
+
+	var arrow = load("res://Combat/EnemyProjectile.cs").new()
+	arrow.Source = source
+	arrow.Target = hero
+	arrow.Speed = 120
+	arrow.MaxTravel = 75
+	arrow.HitRadius = 22
+	arrow.Damage = 5
+	root.add_child(arrow)
+	arrow.global_position = hero.global_position + Vector2(-30, lateral_offset)
+	arrow.Launch(hero.global_position + Vector2(50, lateral_offset))
+	for _frame in 45:
+		await physics_frame
+		if not is_instance_valid(arrow): break
+	var hit := float(hp.get("CurrentHealth")) < before
+	if wall != null: wall.queue_free()
+	await _remove_pair(pair)
+	return hit
 
 func _test_elite_pattern(pattern: String) -> void:
 	var pair := _make_pair(pattern)

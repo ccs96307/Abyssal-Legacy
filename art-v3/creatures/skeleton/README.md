@@ -1,8 +1,8 @@
 # Skeleton sprite sources
 
-The swordsman and archer were developed from original ImageGen turnarounds based on a gameplay screenshot. The game uses the paired 4-view head strips on the native pixel grid. The animator script paints the articulated bodies, armor, hands and weapons around those heads. Rebuild both atlases from the checked-in source strips with `python3 art-v3/creatures/build_skeleton_atlases.py`.
+The swordsman and archer were developed from original ImageGen turnarounds based on a gameplay screenshot. The swordsman now uses `warrior_turnaround.png`, the approved full-body reference registered to four 64-pixel cells. Its warm bone, leather pauldron, split cloth and shield remain in the source pixels. Breathing keeps the boots planted. The action builder retains the original skull and chest, and draws the moving limbs, right-hand blade and left-hand shield against the same joined poses. The predecessor's head-only crop remains in `warrior_heads.png`.
 
-The head strips are arranged south, east, west, north. Each square in the runtime atlas is 128 × 128 pixels with the contact plane at y = 96. Rows follow the game's action order and north, west, east, south direction order. The torso breathes over the planted feet. The swordsman's blade, guard, and pommel share the wrist pivot. The bow and string reference the archer's left grip and drawing hand, and the arrow is released on frame 2.
+The archer uses `archer_heads.png` with painted body and weapon poses. Its arrow releases on frame 2, and its bow string follows the drawing hand. Both source strips use the order south, east, west, north. Runtime atlases use 128 × 128 cells with the contact plane at y = 96 and rows ordered by action and then north, west, east, south. Rebuild both atlases with `python3 art-v3/creatures/build_skeleton_atlases.py`.
 
 ## ImageGen prompts
 

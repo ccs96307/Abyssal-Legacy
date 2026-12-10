@@ -86,6 +86,7 @@ public partial class EnemyCombatant
             Mode = mode,
             Damage = AttackDamage * (mode == EnemyArrowMode.Explosive ? 1.22f : mode == EnemyArrowMode.Homing ? .9f : 1f),
             Speed = ProjectileSpeed * (mode == EnemyArrowMode.Homing ? .76f : 1f),
+            HitRadius = IsSkeletonArcher ? 22f : 12f,
             WorldUnit = WorldUnit,
             Source = this,
             Target = target,

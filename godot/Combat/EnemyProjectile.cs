@@ -146,7 +146,9 @@ public partial class EnemyProjectile : Node2D
         var toTarget = Target!.GlobalPosition;
         var segment = GlobalPosition - old;
         var nearest = old + (segment.LengthSquared() > 0 ? segment * Mathf.Clamp((toTarget - old).Dot(segment) / segment.LengthSquared(), 0f, 1f) : Vector2.Zero);
-        if (nearest.DistanceTo(toTarget) <= Units(HitRadius))
+        float hitRadius = Units(HitRadius);
+        if (nearest.DistanceSquaredTo(toTarget) <= hitRadius * hitRadius
+            && (nearest.IsEqualApprox(toTarget) || HasClearPath(nearest, toTarget)))
         {
             var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
             if ((Target as PlayerCombatController)?.IsInvulnerable != true)

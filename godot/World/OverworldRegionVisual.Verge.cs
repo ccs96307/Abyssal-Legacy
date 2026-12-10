@@ -97,9 +97,9 @@ public partial class OverworldRegionVisual
         string file = VergeAssets + name + ".png";
         if (!ResourceLoader.Exists("res://Assets/Art/" + file) || !CanPlaceFeature(anchor, footprint)) return;
         PlaceNativeProp(file, anchor, footprint, flip);
-        // Reserve only the exposed rock face. Its narrow grassy crest stays scenery.
-        for (int x = anchor.X + 1; x < anchor.X + frontage - 1; x++)
-            _walkable[x, anchor.Y] = false;
+        // Keep the rock face solid across its central span. The raised grass
+        // above it can overlap a traveler passing behind the bank.
+        ReserveProp(_depthSprites[^1], new Rect2I(anchor + Vector2I.Right, new Vector2I(frontage - 2, 1)), .79f, 14f);
     }
 
     private void PlaceNativeProp(string file, Vector2I anchor, Vector2I footprint, bool flip = false)

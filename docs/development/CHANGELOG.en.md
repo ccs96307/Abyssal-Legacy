@@ -778,3 +778,11 @@ A skeleton warrior has a 30% chance to raise its shield against eligible hits fr
 Skeleton archers now attack from up to 400 world pixels, up from 112. Each elite draws one signature technique from its individual seed and keeps firing ordinary shots between uses. The homing arrow curves toward its target, the explosive arrow marks a position before bursting, and arrow rain strikes the marked area in three waves. The workshop has one fight for each technique, and the bilingual bestiary describes their cues.
 
 The workshop playtest rendered all three techniques. Combat checks covered frontal and rear attacks, Defense scaling, a 345-pixel shot, wall cover, dodge invulnerability and three distinct rain hits. Three Floor Four seeds covered all three elite techniques and restored the same assignments from their saves.
+
+## 2026-12-11 — Detailed skeleton warrior, wider arrows and surface footing
+
+Rebuilt the skeleton warrior's four-direction atlas around the approved full-body turnaround. The game-scale drawings retain the reference's brow, cheeks, rib cage, leather pauldron and split cloth. Reworked the movement, sword, shield and fall cels around the same proportions and fixed idle foot line.
+
+Ordinary and homing skeleton arrows now sweep a 22-world-pixel hit radius instead of 12. A wall also blocks damage between that wider sweep and the target. The focused replay hits at 20 pixels of lateral offset and misses at 23. It also checks the wider hit against wall cover.
+
+Separated scenery placement clearance from surface movement collision. The empty corners of placement tiles stay walkable, while trees, solid rocks and banks block at their visible ground contact. Reeds and berry bushes are passable. Buildings, waterways and bridge rails keep their own collision rules.

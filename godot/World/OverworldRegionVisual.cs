@@ -129,6 +129,7 @@ public partial class OverworldRegionVisual : Node2D
         ProjectRivers();
         ProjectMountainRidges(seed);
         GenerateFeatures(seed, watchFocus);
+        BakePropFootings();
         AddContinuousGround(fields?.Get(regionCoordinate), inputs);
         AddLakeFish(seed);
     }
@@ -144,7 +145,8 @@ public partial class OverworldRegionVisual : Node2D
         var cell = new Vector2I(Mathf.FloorToInt(local.X / TileSize), Mathf.FloorToInt(local.Y / TileSize));
         bool closedHouseGate = _generatedVillageHouses.Any(house => !house.DoorOpen
             && cell.Y == house.DoorY && cell.X >= house.DoorX && cell.X < house.DoorX + house.DoorWidth);
-        return IsWalkableCell(cell) && !closedHouseGate && !OnBridgeRail(local)
+        return !HasTerrainCollision(cell) && !closedHouseGate && !OnBridgeRail(local)
+            && !_propCollision.Exists(foot => foot.HasPoint(local))
             && !_banditFootings.Any(foot => foot.HasPoint(local));
     }
 
@@ -475,11 +477,12 @@ public partial class OverworldRegionVisual : Node2D
         string directory = path.StartsWith("Outdoor/", StringComparison.Ordinal) || path.StartsWith("Plants/", StringComparison.Ordinal)
             ? Art : "res://Assets/Art/";
         var texture = Load(directory + path);
+        string propName = Path.GetFileNameWithoutExtension(path);
         var anchorCell = cell + footprint - Vector2I.One;
         var anchor = new Vector2((cell.X + footprint.X*.5f)*TileSize, (anchorCell.Y+1)*TileSize);
         var sprite = new Sprite2D
         {
-            Name = Path.GetFileNameWithoutExtension(path),
+            Name = propName,
             Texture = texture,
             Position = anchor,
             Offset = new Vector2(0, -texture.GetHeight() / 2f),
@@ -488,9 +491,14 @@ public partial class OverworldRegionVisual : Node2D
         };
         DepthLayer.AddChild(sprite);
         _depthSprites.Add(sprite);
-        for (int y = cell.Y; y < cell.Y+footprint.Y; y++)
-        for (int x = cell.X; x < cell.X+footprint.X; x++)
-            if (blocks && InBounds(new Vector2I(x,y))) _walkable[x,y] = false;
+        if (!blocks) return;
+        float depth = propName switch
+        {
+            "berry_bush" or "marsh_reeds" => 0f,
+            "coast_rock" or "meadow_stone" or "coast_drift" => 12f,
+            _ => 20f,
+        };
+        ReserveProp(sprite, new Rect2I(cell, footprint), .82f, depth);
     }
 
     private void PaintRect(int x, int y, int width, int height, string material)

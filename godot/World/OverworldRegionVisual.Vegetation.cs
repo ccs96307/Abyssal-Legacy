@@ -84,7 +84,7 @@ public partial class OverworldRegionVisual
             if (cold > .20f)
                 sprite.SetInstanceShaderParameter("snow", (fir >= 0 ? .88f : 1f) * Mathf.SmoothStep(.20f, .92f, cold));
             AddCanopyShadow(sprite, scale);
-            _walkable[trunk.X, trunk.Y] = false;
+            ReserveProp(sprite, new Rect2I(trunk, Vector2I.One), fir >= 0 ? .12f : .16f, 12f);
             for (int y = 0; y < footprint.Y; y++)
             for (int x = 0; x < footprint.X; x++)
                 occupied.Add(candidate.Cell + new Vector2I(x, y));

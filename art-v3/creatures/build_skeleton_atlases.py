@@ -7,6 +7,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from skeleton_warrior_art import paint_warrior
+from undead_archer_poses import archer_pose, bow_release_point, draw_archer_weapon
+
 CELL = 128
 FOOT = 96
 DIRECTIONS = ("north", "west", "east", "south")
@@ -25,22 +28,17 @@ BONE_LIGHT = "#f7e0bd"
 STEEL_DARK = "#374454"
 STEEL = "#596c7d"
 STEEL_LIGHT = "#879da7"
-STEEL_EDGE = "#b8c9c8"
 OAK_DARK = "#4e3431"
 OAK = "#784e39"
 OAK_LIGHT = "#ab754b"
 BRASS_DARK = "#8d5a39"
-BRASS = "#bd8b55"
 BRASS_LIGHT = "#e4b974"
-WINE_DARK = "#482b35"
-WINE = "#743a43"
-WINE_LIGHT = "#a15a55"
 TEAL_DARK = "#27383d"
 TEAL = "#3a5958"
 TEAL_LIGHT = "#588078"
 
-# Each painted head strip is an original turnaround reduced on the native pixel grid.
-HEAD_SOURCE = Path(__file__).resolve().parent / "skeleton"
+# Both sources are original turnarounds reduced to the native pixel grid.
+PIXEL_SOURCE = Path(__file__).resolve().parent / "skeleton"
 HEAD_DIRECTIONS = ("south", "east", "west", "north")
 
 
@@ -60,11 +58,10 @@ def at(point, dx, dy):
     return point[0] + dx, point[1] + dy
 
 
-def head(canvas, heads, chest, facing, archer):
+def head(canvas, heads, chest, facing):
     index = HEAD_DIRECTIONS.index(facing)
     cel = heads.crop((index * 28, 0, index * 28 + 28, 28))
-    collar_offset = 22 if archer else 20
-    canvas.alpha_composite(cel, (chest[0] - 14, chest[1] - collar_offset + 2))
+    canvas.alpha_composite(cel, (chest[0] - 14, chest[1] - 20))
 
 
 def bone(draw, start, end, thick=2):
@@ -94,18 +91,17 @@ def bone(draw, start, end, thick=2):
     line(draw, [edge(.12, .7), edge(.47, .75), edge(.72, .7)], BONE_LIGHT)
 
 
-def garment(draw, center, facing, archer):
+def garment(draw, center, facing):
     x, y = center
-    color, highlight, shadow = (TEAL, TEAL_LIGHT, TEAL_DARK) if archer else (WINE, WINE_LIGHT, WINE_DARK)
     profile = facing in ("east", "west")
     half = 6 if profile else 9
     shape(draw, x, y, [(-half, -3), (half, -3), (half + 1, 1), (half - 1, 5),
                        (2, 7), (0, 4), (-3, 6), (-half + 1, 5), (-half - 1, 2)], INK)
     shape(draw, x, y, [(-half + 1, -2), (half - 1, -2), (half, 2), (half - 2, 4),
-                       (2, 6), (0, 3), (-3, 5), (-half + 1, 4), (-half, 2)], color)
+                       (2, 6), (0, 3), (-3, 5), (-half + 1, 4), (-half, 2)], TEAL)
     shape(draw, x, y, [(-half + 2, 1), (-half + 4, 1), (-half + 2, 4),
-                       (-half + 1, 4)], highlight)
-    shape(draw, x, y, [(2, 0), (half - 1, 1), (half - 2, 4), (2, 6), (1, 3)], shadow)
+                       (-half + 1, 4)], TEAL_LIGHT)
+    shape(draw, x, y, [(2, 0), (half - 1, 1), (half - 2, 4), (2, 6), (1, 3)], TEAL_DARK)
     line(draw, [(x - half, y), (x + half - 1, y)], OAK_DARK, 3)
     line(draw, [(x - half + 1, y - 1), (x + half - 1, y - 1)], OAK_LIGHT)
     if facing != "north":
@@ -114,7 +110,7 @@ def garment(draw, center, facing, archer):
         line(draw, [(clasp - 1, y - 1), (clasp + 1, y - 1)], BRASS_LIGHT)
 
 
-def cage(draw, center, facing, archer):
+def cage(draw, center, facing):
     x, y = center
     profile = facing in ("east", "west")
     sign = -1 if facing == "west" else 1
@@ -131,10 +127,9 @@ def cage(draw, center, facing, archer):
                         projection(3, row + 3), projection(6 - (row > 0), row + 1)], BONE_SHADE, 2)
             line(draw, [projection(-4, row), projection(-1, row + 2), projection(2, row + 2)], BONE_LIGHT)
         line(draw, [projection(-6, 1), projection(-5, 8), projection(-3, 12)], BONE_DARK, 2)
-        if archer:
-            poly(draw, [projection(*p) for p in [(-7, -3), (5, -3), (5, 0), (0, 3),
-                                                 (-4, 2), (-8, 5), (-8, 0)]], TEAL_DARK)
-            line(draw, [projection(-7, -2), projection(-3, -3), projection(3, -2)], TEAL_LIGHT, 2)
+        poly(draw, [projection(*p) for p in [(-7, -3), (5, -3), (5, 0), (0, 3),
+                                             (-4, 2), (-8, 5), (-8, 0)]], TEAL_DARK)
+        line(draw, [projection(-7, -2), projection(-3, -3), projection(3, -2)], TEAL_LIGHT, 2)
         return
     shape(draw, x, y, [(-11, -2), (-6, -5), (5, -5), (11, -2), (10, 5),
                        (8, 9), (5, 12), (-5, 12), (-8, 9), (-10, 5)], INK)
@@ -153,10 +148,9 @@ def cage(draw, center, facing, archer):
     else:
         line(draw, [(x, y - 3), (x, y + 8), (x - 1, y + 10)], BONE, 2)
         line(draw, [(x - 7, y - 2), (x - 3, y - 3), (x - 1, y - 1)], BONE_LIGHT, 2)
-    if archer:
-        shape(draw, x, y, [(-10, -4), (-4, -5), (5, -5), (10, -3), (10, 1),
-                           (5, 2), (1, -1), (-4, 0), (-8, 3), (-10, 2)], TEAL_DARK)
-        line(draw, [(x - 8, y - 3), (x - 3, y - 4), (x + 3, y - 4), (x + 8, y - 2)], TEAL_LIGHT)
+    shape(draw, x, y, [(-10, -4), (-4, -5), (5, -5), (10, -3), (10, 1),
+                       (5, 2), (1, -1), (-4, 0), (-8, 3), (-10, 2)], TEAL_DARK)
+    line(draw, [(x - 8, y - 3), (x - 3, y - 4), (x + 3, y - 4), (x + 8, y - 2)], TEAL_LIGHT)
 
 
 def boot(draw, foot, facing):
@@ -173,14 +167,9 @@ def boot(draw, foot, facing):
         line(draw, [at(foot, min(toe, 0) - 2, 0), at(foot, max(toe, 0) + 1, 0)], STEEL_LIGHT)
 
 
-def leg(draw, hip, knee, foot, facing, archer):
+def leg(draw, hip, knee, foot, facing):
     bone(draw, hip, knee)
     bone(draw, knee, at(foot, 0, -2), 1.7)
-    if not archer:
-        x, y = knee
-        shape(draw, x, y, [(-3, 0), (0, -2), (3, 0), (1, 2), (-1, 2)], INK)
-        shape(draw, x, y, [(-2, 0), (0, -1), (2, 0), (0, 1)], BONE_SHADE)
-        draw.point(at(knee, -1, 0), fill=BONE_LIGHT)
     boot(draw, foot, facing)
 
 
@@ -194,20 +183,6 @@ def quiver(draw, chest, facing):
     for offset, length in ((-2, 6), (0, 8), (2, 6)):
         line(draw, [(center + offset, y - 7), (center + offset - side, y - 7 - length)], OAK_LIGHT)
         line(draw, [(center + offset - side, y - 9 - length), (center + offset - side, y - 6 - length)], BONE_LIGHT, 2)
-
-
-def pauldron(draw, shoulder, facing):
-    x, y = shoulder
-    shape(draw, x, y, [(-6, -1), (-4, -5), (0, -7), (4, -6), (6, -3),
-                       (7, 2), (4, 4), (-4, 3), (-6, 2)], INK)
-    shape(draw, x, y, [(-5, 0), (-3, -4), (0, -6), (4, -5), (5, -2),
-                       (6, 1), (3, 3), (-4, 2)], OAK_DARK)
-    shape(draw, x, y, [(-4, -1), (-2, -4), (0, -5), (3, -5), (4, -3),
-                       (3, -1), (1, 1), (-3, 0)], STEEL)
-    line(draw, [at(shoulder, -3, -2), at(shoulder, -2, -4), at(shoulder, 1, -5)], STEEL_LIGHT)
-    line(draw, [at(shoulder, -4, 1), at(shoulder, 0, 2), at(shoulder, 4, 1)], OAK_LIGHT)
-    if facing in ("south", "west"):
-        draw.point(at(shoulder, 3, -3), fill=BRASS)
 
 
 def hand(draw, wrist, elbow, enclosed=True):
@@ -225,60 +200,6 @@ def hand(draw, wrist, elbow, enclosed=True):
     line(draw, [finger(-1, -1), finger(1, -1)], BONE_LIGHT)
     if enclosed:
         line(draw, [finger(2, 0), finger(1, 2)], BONE_DARK)
-
-
-def sword(draw, grip, degrees, extent):
-    angle = math.radians(degrees)
-    vx, vy = math.cos(angle), math.sin(angle)
-
-    def local(forward, side):
-        return grip[0] + forward * vx - side * vy, grip[1] + forward * vy + side * vx
-
-    # Blade, tang, and pommel use the same vector. The actual hand covers the
-    # center of the grip after the sword has been painted.
-    poly(draw, [local(4, -3.6), local(extent - 6, -2.6), local(extent, 0),
-                local(extent - 7, 2.7), local(4, 3.5)], INK)
-    poly(draw, [local(5, -2.5), local(extent - 6, -1.5), local(extent - 1, 0),
-                local(extent - 6, 1.6), local(5, 2.5)], STEEL_LIGHT)
-    poly(draw, [local(5, 0), local(extent - 1, 0), local(extent - 6, 1.6),
-                local(5, 2.5)], STEEL)
-    line(draw, [local(7, -1.6), local(extent - 5, -1.1), local(extent - 2, 0)], STEEL_EDGE)
-    line(draw, [local(-7, 0), local(5, 0)], INK, 5)
-    line(draw, [local(-7, 0), local(4, 0)], OAK_LIGHT, 2)
-    for distance in (-6, -4, -2):
-        line(draw, [local(distance, -1), local(distance + 1, 1)], OAK_DARK)
-    line(draw, [local(4, -5), local(5, -3), local(5, 3), local(4, 5)], INK, 4)
-    line(draw, [local(4, -4), local(5, -2), local(5, 2), local(4, 4)], BRASS_DARK, 2)
-    line(draw, [local(5, -3), local(5, 2)], BRASS_LIGHT)
-    poly(draw, [local(-8, 0), local(-7, -2), local(-5, 0), local(-7, 2)], INK)
-    line(draw, [local(-7, 0), local(-6, 0)], BRASS_LIGHT)
-
-
-def shield(draw, grip, facing):
-    x, y = grip
-    narrow = facing == "east"
-    half = 6 if narrow else 8
-    shape(draw, x, y, [(-half, -7), (-3, -9), (0, -11), (3, -9), (half, -7),
-                       (half, 1), (half - 2, 6), (0, 11), (-half + 2, 6), (-half, 1)], INK)
-    shape(draw, x, y, [(-half + 1, -7), (0, -10), (half - 1, -7), (half - 1, 1),
-                       (half - 3, 5), (0, 9), (-half + 3, 5), (-half + 1, 1)], STEEL)
-    shape(draw, x, y, [(-half + 3, -6), (0, -8), (half - 3, -6), (half - 3, 0),
-                       (half - 4, 4), (0, 7), (-half + 4, 4), (-half + 3, 0)], OAK_DARK)
-    line(draw, [at(grip, -half + 1, -7), at(grip, 0, -10),
-                at(grip, half - 2, -7)], STEEL_EDGE)
-    line(draw, [at(grip, -half + 1, -5), at(grip, -half + 1, 1),
-                at(grip, -half + 3, 5), at(grip, 0, 8)], STEEL_LIGHT)
-    if facing == "north":
-        # Two leather holding straps, with the wrist tucked under the upper one.
-        line(draw, [at(grip, -half + 3, -4), at(grip, half - 3, -2)], OAK_LIGHT, 2)
-        line(draw, [at(grip, -half + 3, 2), at(grip, half - 3, 3)], OAK_LIGHT, 2)
-    else:
-        line(draw, [at(grip, -2, -6), at(grip, -2, 3), at(grip, 0, 6)], OAK)
-        line(draw, [at(grip, 2, -4), at(grip, 2, 2)], OAK)
-        poly(draw, [at(grip, -3, 0), at(grip, 0, -3), at(grip, 3, 0),
-                    at(grip, 0, 3)], INK)
-        draw.rectangle((x - 1, y - 1, x + 1, y + 1), fill=BRASS)
-        draw.point((x - 1, y - 1), fill=BRASS_LIGHT)
 
 
 # Each key contains an elbow, a grip, and the blade direction, in screen space
@@ -309,31 +230,31 @@ WARRIOR_SWING = {
 
 def warrior_pose(facing, action, frame, right, left):
     ready = {
-        "south": (-4, 6, -6, 11, 135, 3, 4, 3, 8),
+        "south": (-4, 6, -6, 10, 143, 3, 4, 3, 9),
         "north": (3, 6, 6, 9, 41, -3, 3, -3, 7),
         "east": (-4, 6, 5, 10, 20, 1, 4, 7, 7),
         "west": (3, 6, -5, 9, 165, -2, 4, -7, 7),
     }[facing]
     rex, rey, rhx, rhy, angle, lex, ley, lhx, lhy = ready
-    extent = 26
+    extent = 18
     if action == "guard":
         # Raise the shield into the incoming lane while keeping the sword hand
         # low and close to the body.  The three cels show a quick lift, brace,
         # and settle instead of a static shield pasted onto the idle pose.
-        lift = (6, 10, 9)[frame]
+        height = (7, 4, 5)[frame]
         poses = {
-            "south": (3, 1, 6, 6, 78, -4, -2, -5, -lift),
-            "north": (-3, 1, -6, 6, 102, -2, -3, -4, -lift),
-            "east": (-2, 1, -4, 6, 125, 3, -2, 8, -lift),
-            "west": (2, 1, 4, 6, 55, -3, -1, -8, -lift),
+            "south": (1, 4, 2, 9, 115, -2, 4, -4, height),
+            "north": (-1, 3, -3, 8, 63, -4, 4, -5, height - 2),
+            "east": (-3, 3, -4, 7, 120, 4, 4, 9, height - 3),
+            "west": (3, 3, 4, 7, 59, -4, 4, -9, height - 3),
         }
         rex, rey, rhx, rhy, angle, lex, ley, lhx, lhy = poses[facing]
-        extent = 21
+        extent = 17
     elif action == "attack":
         rex, rey, rhx, rhy, angle = WARRIOR_SWING[facing][frame]
         if frame == 4:
             lhy -= 3
-        extent = 23 if facing in ("north", "south") and frame in (2, 3, 5) else 27
+        extent = (18, 19, 20, 21, 24, 23, 22, 19)[frame]
     elif action == "charge":
         drive = (0, -2, 1, 4, 4, 2)[frame]
         if facing in ("west", "east"):
@@ -344,23 +265,10 @@ def warrior_pose(facing, action, frame, right, left):
         else:
             lhy = 8 + drive * (1 if facing == "south" else -1)
             rhy += 3
-    elif action == "walk":
-        stride = (0, 2, 0, -2)[frame]
-        if facing in ("east", "west"):
-            rhx += stride
-            lhx -= stride
-        else:
-            rhy += stride
-            lhy -= stride
-        angle += stride * 4
     elif action == "hit":
         rhy -= 3 if frame == 0 else 1
         lhy -= 2
         angle += 15
-    elif action == "death":
-        rhx -= 3
-        rhy += 3
-        angle = 145
 
     return (at(right, rex, rey), at(right, rhx, rhy),
             at(left, lex, ley), at(left, lhx, lhy), angle, extent)
@@ -417,19 +325,15 @@ def leg_pose(facing, action, frame, hips):
     return feet
 
 
-def collapsed(canvas, draw, heads, facing, archer, frame):
+def collapsed(canvas, draw, heads, facing, frame):
     # A separate grounded pose. Recognizable pieces settle into one silhouette.
     x = 64 + frame
     y = 90
     bone(draw, (x - 19, y), (x - 13, y - 1), 1.6)
     bone(draw, (x + 2, y + 1), (x + 11, y - 3), 1.6)
     shape(draw, x, y, [(-11, -3), (1, -2), (5, 3), (3, 5), (-14, 4), (-15, 1)], INK)
-    line(draw, [(x - 12, y), (x - 5, y), (x, y + 2), (x + 2, y + 2)], TEAL if archer else WINE, 3)
-    if not archer:
-        sword(draw, (x + 13, y + 1), 187, 27)
-        shield(draw, (x - 10, y - 2), "east")
-    else:
-        quiver(draw, (x - 13, y - 8), "east")
+    line(draw, [(x - 12, y), (x - 5, y), (x, y + 2), (x + 2, y + 2)], TEAL, 3)
+    quiver(draw, (x - 13, y - 8), "east")
     direction = "east" if facing != "west" else "west"
     index = HEAD_DIRECTIONS.index(direction)
     cel = heads.crop((index * 28, 0, index * 28 + 28, 22))
@@ -448,39 +352,33 @@ def shoulder_positions(center, facing):
     return tuple(at(center, *point) for point in shoulders)
 
 
-def paint_frame(asset, facing, action, frame, heads, archer_weapon=None):
+def paint_frame(asset, facing, action, frame, source):
     canvas = Image.new("RGBA", (CELL, CELL))
+    if asset == "skeleton_warrior":
+        return paint_warrior(source, facing, action, frame, canvas, FOOT, torso_position, warrior_pose)
+
     draw = ImageDraw.Draw(canvas)
-    archer = asset == "skeleton_archer"
     if action == "death" and frame >= 2:
-        collapsed(canvas, draw, heads, facing, archer, frame)
+        collapsed(canvas, draw, source, facing, frame)
         return canvas
 
     center = torso_position(facing, action, frame)
     pelvis = at(center, 0, 13 - (2 if action == "death" else 0))
     for hip, knee, foot in leg_pose(facing, action, frame, pelvis):
-        leg(draw, hip, knee, foot, facing, archer)
+        leg(draw, hip, knee, foot, facing)
 
     right, left = shoulder_positions(center, facing)
-    if archer:
-        pose, paint_bow = archer_weapon
-        re, rh, le, lh = pose(facing, action, frame, right, left)
-        quiver(draw, center, facing)
-    else:
-        re, rh, le, lh, angle, extent = warrior_pose(facing, action, frame, right, left)
-
+    re, rh, le, lh = archer_pose(facing, action, frame, right, left)
+    quiver(draw, center, facing)
     near_left = facing in ("west", "south")
     far, near = ((right, re, rh), (left, le, lh)) if near_left else ((left, le, lh), (right, re, rh))
     bone(draw, far[0], far[1])
     bone(draw, far[1], far[2], 1.7)
-    if not archer and facing == "east" and action != "guard":
-        hand(draw, lh, le)
-        shield(draw, lh, facing)
-    cage(draw, center, facing, archer)
-    garment(draw, pelvis, facing, archer)
-    if archer and facing == "north":
+    cage(draw, center, facing)
+    garment(draw, pelvis, facing)
+    if facing == "north":
         quiver(draw, center, facing)
-    elif archer:
+    else:
         slope = 1 if facing == "west" else -1
         strap = [at(center, 6 * slope, 0), at(center, 2 * slope, 5), at(pelvis, -5 * slope, -1)]
         line(draw, strap, INK, 3)
@@ -488,50 +386,29 @@ def paint_frame(asset, facing, action, frame, heads, archer_weapon=None):
         draw.point(at(center, 2 * slope, 5), fill=OAK_LIGHT)
     bone(draw, near[0], near[1])
     bone(draw, near[1], near[2], 1.7)
-    if not archer:
-        pauldron(draw, left, facing)
-    head(canvas, heads, center, facing, archer)
-
-    if archer:
-        paint_bow(canvas, facing, action, frame, lh, rh)
-        hand(draw, lh, le)
-        hand(draw, rh, re, action == "attack" and frame < 2)
-    else:
-        sword(draw, rh, angle, extent)
-        hand(draw, rh, re)
-        if facing != "east" and action != "guard":
-            hand(draw, lh, le)
-            shield(draw, lh, facing)
-            if facing == "north":
-                hand(draw, lh, le)
-        elif action == "guard":
-            hand(draw, lh, le)
-            shield(draw, lh, facing)
+    head(canvas, source, center, facing)
+    draw_archer_weapon(canvas, facing, action, frame, lh, rh)
+    hand(draw, lh, le)
+    hand(draw, rh, re, action == "attack" and frame < 2)
     return canvas
 
 
 def build(asset):
     specs = ACTIONS[asset]
     archer = asset == "skeleton_archer"
-    with Image.open(HEAD_SOURCE / ("archer_heads.png" if archer else "warrior_heads.png")) as source:
-        heads = source.convert("RGBA")
-    archer_weapon = None
-    if archer:
-        from undead_archer_poses import archer_pose, draw_archer_weapon
-        archer_weapon = archer_pose, draw_archer_weapon
+    with Image.open(PIXEL_SOURCE / ("archer_heads.png" if archer else "warrior_turnaround.png")) as source:
+        artwork = source.convert("RGBA")
     sheet = Image.new("RGBA", (max(specs.values()) * CELL, len(specs) * len(DIRECTIONS) * CELL))
     for action_index, (action, frames) in enumerate(specs.items()):
         for direction_index, facing in enumerate(DIRECTIONS):
             for frame in range(frames):
-                cel = paint_frame(asset, facing, action, frame, heads, archer_weapon)
+                cel = paint_frame(asset, facing, action, frame, artwork)
                 row = action_index * len(DIRECTIONS) + direction_index
                 sheet.alpha_composite(cel, (frame * CELL, row * CELL))
     sheet.save(DESTINATION / f"{asset}_actions.png", optimize=True)
 
 
 def write_archer_release_points():
-    from undead_archer_poses import archer_pose, bow_release_point
-
     points = {}
     for facing in DIRECTIONS:
         center = torso_position(facing, "attack", 2)
