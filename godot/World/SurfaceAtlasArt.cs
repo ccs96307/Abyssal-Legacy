@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 namespace AbyssalLegacy;
 
@@ -40,27 +41,33 @@ public static class SurfaceAtlasArt
         int height = state.GridSize.Y * pixelsPerSector;
         using var image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
         var geometry = GeometryFor(state);
+        var pixels = new Color[width * height];
+        Parallel.For(0, height, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(8, System.Environment.ProcessorCount) }, y =>
+        {
+            for (int x = 0; x < width; x++)
+            {
+                float worldX = (x + .5f) * WorldPixelsPerSectorX / pixelsPerSector;
+                float worldY = (y + .5f) * WorldPixelsPerSectorY / pixelsPerSector;
+                Color color = Sample(geometry, worldX, worldY, pixelsPerSector);
+                // A one-pixel-per-sector overview can otherwise skip a narrow lake
+                // between its center samples. Use a small footprint query to retain
+                // continental water at overview scale.
+                if (state.IsLargeWorld && geometry.Geography is { IsCoupled: true } geography)
+                {
+                    float lake = 0;
+                    foreach (float oy in OverviewOffsets)
+                    foreach (float ox in OverviewOffsets)
+                        lake = Math.Max(lake, geography.LakeCoverage(new Vector2(
+                            worldX + ox * WorldPixelsPerSectorX, worldY + oy * WorldPixelsPerSectorY)));
+                    if (lake > .08f)
+                        color = color.Lerp(new Color("#78a384").Lerp(new Color("#296d69"), Smooth(.18f, .72f, lake)), Smooth(.08f, .62f, lake));
+                }
+                pixels[y * width + x] = color;
+            }
+        });
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
-        {
-            float worldX = (x + .5f) * WorldPixelsPerSectorX / pixelsPerSector;
-            float worldY = (y + .5f) * WorldPixelsPerSectorY / pixelsPerSector;
-            Color color = Sample(geometry, worldX, worldY, pixelsPerSector);
-            // A one-pixel-per-sector overview can otherwise skip a narrow lake
-            // between its center samples. Use a small footprint query to retain
-            // continental water at overview scale.
-            if (state.IsLargeWorld && geometry.Geography is { IsCoupled: true } geography)
-            {
-                float lake = 0;
-                foreach (float oy in OverviewOffsets)
-                foreach (float ox in OverviewOffsets)
-                    lake = Math.Max(lake, geography.LakeCoverage(new Vector2(
-                        worldX + ox * WorldPixelsPerSectorX, worldY + oy * WorldPixelsPerSectorY)));
-                if (lake > .08f)
-                    color = color.Lerp(new Color("#78a384").Lerp(new Color("#296d69"), Smooth(.18f, .72f, lake)), Smooth(.08f, .62f, lake));
-            }
-            image.SetPixel(x, y, color);
-        }
+            image.SetPixel(x, y, pixels[y * width + x]);
         if (state.IsLargeWorld && state.Rivers is { } rivers)
         {
             foreach (var path in rivers.Paths)
@@ -123,6 +130,7 @@ public static class SurfaceAtlasArt
         foreach (var old in cache.Keys.Where(c => !new Rect2I(origin, size).HasPoint(c)).ToArray())
             cache.Remove(old);
         using var image = Image.CreateEmpty(size.X * density, size.Y * density, false, Image.Format.Rgba8);
+        var missing = new List<LocalTileSample>();
         for (int row = 0; row < size.Y; row++)
         for (int col = 0; col < size.X; col++)
         {
@@ -144,23 +152,55 @@ public static class SurfaceAtlasArt
                 continue;
             }
             geometry.EnsureDetail(state, sector);
-            // A planned street replaces seed trails. Remember only the few
-            // covered pixels so this handoff never resamples a whole district.
-            List<(Vector2I, Color)>? ink = null;
-            for (int y = offset.Y; y < rect.End.Y; y++)
-            for (int x = offset.X; x < rect.End.X; x++)
+            missing.Add(new LocalTileSample(sector, offset, rect, stock, density));
+        }
+
+        // The cache and Godot Image stay on the scene thread. Sampling new
+        // sector rows is pure/read-only after EnsureDetail, so spread that
+        // work across workers while preserving each pixel's exact sample.
+        Parallel.For(0, missing.Count * density,
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Min(8, System.Environment.ProcessorCount) }, row =>
+        {
+            var tile = missing[row / density];
+            int localY = row % density;
+            for (int localX = 0; localX < density; localX++)
             {
-                float px = (origin.X + (x + .5f) / density) * WorldPixelsPerSectorX;
-                float py = (origin.Y + (y + .5f) / density) * WorldPixelsPerSectorY;
-                var shade = Sample(geometry, px, py, density, stock, out var bare);
-                image.SetPixel(x, y, shade);
-                if (shade != bare) (ink ??= []).Add((new(x - offset.X, y - offset.Y), bare));
+                float px = (origin.X + tile.Offset.X / (float)density + (localX + .5f) / density) * WorldPixelsPerSectorX;
+                float py = (origin.Y + tile.Offset.Y / (float)density + (localY + .5f) / density) * WorldPixelsPerSectorY;
+                int index = localY * density + localX;
+                tile.Pixels[index] = Sample(geometry, px, py, density, tile.Stock, out var bare);
+                tile.Bare[index] = bare;
+                tile.HasInk[index] = tile.Pixels[index] != bare;
             }
-            using var baseTile = image.GetRegion(rect);
-            cache[sector] = (stock, state.Day, baseTile.GetData(), ink);
+        });
+
+        foreach (var tile in missing)
+        {
+            List<(Vector2I, Color)>? ink = null;
+            for (int localY = 0; localY < density; localY++)
+            for (int localX = 0; localX < density; localX++)
+            {
+                int index = localY * density + localX;
+                var shade = tile.Pixels[index];
+                image.SetPixel(tile.Offset.X + localX, tile.Offset.Y + localY, shade);
+                if (tile.HasInk[index]) (ink ??= []).Add((new(localX, localY), tile.Bare[index]));
+            }
+            using var baseTile = image.GetRegion(tile.Rect);
+            cache[tile.Sector] = (tile.Stock, state.Day, baseTile.GetData(), ink);
         }
         ChartGeometry.DrawTownPlans(image, state, origin, size, plans, density, false);
         return ImageTexture.CreateFromImage(image);
+    }
+
+    private sealed class LocalTileSample(Vector2I sector, Vector2I offset, Rect2I rect, bool stock, int density)
+    {
+        public Vector2I Sector { get; } = sector;
+        public Vector2I Offset { get; } = offset;
+        public Rect2I Rect { get; } = rect;
+        public bool Stock { get; } = stock;
+        public Color[] Pixels { get; } = new Color[density * density];
+        public Color[] Bare { get; } = new Color[density * density];
+        public bool[] HasInk { get; } = new bool[density * density];
     }
 
     internal static void LoadTown(OverworldState state, string id, SurfaceTownPlan live)

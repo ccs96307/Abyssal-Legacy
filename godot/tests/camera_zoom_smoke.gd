@@ -46,6 +46,19 @@ func check_edge_extents(camera: Camera2D, player: Node2D) -> bool:
 	await tick(3)
 	return safe
 
+func visible_sectors_loaded(world: Node2D, camera: Camera2D) -> bool:
+	var cell: Vector2i = world.get_meta("surface_cell")
+	var chunk: Node2D = world.get_node("OverworldRegion_%d_%d" % [cell.x, cell.y])
+	var sector_size := Vector2(960, 640)
+	var view_size := camera.get_viewport_rect().size / camera.zoom
+	var view := Rect2(camera.get_screen_center_position() - view_size * 0.5, view_size)
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var bounds := Rect2(chunk.global_position + Vector2(x, y) * sector_size, sector_size)
+			if view.intersects(bounds) and not world.has_node("OverworldRegion_%d_%d" % [cell.x+x,cell.y+y]):
+				return false
+	return true
+
 func _run() -> void:
 	# The slider persists immediately. Never touch existing player preferences.
 	if not check(not FileAccess.file_exists("user://settings.cfg"),
@@ -102,7 +115,8 @@ func _run() -> void:
 	await tick(2)
 	var wide_view := camera.get_viewport_rect().size / camera.zoom
 	if not check(wide_view.x < 2 * 2880 and wide_view.y < 2 * 1920
-		and int(main.get_node("World").get_meta("surface_active_chunks", 0)) == 9,
+		and int(main.get_node("World").get_meta("surface_active_chunks", 0)) <= 9
+		and visible_sectors_loaded(main.get_node("World"), camera),
 		"Minimum zoom exceeded the loaded surface neighborhood"): return
 	zoom_slider.value = 150
 	await tick(2)

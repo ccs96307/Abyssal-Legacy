@@ -152,13 +152,18 @@ public sealed partial class OverworldState
         // Search outward from the destination so an island town never forces a
         // full traversal of the mainland component to prove no bridge exists.
         var sources = roadForest.Distinct().OrderBy(point => Manhattan(point, destination))
-            .ThenBy(point => point.Y).ThenBy(point => point.X).Take(8).ToHashSet();
-        if (sources.Count == 0) return new List<Vector2I>();
+            .ThenBy(point => point.Y).ThenBy(point => point.X).Take(8).ToArray();
+        if (sources.Length == 0) return new List<Vector2I>();
         var distance = new Dictionary<Vector2I, float>();
         var previous = new Dictionary<Vector2I, Vector2I>();
         var queue = new PriorityQueue<Vector2I, (float Estimate, int Tie)>();
         int tie = 0;
-        int Heuristic(Vector2I point) => sources.Min(source => Manhattan(point, source));
+        int Heuristic(Vector2I point)
+        {
+            int best = int.MaxValue;
+            foreach (var source in sources) best = Math.Min(best, Manhattan(point, source));
+            return best;
+        }
         distance[destination] = 0;
         queue.Enqueue(destination, (Heuristic(destination), tie++));
         Vector2I? reached = null;
@@ -166,15 +171,15 @@ public sealed partial class OverworldState
         while (queue.TryDequeue(out var at, out var priority))
         {
             if (!distance.TryGetValue(at, out float current)) continue;
-            float expected = current + Heuristic(at);
+            int remaining = Heuristic(at);
+            float expected = current + remaining;
             if (priority.Estimate > expected + .001f) continue;
-            if (sources.Contains(at)) { reached = at; break; }
+            if (remaining == 0) { reached = at; break; }
             foreach (var direction in directions)
             {
                 var next = at + direction;
                 var cell = CellAt(next);
-                if (!IsInBounds(next) || cell is not { Passable: true }
-                    || !IsDrySite(next) || !HasDryPassage(at, next)) continue;
+                if (cell is not { Passable: true }) continue;
                 var biome = cell.Biome;
                 float stepCost = biome switch
                 {
@@ -186,6 +191,7 @@ public sealed partial class OverworldState
                 };
                 float candidate = current + stepCost;
                 if (distance.TryGetValue(next, out float old) && candidate >= old) continue;
+                if (!IsDrySite(next) || !HasDryPassage(at, next)) continue;
                 distance[next] = candidate;
                 previous[next] = at;
                 queue.Enqueue(next, (candidate + Heuristic(next), tie++));

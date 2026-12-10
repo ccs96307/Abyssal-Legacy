@@ -76,6 +76,7 @@ internal static class SurfaceRegionPlan
         if(world.GeographyVersion < 6) reserved.UnionWith(world.MonsterPacks.Select(p=>p.Position));
         var territoryReserved = reserved.Concat(world.Towns.Select(town => town.Position)).ToHashSet();
         var territoryClaims = new HashSet<Vector2I>();
+        var samples = new SettlementTerrain(world, geography);
         if(world.GeographyVersion >= 6)
         {
         // Persisted town plans retain their original sector footprints before new
@@ -95,7 +96,7 @@ internal static class SurfaceRegionPlan
         foreach (var town in world.Towns.OrderBy(town => town.Id, StringComparer.Ordinal))
         {
             if (plan.Territories.ContainsKey(town.Id)) continue;
-            if (TryAssignTerritory(world, geography, town, territoryReserved, territoryClaims, out var rect))
+            if (TryAssignTerritory(world, samples, town, territoryReserved, territoryClaims, out var rect))
             {
                 plan.Territories[town.Id] = rect;
                 foreach (var point in RectCells(rect)) territoryClaims.Add(point);
@@ -106,7 +107,7 @@ internal static class SurfaceRegionPlan
         foreach (var town in world.Towns.OrderBy(town => town.Id, StringComparer.Ordinal))
         {
             if (plan.Territories.ContainsKey(town.Id)) continue;
-            if (!TryAssignTerritory(world, geography, town, territoryReserved, territoryClaims,
+            if (!TryAssignTerritory(world, samples, town, territoryReserved, territoryClaims,
                 out var rect, compact: true)) continue;
             plan.Territories[town.Id] = rect;
             foreach (var point in RectCells(rect)) territoryClaims.Add(point);
@@ -117,8 +118,7 @@ internal static class SurfaceRegionPlan
             !reserved.Contains(town.Position + direction.Step)
             && !plan.Lots.ContainsKey(town.Position + direction.Step)
             && world.CellAt(town.Position + direction.Step) is { Passable: true }
-            && CanJoinTownSectors(geography, town.Position, direction.Step))).ToArray();
-        var dryFractions = new Dictionary<Vector2I, float>();
+            && samples.CanJoin(town.Position, direction.Step))).ToArray();
         foreach (SettlementDistrict district in new[] { SettlementDistrict.Trade, SettlementDistrict.Residential, SettlementDistrict.Commons })
         foreach (var town in startingOrder)
         {
@@ -135,9 +135,8 @@ internal static class SurfaceRegionPlan
                 if (plan.Territories.Any(entry => entry.Key != town.Id && entry.Value.HasPoint(candidate))) continue;
                 if (reserved.Contains(candidate) || plan.Lots.ContainsKey(candidate)
                     || world.CellAt(candidate) is not { Passable: true } cell
-                    || !CanJoinTownSectors(geography, baseCell, step)) continue;
-                if (!dryFractions.TryGetValue(candidate, out float dry))
-                    dryFractions[candidate] = dry = DistrictDryFraction(world, candidate);
+                    || !samples.CanJoin(baseCell, step)) continue;
+                float dry = samples.DryFraction(candidate);
                 if (dry < (district == SettlementDistrict.Trade ? .60f : .73f)) continue;
                 float distance = Math.Abs(candidate.X - town.Position.X) + Math.Abs(candidate.Y - town.Position.Y);
                 var entrances = (OverworldRegionExits)world.RoadExitsAt(candidate);
@@ -166,7 +165,7 @@ internal static class SurfaceRegionPlan
                         (StableHash(world.Seed, $"district:{town.Id}:{point.X}:{point.Y}") % 2 == 0)
                             ? SettlementDistrict.Residential : SettlementDistrict.Commons);
                 foreach (var (step, outward, inward) in Directions.Take(2))
-                    if (territory.HasPoint(point + step) && CanJoinTownSectors(geography, point, step))
+                    if (territory.HasPoint(point + step) && samples.CanJoin(point, step))
                         plan.Connect(point, point + step, outward, inward);
             }
         }
@@ -176,12 +175,12 @@ internal static class SurfaceRegionPlan
         foreach (var (at, placement) in plan.Lots)
         foreach (var (step, exit, back) in Directions.Take(2))
             if (plan.Lots.GetValueOrDefault(at + step)?.Town == placement.Town
-                && CanJoinTownSectors(geography, at, step))
+                && samples.CanJoin(at, step))
                 plan.Connect(at, at + step, exit, back);
         return plan;
     }
 
-    private static bool TryAssignTerritory(OverworldState world, SurfaceGeography geography,
+    private static bool TryAssignTerritory(OverworldState world, SettlementTerrain samples,
         OverworldTown town, HashSet<Vector2I> fixedReservations, HashSet<Vector2I> claims, out Rect2I chosen, bool compact = false)
     {
         chosen = default;
@@ -210,9 +209,8 @@ internal static class SurfaceRegionPlan
                 foreach (var point in RectCells(rect))
                 {
                     if ((point != town.Position && fixedReservations.Contains(point)) || claims.Contains(point)
-                        || (point != town.Position && world.Towns.Any(other => other.Position == point))
                         || world.CellAt(point) is not { Passable: true }) { valid = false; break; }
-                    float dry = DistrictDryFraction(world, point);
+                    float dry = samples.DryFraction(point);
                     if (point != town.Position && dry < (compact ? .52f : .73f)) { valid = false; break; }
                     drySum += dry;
                 }
@@ -221,7 +219,7 @@ internal static class SurfaceRegionPlan
                 foreach (var (step, _, _) in Directions.Take(2))
                 {
                     var neighbor = point + step;
-                    if (rect.HasPoint(neighbor) && !CanJoinTownSectors(geography, point, step)) valid = false;
+                    if (rect.HasPoint(neighbor) && !samples.CanJoin(point, step)) valid = false;
                 }
                 if (!valid) continue;
                 float centerCost = Math.Abs((x * 2 + size.X - 1) - town.Position.X * 2)
@@ -249,11 +247,29 @@ internal static class SurfaceRegionPlan
         return (hash ^ unchecked((uint)seed)) * 16777619;
     }
 
-    private static bool CanJoinTownSectors(SurfaceGeography geography, Vector2I a, Vector2I step)
+    // Candidate lots overlap. Their terrain and shared borders stay constant
+    // throughout this planning pass, including the compact-town fallback.
+    private sealed class SettlementTerrain(OverworldState world, SurfaceGeography geography)
     {
-        bool eastWest = step.X != 0;
-        Vector2I owner = step.X + step.Y < 0 ? a + step : a;
-        return float.IsFinite(geography.TrailCrossing(owner, eastWest, .5f));
+        private readonly Dictionary<Vector2I, float> _dryFractions = [];
+        private readonly Dictionary<(Vector2I, bool), bool> _crossings = [];
+
+        public float DryFraction(Vector2I sector)
+        {
+            if (!_dryFractions.TryGetValue(sector, out float fraction))
+                _dryFractions[sector] = fraction = DistrictDryFraction(world, sector);
+            return fraction;
+        }
+
+        public bool CanJoin(Vector2I sector, Vector2I step)
+        {
+            bool eastWest = step.X != 0;
+            Vector2I owner = step.X + step.Y < 0 ? sector + step : sector;
+            var key = (owner, eastWest);
+            if (!_crossings.TryGetValue(key, out bool crosses))
+                _crossings[key] = crosses = float.IsFinite(geography.TrailCrossing(owner, eastWest, .5f));
+            return crosses;
+        }
     }
 
     private static float DistrictDryFraction(OverworldState world, Vector2I sector)

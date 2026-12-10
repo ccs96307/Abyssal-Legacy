@@ -24,7 +24,19 @@ public sealed partial class OverworldState
 
     private readonly Dictionary<(Vector2I Owner, bool EastWest), bool> _roadPassages = new();
 
-    private bool IsDrySite(Vector2I position) => Geography?.SupportsSite(position, Vector2.One * .5f) ?? true;
+    // Settlements, landmarks and road searches all sample the same immutable
+    // cell centers. Zero means untested, so sea and land both get cached.
+    private byte[]? _siteSuitability;
+
+    private bool IsDrySite(Vector2I position)
+    {
+        if (Geography is not { } geography) return true;
+        if (!IsInBounds(position)) return geography.SupportsSite(position, Vector2.One * .5f);
+        _siteSuitability ??= new byte[GridSize.X * GridSize.Y];
+        ref byte result = ref _siteSuitability[position.Y * GridSize.X + position.X];
+        if (result == 0) result = geography.SupportsSite(position, Vector2.One * .5f) ? (byte)2 : (byte)1;
+        return result == 2;
+    }
 
     private bool HasDryPassage(Vector2I first, Vector2I second)
     {

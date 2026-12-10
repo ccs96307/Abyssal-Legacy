@@ -96,7 +96,7 @@ func _run() -> void:
 	var player: Node2D = world.get_node("Player")
 	var pickup = load("res://Application/WorldMarker.cs").new()
 	pickup.Configure("mouse-pickup-test", "cache", "Survey Cache", "A test rubbing.", "")
-	pickup.position = player.position + Vector2(12, 0)
+	pickup.position = player.position + Vector2(12, 0) * float(player.get("WorldUnit"))
 	world.add_child(pickup)
 	await process_frame
 	await process_frame
@@ -108,7 +108,7 @@ func _run() -> void:
 	if not _check(character.equipment.get("weapon", "") == "Rustbound Sword", "character equipment was not included in the snapshot"): return
 	var gear = load("res://Application/WorldMarker.cs").new()
 	gear.Configure("mouse-gear-test", "gear", "Rat Fang", "A test weapon.", "")
-	gear.position = player.position + Vector2(12, 0)
+	gear.position = player.position + Vector2(12, 0) * float(player.get("WorldUnit"))
 	world.add_child(gear)
 	await process_frame
 	await process_frame

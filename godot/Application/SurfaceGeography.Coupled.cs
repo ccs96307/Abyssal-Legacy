@@ -187,20 +187,26 @@ public sealed partial class SurfaceGeography
         // fields. A branch at row 7 sliced bays in half. Blend signed
         // shoreline distances up to the drier of the two at the shared
         // edge, so this correction never floods an existing road or home.
-        const float width = .45f;
-        float rim = (radius - .82f) * 6.4f;
-        float edge = Math.Max(rim, local.Y - 7f);
-        if (edge <= -width) return OceanCoverage(point - (Vector2)CampaignOffset * SectorPixels, Seed);
-        Vector2 at = FieldPosition(sector);
-        float height = SampleField(_climate!.Elevation, at);
+        float edge = StarterCoastEdge(local, radius);
+        if (edge <= -CoastBlendWidth) return OceanCoverage(point - (Vector2)CampaignOffset * SectorPixels, Seed);
+        var at = FieldPosition(sector);
+        return ContinentalOcean(point, local, blend, edge, at, SampleField(_climate!.Elevation, at));
+    }
+
+    private const float CoastBlendWidth = .45f;
+    private static float StarterCoastEdge(Vector2 local, float radius) =>
+        Math.Max((radius - .82f) * 6.4f, local.Y - 7f);
+
+    private float ContinentalOcean(Vector2 point, Vector2 local, float blend, float edge, Vector2 at, float height)
+    {
         if (blend < 1f)
             height += (StarterHeight(local) - SeaLevel) * (1f - blend) - SampleField(_starterRelief!, at);
         float land = (height - SeaLevel) / .028f;
-        if (edge < width)
+        if (edge < CoastBlendWidth)
         {
             float original = RegionalLandScore(point - (Vector2)CampaignOffset * SectorPixels, Seed) / 180f;
             land = Mathf.Lerp(Math.Max(original, land), edge < 0 ? original : land,
-                Mathf.SmoothStep(0, width, Math.Abs(edge)));
+                Mathf.SmoothStep(0, CoastBlendWidth, Math.Abs(edge)));
         }
         return Mathf.Clamp(.5f - land, 0f, 1f);
     }
@@ -226,8 +232,11 @@ public sealed partial class SurfaceGeography
         if (lake < .12f) return 0f;
         // A freshwater bank stays above sea level even where the interpolation reaches a coast.
         float grade = SampleField(_climate!.Elevation, at);
-        return Mathf.SmoothStep(.23f, .77f, lake) * Mathf.SmoothStep(SeaLevel + .012f, SeaLevel + .017f, grade);
+        return Freshwater(lake, grade);
     }
+
+    private static float Freshwater(float lake, float grade) =>
+        Mathf.SmoothStep(.23f, .77f, lake) * Mathf.SmoothStep(SeaLevel + .012f, SeaLevel + .017f, grade);
 
     private Vector2 FieldPosition(Vector2 sector)
     {
@@ -286,6 +295,40 @@ public sealed partial class SurfaceGeography
             _climate.Rainfall[index], _climate.Drainage[index]);
     }
 
+    // The streamed field cache asks for these three values at the same raster
+    // samples. Share the warped climate coordinate and elevation interpolation
+    // while retaining the same formulas and sample order as the individual APIs.
+    internal void SurfaceBlendSample(Vector2 worldPoint, out float ocean, out float lake, out Vector2 climate)
+    {
+        if (_climate is null)
+        {
+            ocean = OceanCoverage(worldPoint);
+            lake = LakeCoverage(worldPoint);
+            climate = Vector2.Zero;
+            return;
+        }
+
+        var sector = worldPoint / SectorPixels;
+        var local = sector - (Vector2)CampaignOffset;
+        float blend = StarterBlend(local, out float radius);
+        float edge = StarterCoastEdge(local, radius);
+        if (edge <= -CoastBlendWidth)
+        {
+            // Inside the original starter coast, StarterBlend is already zero.
+            ocean = OceanCoverage(worldPoint - (Vector2)CampaignOffset * SectorPixels, Seed);
+            lake = LakeCoverage(worldPoint);
+            climate = Vector2.Zero;
+            return;
+        }
+
+        var at = FieldPosition(sector);
+        float grade = SampleField(_climate.Elevation, at);
+        ocean = ContinentalOcean(worldPoint, local, blend, edge, at, grade);
+        float depth = _lakeFootprint is null ? 0f : SampleField(_lakeFootprint, at);
+        lake = depth < .12f ? 0f : Freshwater(depth, grade);
+        climate = blend <= 0f ? Vector2.Zero : ClimateWeights(at, blend, grade);
+    }
+
     internal Vector2 ClimateSurfaceBlend(Vector2 worldPoint)
     {
         if (_climate is null) return Vector2.Zero;
@@ -293,9 +336,13 @@ public sealed partial class SurfaceGeography
         float blend = StarterBlend(sector - (Vector2)CampaignOffset);
         if (blend <= 0f) return Vector2.Zero;
         var at = FieldPosition(sector);
-        float warmth = SampleField(_climate.Temperature, at);
+        return ClimateWeights(at, blend, SampleField(_climate.Elevation, at));
+    }
+
+    private Vector2 ClimateWeights(Vector2 at, float blend, float elevation)
+    {
+        float warmth = SampleField(_climate!.Temperature, at);
         float rain = SampleField(_climate.Rainfall, at);
-        float elevation = SampleField(_climate.Elevation, at);
         float warmSnowline = Mathf.Lerp(.33f, .56f, Mathf.SmoothStep(.70f, .81f, elevation));
         float cold = 1f - Mathf.SmoothStep(warmSnowline - .06f, warmSnowline + .04f, warmth);
         float dry = (1f - Mathf.SmoothStep(.092f, .19f, rain)) * Mathf.SmoothStep(.48f, .60f, warmth);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using AbyssalLegacy.Application;
 using Godot;
 
@@ -79,13 +80,14 @@ internal static class SurfaceTownBake
     private const int ProjectedTileDepth = 22;
 
     internal static SurfaceTownBakeResult? Bake(OverworldState world, OverworldTown town, Rect2I area,
-        ProceduralTownExperiment? storedTown, Vector2[] gates, int assault, SurfaceTownBakeResources resources)
+        ProceduralTownExperiment? storedTown, Vector2[] gates, int assault, SurfaceTownBakeResources resources,
+        CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(town);
         ArgumentNullException.ThrowIfNull(gates);
         ArgumentNullException.ThrowIfNull(resources);
-        var plan = SurfaceTownPlan.Make(world, town, area, storedTown, gates);
+        var plan = SurfaceTownPlan.Make(world, town, area, storedTown, gates, cancellation);
         if (plan is null) return null;
 
         Vector2 Climate(Vector2 p) => world.Geography!.ClimateSurfaceBlend(
@@ -99,6 +101,7 @@ internal static class SurfaceTownBake
         var placements = ProceduralTownArchitecture.Plan(plan.Town, neighbors, campaign: true);
         var width = plan.Town.Streets.Width * Tile;
         var height = plan.Town.Streets.Height * Tile;
+        cancellation.ThrowIfCancellationRequested();
         var canvas = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
         var props = new List<TownStreetProp>();
         IReadOnlyList<TownPropBody> obstacles = [];
@@ -110,6 +113,7 @@ internal static class SurfaceTownBake
                 bridgeClearances: plan.Bridges.Select(b => new Rect2(b.Deck.Position / SurfaceTownPlan.Scale,
                     b.Deck.Size / SurfaceTownPlan.Scale).Grow(32)));
 
+            cancellation.ThrowIfCancellationRequested();
             if (townAftermath.Active)
             {
                 for (int i = 0; i < props.Count; i++)
@@ -142,6 +146,7 @@ internal static class SurfaceTownBake
 
             foreach (var construction in placements)
             {
+                cancellation.ThrowIfCancellationRequested();
                 TownLoss? loss = townAftermath.Buildings.GetValueOrDefault(construction.Elevation.BuildingId);
                 var breach = loss?.Condition is BuildingCondition.Damaged or BuildingCondition.Rebuilding
                     ? new TownRoofBreach(construction.Elevation.Destination.Size) : null;

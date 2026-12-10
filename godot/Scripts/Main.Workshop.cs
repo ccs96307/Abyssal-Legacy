@@ -153,8 +153,7 @@ public partial class Main
         _workshopDuelDone = false;
         _workshopRound++;
         ResetWorkshopObjectFixtures();
-        _worldRoot = new Node2D { Name = "World", ProcessMode = ProcessModeEnum.Pausable, YSortEnabled = true };
-        AddChild(_worldRoot);
+        _worldRoot = CreateWorldRoot();
         _worldRoot.AddChild(new CanvasModulate { Name = "WorkshopAmbient", Color = Colors.White });
         WorkshopRoomArt.Build(_worldRoot, WorkshopHall, arena: false);
         WorkshopRoomArt.Build(_worldRoot, WorkshopArena, arena: true);

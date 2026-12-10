@@ -79,13 +79,12 @@ public sealed class SurfaceFieldCache(SurfaceGeography geography, SurfaceRivers?
         for (int x = -1; x <= width; x++)
         {
             var point = origin + new Vector2(x + .5f, y + .5f) * step;
-            float sea = geography.OceanCoverage(point), lake = geography.LakeCoverage(point);
+            geography.SurfaceBlendSample(point, out float sea, out float lake, out Vector2 climate);
             WriteWater(result.Water, ((y + 1) * (width + 2) + x + 1) * 4, rivers, point, sea, lake);
             if (x < 0 || y < 0 || x == width || y == height) continue;
             int i = y * width + x;
             result.HasStandingWater |= sea != 0 || lake != 0;
             result.Coverage[i] = new Vector2(sea, lake);
-            var climate = geography.ClimateSurfaceBlend(point);
             result.Climate[2*i] = (byte)(climate.X * 255);
             result.Climate[2*i+1] = (byte)(climate.Y * 255);
         }

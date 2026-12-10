@@ -298,7 +298,7 @@ public partial class Main
         SurfaceState.EnterCell(region);
         bool wasInitialized = _surfaceCell.HasValue;
         _surfaceCell = region;
-        EnsureSurfaceNeighborhood(region, walking && _surfaceChunks.ContainsKey(region));
+        EnsureSurfaceNeighborhood(region, walking && _surfaceChunks.ContainsKey(region), walking ? null : position);
         _surfaceChunk = region == SurfaceState.Camp || !_surfaceChunks.TryGetValue(region, out var active)
             ? null : active.Visual;
         if (!wasInitialized || arrivingByFerry)
@@ -420,12 +420,12 @@ public partial class Main
 
     private SurfaceFieldCache? _surfaceFields;
 
-    private void EnsureSurfaceNeighborhood(Vector2I region, bool walking = false)
+    private void EnsureSurfaceNeighborhood(Vector2I region, bool walking = false, Vector2? arrival = null)
     {
         if (_worldRoot is null) return;
         if (_streamedAround == region)
         {
-            if (!walking && _pendingRegions.Count > 0) PopulateSurfaceRing(int.MaxValue);
+            if (!walking && _pendingRegions.Count > 0) PopulateSurfaceRing(int.MaxValue, arrival: arrival);
             return;
         }
         _pendingRegions.Clear();
@@ -459,13 +459,13 @@ public partial class Main
         // Once loaded, terrain and collision remain stable until the chunk is
         // outside the neighborhood. World changes show when it streams back in.
         _streamedAround = region;
-        PopulateSurfaceRing(walking ? 0 : int.MaxValue, true);
+        PopulateSurfaceRing(walking ? 0 : int.MaxValue, true, arrival);
     }
 
     private Rect2 SectorBounds(Rect2I area) =>
         new(RegionOrigin(area.Position), (Vector2)area.Size * OverworldRegionVisual.RegionPixelSize);
 
-    private void PopulateSurfaceRing(int budget, bool changed = false)
+    private void PopulateSurfaceRing(int budget, bool changed = false, Vector2? arrival = null)
     {
         if (_worldRoot is null || _player is null) return;
         var camera = _player.GetNodeOrNull<Camera2D>("Camera2D");
@@ -473,9 +473,16 @@ public partial class Main
         var size = camera is null ? Vector2.Zero : camera.GetViewportRect().Size / camera.Zoom;
         // Include camera lag, limits, and overhanging canopies. Never defer
         // visible terrain or the player's collision sector, even after zoom.
-        var focus = _player.Position + (camera?.Position ?? Vector2.Zero);
+        var focus = (arrival ?? _player.Position) + (camera?.Position ?? Vector2.Zero);
+        if (arrival.HasValue)
+        {
+            // A teleport has no camera lag, but the world edge can still
+            // push its viewport toward an adjoining settlement.
+            focus = focus.Clamp(RegionOrigin(Vector2I.Zero) + size / 2,
+                RegionOrigin(SurfaceState.GridSize) - size / 2);
+        }
         var view = new Rect2(focus - size / 2, size);
-        if (camera is not null)
+        if (camera is not null && arrival is null)
             view = view.Merge(new Rect2(_worldRoot.ToLocal(camera.GetScreenCenterPosition()) - size / 2, size));
         // Feet are the sort pivot. Tall sprites south of the viewport can
         // project into it, but a northern sector only casts short shadows
@@ -483,10 +490,10 @@ public partial class Main
         // onto the crossing frame at long zoom. Keep town rooftops conservative.
         var terrainView = view.GrowIndividual(108,44,108,185);
         view = view.Grow(185);
-        if (changed || _waitingTowns.Any(t => t.Work.IsCompleted || budget == int.MaxValue
+        if (changed || _waitingTowns.Any(t => t.Work.IsCompleted || camera is null
             || view.Intersects(SectorBounds(t.Area))))
         {
-            StreamWorldTowns(_streamedAround!.Value, _wantedRegions, budget == int.MaxValue ? null : view);
+            StreamWorldTowns(_streamedAround!.Value, _wantedRegions, camera is null ? null : view);
             _pendingRegions.Clear();
             foreach (var candidate in _wantedRegions)
                 if (!_surfaceChunks.ContainsKey(candidate)) _pendingRegions.Add(candidate);

@@ -751,6 +751,9 @@ public sealed partial class OverworldState
             .Where(position => !IsLargeWorld || Manhattan(Camp, position) <= 12)
             .Where(position => position != Camp && position != east)
             .Distinct().ToHashSet();
+        // Growing the network changes the candidate endpoints, but a given
+        // ordered pair always takes the same seeded route across this terrain.
+        var routes = new Dictionary<(Vector2I, Vector2I), List<Vector2I>>();
         bool islandSearch = false;
         while (destinations.Count > 0)
         {
@@ -760,7 +763,8 @@ public sealed partial class OverworldState
             foreach (var start in connected.OrderBy(position => position.Y).ThenBy(position => position.X))
             foreach (var destination in destinations.OrderBy(position => position.Y).ThenBy(position => position.X))
             {
-                var path = FindRoadPath(start, destination);
+                if (!routes.TryGetValue((start, destination), out var path))
+                    routes[(start, destination)] = path = FindRoadPath(start, destination);
                 if (path.Count <= 1) continue;
                 uint tie = RoadTieBreak(start, destination);
                 if (selectedPath is not null && (path.Count > selectedPath.Count
@@ -808,8 +812,8 @@ public sealed partial class OverworldState
                 if (!IsInBounds(next) || (IsLargeWorld && (next.X < Math.Min(start.X, destination.X) - 16
                         || next.X > Math.Max(start.X, destination.X) + 16 || next.Y < Math.Min(start.Y, destination.Y) - 16
                         || next.Y > Math.Max(start.Y, destination.Y) + 16)) || (next == Camp && destination != Camp)
-                    || CellAt(next) is not { Passable: true } || !IsDrySite(next)
-                    || !HasDryPassage(cell, next) || previous.ContainsKey(next)) continue;
+                    || previous.ContainsKey(next) || CellAt(next) is not { Passable: true }
+                    || !IsDrySite(next) || !HasDryPassage(cell, next)) continue;
                 previous[next] = cell;
                 queue.Enqueue(next);
             }

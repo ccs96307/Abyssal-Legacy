@@ -63,6 +63,14 @@ public partial class Main
         if (InWorkshop || _campaignCamera is null || !GodotObject.IsInstanceValid(_campaignCamera)) return;
         _campaignCamera.Zoom = Vector2.One * (_campaignCameraBaseZoom * _cameraZoomScale);
         ApplyCampaignCameraBounds(_campaignCamera, _campaignCameraBounds);
+        // The settings panel pauses normal streaming. Fill the camera's new
+        // view immediately so zooming out can reveal a neighboring town.
+        if (OnSurface && _pendingRegions.Count > 0)
+        {
+            int residentCount = _surfaceChunks.Count;
+            PopulateSurfaceRing(0);
+            if (_surfaceChunks.Count != residentCount) RefreshSurfaceEnemies();
+        }
     }
 
 }

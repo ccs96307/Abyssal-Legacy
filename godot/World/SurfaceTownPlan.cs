@@ -2,6 +2,7 @@ using AbyssalLegacy.Application;
 using Godot;
 using System;
 using System.Linq;
+using System.Threading;
 using System.Collections.Generic;
 
 namespace AbyssalLegacy;
@@ -18,7 +19,7 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
     internal Vector2I Origin => Territory.Position * (Vector2I)OverworldRegionVisual.RegionPixelSize;
 
     internal static SurfaceTownPlan? Make(OverworldState world, OverworldTown town, Rect2I area,
-        ProceduralTownExperiment? stored, Vector2[] gates)
+        ProceduralTownExperiment? stored, Vector2[] gates, CancellationToken cancellation = default)
     {
         if (stored != null) return RestoreAccess(world, area, stored, gates);
         int w = area.Size.X * 26, h = area.Size.Y * 25;
@@ -30,24 +31,29 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
             for (int x = 0; x < w; x++)
             {
                 var point = origin + new Vector2((x + .5f) * 32, (y + .5f) * 22) * Scale;
-                float water = Math.Max(geo.OceanCoverage(point), geo.LakeCoverage(point));
-                water = Math.Max(water, world.Rivers?.Sample(point).Coverage ?? 0);
+                float water = geo.OceanCoverage(point);
+                // The planner only distinguishes wet cells from graded land.
+                // Once any earlier source crosses the wet threshold, later water
+                // fields cannot change the result and can be skipped exactly.
+                if (water < .18f) water = Math.Max(water, geo.LakeCoverage(point));
+                if (water < .18f) water = Math.Max(water, world.Rivers?.Sample(point).Coverage ?? 0);
                 terrain[y * w + x] = water >= .18f ? 40 : 1 + water * 14 + Math.Abs(geo.Elevation(point)) * .35f;
             }
         int seed = unchecked(world.Seed ^ town.Position.X * 73856093 ^ town.Position.Y * 19349663);
-        return Fit(Candidates(seed, w, h, terrain), world, area, gates)
-            ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain), world, area, gates)
-            ?? Fit(CompactTownStreets.Quayside(seed, w, h, terrain), world, area, gates)
-            ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain, bank: true), world, area, gates)
-            ?? Fit(CompactTownStreets.Strand(seed, w, h, terrain), world, area, gates);
+        return Fit(Candidates(seed, w, h, terrain), world, area, gates, cancellation)
+            ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain), world, area, gates, cancellation)
+            ?? Fit(CompactTownStreets.Quayside(seed, w, h, terrain), world, area, gates, cancellation)
+            ?? Fit(CompactTownStreets.CoastalFans(seed, w, h, terrain, bank: true), world, area, gates, cancellation)
+            ?? Fit(CompactTownStreets.Strand(seed, w, h, terrain), world, area, gates, cancellation);
     }
 
-    private static SurfaceTownPlan? Fit(IEnumerable<TownPlan> candidates, OverworldState world, Rect2I area, Vector2[] gates)
+    private static SurfaceTownPlan? Fit(IEnumerable<TownPlan> candidates, OverworldState world, Rect2I area, Vector2[] gates, CancellationToken cancellation)
     {
         Vector2 origin = (Vector2)area.Position * OverworldRegionVisual.RegionPixelSize;
         var separated = new List<ProceduralTownExperiment>();
         foreach (var graph in candidates)
         {
+            cancellation.ThrowIfCancellationRequested();
             var layout = ProceduralTownParcels.Generate(graph);
             if (layout.Buildings.Count < 3 || !layout.Validation.IsValid) continue;
             var candidate = new ProceduralTownExperiment(graph, layout);
@@ -63,12 +69,15 @@ internal sealed record SurfaceTownPlan(Rect2I Territory, ProceduralTownExperimen
         }
         // Preserve every existing dry layout before trying river crossings.
         foreach (var townPlan in separated)
+        {
+            cancellation.ThrowIfCancellationRequested();
             if (Connect(world, area, townPlan, gates) is { } joined)
             {
                 var harbor = SurfaceHarbor.Fit(world, origin, townPlan with { Docks = TownDock.Plan(townPlan) },
                     crossings: joined.Bridges.ToArray());
                 return joined with { Town = harbor };
             }
+        }
         return null;
     }
 

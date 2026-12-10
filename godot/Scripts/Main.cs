@@ -84,6 +84,7 @@ public partial class Main : Node2D
     private Control _overlay = null!;
     private PanelContainer _fpsReadout = null!;
     private Label _fpsLabel = null!;
+    private int _displayedFps = -1;
     private PanelContainer _toastPanel = null!;
     private Label _floorLabel = null!;
     private Label _heroLabel = null!;
@@ -170,7 +171,14 @@ public partial class Main : Node2D
     public override void _Process(double delta)
     {
         if (_fpsReadout is { Visible: true } && _fpsLabel is not null)
-            _fpsLabel.Text = $"FPS {Engine.GetFramesPerSecond()}";
+        {
+            int fps = (int)Engine.GetFramesPerSecond();
+            if (fps != _displayedFps)
+            {
+                _displayedFps = fps;
+                _fpsLabel.Text = $"FPS {fps}";
+            }
+        }
         if (!_started || GetTree().Paused || _player is null) return;
         if (_workshopSession is not null) return;
         if (!InWorkshop)
@@ -210,13 +218,13 @@ public partial class Main : Node2D
         _playerAnimator?.SetMotion(_combat?.Velocity ?? Vector2.Zero);
         if (_player is not null && _combat is not null) _playerAnimator?.Face(GetGlobalMousePosition() - _player.GlobalPosition);
         // Walking faces the travel direction. A strike locks its own aim when it begins.
-        foreach (var pair in _enemyAnimators.ToArray())
+        foreach (var pair in _enemyAnimators)
         {
             if (!GodotObject.IsInstanceValid(pair.Key)) { _enemyAnimators.Remove(pair.Key); continue; }
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
         }
         bool closeCombat = false;
-        foreach (var pair in _creatureAnimators.ToArray())
+        foreach (var pair in _creatureAnimators)
         {
             if (!GodotObject.IsInstanceValid(pair.Key)) { _creatureAnimators.Remove(pair.Key); continue; }
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
@@ -1332,7 +1340,7 @@ public partial class Main : Node2D
         ClearLevelNodes();
         _promptLabel.Text = string.Empty;
         _promptPanel.Visible = false;
-        _worldRoot = new Node2D { Name = "World", ProcessMode = ProcessModeEnum.Pausable, YSortEnabled = true }; AddChild(_worldRoot);
+        _worldRoot = CreateWorldRoot();
         if (!_floorProgress.ContainsKey(_floor)) _floorProgress[_floor] = new FloorProgress();
         _floorSeed = ResolveFloorSeed(_floor, _floorProgress[_floor]);
         int generationScheme = _floorProgress[_floor].GenerationScheme;
@@ -1536,6 +1544,28 @@ public partial class Main : Node2D
         ResetSurfaceProjection();
         _worldRoot = null; _dungeon = null; _player = null; _playerHealth = null; _combat = null; _nearestMarker = null;
         _playerAnimator = null; _playerCreatureAnimator = null; _enemyAnimators.Clear(); _creatureAnimators.Clear(); _bossSprite = null; _raidTarget = null; _raidTargetHealth = null;
+    }
+
+    private readonly List<WorldMarker> _worldMarkers = [];
+    private readonly List<WorldMarker> _touchLoot = [];
+
+    private Node2D CreateWorldRoot()
+    {
+        var world = new Node2D { Name = "World", ProcessMode = ProcessModeEnum.Pausable, YSortEnabled = true };
+        world.ChildEnteredTree += node =>
+        {
+            if (node is not WorldMarker marker) return;
+            _worldMarkers.Add(marker);
+            if (IsTouchLoot(marker.Kind)) _touchLoot.Add(marker);
+        };
+        world.ChildExitingTree += node =>
+        {
+            if (node is not WorldMarker marker) return;
+            _worldMarkers.Remove(marker);
+            if (IsTouchLoot(marker.Kind)) _touchLoot.Remove(marker);
+        };
+        AddChild(world);
+        return world;
     }
 
     private WorldMarker SpawnMarker(string id, string kind, string name, string detail, Vector2 position, string icon)
@@ -2316,11 +2346,11 @@ public partial class Main : Node2D
         if (_player is null || _worldRoot is null) return;
         WorldMarker? next = null;
         float best = 55 * 55;
-        foreach (var marker in _worldRoot.GetChildren().OfType<WorldMarker>())
+        var feet = _player.GlobalPosition;
+        foreach (var marker in _worldMarkers)
         {
-            if (marker.IsUsed || marker.IsQueuedForDeletion() || !IsAvailableHouseDoor(marker)) continue;
-            float distance = marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition);
-            if (distance > best) continue;
+            float distance = marker.GlobalPosition.DistanceSquaredTo(feet);
+            if (distance > best || marker.IsUsed || marker.IsQueuedForDeletion() || !IsAvailableHouseDoor(marker)) continue;
             next = marker; best = distance;
         }
         if (next == _nearestMarker && !_refreshPrompt && _promptPanel.Visible == (next is not null)) return;
@@ -2344,11 +2374,7 @@ public partial class Main : Node2D
     private void UpdateHud()
     {
         if (!_started || _activeCharacter is null) return;
-        var p = _floorProgress.TryGetValue(_floor, out var progress) ? progress : new FloorProgress();
-        _floorLabel.Text = T($"FLOOR {_floor:00}  ·  {FloorTheme.For(_floor).Name.ToUpperInvariant()}");
         _heroLabel.Text = $"{(_traditionalChinese ? "等級" : "Lv")} {_activeCharacter.Level} · {_activeCharacter.Name}";
-        _objectiveLabel.Text = T(_floor == 5 ? (p.BossDefeated ? "✦ GUARDIAN DEFEATED · THE FLOOR IS STABLE" : "OBJECTIVE · Defeat the Abyssal Guardian") : $"OBJECTIVE · {ObjectiveText(_floor, p)}");
-        if (_floor > 0 && !InWorkshop) _objectiveLabel.Text = $"{SurfaceTimeText()}  ·  {_objectiveLabel.Text}";
         if (OnSurface && _surfaceCell is { } region)
         {
             var settlement = SurfaceRegionPlan.SettlementAt(SurfaceState, region);
@@ -2381,12 +2407,21 @@ public partial class Main : Node2D
             _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual("M  Explored world", "M　探索地圖");
             _campSign.Hide();
         }
-        if (InWorkshop)
+        else if (InWorkshop)
         {
             _floorLabel.Text = Bilingual("TEST WORKSHOP", "測試工坊");
             _objectiveLabel.Text = _workshopFight is { } fight
                 ? Bilingual(fight.NameEn, fight.NameZh)
                 : Bilingual("Combat doors north · Interactive exhibits south", "北側：敵人戰鬥門　南側：互動物件");
+        }
+        else
+        {
+            var progress = _floorProgress.GetValueOrDefault(_floor) ?? new FloorProgress();
+            _floorLabel.Text = T($"FLOOR {_floor:00}  ·  {FloorTheme.For(_floor).Name.ToUpperInvariant()}");
+            string objective = T(_floor == 5
+                ? (progress.BossDefeated ? "✦ GUARDIAN DEFEATED · THE FLOOR IS STABLE" : "OBJECTIVE · Defeat the Abyssal Guardian")
+                : $"OBJECTIVE · {ObjectiveText(_floor, progress)}");
+            _objectiveLabel.Text = _floor > 0 ? $"{SurfaceTimeText()}  ·  {objective}" : objective;
         }
         if (_playerHealth is not null)
         {

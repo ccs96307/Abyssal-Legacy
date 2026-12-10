@@ -740,3 +740,11 @@ Seven matched seeds improved from 296 to 318 workshop layouts in 328 settlements
 ## Current scope and verification limits
 
 The repository status reports a playable native Linux x86_64 campaign through Floors 0–5 and extensive automated, fixture-assisted, input-driven, visual, persistence, and export checks. It explicitly states that a fully hands-on fresh-save campaign through the ending has not been completed; five-floor objective acceptance uses controlled fixtures. Art review also records historic limitations and machine-specific observations. These boundaries remain important when interpreting the milestones above. See [STATUS.md](STATUS.md) and [INDEPENDENT_REVIEW.md](../art/INDEPENDENT_REVIEW.md).
+
+## 2026-12-10 — Campaign loading and surface frame times
+
+On seed 71611 the median time to start a new world fell from 4.45 s to 1.57 s, and a cold jump to frontier-36 from 1.42 s to 0.65 s. These are three fresh processes per Linux build with matched settings. Road searches reuse identical routes and dry-site tests. Travel gives the destination priority and cancels obsolete town layout searches. Street painting skips dry, unpainted areas and shares exact climate and water samples during sector generation.
+
+The world atlas and the newly exposed portion of the minimap use parallel row sampling. At the previously reproducible forest hitch the slowest physics intervals on two traversals were 16.0/15.7 ms before and 6.3/8.4 ms after. Interaction prompts and touch pickup track only relevant objects as scenes enter and leave the tree. The packaged snow-town view at 2560 × 1600 with a 60 FPS cap measured 16.75 ms daytime and 16.74 ms nighttime at the 95th percentile. A first visit still generates town art synchronously where visible.
+
+Five seeds produced identical serialized worlds, road paths, road exits and settlement territories. Four complete overview images matched the previous pixel hashes. The Linux package opened a generated town, and 26 automated checks passed. The execution log describes the benchmark conditions and limits.

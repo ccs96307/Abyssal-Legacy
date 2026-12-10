@@ -4,6 +4,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AbyssalLegacy;
@@ -11,7 +12,7 @@ namespace AbyssalLegacy;
 public partial class Main
 {
     private sealed record Door(string TownId, string Id, SurfaceTownHouse Home);
-    private sealed record BakeJob(int Damage, Task<SurfaceTownBakeResult?> Task);
+    private sealed record BakeJob(int Damage, Task<SurfaceTownBakeResult?> Task, CancellationTokenSource Cancellation);
     private sealed class LiveTown(OverworldTown model, SurfaceTownBakeResult bake, Node2D root)
     {
         internal OverworldTown Model = model;
@@ -78,8 +79,14 @@ public partial class Main
         }
         if (!keepWarm && _townJobs.Remove(id, out var pending))
         {
+            pending.Cancellation.Cancel();
             _retiringTowns.RemoveAll(t => t.IsCompletedSuccessfully);
-            _retiringTowns.Add(pending.Task.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result?.Dispose(); else _ = t.Exception; }));
+            _retiringTowns.Add(pending.Task.ContinueWith(t =>
+            {
+                pending.Cancellation.Dispose();
+                if (t.IsCompletedSuccessfully) t.Result?.Dispose();
+                else if (t.IsFaulted) GD.PushError($"Town {id}: {t.Exception}");
+            }));
         }
     }
 
@@ -98,15 +105,27 @@ public partial class Main
         var state = SurfaceState;
         _waitingTowns.Clear();
         var near = new Rect2I(center - Vector2I.One * 2, Vector2I.One * 5);
-        foreach (var model in state.Towns.OrderBy(t => SurfaceRegionPlan.Territory(state, t.Id) is { } rect && wanted.Any(rect.HasPoint) ? 0 : 1))
+        // Cancel old work before a teleport can block on its destination.
+        foreach (string id in _townJobs.Keys.ToArray())
         {
-            if (SurfaceRegionPlan.Territory(state, model.Id) is not { } area) continue;
+            if (SurfaceRegionPlan.Territory(state, id) is not { } area) continue;
+            if (!area.Intersects(near) || (_worldTowns.ContainsKey(id) && !wanted.Any(area.HasPoint)))
+                RetireTown(id, area.Intersects(near.Grow(1)));
+        }
+
+        int Priority(Rect2I area)
+        {
+            if (area.HasPoint(center)) return 0;
+            if (!wanted.Any(area.HasPoint)) return 3;
+            return immediate is null || immediate.Value.Intersects(SectorBounds(area)) ? 1 : 2;
+        }
+        var candidates = state.Towns.Select(model => (model, area: SurfaceRegionPlan.Territory(state, model.Id)))
+            .Where(t => t.area.HasValue && t.area.Value.Intersects(near))
+            .OrderBy(t => Priority(t.area!.Value));
+        foreach (var (model, territory) in candidates)
+        {
+            var area = territory!.Value;
             bool active = wanted.Any(area.HasPoint);
-            if (!area.Intersects(near) || (!active && _worldTowns.ContainsKey(model.Id)))
-            {
-                RetireTown(model.Id, area.Intersects(near.Grow(1)));
-                continue;
-            }
             int damage = DamageOf(model);
             if (_townJobs.TryGetValue(model.Id, out var old) && old.Damage != damage)
             {
@@ -122,10 +141,17 @@ public partial class Main
                 var resources = _townMaterials ??= SurfaceTownBakeResources.Preload();
                 state.TryTownPlan(model.Id, out _, out var saved);
                 var gates = SurfaceTownPlan.Gates(state, area);
-                job = new(damage, Task.Run(() =>
+                var cancellation = new CancellationTokenSource();
+                var token = cancellation.Token;
+                var work = Task.Run(() =>
                 {
-                    lock (resources) return SurfaceTownBake.Bake(state, model, area, saved, gates, damage, resources);
-                }));
+                    lock (resources)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return SurfaceTownBake.Bake(state, model, area, saved, gates, damage, resources, token);
+                    }
+                }, token);
+                job = new(damage, work, cancellation);
                 _townJobs[model.Id] = job;
             }
             if (!active) continue;
@@ -554,10 +580,10 @@ public partial class Main
     {
         if (!OnSurface || SurfaceRegionPlan.Territory(SurfaceState, id) is not { } area) return false;
         var sector = area.GetCenter();
-        EnsureSurfaceNeighborhood(sector);
+        EnsureSurfaceNeighborhood(sector, arrival: RegionOrigin(sector) + OverworldRegionVisual.RegionPixelSize / 2);
         if (!_worldTowns.TryGetValue(id, out var town))
         {
-            EnsureSurfaceNeighborhood(_surfaceCell!.Value);
+            EnsureSurfaceNeighborhood(_surfaceCell!.Value, arrival: _player!.Position);
             _surfaceChunk = _surfaceCell == SurfaceState.Camp ? null : _surfaceChunks[_surfaceCell.Value].Visual;
             return false;
         }

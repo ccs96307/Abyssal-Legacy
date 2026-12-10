@@ -51,11 +51,16 @@ public partial class Main
 
     private void CollectTouchedLoot()
     {
-        if (_player is null || _worldRoot is null || _activeCharacter is not { Alive: true }) return;
+        if (_touchLoot.Count == 0 || _player is null || _activeCharacter is not { Alive: true }) return;
+        var feet = _player.GlobalPosition;
         float reach = 18f * ActorUnit;
-        var drops = _worldRoot.GetChildren().OfType<WorldMarker>()
-            .Where(marker => !marker.IsUsed && !marker.IsQueuedForDeletion() && IsTouchLoot(marker.Kind)
-                && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach).ToArray();
+        List<WorldMarker>? drops = null;
+        foreach (var marker in _touchLoot)
+        {
+            if (marker.IsUsed || marker.IsQueuedForDeletion() || marker.GlobalPosition.DistanceSquaredTo(feet) > reach * reach) continue;
+            (drops ??= []).Add(marker);
+        }
+        if (drops is null) return;
         ulong now = Time.GetTicksMsec();
         bool claimed = false;
         foreach (var drop in drops)

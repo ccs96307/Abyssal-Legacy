@@ -101,7 +101,7 @@ public partial class CreatureAnimationComponent : Node
         if (!_actionLocked)
         {
             string next = _moving ? "walk" : "idle";
-            if (_sprite?.SpriteFrames?.HasAnimation(AnimName(next, _direction)) == true && _action != next)
+            if (_action != next && _sprite?.SpriteFrames?.HasAnimation(AnimName(next, _direction)) == true)
             {
                 _action = next;
                 ApplyAnimation(restart: true);

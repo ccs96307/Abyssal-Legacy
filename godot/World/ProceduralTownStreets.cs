@@ -302,10 +302,16 @@ internal static class ProceduralTownStreets
             for (int y = top; y < bottom; y++)
             for (int x = left; x < right; x++)
             {
-                Vector2 delta = new Vector2(x + .5f, y + .5f) - a;
-                float along = Math.Clamp(delta.Dot(ab) / length2, 0f, 1f);
-                if ((delta - ab * along).LengthSquared() <= radius * radius)
-                    Mark(x, y, toBerth);
+                int cellIndex = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
+                if (!toBerth && town.Streets.TerrainCost[cellIndex] >= 20f) continue;
+                float dx = x + .5f - a.X, dy = y + .5f - a.Y;
+                float along = Math.Clamp((dx * ab.X + dy * ab.Y) / length2, 0f, 1f);
+                float offsetX = dx - ab.X * along, offsetY = dy - ab.Y * along;
+                if (offsetX * offsetX + offsetY * offsetY <= radius * radius)
+                {
+                    if (toBerth) berthCells.Add(cellIndex);
+                    area[(y + 1) * stride + x + 1] = 1;
+                }
             }
         }
 
@@ -419,60 +425,74 @@ internal static class ProceduralTownStreets
         if (canvas.GetFormat() != Image.Format.Rgba8 || canvas.HasMipmaps())
             throw new ArgumentException("Street canvas must be unmipped RGBA8.");
         byte[] pixels = canvas.GetData();
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
+        int cellsWide = (width + PixelsPerCell - 1) / PixelsPerCell;
+        int cellsHigh = (height + PixelsPerCell - 1) / PixelsPerCell;
+        for (int cellY = 0; cellY < cellsHigh; cellY++)
+        for (int cellX = 0; cellX < cellsWide; cellX++)
         {
-            float amount = Coverage(x, y);
-            if (amount < .18f) continue;
-            int index = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
-            if (!Permitted(index)) continue;
-            Color color;
-            if (amount < .35f)
+            // No pixel in this 32px cell can have street coverage unless the
+            // paved mask reaches within the 11px coverage radius of the cell.
+            int left = Math.Max(0, cellX * PixelsPerCell - 11);
+            int right = Math.Min(width, (cellX + 1) * PixelsPerCell + 11);
+            int top = Math.Max(0, cellY * PixelsPerCell - 11);
+            int bottom = Math.Min(height, (cellY + 1) * PixelsPerCell + 11);
+            if (area[bottom * stride + right] - area[bottom * stride + left]
+                - area[top * stride + right] + area[top * stride + left] == 0) continue;
+            for (int y = cellY * PixelsPerCell; y < Math.Min((cellY + 1) * PixelsPerCell, height); y++)
+            for (int x = cellX * PixelsPerCell; x < Math.Min((cellX + 1) * PixelsPerCell, width); x++)
             {
-                int pixel = (y * width + x) * 4;
-                Color original = new(pixels[pixel] / 255f, pixels[pixel + 1] / 255f,
-                    pixels[pixel + 2] / 255f, pixels[pixel + 3] / 255f);
-                color = original.Lerp(shadow, (amount - .18f) * 2.3f);
-            }
-            else if (amount < .57f)
-            {
-                float dx = Coverage(x + 2, y) - amount, dy = Coverage(x, y + 2) - amount;
-                int along = Math.Abs(dx) > Math.Abs(dy) ? y : x;
-                color = amount < .40f || amount > .53f || along % 18 == 0
-                    ? curbShade : amount < .45f ? curbLight : curbFace;
-            }
-            else
-            {
-                color = TownCourtPaving.Finish(stoneColors, stoneWidth, stoneHeight, pattern, width / TownCourtPaving.Step, x, y);
-                if (amount < .67f) color = color.Lerp(shadow, (.67f - amount) * 1.6f);
-            }
-            if (amount < .96f && frost != null)
-            {
-                ref float snow = ref frost[index];
-                if (snow < 0)
+                float amount = Coverage(x, y);
+                if (amount < .18f) continue;
+                int index = y / PixelsPerCell * town.Streets.Width + x / PixelsPerCell;
+                if (!Permitted(index)) continue;
+                Color color;
+                if (amount < .35f)
                 {
-                    Vector2 center = new((x/PixelsPerCell+.5f)*PixelsPerCell,(y/PixelsPerCell+.5f)*PixelsPerCell);
-                    snow = Mathf.SmoothStep(.45f,.92f,climateAt!(center).Y);
+                    int pixel = (y * width + x) * 4;
+                    Color original = new(pixels[pixel] / 255f, pixels[pixel + 1] / 255f,
+                        pixels[pixel + 2] / 255f, pixels[pixel + 3] / 255f);
+                    color = original.Lerp(shadow, (amount - .18f) * 2.3f);
                 }
-                if (snow > .01f)
+                else if (amount < .57f)
                 {
-                    // Small banks at the street edge. Keep the lane, plaza
-                    // and every door clear. Break the banks into windrows.
-                    float wave = MathF.Sin(x*.039f+y*.031f)+.45f*MathF.Cos(y*.082f-x*.062f);
-                    float lip = .48f + wave*.265f - amount;
-                    if (lip > -.08f)
+                    float dx = Coverage(x + 2, y) - amount, dy = Coverage(x, y + 2) - amount;
+                    int along = Math.Abs(dx) > Math.Abs(dy) ? y : x;
+                    color = amount < .40f || amount > .53f || along % 18 == 0
+                        ? curbShade : amount < .45f ? curbLight : curbFace;
+                }
+                else
+                {
+                    color = TownCourtPaving.Finish(stoneColors, stoneWidth, stoneHeight, pattern, width / TownCourtPaving.Step, x, y);
+                    if (amount < .67f) color = color.Lerp(shadow, (.67f - amount) * 1.6f);
+                }
+                if (amount < .96f && frost != null)
+                {
+                    ref float snow = ref frost[index];
+                    if (snow < 0)
                     {
-                        Color ice = lip < 0 ? new Color(.42f,.52f,.62f) :
-                            lip < .085f ? new Color(.68f,.78f,.86f) : new Color(.94f,.97f,.96f);
-                        color = color.Lerp(ice,snow*(lip < 0 ? .41f : .93f));
+                        Vector2 center = new((x/PixelsPerCell+.5f)*PixelsPerCell,(y/PixelsPerCell+.5f)*PixelsPerCell);
+                        snow = Mathf.SmoothStep(.45f,.92f,climateAt!(center).Y);
+                    }
+                    if (snow > .01f)
+                    {
+                        // Small banks at the street edge. Keep the lane, plaza
+                        // and every door clear. Break the banks into windrows.
+                        float wave = MathF.Sin(x*.039f+y*.031f)+.45f*MathF.Cos(y*.082f-x*.062f);
+                        float lip = .48f + wave*.265f - amount;
+                        if (lip > -.08f)
+                        {
+                            Color ice = lip < 0 ? new Color(.42f,.52f,.62f) :
+                                lip < .085f ? new Color(.68f,.78f,.86f) : new Color(.94f,.97f,.96f);
+                            color = color.Lerp(ice,snow*(lip < 0 ? .41f : .93f));
+                        }
                     }
                 }
+                int offset = (y * width + x) * 4;
+                pixels[offset] = (byte)(Math.Clamp(color.R, 0f, 1f) * 255f);
+                pixels[offset + 1] = (byte)(Math.Clamp(color.G, 0f, 1f) * 255f);
+                pixels[offset + 2] = (byte)(Math.Clamp(color.B, 0f, 1f) * 255f);
+                pixels[offset + 3] = (byte)(Math.Clamp(color.A, 0f, 1f) * 255f);
             }
-            int offset = (y * width + x) * 4;
-            pixels[offset] = (byte)(Math.Clamp(color.R, 0f, 1f) * 255f);
-            pixels[offset + 1] = (byte)(Math.Clamp(color.G, 0f, 1f) * 255f);
-            pixels[offset + 2] = (byte)(Math.Clamp(color.B, 0f, 1f) * 255f);
-            pixels[offset + 3] = (byte)(Math.Clamp(color.A, 0f, 1f) * 255f);
         }
         canvas.SetData(width, height, false, Image.Format.Rgba8, pixels);
         includesCurb = (x, y) => (uint)x < (uint)width && (uint)y < (uint)height
@@ -578,9 +598,12 @@ internal static class ProceduralTownStreets
 
         // Check full projected crowns, signs and canopies as well as their
         // footprints. Apply the same sightline rule to every district.
-        bool Place(string key, Vector2I cell, int clearance = 12, Vector2I? lampBase = null, bool preview = false)
+        bool Place(string key, Vector2I cell, int clearance = 12, Vector2I? lampBase = null,
+            bool preview = false, bool cachedLand = false)
         {
-            if (!Available(cell)) return false;
+            // Woodland candidates were filtered through Available when the
+            // list was built. Only the placed-anchor set can change afterward.
+            if (cachedLand ? solidPropAnchors.Contains(cell) : !Available(cell)) return false;
             var size = textures[key].GetSize();
             if (key == "civic_linden")
             {
@@ -762,7 +785,7 @@ internal static class ProceduralTownStreets
             foreach (var site in sites)
             {
                 if (rng.NextDouble() < .16) continue;
-                if (!Place("civic_linden", site.Cell, 9)) continue;
+                if (!Place("civic_linden", site.Cell, 9, cachedLand: true)) continue;
                 if (++planted >= targetTrees) break;
             }
         }
@@ -770,7 +793,7 @@ internal static class ProceduralTownStreets
         // A small number of independent trees soften the open ground between
         // groves without restoring a uniform scatter.
         foreach (var cell in woodlandCells.OrderBy(_ => rng.Next()).Take(woodlandCells.Count / 34))
-            if (rng.NextDouble() < .42) Place("civic_linden", cell, 9);
+            if (rng.NextDouble() < .42) Place("civic_linden", cell, 9, cachedLand: true);
     }
 
     // Graph edges split at every bend and junction. Join shallow turns before
