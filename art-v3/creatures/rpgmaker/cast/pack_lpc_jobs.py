@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 import sys
 from PIL import Image, ImageChops, ImageDraw
+from lpc_breathing import inhale
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -99,8 +100,7 @@ def tint(cell, job, row):
                 pix[x,y]=(*shade(rgb,p['hair']),a)
                 continue
             if 68<=y<=80 and abs(x-64)>=8 and rgb in SKIN:
-                idx={249:0,228:1,204:2,250:3,255:3}.get(r,1)
-                pix[x,y]=(*p['sleeve'][idx],a)
+                pix[x,y]=(*shade(rgb,p['sleeve']),a)
                 continue
             if rgb in SKIN:
                 idx={204:0,228:1,249:2,250:3,255:3}.get(r,1)
@@ -364,7 +364,14 @@ def dress(source, name):
 def build():
     idle = Image.open(IDLE).convert("RGBA")
     walk = Image.open(WALK).convert("RGBA")
-    return {name: (dress(idle, name), dress(walk, name)) for name in FILES}
+    result = {}
+    for name in FILES:
+        idle_sheet = dress(idle, name)
+        for row in range(ROWS):
+            top = row * CELL
+            idle_sheet.paste(inhale(idle_sheet.crop((0, top, CELL, top + CELL))), (CELL, top))
+        result[name] = idle_sheet, dress(walk, name)
+    return result
 
 
 def contact(atlases):

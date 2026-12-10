@@ -130,9 +130,8 @@ func _actor_body(main: Node, visual_path: NodePath, sheet_path: String) -> Sprit
 	var player: Node2D = main.get_node("World/Player")
 	var hero_anim = player.get_node("RpgMakerCharacterAnimator")
 	var hero_sprite: AnimatedSprite2D = player.get_node("RpgMakerSprite")
-	if not _require(absf(body.scale.x - hero_anim.NativeScale) < 0.001
-			and absf(body.scale.y / body.scale.x - 1.0) <= 0.0241,
-		"NPC base scale differs from the active hero or breath exceeded its bound: " + sheet_path):
+	if not _require(body.scale.is_equal_approx(Vector2.ONE * hero_anim.NativeScale),
+		"NPC scale differs from the active hero: " + sheet_path):
 		return null
 	var coords := body.frame_coords
 	var cell := body.texture.get_image().get_region(Rect2i(coords * 128, Vector2i(128, 128)))
@@ -148,23 +147,20 @@ func _actor_body(main: Node, visual_path: NodePath, sheet_path: String) -> Sprit
 		return null
 	return body
 
-func _breathing_cycle(body: Sprite2D, frames: int = 180) -> bool:
-	var low_ratio := INF
-	var high_ratio := -INF
-	for frame in frames:
+func _breathing_cycle(hero: AnimatedSprite2D, keeper: Sprite2D, trader: Sprite2D) -> bool:
+	var seen := {}
+	for frame in 40:
 		await process_frame
-		var ratio := body.scale.y / body.scale.x
-		low_ratio = minf(low_ratio, ratio)
-		high_ratio = maxf(high_ratio, ratio)
-		var planted_foot := body.position.y + (body.offset.y + 32.0) * body.scale.y
-		if not _require(absf(planted_foot) < 0.05,
-			"NPC breathing moved its planted foot line (%.3f)" % planted_foot):
+		seen[hero.frame] = true
+		if not _require(hero.frame == keeper.frame_coords.x and hero.frame == trader.frame_coords.x,
+			"Camp NPCs are out of phase with the live hero"):
 			return false
-		if not _require(body.frame_coords.x == 0,
-			"NPC idle blinked between sparse cels instead of breathing continuously"):
-			return false
-	return _require(high_ratio - low_ratio >= 0.035,
-		"NPC idle breathing did not show a full inhale/exhale range (%.4f)" % (high_ratio - low_ratio))
+		for body in [keeper, trader]:
+			var foot: float = body.position.y + (body.offset.y + 32.0) * body.scale.y
+			if not _require(body.scale.is_equal_approx(hero.scale) and absf(foot) < 0.05,
+				"NPC idle stretched the source pixels or moved the foot anchor"):
+				return false
+	return _require(seen.size() == 2, "The shared hero and NPC idle phase did not advance")
 
 func _turn_from_actual_player(main: Node, marker: Node2D, body: Sprite2D) -> bool:
 	var player: Node2D = main.get_node("World/Player")
@@ -274,7 +270,7 @@ func _run() -> void:
 		return
 	# Restore the player to camp's center and capture the unaltered normal HUD/view.
 	main.get_node("World/Player").global_position = main.get_node("World/DungeonWorld").GetSpawnPosition()
-	if not await _breathing_cycle(keeper) or not await _breathing_cycle(trader):
+	if not await _breathing_cycle(hero_sprite, keeper, trader):
 		quit(1)
 		return
 	if not await _capture(main, OUTPUTS.camp):

@@ -752,3 +752,7 @@ Five seeds produced identical serialized worlds, road paths, road exits and sett
 ## 2026-12-10 — Town thresholds and human NPC idle poses
 
 The facade door, walkable entrance and interior sill now share the generated south-facing threshold. Corner door frames narrow to fit their bay while maintaining door height. Human NPCs breathe from a single composed idle drawing per facing. Their upper body, clothes and accessories move together while the feet stay planted. Walking still uses the nine authored cels.
+
+## 2026-12-10 — Match human NPC cadence and sharpen the cast
+
+Human NPC idle poses again advance on the hero's 125 ms cel beat. The second pose raises the composed outfit and accessories by a whole source pixel around fixed feet. Both poses render at the same scale. Rebuilt the four main cast and six profession sheets with consistent sleeve shading. The merchant's face and coat now use more distinct color groups that also read in the town's night lighting.

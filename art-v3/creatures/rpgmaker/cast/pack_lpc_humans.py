@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dress the approved LPC body in place, preserving every source pixel pose and foot anchor."""
+"""Dress the approved LPC body, retaining its walk poses and foot anchor."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from PIL import Image, ImageDraw
+from lpc_breathing import inhale
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -63,8 +64,8 @@ PALETTES = {
         "shoe": [(41, 34, 34), (75, 55, 45), (121, 84, 57)],
     },
     "merchant": {
-        "coat": [(50, 35, 44), (79, 49, 54), (119, 68, 62), (169, 104, 76)],
-        "sleeve": [(46, 34, 43), (75, 49, 53), (116, 68, 60), (160, 102, 73)],
+        "coat": [(49, 34, 40), (88, 52, 47), (140, 82, 58), (197, 128, 77)],
+        "sleeve": [(49, 34, 40), (88, 52, 47), (140, 82, 58), (197, 128, 77)],
         "pants": [(43, 39, 40), (70, 60, 55), (108, 82, 67)],
         "hair": [(48, 37, 36), (79, 57, 47), (117, 83, 61), (163, 124, 87)],
         "skin": [(137, 76, 53), (189, 111, 76), (224, 153, 106), (246, 187, 137)],
@@ -156,9 +157,7 @@ def apply_palette(cell: Image.Image, name: str, row: int) -> Image.Image:
                     pixels[x, y] = (*shade_for(rgb, style["hair"]), alpha)
                 continue
             if 68 <= y <= 80 and abs(x - 64) >= 8 and rgb in SKIN:
-                order = {249: 0, 228: 1, 204: 2, 250: 3, 255: 3}
-                shade = order.get(red, 1)
-                pixels[x, y] = (*style["sleeve"][shade], alpha)
+                pixels[x, y] = (*shade_for(rgb, style["sleeve"]), alpha)
                 continue
             if rgb in SKIN:
                 shade = {204: 0, 228: 1, 249: 2, 250: 3, 255: 3}.get(red, 1)
@@ -250,18 +249,19 @@ def _face_features(draw, image, name, row, style):
             draw.line([(eye_a - 4, 60), (eye_a - 2, 61)], fill=style["detail"], width=1)
             draw.point((center, 67), fill=(89, 57, 47))
         else:
-            # Merchant has broad, expressive eyes and lifted brows.
-            for ex in (center - 6, center + 6):
-                draw.line([(ex - 1, 61), (ex, 60), (ex + 1, 61)], fill=(255, 225, 184), width=1)
-                draw.point((ex, 62), fill=style["eye"])
-            draw.line([(eye_a - 2, brow_y), (eye_a, brow_y - 1), (eye_a + 2, brow_y)], fill=style["brow"], width=2)
-            draw.line([(eye_b - 2, brow_y), (eye_b, brow_y - 1), (eye_b + 2, brow_y)], fill=style["brow"], width=2)
-            draw.line([(center - 2, 63), (center, 62), (center + 2, 64), (center + 1, 65)], fill=style["nose"], width=2)
-            draw.point((center - 8, 64), fill=style["cheek"])
-            draw.point((center + 8, 64), fill=style["cheek"])
-            for x, y in [(center - 6, 67), (center - 4, 68), (center - 2, 67),
-                         (center + 2, 67), (center + 4, 68), (center + 6, 67)]:
-                draw.point((x, y), fill=style["stubble"])
+            # Group the cheek and brow into readable planes. The short
+            # moustache has one connected shape, clear of the eye whites.
+            skin = style["skin"]
+            draw.rectangle((center - 8, 58, center + 8, 65), fill=skin[2])
+            draw.rectangle((center - 7, 64, center + 7, 66), fill=skin[1])
+            for ex in (center - 5, center + 5):
+                draw.line([(ex - 2, 59), (ex + 2, 59)], fill=style["brow"], width=1)
+                draw.rectangle((ex - 1, 61, ex + 1, 62), fill=(250, 225, 193))
+                draw.line([(ex, 61), (ex, 62)], fill=style["eye"], width=1)
+            draw.point((center, 63), fill=skin[3])
+            draw.line([(center - 3, 65), (center - 1, 64), (center + 1, 64), (center + 3, 65)],
+                      fill=style["stubble"], width=1)
+            draw.line([(center - 2, 67), (center + 2, 67)], fill=style["stubble"], width=1)
         return
 
     # Profile views keep one expressive eye, nose bridge and mouth visible.
@@ -514,7 +514,13 @@ def dress_atlas(source: Image.Image, name: str) -> Image.Image:
 def build_all() -> dict[str, tuple[Image.Image, Image.Image]]:
     idle = Image.open(IDLE_SOURCE).convert("RGBA")
     walk = Image.open(WALK_SOURCE).convert("RGBA")
-    return {name: (dress_atlas(idle, name), dress_atlas(walk, name)) for name in FILES}
+    result = {}
+    for name in FILES:
+        idle_sheet = dress_atlas(idle, name)
+        for row in range(ROWS):
+            idle_sheet.paste(inhale(idle_sheet.crop(cell_rect(0, row))), (CELL, row * CELL))
+        result[name] = idle_sheet, dress_atlas(walk, name)
+    return result
 
 
 def build_contact(atlases: dict[str, tuple[Image.Image, Image.Image]]) -> Image.Image:
@@ -566,7 +572,10 @@ def check(atlases: dict[str, tuple[Image.Image, Image.Image]]) -> None:
             original = Image.open(source_path).convert("RGBA")
             for row in range(ROWS):
                 for col in range(expected.width // CELL):
-                    if actual.crop(cell_rect(col, row)).getchannel("A").tobytes() != original.crop(cell_rect(col, row)).getchannel("A").tobytes():
+                    source_pose = original.crop(cell_rect(col, row))
+                    if suffix == "idle" and col == 1:
+                        source_pose = inhale(original.crop(cell_rect(0, row)))
+                    if actual.crop(cell_rect(col, row)).getchannel("A").tobytes() != source_pose.getchannel("A").tobytes():
                         fail(f"{output.name}: LPC silhouette mismatch at row={row}, frame={col}")
         if idle.size != (2 * CELL, ROWS * CELL) or walk.size != (9 * CELL, ROWS * CELL):
             fail(f"{name}: idle/walk cell count drift")
@@ -576,7 +585,7 @@ def check(atlases: dict[str, tuple[Image.Image, Image.Image]]) -> None:
     faces = build_face_contact(atlases)
     if not FACE_PREVIEW.is_file() or Image.open(FACE_PREVIEW).convert("RGBA").tobytes() != faces.tobytes():
         fail("lpc_human_faces_contact.png missing or stale")
-    print("Human NPC LPC check passed: 4 cast sheets, exact 128px LPC cells, 2 idle + 9 walk frames, unchanged alpha/foot geometry.")
+    print("Human NPC LPC check passed: 4 cast sheets, 128px LPC cells, planted feet, 2 idle + 9 walk frames.")
 
 
 def pack(atlases: dict[str, tuple[Image.Image, Image.Image]]) -> None:
