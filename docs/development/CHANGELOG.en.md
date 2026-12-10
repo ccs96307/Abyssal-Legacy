@@ -764,3 +764,9 @@ Giant rats bite on contact, using their bite animation and the existing player h
 Monster base damage is higher. Dungeon floor n rolls levels from 5(n − 1) + 1 through 5n. An individual monster's seed determines its level and individual values. Species values, level, individual values and earned effort determine maximum life, damage, speed and defense. Monsters grow after killing the player, a combat NPC or a hostile monster, and receive Awakened, Seasoned, Blooded, and Dreadforged prefixes at 1, 3, 8, and 18 kills. Surviving monsters keep their records in the campaign save and return when an unsettled floor generates a new layout.
 
 A rendered Linux playtest walked into a giant rat and recorded one 13.62-damage bite without an aim arrow. Fifteen Godot regressions passed, including the same rat growing after the player's death, save reload, and dungeon regeneration, then killing a test NPC and a hostile monster.
+
+## 2026-12-10 — Redrawn skeleton warrior and skeleton archer
+
+Rebuilt the two skeletons' four-direction idle, walk, attack, hurt, and death animations, including the warrior's shield charge. The revised anatomy, ivory highlights, cloth, hood and weapons use the hero's native pixel scale. The warrior's right hand grips a single aligned sword and the left hand carries the shield. The archer holds the bow in its left hand and draws with the right. The live arrow appears at the arrow rest authored in the release cel.
+
+The atlases contain 192 active cels with a planted idle baseline. In actual Floor Four combat, the first rendered arrow's centroid was within two screen pixels of its bow rest in all four directions. Eight Godot regressions passed, alongside same-scale rendered hero and skeleton comparisons.

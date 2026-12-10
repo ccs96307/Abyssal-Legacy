@@ -19,6 +19,9 @@ public partial class EnemyProjectile : Node2D
 
     private Vector2 _direction;
     private float _traveled;
+    private Vector2 _releaseVisualOffset;
+    private bool _hasAuthoredReleasePoint;
+    private float _releaseVisualBlend;
     private Texture2D? _arrowTexture;
     public Vector2 Direction => _direction;
 
@@ -41,6 +44,18 @@ public partial class EnemyProjectile : Node2D
         QueueRedraw();
     }
 
+    /// <summary>
+    /// Align the first rendered arrow pose to the attacker's authored hand point while
+    /// preserving the projectile's floor-plane origin and swept collision trajectory.
+    /// The visual eases into the ordinary flight lane immediately after release.
+    /// </summary>
+    public void SetReleaseVisualOrigin(Vector2 worldPosition)
+    {
+        _releaseVisualOffset = ToLocal(worldPosition);
+        _hasAuthoredReleasePoint = true;
+        _releaseVisualBlend = 0f;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         var distance = Units(Speed) * (float)delta;
@@ -52,6 +67,7 @@ public partial class EnemyProjectile : Node2D
         }
         GlobalPosition = destination;
         _traveled += distance;
+        if (_hasAuthoredReleasePoint) _releaseVisualBlend = Mathf.Min(1f, _releaseVisualBlend + (float)delta / 0.10f);
         if (Target is null || !GodotObject.IsInstanceValid(Target) || !Target.IsInsideTree())
         {
             if (_traveled >= Units(MaxTravel)) QueueFree();
@@ -76,7 +92,10 @@ public partial class EnemyProjectile : Node2D
 
     public override void _Draw()
     {
-        DrawSetTransform(new Vector2(0, VisualHeightOffset), _direction.Angle(), Vector2.One * 1.5f);
+        var visualOffset = _hasAuthoredReleasePoint
+            ? _releaseVisualOffset.Lerp(new Vector2(0, VisualHeightOffset), _releaseVisualBlend)
+            : new Vector2(0, VisualHeightOffset);
+        DrawSetTransform(visualOffset, _direction.Angle(), Vector2.One * 1.5f);
         if (_arrowTexture is not null)
         {
             DrawTexture(_arrowTexture, -_arrowTexture.GetSize() * .5f);

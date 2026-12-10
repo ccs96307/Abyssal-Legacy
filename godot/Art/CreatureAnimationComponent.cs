@@ -30,6 +30,7 @@ public partial class CreatureAnimationComponent : Node
     private float _windupDuration;
     private float _windupElapsed;
     private readonly Dictionary<string, int> _impactFrames = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Vector2> _projectileReleasePoints = new(StringComparer.Ordinal);
 
     public AnimatedSprite2D? Sprite => _sprite;
     public Vector2I CellSize { get; private set; }
@@ -70,11 +71,25 @@ public partial class CreatureAnimationComponent : Node
         ArgumentNullException.ThrowIfNull(texture);
         CellSize = ReadCellSize(definition);
         _impactFrames.Clear();
+        _projectileReleasePoints.Clear();
         var actions = definition["actions"].AsGodotDictionary();
         foreach (var action in actions.Keys)
         {
             var row = actions[action].AsGodotDictionary();
             if (row.ContainsKey("impact_frame")) _impactFrames[action.AsString()] = row["impact_frame"].AsInt32();
+        }
+        // Authored points use native pixels relative to the top-left of a cel.
+        // The public transform method converts them through the sprite's live transform,
+        // so creature scale, facing, and foot-line offset are all respected.
+        if (definition.ContainsKey("projectile_release_px"))
+        {
+            var points = definition["projectile_release_px"].AsGodotDictionary();
+            foreach (Variant key in points.Keys)
+            {
+                var value = points[key].AsGodotArray();
+                if (value.Count >= 2)
+                    _projectileReleasePoints[key.AsString()] = new Vector2(value[0].AsInt32(), value[1].AsInt32());
+            }
         }
         _sprite ??= GetNodeOrNull<AnimatedSprite2D>(SpritePath);
         if (_sprite is null)
@@ -91,6 +106,19 @@ public partial class CreatureAnimationComponent : Node
         _direction = "south";
         _actionLocked = false;
         ApplyAnimation(restart: true);
+    }
+
+    /// <summary>
+    /// Resolve a manifest-authored cel pixel into world space. The pixel coordinate is
+    /// relative to the cel's upper-left corner, not the whole atlas.
+    /// </summary>
+    public bool TryGetProjectileReleasePointToGlobal(out Vector2 globalPosition)
+    {
+        globalPosition = default;
+        if (_sprite is null || !_projectileReleasePoints.TryGetValue(_direction, out var point)) return false;
+        var localPosition = point - new Vector2(CellSize.X * .5f, CellSize.Y * .5f) + _sprite.Offset;
+        globalPosition = _sprite.ToGlobal(localPosition);
+        return true;
     }
 
     /// <summary>Set walk/idle animation and cardinal facing from world velocity.</summary>

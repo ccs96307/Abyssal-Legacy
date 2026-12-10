@@ -244,6 +244,9 @@ public partial class EnemyCombatant : CharacterBody2D
                 };
                 host.AddChild(projectile);
                 projectile.GlobalPosition = GlobalPosition + AttackDirection * Units(10f);
+                if (GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator") is { } animation
+                    && animation.TryGetProjectileReleasePointToGlobal(out var authoredRelease))
+                    projectile.SetReleaseVisualOrigin(authoredRelease);
                 projectile.Launch(TelegraphTarget);
             }
             EmitSignal(SignalName.AttackCommitted, AttackDirection, AttackPattern);

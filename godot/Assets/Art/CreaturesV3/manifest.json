@@ -286,7 +286,25 @@
         "hit",
         "death"
       ],
-      "foot_y": 96
+      "foot_y": 96,
+      "projectile_release_px": {
+        "north": [
+          60,
+          55
+        ],
+        "west": [
+          47,
+          65
+        ],
+        "east": [
+          82,
+          66
+        ],
+        "south": [
+          70,
+          75
+        ]
+      }
     },
     {
       "id": "tomb_guardian",
