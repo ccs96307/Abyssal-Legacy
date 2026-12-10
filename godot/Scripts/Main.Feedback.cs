@@ -157,26 +157,34 @@ public partial class Main
             $"[Q] 喝下一瓶治療藥劑 · 背包共 {stock} 瓶");
     }
 
-    private void RefreshActiveAffixes()
+    private void RefreshStatusIcons()
     {
         if (_statusIcons is null) return;
         string[] ids = EquippedAffixIds().Distinct().ToArray();
-        string state = $"{_traditionalChinese}:{string.Join(",", ids)}";
-        _statusIcons.Visible = _started && ids.Length > 0;
+        bool petrified = !_deathHandled && _combat?.IsPetrified == true;
+        string state = $"{_traditionalChinese}:{petrified}:{string.Join(",", ids)}";
+        _statusIcons.Visible = _started && (petrified || ids.Length > 0);
         if (state == _statusIconState) return;
         _statusIconState = state;
+        if (_playerCreatureAnimator?.Sprite.Material is ShaderMaterial palette)
+            palette.SetShaderParameter("petrification", petrified ? .84f : 0f);
         RemoveUiChildren(_statusIcons);
+        if (petrified)
+            AddStatusIcon("petrified", "Status_", Bilingual("Petrifying gaze · Movement slowed", "石化凝視・移動速度下降"));
         foreach (var id in ids)
+            AddStatusIcon(id, "Affix_", AffixTitleForHud(id));
+    }
+
+    private void AddStatusIcon(string id, string prefix, string tooltip)
+    {
+        if (IconArt.Lookup(id) is not { } icon) return;
+        _statusIcons.AddChild(new TextureRect
         {
-            if (IconArt.Lookup(id) is not { } icon) continue;
-            _statusIcons.AddChild(new TextureRect
-            {
-                Name = "Affix_" + id, Texture = icon, TooltipText = AffixTitleForHud(id),
-                CustomMinimumSize = new Vector2(25, 25), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                TextureFilter = CanvasItem.TextureFilterEnum.Nearest, MouseFilter = Control.MouseFilterEnum.Pass,
-            });
-        }
+            Name = prefix + id, Texture = icon, TooltipText = tooltip,
+            CustomMinimumSize = new Vector2(25, 25), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest, MouseFilter = Control.MouseFilterEnum.Pass,
+        });
     }
 
     private void UsePotionSlot(int slot)

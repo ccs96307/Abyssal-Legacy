@@ -822,3 +822,9 @@ An optional encounter appears in a seeded side room on Floor 3 with the level 11
 The Stone Gargoyle crouches and marks a landing spot. It opens its wings and follows a short aerial arc to that fixed position. Its shadow stays on the floor and its dive hits only on landing. Step or roll outside the circle, then strike during the 0.65-second recovery while it folds its wings. A wall or gate that closes across the flight path stops the dive without a hit at the unmarked stopping point. The encounter has four-direction pixel animation and a stone impact cue.
 
 The workshop adds a peaceful display and its 26th combat door. A seeded Floor 4 side room can hold a level 16–20 gargoyle. Checked placement, level, and persistence across 24 Floor 4 seeds, including five with a nearby Mimic. The focused duel verifies the visible flight, fixed landing point, single impact, dodge timing, and cover.
+
+## 2026-12-11 — Classic monster 04 · Basilisk
+
+The Basilisk's jade eyes light up for 0.85 seconds as it fixes the direction of its gaze. The cone flashes once. A traveller caught looking back takes level-scaled damage and briefly moves at 58% speed. Turn the cursor away, step outside the cone, put a wall in the way, or time a roll to avoid the gaze. A stone tint and status icon show when the slow is active. The Basilisk has original four-direction animation and a hiss that announces its gaze.
+
+The workshop adds a peaceful preview and its 27th combat door. A seeded Floor 2 side room can hold a level 6–10 Basilisk. Checked placement across 24 seeds, including five with a Mimic. Verified stable actor identity and that defeat persists with one unclaimed coin drop after restore.

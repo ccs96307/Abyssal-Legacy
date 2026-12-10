@@ -15,6 +15,8 @@ public partial class TelegraphVisuals : Node2D
     private const int AmberRingSegments = 48;
     private float _amberWaveProgress = -1f;
     private readonly float[] _amberVisibleRadius = new float[AmberRingSegments];
+    private readonly Vector2[] _basiliskFan = new Vector2[EnemyCombatant.BasiliskOcclusionRays + 1];
+    private bool _basiliskPulse;
 
     public override void _Ready()
     {
@@ -65,6 +67,9 @@ public partial class TelegraphVisuals : Node2D
                 break;
             case EnemyCombatant.AmberRipplePattern:
                 DrawAmberRippleTell(progress, pulse, color);
+                break;
+            case EnemyCombatant.BasiliskGazePattern:
+                DrawBasiliskGaze(progress, pulse);
                 break;
             case "ground_slam":
                 float slamRadius = _combatant is AbyssalGuardian boss ? boss.SlamRadius : 40f;
@@ -135,6 +140,15 @@ public partial class TelegraphVisuals : Node2D
         DrawAmberRing(EnemyCombatant.AmberRippleEndRadius,
             new Color("#ffd477", .17f + pulse * .12f), 1.5f);
         DrawLine(new Vector2(-5, 0), new Vector2(5, 0), color with { A = .75f }, 2f);
+    }
+
+    private void DrawBasiliskGaze(float progress, float pulse)
+    {
+        float fill = _basiliskPulse ? .48f - .32f * progress : .08f + .1f * progress;
+        var edge = new Color("#c4ff9c", _basiliskPulse ? 1f - .45f * progress : .52f + .28f * pulse);
+        DrawColoredPolygon(_basiliskFan, new Color("#92ef8d", fill));
+        DrawPolyline(_basiliskFan, edge, 2f, true);
+        DrawLine(_basiliskFan[^1], _basiliskFan[0], edge, 2f, true);
     }
 
     private void DrawGargoyleLanding(Vector2 center, Color color, float pulse)
@@ -237,10 +251,24 @@ public partial class TelegraphVisuals : Node2D
         if (_isGiantRat) return;
         _target = target; _pattern = pattern; _duration = duration; _remaining = duration; _amberWaveProgress = -1f;
         if (pattern == EnemyCombatant.AmberRipplePattern) CacheAmberWallOcclusion();
+        if (pattern == EnemyCombatant.BasiliskGazePattern)
+        {
+            _basiliskPulse = false;
+            CacheBasiliskFan();
+        }
         QueueRedraw();
     }
     private void OnCommitted(Vector2 direction, string pattern)
     {
+        if (pattern == EnemyCombatant.BasiliskGazePattern)
+        {
+            _duration = _remaining = EnemyCombatant.BasiliskGazePulseDuration;
+            _pattern = pattern;
+            _basiliskPulse = true;
+            CacheBasiliskFan();
+            QueueRedraw();
+            return;
+        }
         if (pattern == EnemyCombatant.GargoyleDivePattern)
         {
             _remaining = EnemyCombatant.GargoyleFlightDuration;
@@ -256,7 +284,13 @@ public partial class TelegraphVisuals : Node2D
         SetProcess(true);
         QueueRedraw();
     }
-    private void OnResolved(bool hit, Vector2 point, string pattern) { _remaining = 0; if (pattern == EnemyCombatant.AmberRipplePattern) _amberWaveProgress = -1f; QueueRedraw(); }
+    private void OnResolved(bool hit, Vector2 point, string pattern)
+    {
+        if (pattern == EnemyCombatant.BasiliskGazePattern && _basiliskPulse) return;
+        _remaining = 0;
+        if (pattern == EnemyCombatant.AmberRipplePattern) _amberWaveProgress = -1f;
+        QueueRedraw();
+    }
     private void OnStaggered(float duration) { _remaining = 0; QueueRedraw(); }
 
     private void CacheAmberWallOcclusion()
@@ -274,6 +308,27 @@ public partial class TelegraphVisuals : Node2D
             var hit = _combatant.GetWorld2D().DirectSpaceState.IntersectRay(ray);
             _amberVisibleRadius[i] = hit.Count == 0 ? maxRadius
                 : Mathf.Clamp(_combatant.GlobalPosition.DistanceTo((Vector2)hit["position"]) / worldUnit, 0f, maxRadius);
+        }
+    }
+
+    private void CacheBasiliskFan()
+    {
+        if (_combatant is null) return;
+        float worldUnit = Mathf.Max(.001f, _combatant.WorldUnit);
+        Vector2 direction = _combatant.BasiliskGazeDirection;
+        _basiliskFan[0] = ToLocal(_combatant.GlobalPosition);
+        float range = EnemyCombatant.BasiliskGazeRange * worldUnit;
+        for (int i = 0; i < EnemyCombatant.BasiliskOcclusionRays; i++)
+        {
+            float angle = Mathf.Lerp(-EnemyCombatant.BasiliskGazeHalfAngle, EnemyCombatant.BasiliskGazeHalfAngle,
+                i / (EnemyCombatant.BasiliskOcclusionRays - 1f));
+            var rayDirection = direction.Rotated(angle);
+            var end = _combatant.GlobalPosition + rayDirection * range;
+            using var ray = PhysicsRayQueryParameters2D.Create(_combatant.GlobalPosition, end, 1);
+            ray.Exclude = [_combatant.GetRid()];
+            var hit = _combatant.GetWorld2D().DirectSpaceState.IntersectRay(ray);
+            var stop = hit.Count == 0 ? end : (Vector2)hit["position"];
+            _basiliskFan[i + 1] = ToLocal(stop);
         }
     }
 

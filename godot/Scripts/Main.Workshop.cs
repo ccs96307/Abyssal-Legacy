@@ -288,6 +288,7 @@ public partial class Main
         CreateWorkshopPlayer(new Vector2(2688, 464), WorkshopArena);
         var enemy = SpawnWorkshopEnemyActor(entry, new Vector2(2688, 255));
         if (enemy.IsMimic) _mimicEncounter = enemy;
+        if (entry.Id == "basilisk") ShowMessage(Bilingual(entry.DetailEn, entry.DetailZh));
         enemy.GetNode<HealthComponent>("Health").Died += killer =>
         {
             HandleMonsterDeath(enemy, killer);

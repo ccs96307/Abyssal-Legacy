@@ -1390,3 +1390,16 @@ The floor probe checked 20 seeds and eight saves with both the Mimic and slime. 
 | /root | Primary session | Integrated deterministic Floor 4 placement, flight height and animation, actor collision during flight, combat audio and bilingual names. Ran the campaign and workshop regressions and built the Linux release. |
 
 All 24 Floor 4 samples had a valid level 16–20 side encounter. Five contained a Mimic. Marking it defeated did not move the gargoyle on restore. A simulated gargoyle defeat persisted exactly one coin drop and removed the encounter on restore. Rechecked the Floor 3 slime on 20 seeds after sharing the side-encounter spawner. The 26-door workshop, Mimic and slime combat, enemy pursuit, and floor transition regressions passed. Evidence is under release/reviews/20261211-stone-gargoyle.
+
+## 2026-12-11 · Classic monster 04 · Basilisk
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/basilisk_art | GPT-6 Luna | Authored seven action rows in four directions, the petrification icon and a reproducible atlas generator. Adjusted the release flash so it follows the eyes while the world-space gaze handles direction and cover. |
+| /root/basilisk_combat | GPT-6 Luna | Implemented the fixed-cone gaze, single pulse, facing and dodge checks, partial petrification and instance-specific grounded collision. Connected damage to the monster growth formula. |
+| /root/basilisk_qa | GPT-6 Luna | Exercised the actual workshop door and cursor-based evasion in a GPU-rendered session. Checked the gaze tell, damage, movement slow and expiry, cover, stone tint and HUD icon. |
+| /root | Primary session | Integrated deterministic Floor 2 placement and the workshop door, damage feedback, combat audio and localization. Distinguished the tell from the burst and refreshed the cone's occlusion at release. |
+
+The local .NET build passed with zero warnings and errors. All 24 sampled Floor 2 seeds had a reachable side-room encounter in the level 6–10 range, with five also containing a Mimic. Verified that clearing the Mimic kept the Basilisk's position, level and identifier, and that defeating the Basilisk saved exactly one unclaimed coin marker. The 27-door workshop, monster progression, floor transitions through Floor 5, and the previous three classic-monster duels passed. Evidence is under release/reviews/20261211-basilisk.
+
+The portable duel fixture also verified scaled damage, fixed aim and protection outside the cone. Recorded the live cursor test and verified startup of the standalone Linux export with both new textures packaged.

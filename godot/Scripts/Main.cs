@@ -224,6 +224,7 @@ public partial class Main : Node2D
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
         }
         bool closeCombat = false;
+        bool gazeThreat = false;
         foreach (var pair in _creatureAnimators)
         {
             if (!GodotObject.IsInstanceValid(pair.Key)) { _creatureAnimators.Remove(pair.Key); continue; }
@@ -234,16 +235,26 @@ public partial class Main : Node2D
             if (_player is not null)
             {
                 var distance = _player.GlobalPosition - pair.Key.GlobalPosition;
-                bool aiming = pair.Key is EnemyCombatant foe && (foe.IsTelegraphing || foe.IsGargoyleAirborne
-                    || foe.AttackPattern == EnemyCombatant.GargoyleDivePattern && foe.State == EnemyCombatant.CombatState.Recovery
-                    || foe.MimicPhase is EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery);
+                bool aiming = false;
+                if (pair.Key is EnemyCombatant foe)
+                {
+                    aiming = foe.IsTelegraphing || foe.IsGargoyleAirborne
+                        || foe.State == EnemyCombatant.CombatState.Recovery
+                            && (foe.IsBasilisk || foe.AttackPattern == EnemyCombatant.GargoyleDivePattern)
+                        || foe.MimicPhase is EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery;
+                    gazeThreat |= foe.IsBasilisk && foe.IsTelegraphing && foe.IsInsideBasiliskGaze(_player.GlobalPosition);
+                }
                 if (!aiming && (pair.Key as CharacterBody2D)?.Velocity.LengthSquared() < 1)
                     pair.Value.Face(distance);
                 float reach = pair.Key is AbyssalGuardian ? 104f : 44f;
                 closeCombat |= distance.LengthSquared() < reach * reach;
             }
         }
-        _playerCreatureAnimator?.SetThreatened(closeCombat);
+        if (_playerCreatureAnimator is { } heroAnimation)
+        {
+            heroAnimation.ShowCombatAim = gazeThreat;
+            heroAnimation.SetThreatened(closeCombat);
+        }
         if (Input.IsActionJustPressed("interact")) InteractFromKey();
 
     }
@@ -2480,7 +2491,7 @@ public partial class Main : Node2D
         }
         UpdateManaHud(_activeCharacter);
         RefreshPotionBelt();
-        RefreshActiveAffixes();
+        RefreshStatusIcons();
         RefreshCombatHud(_activeCharacter);
     }
 

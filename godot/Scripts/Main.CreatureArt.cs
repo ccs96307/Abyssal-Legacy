@@ -33,7 +33,7 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
-                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, _ => 85 };
+                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
             if (mimic)
             {
@@ -59,11 +59,13 @@ public partial class Main
                 "mimic_lunge" => "charge",
                 EnemyCombatant.AmberRipplePattern => "charge",
                 EnemyCombatant.GargoyleDivePattern => "charge",
+                EnemyCombatant.BasiliskGazePattern => "charge",
                 _ => boss ? "melee" : "attack",
             };
             float windup = pattern == EnemyCombatant.GargoyleDivePattern
                 ? EnemyCombatant.GargoyleCrouchDuration : duration;
             animator.WindUpCombatAction(action, target - host.GlobalPosition, windup);
+            if (pattern == EnemyCombatant.BasiliskGazePattern) _audio.Sound("BasiliskGaze");
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
@@ -72,7 +74,7 @@ public partial class Main
                 animator.PlayAction("attack");
                 animator.Face(direction);
             }
-            else if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern)
+            else if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern or EnemyCombatant.BasiliskGazePattern)
                 animator.PlayAction("attack", direction);
             else animator.CommitCombatAction(pattern == "charge_line");
             if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
@@ -81,6 +83,10 @@ public partial class Main
         {
             if (pattern == "charge_line") animator.FinishChargeAnimation();
             else if (pattern == EnemyCombatant.AmberRipplePattern) animator.PlayAction("recovery");
+            else if (pattern == EnemyCombatant.BasiliskGazePattern)
+            {
+                if (combatant.State != EnemyCombatant.CombatState.Recovery) animator.PlayAction("idle");
+            }
             else if (pattern == EnemyCombatant.GargoyleDivePattern)
             {
                 bool landed = combatant.State == EnemyCombatant.CombatState.Recovery;

@@ -144,6 +144,9 @@ public partial class Main
         yield return new(Bilingual("Shield guard", "舉盾防禦"), "shield_guard",
             Bilingual("Hold right mouse with a shield equipped. Frontal hits cost AP and deal 22% of their usual damage before armor.",
                 "裝備盾牌後按住滑鼠右鍵。格擋正面攻擊會消耗體力，護甲減傷前只承受原本 22% 的傷害。"), "Aegis Buckler");
+        yield return new(Bilingual("Petrifying gaze", "石化凝視"), "petrified",
+            Bilingual("A Basilisk slows movement when it catches you looking back. Turn your aim away, leave the cone, or take cover before the flash.",
+                "與石化蜥蜴對視會降低移動速度。閃光出現前可轉開視線、走出凝視範圍，或躲到牆後。"));
         yield return new(Bilingual("Healing Draught", "治療藥劑"), "potion",
             Bilingual($"1 · Restore up to {HeroStats.DraughtRecovery:0} life by consuming one draught.",
                 $"1 · 消耗一瓶藥劑，最多回復 {HeroStats.DraughtRecovery:0} 點生命。"), "Healing Draught");

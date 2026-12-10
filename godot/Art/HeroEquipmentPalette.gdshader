@@ -5,6 +5,7 @@ uniform bool combat_rim = false;
 uniform bool daylight = false;
 uniform vec2 cloth_pose = vec2(0.0); // elapsed seconds and walking weight
 uniform bool palette_enabled = true;
+uniform float petrification = 0.0;
 uniform vec4 cloak_tint : source_color = vec4(0.40, 0.53, 0.31, 1.0);
 uniform bool lpc_armor_enabled = false;
 uniform vec4 lpc_armor_tint : source_color = vec4(0.31, 0.57, 0.71, 1.0);
@@ -46,6 +47,11 @@ void fragment() {
 		float cloth_luma = dot(rgb, vec3(0.299, 0.587, 0.114));
 		vec3 recolor = lpc_armor_tint.rgb * (0.48 + cloth_luma * 1.05);
 		rgb = mix(rgb, recolor, cloth_mask);
+	}
+	if (petrification > 0.0 && source.a > 0.01) {
+		float mineral_luma = dot(rgb, vec3(.299, .587, .114));
+		vec3 mineral = mineral_luma * vec3(.93, 1.02, 1.06) + vec3(.014, .020, .025);
+		rgb = mix(rgb, mineral, petrification);
 	}
 	if (combat_rim && source.a < 0.1) {
 		float edge = max(texture(TEXTURE, UV + vec2(TEXTURE_PIXEL_SIZE.x, 0.)).a, texture(TEXTURE, UV - vec2(TEXTURE_PIXEL_SIZE.x, 0.)).a);

@@ -48,10 +48,13 @@ public partial class Main
 
     private void SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress, IReadOnlyList<Vector2> enemySites)
     {
-        if (_worldRoot is null || _floor is not (3 or 4)) return;
-        bool fungalCave = _floor == 3;
-        string species = fungalCave ? "amber_slime" : "stone_gargoyle";
-        int siteSalt = fungalCave ? 0x579A1F2D : 0x5E618ADF;
+        if (_worldRoot is null || _floor is < 2 or > 4) return;
+        var (species, siteSalt) = _floor switch
+        {
+            2 => ("basilisk", 0x37BB8D51),
+            3 => ("amber_slime", 0x579A1F2D),
+            _ => ("stone_gargoyle", 0x5E618ADF),
+        };
         string id = FloorEnemyPrefix(_floor, progress) + species;
         if (_deadEnemyIds.Contains(id)
             || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites) is not { } position) return;

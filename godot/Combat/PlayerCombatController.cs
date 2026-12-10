@@ -53,6 +53,7 @@ public partial class PlayerCombatController : CharacterBody2D
     private readonly HashSet<ulong> _hitTargets = new();
     private float _dodgeTimer;
     private float _staminaDelay;
+    private float _petrificationRemaining;
 
     private const int EnemyBodyLayer = 3;
     private const int PlayerBodyLayer = 4;
@@ -70,9 +71,16 @@ public partial class PlayerCombatController : CharacterBody2D
     public bool IsDodging => _dodgeTimer > 0;
     public float RollElapsed => HeroSwordStroke.RollDuration - _dodgeTimer;
     public bool IsInvulnerable => IsDodging && RollElapsed < HeroSwordStroke.RollInvulnerableTime;
+    public bool IsPetrified => _petrificationRemaining > 0f;
+    public float PetrificationRemaining => _petrificationRemaining;
     public float Stamina => _stamina;
     public float MeleeCriticalChance { get; set; }
     public float StaminaRecoveryMultiplier { get; set; } = 1f;
+
+    public void ApplyPetrification(float duration)
+    {
+        _petrificationRemaining = Mathf.Max(_petrificationRemaining, duration);
+    }
 
     /// <summary>Applies a brief, small recoil after an enemy melee attack really damages the player.</summary>
     public void ReceiveEnemyImpact(Vector2 sourcePosition, float speed = 43f, float duration = 0.065f)
@@ -126,6 +134,7 @@ public partial class PlayerCombatController : CharacterBody2D
     public override void _PhysicsProcess(double delta)
     {
         var dt = (float)delta;
+        _petrificationRemaining = Mathf.Max(0f, _petrificationRemaining - dt);
         IsSprinting = false;
         if (_health?.IsDead == true)
         {
@@ -235,7 +244,8 @@ public partial class PlayerCombatController : CharacterBody2D
         float commitment = !IsAttacking ? 1f : AttackElapsed < HeroSwordStroke.ActiveEnd ? AttackMoveMultiplier : RecoveryMoveMultiplier;
         IsSprinting = !IsAttacking && !IsGuarding && move.LengthSquared() > .01f
             && (RunMode || Input.IsActionPressed("sprint"));
-        float speed = MoveSpeed * (IsGuarding ? .52f : IsSprinting ? SprintMultiplier : 1f);
+        float petrifiedSpeed = IsPetrified ? EnemyCombatant.BasiliskPetrificationSpeedMultiplier : 1f;
+        float speed = MoveSpeed * (IsGuarding ? .52f : IsSprinting ? SprintMultiplier : 1f) * petrifiedSpeed;
         Velocity = move * speed * WorldUnit * commitment;
         if (IsAttacking && AttackElapsed >= HeroSwordStroke.Windup && AttackElapsed < HeroSwordStroke.LungeEnd)
             Velocity += _attackDirection * HeroSwordStroke.LungeSpeed(AttackElapsed) * WorldUnit;

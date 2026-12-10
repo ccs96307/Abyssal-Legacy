@@ -74,6 +74,9 @@ public partial class Main
         entries.Add(new("stone_gargoyle", "Stone Gargoyle", "石像鬼",
             "Watch the landing mark, move aside, and strike after the dive.", "看清落地標記，避開俯衝，在牠收翼起身時反擊。",
             "stone_gargoyle", 4));
+        entries.Add(new("basilisk", "Basilisk", "石化蜥蜴",
+            "Move the mouse to look away when its eyes light up, or break line of sight.",
+            "牠雙眼亮起時，移動滑鼠讓角色轉開視線，或躲到牆後。", "basilisk", 2));
         return entries;
     }
 

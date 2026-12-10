@@ -10,7 +10,7 @@ public static class IconArt
     private const string Root = "res://Assets/Art/Icons/Runes/";
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
     {
-        "strength", "dexterity", "vitality", "energy", "attack", "dodge", "sprint", "ember_pulse", "potion",
+        "strength", "dexterity", "vitality", "energy", "attack", "dodge", "sprint", "ember_pulse", "potion", "petrified",
         "keen", "heavy", "vital", "surefoot", "ember", "tempered", "quickened", "leeching", "draining", "balanced",
         "blood_price", "lead_weight", "hollowing", "wayfarer_mail", "chitin_mail", "goblin_hood", "bone_greaves", "elite", "elite_enemy",
         "stout", "warded", "nimble", "of_vigor", "of_guarding", "of_focus", "bastion", "bulwark", "reflecting", "of_deflection", "of_warding", "garnet", "sapphire", "steadfast", "of_precision", "of_endurance",

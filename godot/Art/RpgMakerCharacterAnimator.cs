@@ -36,6 +36,7 @@ public partial class RpgMakerCharacterAnimator : Node
     private Node? _campAtmosphere;
     public bool UseLpcWarrior { get; set; }
     public bool UseCampRhythm { get; set; }
+    public bool ShowCombatAim { get; set; }
     private PlayerCombatController? _controller;
     private bool _moving, _drivenByCombat;
     private float _breathClock, _elapsed;
@@ -246,7 +247,7 @@ public partial class RpgMakerCharacterAnimator : Node
     {
         _moving = velocity.LengthSquared() > .04f;
         if (InAction) return;
-        if (_controller?.IsGuarding == true) Face(_controller.GuardFacing);
+        if (_controller is { } combat && (combat.IsGuarding || ShowCombatAim)) Face(combat.GuardFacing);
         else if (_moving) Face(velocity);
         Locomotion();
     }

@@ -219,6 +219,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void BeginTelegraph()
     {
+        if (IsBasilisk) { BeginBasiliskGaze(); return; }
         if (_isStoneGargoyle) { BeginGargoyleTelegraph(); return; }
         if (Target is null) return;
         State = CombatState.Telegraph;
@@ -235,6 +236,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void ResolveAttack()
     {
+        if (IsBasilisk) { ResolveBasiliskGaze(); return; }
         if (Archetype == AttackArchetype.Charger)
         {
             _chargeDirection = IsMimic ? AttackDirection : (TelegraphTarget - GlobalPosition).Normalized();
@@ -368,6 +370,9 @@ public partial class EnemyCombatant : CharacterBody2D
                 break;
             case "stone_gargoyle":
                 ConfigureGargoyle();
+                break;
+            case "basilisk":
+                ConfigureBasilisk();
                 break;
         }
     }
