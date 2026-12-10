@@ -16,7 +16,8 @@ public partial class Main
             return;
 
         string prefix = FloorEnemyPrefix(floor, progress);
-        var defeated = _deadEnemyIds.Where(id => id.StartsWith(prefix, StringComparison.Ordinal))
+        var defeated = _deadEnemyIds.Where(id => id.StartsWith(prefix, StringComparison.Ordinal)
+                && int.TryParse(id.AsSpan(prefix.Length), out int slot) && slot is >= 0 and < MaxNormalFloorEnemies)
             .OrderBy(id => id, StringComparer.Ordinal).ToArray();
         if (defeated.Length == 0) return;
 

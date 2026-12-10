@@ -289,8 +289,9 @@ public partial class Main
         _targetAffix.Visible = _latestTargetAffix.Length != 0;
     }
 
-    private string BilingualEnemyName(Node2D actor) =>
-        (actor.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator")?.AssetId, actor is AbyssalGuardian) switch
+    private string BilingualEnemyName(Node2D actor)
+    {
+        string name = (actor.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator")?.AssetId, actor is AbyssalGuardian) switch
         {
             (_, true) => Bilingual("Abyssal Guardian", "深淵守衛者"),
             ("giant_rat", _) => Bilingual("Giant Rat", "巨鼠"),
@@ -303,6 +304,8 @@ public partial class Main
             _ when actor.HasMeta("encounter_name") => T(actor.GetMeta("encounter_name").AsString()),
             _ => Bilingual("Dungeon Creature", "地城魔物"),
         };
+        return MonsterDisplayName(actor, name);
+    }
 
     private void RefreshCombatHud(WorldCharacter hero)
     {
@@ -355,6 +358,7 @@ public partial class Main
     private void ResetDungeonFromCamp()
     {
         if (_floor != 0 || _activeCharacter is not { Alive: true } || _visitingCamp) return;
+        ForgetDungeonMonsters();
         for (int floor = 1; floor <= MaxFloor; floor++)
         {
             if (!_floorProgress.TryGetValue(floor, out var progress))

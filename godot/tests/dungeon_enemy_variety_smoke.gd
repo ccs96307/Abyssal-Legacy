@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Exercises the normal Main -> BuildFloor -> SpawnFloorEnemies path, including an
-## actual floor-one enemy windup and the crypt's cleared tomb guardian asset.
+## actual floor-one bite and the crypt's cleared tomb guardian asset.
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -30,6 +30,7 @@ func _run() -> void:
 		_fail("Could not load Main scene")
 		return
 	var main := scene.instantiate()
+	main.WorldSeed = 5904289
 	root.add_child(main)
 	await process_frame
 	var bridge := main.get_node("PersistenceBridge")
@@ -160,7 +161,7 @@ func _run() -> void:
 		await physics_frame
 		if player_health.CurrentHealth < hp_before: break
 	if player_health.CurrentHealth >= hp_before:
-		_fail("The real Floor 1 rat never completed its telegraph-to-strike attack")
+		_fail("The real Floor 1 rat never landed a bite")
 		return
 	await process_frame
 	var hurt_sprite := player.get_node("RpgMakerSprite") as AnimatedSprite2D
@@ -171,10 +172,14 @@ func _run() -> void:
 	if not output.is_empty():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(output.path_join("rat-impact.png"))
-	print("Normal Floor 1 rat completed a telegraph-to-strike attack: HP ", hp_before, " -> ", player_health.CurrentHealth)
+	print("Normal Floor 1 rat landed a bite: HP ", hp_before, " -> ", player_health.CurrentHealth)
 
-	var contact_foe := main.get_node_or_null("World/enemy-1-0-3") as CharacterBody2D
-	if contact_foe == null or contact_foe.get_node_or_null("ContactAura") == null:
+	var contact_foe: CharacterBody2D
+	for enemy in main.get_node("World").get_children():
+		if str(enemy.name).begins_with("enemy-1-") and enemy.has_node("ContactAura"):
+			contact_foe = enemy as CharacterBody2D
+			break
+	if contact_foe == null:
 		_fail("A selected Floor 1 creature did not receive its contact-damage aura")
 		return
 	for enemy in main.get_node("World").get_children():
@@ -182,6 +187,7 @@ func _run() -> void:
 			enemy.set("NoticeRange", 0.0)
 	await physics_frame
 	await physics_frame
+	player_health.Restore(player_health.MaxHealth, player_health.MaxHealth)
 	var hp_before_contact: float = player_health.CurrentHealth
 	player.global_position = contact_foe.global_position + Vector2(-20, 0)
 	for frame in range(45): await physics_frame
@@ -191,15 +197,24 @@ func _run() -> void:
 	print("Selected Floor 1 creature's contact aura damaged the overlapping player: HP ", hp_before_contact, " -> ", player_health.CurrentHealth)
 
 	for expected_floor in range(1, 4):
+		player_health = main.get_node("World/Player/Health")
+		player_health.Restore(player_health.MaxHealth, player_health.MaxHealth)
 		if not await _descend(main):
 			_fail("Could not descend normally from Floor %d" % expected_floor)
 			return
 		await process_frame
+		var current_floor: int = main.CurrentFloor
+		for enemy in main.get_node("World").get_children():
+			if not str(enemy.name).begins_with("enemy-%d-" % current_floor): continue
+			var level := int(enemy.get_meta("monster_level", 0))
+			if level < (current_floor - 1) * 5 + 1 or level > current_floor * 5:
+				_fail("Spawned monster has incorrect level %d for floor %d" % [level, current_floor])
+				return
 	var guardian: CharacterBody2D
 	for child in main.get_node("World").get_children():
 		if str(child.name).begins_with("enemy-4-"):
 			var art := child.get_node_or_null("CreatureAnimator")
-			if art != null and art.AssetId == "tomb_guardian" and child.get_node("Health").MaxHealth == 62:
+			if art != null and art.AssetId == "tomb_guardian":
 				guardian = child as CharacterBody2D
 				break
 	if guardian == null:
@@ -212,23 +227,30 @@ func _run() -> void:
 	if guardian.get("AttackPattern") != "sweeping_strike":
 		_fail("Tomb guardian did not receive its distinct heavy sweep")
 		return
-	if guardian.get_node("Health").MaxHealth != 62:
-		_fail("Tomb guardian elite HP profile was not applied")
+	if guardian.get_node("Health").MaxHealth <= 62:
+		_fail("Tomb guardian level-scaled HP profile was not applied")
 		return
 	var world := main.get_node("World")
 	for child in world.get_children():
 		if str(child.name).begins_with("enemy-4-") and child != guardian:
-			child.set("NoticeRange", 0.0)
+			child.set_physics_process(false)
+			child.global_position += Vector2(600, 600)
 	player = world.get_node("Player") as Node2D
 	player_health = player.get_node("Health")
 	player.global_position = guardian.global_position + Vector2(-24, 0)
 	guardian.set("NoticeRange", 200.0)
+	player_health.Restore(120.0, 120.0)
 	var guardian_hp_before: float = player_health.CurrentHealth
-	for frame in range(120): await physics_frame
-	if player_health.CurrentHealth >= guardian_hp_before:
+	var hits := [0]
+	player_health.Damaged.connect(func(_damage, _kind, source, _hp):
+		if source == guardian: hits[0] += 1)
+	for frame in range(120):
+		await physics_frame
+		if hits[0] > 0: break
+	if hits[0] == 0:
 		_fail("The spawned tomb guardian did not execute its heavy sweep")
 		return
-	print("Floor 4 tomb guardian spawn and attack passed: heavy sweep, 62 HP; player HP ", guardian_hp_before, " -> ", player_health.CurrentHealth)
+	print("Floor 4 tomb guardian spawn and attack passed: heavy sweep, ", guardian.get_node("Health").MaxHealth, " HP; player HP ", guardian_hp_before, " -> ", player_health.CurrentHealth)
 	var legacy_floor_two: Dictionary = main.CaptureSnapshot()
 	legacy_floor_two.floor = 2
 	legacy_floor_two.highest_floor = max(2, int(legacy_floor_two.highest_floor))

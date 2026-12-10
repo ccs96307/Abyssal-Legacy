@@ -183,6 +183,12 @@ public partial class Main
             string? icon = IconArt.Lookup(id) is null ? null : id;
             yield return new(title, id, GearAffixes.Describe(id, _traditionalChinese), icon);
         }
+        yield return new(Bilingual("Monster level and individual values", "怪物等級與個體值"), "monster_level",
+            Bilingual("Dungeon floor n rolls levels 5(n − 1) + 1 through 5n. Each monster's seed sets its level and individual values. Species, level and individual values govern life, damage, speed and defense.",
+                "地城第 n 層的等級從 5(n − 1) + 1 到 5n。怪物出生時依種子抽取等級與個體值，與種族值一起決定生命、傷害、速度及防禦。"));
+        yield return new(Bilingual("Monster kill growth", "怪物擊殺成長"), "monster_effort",
+            Bilingual("A confirmed kill of the player, a combat NPC, or a hostile monster grants effort to the killer. Kill history changes its name prefix. Elite affixes can appear alongside the kill prefix.",
+                "擊殺主角、可擊殺的 NPC 或敵對怪物後，擊殺者會獲得努力值。前綴會隨擊殺紀錄改變，可與精銳詞綴並存。"));
         yield return new(Bilingual("Elite rolls", "精銳抽取規則"), "elite_roll",
             Bilingual("After the opening enemy, each eligible monster has a 20% chance to spawn with one elite affix.",
                 "開場的第一隻魔物之後，每隻符合條件的魔物有 20% 機率成為精銳，並抽取一個詞綴。"), "elite");

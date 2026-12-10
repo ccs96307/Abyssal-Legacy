@@ -39,7 +39,7 @@ public partial class Main
         int Offset, string Kind);
 
     private readonly Dictionary<string, SurfaceEnemyRuntime> _surfaceEnemies = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (Vector2I Home, float Hp)> _surfaceEnemyWounds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Vector2I Home, float Fraction)> _surfaceEnemyWounds = new(StringComparer.Ordinal);
     private float _surfaceEnemyCheckElapsed;
     private Vector2I? _streamedAround;
     private readonly List<Vector2I> _pendingRegions = [];
@@ -847,7 +847,7 @@ public partial class Main
         if (!GodotObject.IsInstanceValid(entry.Actor)) return;
         if (entry.Actor.GetNodeOrNull<HealthComponent>("Health") is { } health
             && health.CurrentHealth > 0 && health.CurrentHealth < health.MaxHealth)
-            _surfaceEnemyWounds[id] = (entry.Home, health.CurrentHealth);
+            _surfaceEnemyWounds[id] = (entry.Home, health.Ratio);
         else
             _surfaceEnemyWounds.Remove(id);
         if (_worldRoot is not null)
@@ -895,7 +895,7 @@ public partial class Main
         if (GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn")?.Instantiate<EnemyCombatant>() is not { } enemy) return;
         var (home, skin, current, max, offset, kind) = plan;
         if (_surfaceEnemyWounds.Remove(id, out var previous) && previous.Home == home)
-            current = Mathf.Min(current, previous.Hp);
+            current = Mathf.Min(current, max * previous.Fraction);
         enemy.Name = id;
         enemy.WorldUnit = SurfaceActorUnit;
         if (skin == "giant_rat") enemy.SteerPack = SteerSurfacePack;
@@ -922,7 +922,8 @@ public partial class Main
             if (kind == "beast")
                 health.Damaged += (_, _, _, hp) =>
                 {
-                    int damage = SurfaceState.Megabeast.Health - Mathf.CeilToInt(hp);
+                    int remaining = Mathf.CeilToInt(health.Ratio * SurfaceState.Megabeast.MaxHealth);
+                    int damage = SurfaceState.Megabeast.Health - remaining;
                     if (!SurfaceState.DamageMegabeast(damage)) return;
                     if (!SurfaceState.Megabeast.Alive && _surfaceCell.HasValue)
                         Callable.From(RefreshSurfaceEnemies).CallDeferred();
@@ -930,6 +931,7 @@ public partial class Main
                 };
             health.Died += killer =>
             {
+                HandleMonsterDeath(enemy, killer);
                 if (kind != "beast") _deadEnemyIds.Add(id);
                 if (kind == "pack")
                 {
@@ -957,7 +959,9 @@ public partial class Main
             };
         }
         _worldRoot!.AddChild(enemy);
-        if (kind == "beast") ConfigureEnemyVariant(enemy, enemy.GetNodeOrNull<HealthComponent>("Health"), "crypt_sweep");
+        if (kind == "beast") ConfigureEnemyVariant(enemy, null, "crypt_sweep");
+        RegisterMonster(enemy, $"surface:{SurfaceState.Seed}:{id}", skin, 0, SurfaceState.Seed,
+            kind == "bandit" ? "bandit" : null);
         _surfaceEnemies[id] = new SurfaceEnemyRuntime(enemy, home);
     }
 

@@ -95,8 +95,11 @@ public partial class Main
 
     /// <summary>Stable elite selection and combat modifiers keyed to the persistent enemy identity.</summary>
     public void ApplyEliteRoll(EnemyCombatant enemy, string stableId, int floor)
+        => ApplyEliteRoll(enemy, stableId, floor, stableId);
+
+    private void ApplyEliteRoll(EnemyCombatant enemy, string stableId, int floor, string identity)
     {
-        uint hash = StableHash(stableId) ^ unchecked((uint)WorldSeed * 0x9e3779b9u) ^ unchecked((uint)floor * 0x85ebca6bu);
+        uint hash = StableHash(identity) ^ unchecked((uint)WorldSeed * 0x9e3779b9u) ^ unchecked((uint)floor * 0x85ebca6bu);
         var rng = new Random(unchecked((int)hash));
         if (rng.NextDouble() >= .20) return;
         string modifier = new[] { "frenzied", "armored", "vampiric", "arcane" }[rng.Next(4)];

@@ -20,6 +20,8 @@ public partial class AbyssalGuardian : EnemyCombatant
     private Vector2 _attackDirection;
     private bool _bossDeathSent;
     private const float BaseNotice = 362f;
+    private float _baseAttackDamage = 17f;
+    private float _baseMoveSpeed = 29f;
 
     public override void _Ready()
     {
@@ -29,11 +31,19 @@ public partial class AbyssalGuardian : EnemyCombatant
         AttackRange = 53f;
         AttackRadius = 61f;
         CanBeKnockedBack = false;
-        MoveSpeed = 29f;
-        AttackDamage = 17f;
+        MoveSpeed = _baseMoveSpeed;
+        AttackDamage = _baseAttackDamage;
         TelegraphDuration = 0.78f;
         RecoveryDuration = 0.8f;
         if (Health is not null) Health.HealthChanged += OnBossHealthChanged;
+    }
+
+    internal void SetProgressionCombatStats(float attack, float speed)
+    {
+        _baseAttackDamage = attack;
+        _baseMoveSpeed = speed;
+        AttackDamage = attack;
+        MoveSpeed = speed * (_phase == 2 ? 43f / 29f : 1f);
     }
 
     protected override void BeginTelegraph()
@@ -46,7 +56,8 @@ public partial class AbyssalGuardian : EnemyCombatant
             : (_patternIndex == 0 ? "sweeping_strike" : _patternIndex == 1 ? "ground_slam" : "rift_wave");
         TelegraphDuration = _phase == 1 ? 0.78f : 0.62f;
         RecoveryDuration = _phase == 1 ? 0.8f : 0.62f;
-        AttackDamage = AttackPattern == "ground_slam" ? 21f : AttackPattern == "rift_wave" ? 19f : 17f;
+        float patternMultiplier = AttackPattern == "ground_slam" ? 21f / 17f : AttackPattern == "rift_wave" ? 19f / 17f : 1f;
+        AttackDamage = _baseAttackDamage * patternMultiplier;
         base.BeginTelegraph();
         if (AttackPattern == "ground_slam")
             EmitSignal(SignalName.GroundSlam, GlobalPosition, SlamRadius, TelegraphDuration);
@@ -90,7 +101,7 @@ public partial class AbyssalGuardian : EnemyCombatant
         var next = current / maximum <= PhaseTwoThreshold ? 2 : 1;
         if (next == _phase) return;
         _phase = next;
-        MoveSpeed = next == 2 ? 43f : 29f;
+        MoveSpeed = _baseMoveSpeed * (next == 2 ? 43f / 29f : 1f);
         Cooldown = next == 2 ? 0.18f : 0.3f;
         EmitSignal(SignalName.PhaseChanged, _phase);
     }

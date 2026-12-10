@@ -45,7 +45,11 @@ public partial class Main
             };
             animator.WindUpCombatAction(action, target - host.GlobalPosition, duration);
         };
-        combatant.AttackCommitted += (_, pattern) => animator.CommitCombatAction(pattern == "charge_line");
+        combatant.AttackCommitted += (direction, pattern) =>
+        {
+            if (pattern == "contact_bite") animator.PlayAction("attack", direction);
+            else animator.CommitCombatAction(pattern == "charge_line");
+        };
         combatant.AttackResolved += (_, _, pattern) =>
         {
             if (pattern == "charge_line") animator.FinishChargeAnimation();

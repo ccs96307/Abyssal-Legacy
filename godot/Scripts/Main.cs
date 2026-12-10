@@ -1282,6 +1282,7 @@ public partial class Main : Node2D
         _worldId = Guid.NewGuid().ToString("N");
         _overworld = world;
         _surfaceEnemyWounds.Clear();
+        _monsterMemory.Clear();
         _overworldSeconds = SurfaceMorning;
         _characters.Clear(); _chronicle.Clear(); _floorProgress.Clear(); _graves.Clear(); _persistentMarkers.Clear(); _collectedItemIds.Clear(); _deadEnemyIds.Clear();
         _rolledWeapons.Clear();
@@ -1554,12 +1555,14 @@ public partial class Main : Node2D
         var world = new Node2D { Name = "World", ProcessMode = ProcessModeEnum.Pausable, YSortEnabled = true };
         world.ChildEnteredTree += node =>
         {
+            WatchKillableNpc(node);
             if (node is not WorldMarker marker) return;
             _worldMarkers.Add(marker);
             if (IsTouchLoot(marker.Kind)) _touchLoot.Add(marker);
         };
         world.ChildExitingTree += node =>
         {
+            UnwatchKillableNpc(node);
             if (node is not WorldMarker marker) return;
             _worldMarkers.Remove(marker);
             if (IsTouchLoot(marker.Kind)) _touchLoot.Remove(marker);
@@ -1659,7 +1662,7 @@ public partial class Main : Node2D
         // A quiet spawn room gives the player a few seconds to read the layer. The first foe is
         // then placed in that room itself, making the first combat immediate and easy to find.
         bool grownLayout = progress.GenerationScheme >= 3;
-        int count = grownLayout ? Math.Clamp(_dungeon!.GetRoomCount() * 3 + 8, 38, 50) : 25 + _floor * 2;
+        int count = grownLayout ? Math.Clamp(_dungeon!.GetRoomCount() * 3 + 8, 38, MaxNormalFloorEnemies) : 25 + _floor * 2;
         var placementRng = new Random(ResolvePlacementSeed(5137, 0x5137));
         var placed = new List<Vector2>();
         var packAnchors = new Dictionary<int, Vector2>();
@@ -1672,9 +1675,11 @@ public partial class Main : Node2D
                 int j = placementRng.Next(i + 1);
                 (grownRooms[i], grownRooms[j]) = (grownRooms[j], grownRooms[i]);
             }
-        for (int i = 0; i < count; i++)
+        string enemyPrefix = FloorEnemyPrefix(_floor, progress);
+        RelocateTrainedAmbushes(_floor, progress.GenerationIndex, enemyPrefix);
+        foreach (int i in Enumerable.Range(0, count).Concat(ReturningMonsterSlots(enemyPrefix, count)))
         {
-            string id = $"{FloorEnemyPrefix(_floor, progress)}{i}";
+            string id = $"{enemyPrefix}{i}";
             int room = grownLayout
                 ? i == 0 ? _dungeon.GetSpawnRoomId() : grownRooms[(i - 1) % grownRooms.Count]
                 : (_dungeon.GetSpawnRoomId() + i * 7) % _dungeon.GetRoomCount();
@@ -1711,6 +1716,7 @@ public partial class Main : Node2D
             }
             // Every slot consumes the same placement and species rolls, even while vacant.
             if (_deadEnemyIds.Contains(id)) continue;
+            if (_monsterMemory.TryGetValue(id, out var survivor)) asset = survivor.Species;
             var enemy = enemyScene.Instantiate<CharacterBody2D>(); enemy.Name = id; enemy.Position = position;
             bool isTombGuardian = asset == "tomb_guardian";
             AddCreatureVisual(enemy, asset);
@@ -1732,19 +1738,24 @@ public partial class Main : Node2D
             // tree because EnemyCombatant selects its asset's default archetype in _Ready().
             if (enemy is EnemyCombatant variant)
             {
-                bool sweepingRat = (_floor is 1 or 3) && asset == "giant_rat" && i % 5 == 2;
+                bool heavyBite = (_floor is 1 or 3) && asset == "giant_rat" && i < MaxNormalFloorEnemies && i % 5 == 2;
                 bool goblinRush = _floor == 2 && asset == "goblin_captain" && i % 4 == 2;
                 bool chargingSkeleton = _floor == 4 && asset == "skeleton_warrior" && i % 5 == 3;
-                string style = isTombGuardian ? "crypt_sweep" : sweepingRat ? "rat_sweep" :
+                string style = isTombGuardian ? "crypt_sweep" : heavyBite ? "rat_sweep" :
                     goblinRush ? "goblin_rush" : chargingSkeleton ? "skeleton_charge" : "";
                 ConfigureEnemyVariant(variant, health, style);
             }
             // Keep the immediate opening encounter readable; the remaining foes use a
             // stable-ID elite roll after all floor-specific combat tuning has been applied.
-            if (i > 0 && enemy is EnemyCombatant eligible)
-                ApplyEliteRoll(eligible, id, _floor);
-            if (enemy is EnemyCombatant contactCandidate && i % 5 == 3)
-                contactCandidate.ConfigureContactDamage(4 + _floor * 2, 0.9f);
+            if (enemy is EnemyCombatant fighter)
+            {
+                string identity = survivor?.Identity ?? id;
+                if (i is > 0 and < MaxNormalFloorEnemies)
+                    ApplyEliteRoll(fighter, id, _floor, identity);
+                RegisterMonster(fighter, id, asset, _floor, _floorSeed);
+                if (asset != "giant_rat" && i % 5 == 3)
+                    fighter.ConfigureContactDamage(fighter.AttackDamage * .52f, 0.9f);
+            }
         }
         SpawnDungeonEvents();
     }
@@ -1759,9 +1770,15 @@ public partial class Main : Node2D
         {
             health.MaxHealth = 330;
             health.CurrentHealth = 330;
-            health.Died += _ => OnBossDefeated(boss.GlobalPosition);
+            health.Died += killer =>
+            {
+                HandleMonsterDeath(boss, killer);
+                OnBossDefeated(boss.GlobalPosition);
+            };
         }
         _worldRoot!.AddChild(boss);
+        if (boss is EnemyCombatant fighter)
+            RegisterMonster(fighter, $"guardian-5-{progress.GenerationIndex}", "jade_colossus", 5, _floorSeed);
     }
 
     private void SpawnObjectiveMarkers()
@@ -1839,12 +1856,15 @@ public partial class Main : Node2D
     private void OnEnemyDied(string id, Node2D enemy, Node? killer)
     {
         if (!_deadEnemyIds.Add(id) || _activeCharacter is null) return;
+        HandleMonsterDeath(enemy, killer);
         SpawnEncounterLoot(EncounterLootId(id), enemy.GlobalPosition);
+        bool playerCredit = killer is null || killer == _player;
         if (_activeRaidEnemyIds.Remove(id))
         {
-            foreach (string supply in new[] { "Timber", "Stone" })
-                if (!TryAddItemToBackpack(supply))
-                    _bases.FirstOrDefault(x => x.Floor == _floor && x.Established)?.Storage.Add(supply);
+            if (playerCredit)
+                foreach (string supply in new[] { "Timber", "Stone" })
+                    if (!TryAddItemToBackpack(supply))
+                        _bases.FirstOrDefault(x => x.Floor == _floor && x.Established)?.Storage.Add(supply);
             if (_activeRaidEnemyIds.Count == 0) ResolveRaid();
             _chronicle.Add(new ChronicleEntry(_chronicle.Count, "RaidEnemyDefeated", "A raider fell; supplies were recovered.")); RequestSnapshot(); return;
         }
@@ -1855,8 +1875,11 @@ public partial class Main : Node2D
             progress.ObjectiveCount++;
             UpdateFloorStability(_floor, progress);
         }
-        GainExperience(14 + _floor * 5);
-        _chronicle.Add(new ChronicleEntry(_chronicle.Count, "EnemyDefeated", $"{_activeCharacter.Name} defeated a foe on Floor {_floor}."));
+        if (playerCredit)
+        {
+            GainExperience(14 + _floor * 5);
+            _chronicle.Add(new ChronicleEntry(_chronicle.Count, "EnemyDefeated", $"{_activeCharacter.Name} defeated a foe on Floor {_floor}."));
+        }
         UpdateHud(); RequestSnapshot();
     }
 
@@ -1875,6 +1898,7 @@ public partial class Main : Node2D
     private void OnPlayerDied(Node? killer)
     {
         if (_deathHandled || _activeCharacter is null) return;
+        AwardMonsterKill(killer, MonsterVictimRole.Player);
         _deathHandled = true; _activeCharacter.Alive = false; _activeCharacter.Hp = 0; _activeCharacter.LastFloor = _floor;
         string id = $"grave-{_activeCharacter.Id}";
         string cause = DeathMessages.CauseId(killer?.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator")?.AssetId, killer?.Name.ToString());
@@ -2070,6 +2094,7 @@ public partial class Main : Node2D
         progress.CleansedAltars.Clear();
         progress.SeedScheme = 2;
         progress.GenerationScheme = 4;
+        CarryTrainedMonsters(floor, oldGeneration, progress.GenerationIndex);
         ResetGeneratedFloorState(floor, oldGeneration);
         ClearEncounterLoot(floor);
         ClearFloorTreasureForReset(floor);
@@ -2485,9 +2510,10 @@ public partial class Main : Node2D
         if (enemy.GetNodeOrNull<HealthComponent>("Health") is { } hp)
         {
             hp.MaxHealth = hp.CurrentHealth = 28;
-            hp.Died += _ => OnEnemyDied(id, enemy, null);
+            hp.Died += killer => OnEnemyDied(id, enemy, killer);
         }
         _worldRoot!.AddChild(enemy);
+        if (enemy is EnemyCombatant raider) RegisterMonster(raider, id, asset, _floor, WorldSeed);
     }
     private void ResumeRaidIfNeeded()
     {
@@ -2605,6 +2631,7 @@ public partial class Main : Node2D
             ["graves"] = graves, ["history"] = history, ["floors"] = floors,
             ["dead_enemy_ids"] = new Godot.Collections.Array<string>(_deadEnemyIds), ["collected_item_ids"] = new Godot.Collections.Array<string>(_collectedItemIds),
             ["persistent_markers"] = markers, ["portal_network_active"] = _portalNetworkActive, ["player_position"] = _player?.GlobalPosition ?? Vector2.Zero,
+            ["monster_effort"] = CaptureMonsterEffort(),
             ["weapon_rolls"] = CaptureWeaponRolls(),
             ["gear_rolls"] = CaptureGearRolls(),
             ["bases"] = bases, ["cleric_recruited"] = _clericRecruited, ["resurrection_rite_known"] = _resurrectionRiteKnown, ["raid_countdown"] = _raidCountdown, ["raid_warning_sent"] = _raidWarningSent,
@@ -2648,6 +2675,7 @@ public partial class Main : Node2D
         RestoreWeaponRolls(snapshot);
         WorldSeed = (int)snapshot["world_seed"];
         RestoreOverworld(snapshot, rerollSurface);
+        RestoreMonsterEffort(ReadValue(snapshot, "monster_effort", "{}"));
         _worldId = snapshot.ContainsKey("world_id") ? (string)snapshot["world_id"] : Guid.NewGuid().ToString("N");
         _floor = Mathf.Clamp(snapshot.ContainsKey("floor") ? (int)snapshot["floor"] : 0, 0, MaxFloor);
         _highestFloor = Mathf.Clamp(snapshot.ContainsKey("highest_floor") ? (int)snapshot["highest_floor"] : 1, 1, MaxFloor);

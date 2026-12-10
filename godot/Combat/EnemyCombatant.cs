@@ -40,6 +40,11 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected HealthComponent? Health;
     protected Node2D? Target;
+    private Node2D? _playerTarget;
+    private Node2D? _rivalTarget;
+    private HealthComponent? _rivalTargetHealth;
+    private float _targetValidationTimer;
+    public string FactionId { get; private set; } = "";
     protected Vector2 TelegraphTarget;
     protected Vector2 AttackDirection = Vector2.Left;
     protected float StateTimer;
@@ -84,6 +89,20 @@ public partial class EnemyCombatant : CharacterBody2D
     {
         var dt = (float)delta;
         if (State == CombatState.Dead) return;
+        _targetValidationTimer -= dt;
+        if (Target is not null && (!GodotObject.IsInstanceValid(Target)
+            || (_targetValidationTimer <= 0 && !IsCurrentTargetAlive())))
+        {
+            if (ReferenceEquals(Target, _rivalTarget)) _rivalTarget = null;
+            if (State == CombatState.Telegraph)
+            {
+                State = CombatState.Idle;
+                EmitSignal(SignalName.AttackResolved, false, TelegraphTarget, AttackPattern);
+            }
+            if (IsCharging) Target = null;
+            else FindTarget();
+        }
+        if (_targetValidationTimer <= 0) _targetValidationTimer = .25f;
         CooldownTimer = Mathf.Max(0, CooldownTimer - dt);
         if (_contactHold > 0) { _contactHold -= dt; Velocity = Vector2.Zero; return; }
         if (_chargeTimer > 0)
@@ -117,6 +136,8 @@ public partial class EnemyCombatant : CharacterBody2D
             return;
         }
 
+        if (_playerTarget is PlayerCombatController player && TryRatContactBite(player)) return;
+
         switch (State)
         {
             case CombatState.Telegraph:
@@ -127,7 +148,11 @@ public partial class EnemyCombatant : CharacterBody2D
             case CombatState.Recovery:
                 StateTimer -= dt;
                 Velocity = Vector2.Zero;
-                if (StateTimer <= 0) State = CombatState.Chase;
+                if (StateTimer <= 0)
+                {
+                    State = CombatState.Chase;
+                    Target = PreferredTarget();
+                }
                 break;
             default:
                 var offset = Target.GlobalPosition - GlobalPosition;
@@ -146,11 +171,17 @@ public partial class EnemyCombatant : CharacterBody2D
                     State = CombatState.Chase;
                     Velocity = distance > 0 ? -offset.Normalized() * Units(MoveSpeed) * 0.8f : Vector2.Zero;
                 }
-                else if (hasLineOfSight && distance <= Units(AttackRange) && CooldownTimer <= 0)
+                else if (UsesRatContactBite && hasLineOfSight && distance <= Units(RatBiteReach))
+                {
+                    State = CombatState.Chase;
+                    Velocity = Vector2.Zero;
+                    TryRatContactBite(Target);
+                }
+                else if (!UsesRatContactBite && hasLineOfSight && distance <= Units(AttackRange) && CooldownTimer <= 0)
                 {
                     BeginTelegraph();
                 }
-                else if (hasLineOfSight && Archetype == AttackArchetype.Melee
+                else if (!UsesRatContactBite && hasLineOfSight && Archetype == AttackArchetype.Melee
                     && distance <= Units(Mathf.Min(AttackRange, 28f)) && !HasNode("ContactAura"))
                 {
                     // Wait at striking distance during cooldown rather than pressing into the hero.
@@ -292,6 +323,8 @@ public partial class EnemyCombatant : CharacterBody2D
         return GetWorld2D().DirectSpaceState.IntersectRay(ray).Count == 0;
     }
 
+    internal bool CanSeeRival(Vector2 position) => HasLineOfSight(position);
+
     private void SetAlerted(bool value)
     {
         if (IsAlerted == value) return;
@@ -325,15 +358,52 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void FindTarget()
     {
+        _playerTarget = null;
         foreach (var node in GetTree().GetNodesInGroup(TargetGroup))
         {
             if (node is Node2D target && GodotObject.IsInstanceValid(target))
             {
-                Target = target;
-                return;
+                _playerTarget = target;
+                break;
             }
         }
-        Target = null;
+        Target = PreferredTarget();
+    }
+
+    /// <summary>Called by Main's throttled nearby-actor registry; no scene-wide scans happen in the enemy tick.</summary>
+    public void ConfigureRivalFaction(string factionId) => FactionId = (factionId ?? "").Trim().ToLowerInvariant();
+
+    /// <summary>Sets or clears an explicitly hostile nearby target. Player target remains the fallback.</summary>
+    public void AssignRivalTarget(Node2D? target)
+    {
+        _rivalTarget = IsLivingTarget(target) ? target : null;
+        _rivalTargetHealth = _rivalTarget is null ? null : GetHealth(_rivalTarget);
+        if (State is not (CombatState.Telegraph or CombatState.Recovery) && !IsCharging)
+            Target = PreferredTarget();
+    }
+
+    private Node2D? PreferredTarget() => IsLivingTarget(_rivalTarget) ? _rivalTarget :
+        _playerTarget is not null && GodotObject.IsInstanceValid(_playerTarget) ? _playerTarget : null;
+
+    private static HealthComponent? GetHealth(Node2D target)
+    {
+        return target.GetNodeOrNull<HealthComponent>("Health") ?? target.GetNodeOrNull<HealthComponent>("HealthComponent");
+    }
+
+    private bool IsCurrentTargetAlive()
+    {
+        if (Target is PlayerCombatController) return true;
+        if (ReferenceEquals(Target, _rivalTarget) && _rivalTargetHealth is not null)
+            return !_rivalTargetHealth.IsDead;
+        return Target is not null && IsLivingTarget(Target);
+    }
+
+    private static bool IsLivingTarget(Node2D? target)
+    {
+        if (target is null || !GodotObject.IsInstanceValid(target) || !target.IsInsideTree()) return false;
+        if (target is PlayerCombatController) return true;
+        if (target is EnemyCombatant enemy) return enemy.State != CombatState.Dead;
+        return GetHealth(target) is { IsDead: false };
     }
 
     protected virtual void OnDamaged(float amount, string kind, Node? source, float current)

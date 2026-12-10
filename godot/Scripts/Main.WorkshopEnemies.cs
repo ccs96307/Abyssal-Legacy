@@ -48,8 +48,8 @@ public partial class Main
             string modZh = modifier switch { "frenzied" => "狂暴", "armored" => "重甲", "vampiric" => "吸血", _ => "奧術" };
             entries.Add(new WorkshopEnemyEntry($"elite_{modifier}", $"Elite · {TitleCase(modifier)}", $"精銳・{modZh}", $"{TitleCase(modifier)} elite modifier", $"{modZh}精銳強化", asset, floor, Elite: modifier));
         }
-        entries.Add(new("rat_sweep", "Giant Rat · Sweeping Bite", "巨鼠・橫掃撕咬",
-            "Wide sweeping bite", "大範圍橫掃撕咬", "giant_rat", 1, Variant: "rat_sweep"));
+        entries.Add(new("rat_sweep", "Giant Rat · Heavy Bite", "巨鼠・重咬",
+            "A stronger bite at close range", "貼身重咬", "giant_rat", 1, Variant: "rat_sweep"));
         entries.Add(new("goblin_rush", "Goblin Captain · Rush", "哥布林隊長・突進",
             "Long charging attack", "長距離突進", "goblin_captain", 2, Variant: "goblin_rush"));
         entries.Add(new("skeleton_charge", "Skeleton Warrior · Charge", "骷髏戰士・衝鋒",
@@ -106,8 +106,10 @@ public partial class Main
         }
         ConfigureEnemyVariant(combatant, actor.GetNode<HealthComponent>("Health"),
             isCryptGuardian ? "crypt_sweep" : entry.Variant);
-        if (entry.Variant == "contact") combatant.ConfigureContactDamage(4 + entry.Floor * 2, .9f);
         if (entry.Elite.Length != 0) ApplyEliteModifier(combatant, combatant.Name.ToString(), entry.Floor, entry.Elite);
+        RegisterMonster(combatant, combatant.Name.ToString(), entry.AssetId, entry.Floor, WorldSeed);
+        if (entry.AssetId != "giant_rat" && entry.Variant == "contact")
+            combatant.ConfigureContactDamage(combatant.AttackDamage * .52f, .9f);
         return combatant;
     }
 
@@ -127,9 +129,6 @@ public partial class Main
                 if (health is not null) health.CurrentHealth = health.MaxHealth = 62;
                 break;
             case "rat_sweep":
-                foe.AttackPattern = "sweeping_strike";
-                foe.AttackRange = 30;
-                foe.AttackRadius = 30;
                 foe.AttackDamage *= 1.12f;
                 foe.RecoveryDuration += .08f;
                 if (health is not null) health.CurrentHealth = health.MaxHealth = Mathf.RoundToInt(health.MaxHealth * 1.12f);

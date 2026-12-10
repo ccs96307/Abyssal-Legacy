@@ -756,3 +756,11 @@ The facade door, walkable entrance and interior sill now share the generated sou
 ## 2026-12-10 — Match human NPC cadence and sharpen the cast
 
 Human NPC idle poses again advance on the hero's 125 ms cel beat. The second pose raises the composed outfit and accessories by a whole source pixel around fixed feet. Both poses render at the same scale. Rebuilt the four main cast and six profession sheets with consistent sleeve shading. The merchant's face and coat now use more distinct color groups that also read in the town's night lighting.
+
+## 2026-12-10 — Giant rat contact bites and monster progression
+
+Giant rats bite on contact, using their bite animation and the existing player hit feedback. The direction arrow is gone. Dodge invulnerability and guarding still apply. The workshop's heavy-bite rat uses the same collision rules.
+
+Monster base damage is higher. Dungeon floor n rolls levels from 5(n − 1) + 1 through 5n. An individual monster's seed determines its level and individual values. Species values, level, individual values and earned effort determine maximum life, damage, speed and defense. Monsters grow after killing the player, a combat NPC or a hostile monster, and receive Awakened, Seasoned, Blooded, and Dreadforged prefixes at 1, 3, 8, and 18 kills. Surviving monsters keep their records in the campaign save and return when an unsettled floor generates a new layout.
+
+A rendered Linux playtest walked into a giant rat and recorded one 13.62-damage bite without an aim arrow. Fifteen Godot regressions passed, including the same rat growing after the player's death, save reload, and dungeon regeneration, then killing a test NPC and a hostile monster.

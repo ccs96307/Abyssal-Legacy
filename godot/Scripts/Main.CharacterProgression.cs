@@ -123,6 +123,7 @@ public partial class Main
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_started && !GetTree().Paused && _workshopSession is null) UpdateMonsterRivals((float)delta);
         if (!_emberRequested) return;
         _emberRequested = false;
         if (GetTree().Paused || _floor == 0 || _worldRoot is null

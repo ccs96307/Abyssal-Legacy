@@ -178,6 +178,7 @@ public partial class Main
                 ai.NoticeRange = EnemyNoticeRange(_floor);
             }
             _worldRoot.AddChild(enemy);
+            if (enemy is EnemyCombatant fighter) RegisterMonster(fighter, id, asset, _floor, _floorSeed);
         }
         return true;
     }

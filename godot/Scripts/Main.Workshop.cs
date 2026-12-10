@@ -276,8 +276,9 @@ public partial class Main
         _audio.Sound("Gate");
         CreateWorkshopPlayer(new Vector2(2688, 464), WorkshopArena);
         var enemy = SpawnWorkshopEnemyActor(entry, new Vector2(2688, 255));
-        enemy.GetNode<HealthComponent>("Health").Died += _ =>
+        enemy.GetNode<HealthComponent>("Health").Died += killer =>
         {
+            HandleMonsterDeath(enemy, killer);
             if (round != _workshopRound || _workshopDuelDone) return;
             _workshopDuelDone = true;
             ShowMessage(Bilingual("Target defeated. Leave by the southern seal or restart in Settings.",
@@ -286,9 +287,10 @@ public partial class Main
         _workshopChangingRooms = false;
     }
 
-    private void OnWorkshopPlayerDied(Node? _)
+    private void OnWorkshopPlayerDied(Node? killer)
     {
         if (_deathHandled) return;
+        AwardMonsterKill(killer, MonsterVictimRole.Player);
         _deathHandled = true;
         ShowOverlay(Bilingual("End of trial", "試戰結束"),
             Bilingual("Your campaign is untouched. Try the same encounter again or return to the test hall.",

@@ -36,11 +36,6 @@ public partial class TelegraphVisuals : Node2D
         float pulse = 0.65f + 0.35f * Mathf.Sin(progress * Mathf.Pi * 10f);
         var color = WarningColor with { A = 0.4f + 0.45f * progress };
         var targetLocal = ToLocal(_target);
-        if (_isGiantRat && _pattern == "lunge")
-        {
-            DrawRatBite(targetLocal, color, pulse);
-            return;
-        }
         switch (_pattern)
         {
             case "ground_slam":
@@ -115,33 +110,9 @@ public partial class TelegraphVisuals : Node2D
         }
     }
 
-    private void DrawRatBite(Vector2 targetLocal, Color color, float pulse)
-    {
-        var direction = targetLocal.Normalized();
-        if (direction.LengthSquared() < 0.01f) direction = Vector2.Left;
-        var side = direction.Orthogonal();
-        var amber = new Color("#ffd073", 0.76f + 0.24f * pulse);
-
-        // A few small ground pips lead from the rat toward the bite point. The paired
-        // wedges mark the mouth at the target, replacing the generic melee ring and ray.
-        for (int i = 1; i <= 3; i++)
-        {
-            var at = targetLocal * (i / 4f);
-            DrawRect(new Rect2(at - Vector2.One * 2.5f, Vector2.One * 5), new Color("#642e29", .9f));
-            DrawRect(new Rect2(at - Vector2.One * 1.5f, Vector2.One * 3), color with { A = .62f + .32f * pulse });
-        }
-
-        var root = targetLocal - direction * 7f;
-        var tip = targetLocal + direction * 3f;
-        DrawLine(root + side * 8f, tip, new Color("#52242a", .92f), 4f, false);
-        DrawLine(root - side * 8f, tip, new Color("#52242a", .92f), 4f, false);
-        DrawColoredPolygon(new[] { root + side * 7f, tip, root + side * 1f }, amber);
-        DrawColoredPolygon(new[] { root - side * 7f, tip, root - side * 1f }, amber);
-        DrawLine(root + side * 2f, root - side * 2f, new Color("#39252c", 0.85f), 1f, false);
-    }
-
     private void OnTelegraph(Vector2 target, float duration, string pattern)
     {
+        if (_isGiantRat) return;
         _target = target; _pattern = pattern; _duration = duration; _remaining = duration; QueueRedraw();
     }
     private void OnResolved(bool hit, Vector2 point, string pattern) { _remaining = 0; QueueRedraw(); }

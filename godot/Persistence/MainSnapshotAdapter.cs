@@ -260,6 +260,7 @@ public static class MainSnapshotAdapter
         record.RuntimeState[RuntimePrefix + "raid_active"] = GetBool(snapshot, "raid_active", false).ToString();
         record.RuntimeState[RuntimePrefix + "raid_wave_index"] = Math.Max(0, GetInt(snapshot, "raid_wave_index", 0)).ToString(CultureInfo.InvariantCulture);
         record.RuntimeState[RuntimePrefix + "raid_enemy_ids"] = JsonSerializer.Serialize(StringArray(snapshot, "raid_enemy_ids"), JsonOptions);
+        record.RuntimeState[RuntimePrefix + "monster_effort"] = GetString(snapshot, "monster_effort", "{}");
         record.RuntimeState[RuntimePrefix + "dead_enemy_ids"] = JsonSerializer.Serialize(StringArray(snapshot, "dead_enemy_ids"), JsonOptions);
         record.RuntimeState[RuntimePrefix + "collected_item_ids"] = JsonSerializer.Serialize(StringArray(snapshot, "collected_item_ids"), JsonOptions);
         var playerPosition = GetVector(snapshot, "player_position", Vector2.Zero);
@@ -432,6 +433,7 @@ public static class MainSnapshotAdapter
             });
         }
         result["bases"] = bases;
+        result["monster_effort"] = RuntimeGet(record, "monster_effort", "{}");
         result["dead_enemy_ids"] = VariantArray(DeserializeStrings(RuntimeGet(record, "dead_enemy_ids", "[]")).Select(x => (Variant)x));
         result["collected_item_ids"] = VariantArray(DeserializeStrings(RuntimeGet(record, "collected_item_ids", "[]")).Select(x => (Variant)x));
         return result;
