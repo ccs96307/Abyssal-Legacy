@@ -798,3 +798,9 @@ The lossless atlas stores 112 distinct drawings for 124 animation cels. A real w
 Reworked the warrior's guard as a six-cel catch, brace and recovery in all four directions. The shield follows the left hand and forearm, the stance widens into the catch, and the right hand keeps the sword ready. The timing runs with the existing 0.24-second brace. The drawn blade is 42% longer along its original axis from the crossguard, with the same grip and fingers. The greater length appears in the idle, movement and combat cels.
 
 The workshop comparison used the same game camera for both versions. A player sword input triggered an actual block and the live sprite played all six guard cels.
+
+## 2026-12-11 — Shield and shoulder armor layer order
+
+The skeleton warrior's raised shield now draws in front of its pauldron. On the inside views, the forearm and straps still draw over the inside of the shield. The same order applies to foreground shields in the other combat poses.
+
+Verified all 24 guard cels by comparing opaque shield pixels with and without the pauldron. Checked the corrected four-direction poses and a triggered block in the workshop.

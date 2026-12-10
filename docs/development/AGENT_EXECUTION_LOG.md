@@ -1351,3 +1351,9 @@ The atlas is 5117 × 5709, with 112 distinct drawings, four registered idle silh
 | /root | Primary session | Examined the published shield demonstration, authored the six direction-aware guard cels, and extended the steel portion of the original-resolution sword. Captured an actual player block and matched-camera comparisons. |
 
 The 25 fps guard spans 0.24 seconds. A workshop player attack triggered the production shield reaction and emitted all states from frame 0 through 5. The packed atlas kept the original source density and foot registration. Live traces and captures are under release/reviews/20261211-warrior-guard.
+
+## 2026-12-11 · Skeleton shield and pauldron depth
+
+The primary session separated the shield board from the arm pass, so the pauldron is behind the raised shield. The north and east guard poses keep the forearm and leather straps visible over the inside of the shield. The native GPT-6 Luna specialist /root/shield_depth_qa reviewed the render order and guard captures.
+
+A source-pixel comparison with and without the pauldron checked all 24 guard cels. The previous atlas ordering altered 8,183 opaque south shield pixels, 2,087 north pixels and 143 west pixels across the cels. The corrected ordering alters zero in all directions. Idle and walk cels are pixel-identical. Live player input in the workshop triggered a block and confirmed that cels zero through five played. Logs and matched workshop views are under release/reviews/20261211-warrior-shield-layer.

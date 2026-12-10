@@ -330,24 +330,28 @@ class WarriorArt:
         if not sword_foreground:
             self.draw_sword_arm(layer, right, re, rh, angle, reach)
         if not shield_foreground:
-            self.draw_shield_arm(layer, facing, left, le, lh)
+            self.draw_arm(layer, left, le, lh)
+            self.draw_shield(layer, facing, lh)
         layer.alpha_composite(self.chests[facing], pixels(center))
         if sword_foreground:
             self.draw_sword_arm(layer, right, re, rh, angle, reach)
         if shield_foreground:
-            self.draw_shield_arm(layer, facing, left, le, lh)
+            self.draw_arm(layer, left, le, lh)
         if facing in self.pauldrons:
             layer.alpha_composite(self.pauldrons[facing], pixels(center))
+        if shield_foreground:
+            self.draw_shield(layer, facing, lh)
         return layer
 
-    def draw_sword_arm(self, canvas, shoulder, elbow, grip, angle, reach):
+    def draw_arm(self, canvas, shoulder, elbow, wrist):
         self.upper_arm.place(canvas, shoulder, elbow)
-        self.forearm.place(canvas, elbow, grip)
+        self.forearm.place(canvas, elbow, wrist)
+
+    def draw_sword_arm(self, canvas, shoulder, elbow, grip, angle, reach):
+        self.draw_arm(canvas, shoulder, elbow, grip)
         self.sword.place(canvas, grip, math.radians(angle - 4.5), (1 + (reach - 18.5) / 30, 1))
 
-    def draw_shield_arm(self, canvas, facing, shoulder, elbow, grip):
-        self.upper_arm.place(canvas, shoulder, elbow)
-        self.forearm.place(canvas, elbow, grip)
+    def draw_shield(self, canvas, facing, grip):
         width = {"north": .81, "west": 1., "east": .61, "south": 1.}[facing]
         self.shields[facing].place(canvas, grip, scale=(width, 1))
 
@@ -375,27 +379,27 @@ class WarriorArt:
         turn += math.copysign(recoil * .08, finish.shield_angle)
         width = mix(start.shield_width, finish.shield_width, t)
 
-        def place_shield():
-            if facing in ("north", "east"):
-                self.rear_shield.place(layer, shield_center, turn, (width, 1))
-            self.upper_arm.place(layer, add(view.left_shoulder, chest), shield_elbow)
-            self.forearm.place(layer, shield_elbow, shield_hand)
-            if facing in ("north", "east"):
-                draw_enarmes(layer, shield_elbow, shield_hand)
-            else:
-                self.shields[facing].place(layer, shield_center, turn, (width, 1))
-
-        if facing == "north":
-            place_shield()
         if facing == "west":
             self.draw_sword_arm(layer, add(view.right_shoulder, chest), sword_elbow, sword_hand, sword_angle, 18.5)
         layer.alpha_composite(self.chests[facing], pixels(chest))
         if facing != "west":
             self.draw_sword_arm(layer, add(view.right_shoulder, chest), sword_elbow, sword_hand, sword_angle, 18.5)
-        if facing != "north":
-            place_shield()
+
+        inner_shield_visible = facing in ("north", "east")
+        self.upper_arm.place(layer, add(view.left_shoulder, chest), shield_elbow)
+        if not inner_shield_visible:
+            self.forearm.place(layer, shield_elbow, shield_hand)
         if facing in self.pauldrons:
             layer.alpha_composite(self.pauldrons[facing], pixels(chest))
+
+        # Finish the shield over the shoulder armor. On an inside view the
+        # forearm and its straps still sit on the viewer's side of the board.
+        if inner_shield_visible:
+            self.rear_shield.place(layer, shield_center, turn, (width, 1))
+            self.forearm.place(layer, shield_elbow, shield_hand)
+            draw_enarmes(layer, shield_elbow, shield_hand)
+        else:
+            self.shields[facing].place(layer, shield_center, turn, (width, 1))
         return layer
 
     def frame(self, facing, action, frame, cell, foot_y, torso_position, warrior_pose):
