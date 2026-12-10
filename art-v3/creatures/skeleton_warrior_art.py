@@ -73,6 +73,52 @@ LEG_OUTLINES = {
     ),
 }
 
+# The direction of the steel after the crossguard in each original view.
+# Stretch only this material, with the split hidden beneath the crossguard.
+BLADE_LENGTH = 1.42
+BLADE_AXES = {
+    "south": ((19.85, 39.15), (10.15, 44.05)),
+    "east": ((35.65, 39.22), (48.9, 40.8)),
+    "west": ((24.25, 39.2), (14.3, 41.1)),
+    "north": ((44.55, 40.12), (53.25, 44.8)),
+}
+
+# First cel is the catch, the next three absorb the weight, then the stance
+# settles back into idle. The values drive the whole figure and the shield.
+BRACE = (.66, 1.0, .92, .79, .41, .12)
+GUARD_FRAMES = len(BRACE)
+SHIELD_RECOIL = (0, 0, 1.02, .40, 0, 0)
+
+
+@dataclass(frozen=True)
+class GuardPose:
+    sword_elbow: tuple[float, float]
+    sword_hand: tuple[float, float]
+    sword_angle: float
+    shield_elbow: tuple[float, float]
+    shield_hand: tuple[float, float]
+    shield_center: tuple[float, float]
+    shield_angle: float
+    shield_width: float
+    rib_shift: tuple[float, float]
+
+
+# Screen-space end poses measured from the original figure, with the sword
+# always on its right. Intermediate cels follow the hand and forearm together.
+GUARD_START = {
+    "south": GuardPose((22, 32), (20.45, 37.2), 151, (38.45, 31.5), (41.4, 35.9), (40.2, 36.75), 0, 1, (0, 0)),
+    "north": GuardPose((40, 32), (43.4, 37.2), 32, (25.0, 31), (22.6, 35.1), (22.15, 37), .04, .63, (0, 0)),
+    "east": GuardPose((27.25, 32), (30.8, 39.52), 11, (35.0, 29.9), (37.6, 33.3), (37.1, 33.9), -.05, .57, (0, 0)),
+    "west": GuardPose((31.1, 32.2), (27.8, 37.7), 169, (35.5, 31), (33.6, 36.6), (34.7, 36.8), -.04, .94, (0, 0)),
+}
+GUARD_SET = {
+    "south": GuardPose((22.0, 31.55), (19.65, 34.9), 174, (39.1, 30.55), (33.6, 31.2), (35.0, 30.7), .12, 1.12, (.25, 1.45)),
+    "north": GuardPose((41.2, 30.95), (44.2, 33.15), 4, (22.35, 24.85), (19.7, 20.05), (21.35, 23.7), -.29, .76, (-.1, 1.12)),
+    "east": GuardPose((26.0, 31.55), (30.6, 34.65), -8, (38.85, 29.8), (44.6, 29.3), (43.0, 29.8), .24, .79, (1.42, 1.34)),
+    "west": GuardPose((30.6, 31.15), (25.1, 34.7), 187, (30.43, 30.1), (25.55, 29.53), (26.85, 29.60), -.23, .79, (-1.42, 1.34)),
+}
+
+
 PAULDRON = {
     "south": ((37, 21.5), (41.5, 22), (44, 25), (44, 28.1), (41, 29.1), (37, 28.6), (35, 27)),
     "west": ((32.5, 22), (36.0, 22), (39.5, 24), (40, 28), (37, 29.2), (32, 28)),
@@ -158,6 +204,34 @@ class Part:
         canvas.alpha_composite(patch, (left, top))
 
 
+def lengthen_blade(source, root, tip):
+    dx, dy = tip[0] - root[0], tip[1] - root[1]
+    length = math.hypot(dx, dy)
+    axis = (dx / length, dy / length)
+    normal = (-axis[1], axis[0])
+    angle = math.atan2(axis[1], axis[0])
+
+    def at(along, across):
+        return (root[0] + axis[0] * along + normal[0] * across,
+                root[1] + axis[1] * along + normal[1] * across)
+
+    outline = (at(-.45, -3.15), at(length + 2.1, -3.15),
+               at(length + 2.1, 3.15), at(-.45, 3.15))
+    blade = Part.crop(source, outline, root)
+    white = Image.new("L", source.size)
+    ImageDraw.Draw(white).polygon([pixels(point) for point in outline], fill=255)
+    result = source.copy()
+    result.paste((0, 0, 0, 0), mask=white)
+    blade.place(result, root, angle, (BLADE_LENGTH, 1), angle)
+    return result
+
+
+def mix(start, finish, factor):
+    if isinstance(start, tuple):
+        return tuple(mix(a, b, factor) for a, b in zip(start, finish))
+    return start + (finish - start) * factor
+
+
 @dataclass(frozen=True)
 class Bone:
     paint: Part
@@ -180,8 +254,8 @@ class WarriorArt:
     def __init__(self, master):
         self.views = source_views(master)
         front = self.views["south"]
-        east = self.views["east"]
         west = self.views["west"]
+        self.views = {name: lengthen_blade(view, *BLADE_AXES[name]) for name, view in self.views.items()}
         self.chests = {facing: extract(self.views[facing], view.torso) for facing, view in VIEWS.items()}
         self.pauldrons = {facing: extract(self.views[facing], outline) for facing, outline in PAULDRON.items()}
         self.leg_paints = {facing: [extract(self.views[facing], outline) for outline in outlines]
@@ -195,11 +269,10 @@ class WarriorArt:
              (21.42, 36.93), (19.6, 37.1), (18.64, 35.65), (19.59, 33)), (21.6, 32.3), (20.6, 36.5))
         # The gripping fingers, leather tang, guard and blade are one rigid
         # piece cut from the original profile. All four turn with the wrist.
-        self.sword = Part.crop(east,
+        self.sword = Part.crop(self.views["east"],
             ((24.6, 37.5), (26.5, 36.1), (28.0, 36.2), (29.1, 36.9),
              (31.05, 37.01), (33.3, 36.1), (34.8, 35.2), (35.93, 35.6),
-             (36.5, 37.05), (42.72, 37.95), (47.1, 38.95), (50, 40.6),
-             (47.2, 42.6), (36.0, 42.12), (35.4, 43.06), (33.3, 43.21),
+             (36.5, 36.8), (55.8, 38.5), (57.0, 43.7), (36.0, 43.0), (35.4, 43.06), (33.3, 43.21),
              (33.1, 41.1), (31.03, 41.8), (28.5, 41.7), (28.0, 40.95),
              (24.5, 40.95), (23.8, 39.3)), (30.8, 39.52))
         front_shield = ((34.25, 33.0), (34.6, 32.1), (37.2, 31.1), (39.7, 30),
@@ -209,6 +282,7 @@ class WarriorArt:
                        (39.1, 38.7), (38.3, 42.33), (34.55, 45.3), (32.2, 44.22),
                        (29.15, 39.8))
         front_panel = Part.crop(front, front_shield, (40.2, 36.75))
+        self.rear_shield = self.shield_back(front_panel, straps=False)
         self.shields = {
             "south": front_panel,
             "west": Part.crop(west, west_shield, (34.7, 36.8)),
@@ -217,7 +291,7 @@ class WarriorArt:
         }
 
     @staticmethod
-    def shield_back(front):
+    def shield_back(front, straps=True):
         # Replace the face of the boss with timber from the same shield.
         back = front.image.copy()
         x, y = (round(v) for v in front.pivot)
@@ -225,7 +299,7 @@ class WarriorArt:
         timber = back.crop((x - across, y - across * 2, x + across, y - across // 2))
         back.paste(timber, (x - across, y - across // 2))
         draw = ImageDraw.Draw(back)
-        for dy in (-1.45, 1.65):
+        for dy in (-1.45, 1.65) if straps else ():
             points = [(x + dx * DENSITY, y + (dy + offset) * DENSITY)
                       for dx, offset in ((-3.2, -.15), (-1.7, .2), (2.0, -.1))]
             draw.line(points, fill="#2a2121", width=10)
@@ -252,16 +326,16 @@ class WarriorArt:
         right, left = add(view.right_shoulder, center), add(view.left_shoulder, center)
         re, rh, le, lh, angle, reach = pose(facing, action, frame, right, left)
         sword_foreground = facing in ("south", "east") or (facing == "west" and action == "attack" and frame == 4)
-        shield_foreground = facing != "east" or action == "guard"
+        shield_foreground = facing != "east"
         if not sword_foreground:
             self.draw_sword_arm(layer, right, re, rh, angle, reach)
         if not shield_foreground:
-            self.draw_shield_arm(layer, facing, left, le, lh, action, frame)
+            self.draw_shield_arm(layer, facing, left, le, lh)
         layer.alpha_composite(self.chests[facing], pixels(center))
         if sword_foreground:
             self.draw_sword_arm(layer, right, re, rh, angle, reach)
         if shield_foreground:
-            self.draw_shield_arm(layer, facing, left, le, lh, action, frame)
+            self.draw_shield_arm(layer, facing, left, le, lh)
         if facing in self.pauldrons:
             layer.alpha_composite(self.pauldrons[facing], pixels(center))
         return layer
@@ -269,14 +343,60 @@ class WarriorArt:
     def draw_sword_arm(self, canvas, shoulder, elbow, grip, angle, reach):
         self.upper_arm.place(canvas, shoulder, elbow)
         self.forearm.place(canvas, elbow, grip)
-        self.sword.place(canvas, grip, math.radians(angle - 4.5), (reach / 18.5, 1))
+        self.sword.place(canvas, grip, math.radians(angle - 4.5), (1 + (reach - 18.5) / 30, 1))
 
-    def draw_shield_arm(self, canvas, facing, shoulder, elbow, grip, action, frame):
+    def draw_shield_arm(self, canvas, facing, shoulder, elbow, grip):
         self.upper_arm.place(canvas, shoulder, elbow)
         self.forearm.place(canvas, elbow, grip)
-        turn = (.15, .07, .11)[frame] if action == "guard" else 0
         width = {"north": .81, "west": 1., "east": .61, "south": 1.}[facing]
-        self.shields[facing].place(canvas, grip, -turn if facing == "west" else turn, (width, 1))
+        self.shields[facing].place(canvas, grip, scale=(width, 1))
+
+    def brace(self, facing, frame):
+        t, recoil = BRACE[frame], SHIELD_RECOIL[frame]
+        start, finish = GUARD_START[facing], GUARD_SET[facing]
+        view = VIEWS[facing]
+        offset = pixels((COMBAT_MARGIN, COMBAT_MARGIN))
+        margin = (COMBAT_MARGIN, COMBAT_MARGIN)
+        size = PANEL + 2 * offset[0]
+        layer = Image.new("RGBA", (size, size))
+        layer.alpha_composite(feet(self.leg_paints[facing], view, 0, False, t, facing), offset)
+
+        lean = add(mix(start.rib_shift, finish.rib_shift, t), (0, recoil * .34))
+        chest = add(lean, margin)
+        sword_elbow = add(mix(start.sword_elbow, finish.sword_elbow, t), chest)
+        sword_hand = add(mix(start.sword_hand, finish.sword_hand, t), chest)
+        sword_angle = mix(start.sword_angle, finish.sword_angle, t)
+        hold = {"north": (0, recoil), "south": (0, -recoil),
+                "east": (-recoil, 0), "west": (recoil, 0)}[facing]
+        shield_elbow = add(add(mix(start.shield_elbow, finish.shield_elbow, t), chest), mix((0, 0), hold, .45))
+        shield_hand = add(add(mix(start.shield_hand, finish.shield_hand, t), chest), hold)
+        shield_center = add(add(mix(start.shield_center, finish.shield_center, t), chest), hold)
+        turn = mix(start.shield_angle, finish.shield_angle, t)
+        turn += math.copysign(recoil * .08, finish.shield_angle)
+        width = mix(start.shield_width, finish.shield_width, t)
+
+        def place_shield():
+            if facing in ("north", "east"):
+                self.rear_shield.place(layer, shield_center, turn, (width, 1))
+            self.upper_arm.place(layer, add(view.left_shoulder, chest), shield_elbow)
+            self.forearm.place(layer, shield_elbow, shield_hand)
+            if facing in ("north", "east"):
+                draw_enarmes(layer, shield_elbow, shield_hand)
+            else:
+                self.shields[facing].place(layer, shield_center, turn, (width, 1))
+
+        if facing == "north":
+            place_shield()
+        if facing == "west":
+            self.draw_sword_arm(layer, add(view.right_shoulder, chest), sword_elbow, sword_hand, sword_angle, 18.5)
+        layer.alpha_composite(self.chests[facing], pixels(chest))
+        if facing != "west":
+            self.draw_sword_arm(layer, add(view.right_shoulder, chest), sword_elbow, sword_hand, sword_angle, 18.5)
+        if facing != "north":
+            place_shield()
+        if facing in self.pauldrons:
+            layer.alpha_composite(self.pauldrons[facing], pixels(chest))
+        return layer
 
     def frame(self, facing, action, frame, cell, foot_y, torso_position, warrior_pose):
         canvas = Image.new("RGBA", (cell, cell))
@@ -287,14 +407,30 @@ class WarriorArt:
         if action in ("idle", "walk"):
             layer = self.neutral(facing, action, frame)
         else:
-            x, y = torso_position(facing, action, frame)
-            layer = self.combat(facing, action, frame, (x - 64, y - 66), warrior_pose)
+            if action == "guard":
+                layer = self.brace(facing, frame)
+            else:
+                x, y = torso_position(facing, action, frame)
+                layer = self.combat(facing, action, frame, (x - 64, y - 66), warrior_pose)
             origin = add(origin, pixels((-COMBAT_MARGIN, -COMBAT_MARGIN)))
         canvas.alpha_composite(layer, origin)
         return canvas
 
 
-def feet(paint, view, stride, walk):
+def draw_enarmes(layer, elbow, hand):
+    # Rear views show the leather loops following the arm on the inside.
+    dx, dy = hand[0] - elbow[0], hand[1] - elbow[1]
+    ux, uy = dx / math.hypot(dx, dy), dy / math.hypot(dx, dy)
+    draw = ImageDraw.Draw(layer)
+    for along in (.52, .86):
+        center = mix(elbow, hand, along)
+        points = [pixels(add(center, (-uy * side, ux * side))) for side in (-1.13, 1.13)]
+        draw.line(points, fill="#31271f", width=8)
+        draw.line([pixels(add(center, (ux * .16 - uy * side, uy * .16 + ux * side)))
+                   for side in (-.95, .95)], fill="#87634a", width=4)
+
+
+def feet(paint, view, stride, walk, brace=0, facing="south"):
     layer = Image.new("RGBA", (PANEL, PANEL))
     profile = len(view.legs) == 1
     for index, (start, stop) in enumerate(view.legs):
@@ -306,6 +442,26 @@ def feet(paint, view, stride, walk):
             far = Image.alpha_composite(foot, shade)
             layer.alpha_composite(far, pixels((start - stride, 43 - max(0, -dy))))
         dx = stride if profile else 0
+        if brace:
+            # Shorten the shins about the boot cuff by a few pixels, then keep
+            # the entire boots on their original contact row.
+            cuff = 7 * DENSITY
+            shin = foot.crop((0, 0, foot.width, cuff))
+            length = round(cuff * (1 - .17 * brace))
+            shin = shin.resize((foot.width, length), Image.Resampling.NEAREST)
+            adjusted = Image.new("RGBA", foot.size)
+            adjusted.alpha_composite(shin, (0, cuff - length))
+            adjusted.alpha_composite(foot.crop((0, cuff, foot.width, foot.height)), (0, cuff))
+            if profile:
+                shade = Image.new("RGBA", foot.size, "#342f37")
+                shade.putalpha(adjusted.getchannel("A").point(lambda a: a * 135 // 255))
+                far = Image.alpha_composite(adjusted, shade)
+                direction = 1 if facing == "east" else -1
+                layer.alpha_composite(far, pixels((start - direction * brace * 2.25, 43)))
+                dx = direction * brace * 1.4
+            else:
+                dx = (-1 if index == 0 else 1) * brace * 1.42
+            foot = adjusted
         layer.alpha_composite(foot, pixels((start + dx, 44 - max(0, dy))))
     return layer
 
@@ -369,6 +525,7 @@ def build_warrior(source, actions, directions, output, cell, foot_y, torso_posit
         texture_pixels_per_unit=DENSITY,
         frame_rects=[[*located[key], x, y] for key, x, y in ordered],
     )
+    asset["actions"]["guard"].update(frames=GUARD_FRAMES, fps=25)
     readable = json.dumps(manifest, indent=2, ensure_ascii=False)
     # Keep each packed rectangle on one line in the reviewed manifest.
     lines = re.compile(r"\[\n(          \d+,\n){5}          \d+\n        \]")

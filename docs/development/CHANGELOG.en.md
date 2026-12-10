@@ -792,3 +792,9 @@ Separated scenery placement clearance from surface movement collision. The empty
 Restored the approved full-body turnaround at its original resolution. The resting front view has 555 painted pixels from boots to skull. Walking and combat assemble high-resolution parts from the same source, including the sword and closed grip, the shoulder armor, and the shield. Game scale is now derived from texture density rather than the number of source pixels in the cel.
 
 The lossless atlas stores 112 distinct drawings for 124 animation cels. A real workshop comparison measured an idle height of 75.68 world pixels, versus 75.00 previously, with the same foot contact. Reviewed normal and close zooms in all four directions and exercised movement, sword contact, charging, guard and the archer regressions.
+
+## 2026-12-11 — Skeleton warrior shield brace and longer sword
+
+Reworked the warrior's guard as a six-cel catch, brace and recovery in all four directions. The shield follows the left hand and forearm, the stance widens into the catch, and the right hand keeps the sword ready. The timing runs with the existing 0.24-second brace. The drawn blade is 42% longer along its original axis from the crossguard, with the same grip and fingers. The greater length appears in the idle, movement and combat cels.
+
+The workshop comparison used the same game camera for both versions. A player sword input triggered an actual block and the live sprite played all six guard cels.

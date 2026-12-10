@@ -7,14 +7,14 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from skeleton_warrior_art import build_warrior
+from skeleton_warrior_art import GUARD_FRAMES, build_warrior
 from undead_archer_poses import archer_pose, bow_release_point, draw_archer_weapon
 
 CELL = 128
 FOOT = 96
 DIRECTIONS = ("north", "west", "east", "south")
 ACTIONS = {
-    "skeleton_warrior": dict(idle=4, walk=4, attack=8, charge=6, hit=2, death=4, guard=3),
+    "skeleton_warrior": dict(idle=4, walk=4, attack=8, charge=6, hit=2, death=4, guard=GUARD_FRAMES),
     "skeleton_archer": dict(idle=4, walk=4, attack=6, hit=2, death=4),
 }
 DESTINATION = Path(__file__).resolve().parents[2] / "godot/Assets/Art/CreaturesV3"
@@ -237,20 +237,7 @@ def warrior_pose(facing, action, frame, right, left):
     }[facing]
     rex, rey, rhx, rhy, angle, lex, ley, lhx, lhy = ready
     extent = 18
-    if action == "guard":
-        # Raise the shield into the incoming lane while keeping the sword hand
-        # low and close to the body.  The three cels show a quick lift, brace,
-        # and settle instead of a static shield pasted onto the idle pose.
-        height = (7, 4, 5)[frame]
-        poses = {
-            "south": (1, 4, 2, 9, 115, -2, 4, -4, height),
-            "north": (-1, 3, -3, 8, 63, -4, 4, -5, height - 2),
-            "east": (-3, 3, -4, 7, 120, 4, 4, 9, height - 3),
-            "west": (3, 3, 4, 7, 59, -4, 4, -9, height - 3),
-        }
-        rex, rey, rhx, rhy, angle, lex, ley, lhx, lhy = poses[facing]
-        extent = 17
-    elif action == "attack":
+    if action == "attack":
         rex, rey, rhx, rhy, angle = WARRIOR_SWING[facing][frame]
         if frame == 4:
             lhy -= 3
@@ -294,8 +281,6 @@ def torso_position(facing, action, frame):
     elif action == "death":
         x += frame * 3
         y += frame * 8
-    elif action == "guard":
-        y += (0, -1, 0)[frame]
     return x, y
 
 

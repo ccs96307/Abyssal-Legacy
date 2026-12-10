@@ -1340,3 +1340,14 @@ A live physics check on seed 718213 distinguishes the visible trunk and water fr
 | /root | Primary session | Re-registered the unscaled turnaround, rebuilt moving hand/weapon, torso, shin and shield parts from the source, packed 124 cels and verified all four idle sources. Captured the same workshop scene at matched normal and close zooms. |
 
 The atlas is 5117 × 5709, with 112 distinct drawings, four registered idle silhouettes and 124 valid frame rectangles. Rebuilding yielded identical hashes for the atlas, manifest and archer files. At the same Godot transform the resting front view uses 555 source pixels and is 75.68 world pixels tall, versus 50 and 75.00 previously. Both foot planes measure zero relative to the actor. The mipmapped decoded texture is 155,781,520 bytes and is shared by warriors. The build and six focused regressions passed. Same-scene render comparisons and logs are under release/reviews/20261211-warrior-original-resolution.
+
+## 2026-12-11 · Skeleton guard and sword silhouette
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/shield_refs | GPT-6 Luna | Located the illustrated historical examples and practical kite-shield reconstructions. Reviewed how a linked hand, forearm and shield read in a defensive pose. |
+| /root/guard_playback | GPT-6 Luna | Checked the existing 0.24-second grounded hold, cooldown and animation transitions. Confirmed the old 3-cel animation was slower than the movement hold. |
+| /root/guard_qa | GPT-6 Luna | Captured and reviewed the original-resolution guard and longer blade from four in-game facings. Identified viewport framing and a subtle south catch pose as visual refinements. |
+| /root | Primary session | Examined the published shield demonstration, authored the six direction-aware guard cels, and extended the steel portion of the original-resolution sword. Captured an actual player block and matched-camera comparisons. |
+
+The 25 fps guard spans 0.24 seconds. A workshop player attack triggered the production shield reaction and emitted all states from frame 0 through 5. The packed atlas kept the original source density and foot registration. Live traces and captures are under release/reviews/20261211-warrior-guard.
