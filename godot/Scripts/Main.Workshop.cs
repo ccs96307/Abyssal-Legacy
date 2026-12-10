@@ -243,6 +243,11 @@ public partial class Main
             hud.Visible = _workshopFight is not null || _player is { Position.Y: >= 1000 }
                 && !WorkshopProfessionRoom.HasPoint(_player.Position);
         var point = NearbyWorkshopPoint();
+        if (NearbyDormantMimic(point?.Visual.GlobalPosition) is not null)
+        {
+            ShowMimicPrompt();
+            return;
+        }
         _promptPanel.Visible = point is not null;
         if (point is null) return;
         _promptLabel.Text = $"[E]  {point.Title()}";
@@ -276,6 +281,7 @@ public partial class Main
         _audio.Sound("Gate");
         CreateWorkshopPlayer(new Vector2(2688, 464), WorkshopArena);
         var enemy = SpawnWorkshopEnemyActor(entry, new Vector2(2688, 255));
+        if (enemy.IsMimic) _mimicEncounter = enemy;
         enemy.GetNode<HealthComponent>("Health").Died += killer =>
         {
             HandleMonsterDeath(enemy, killer);
@@ -326,6 +332,7 @@ public partial class Main
 
     private void CleanWorkshopArena()
     {
+        _mimicEncounter = null;
         foreach (var node in _worldRoot!.GetChildren().OfType<Node2D>().ToArray())
         {
             if (node is not (EnemyCombatant or EnemyProjectile or EnemyArrowRain) || !WorkshopArena.HasPoint(node.Position)) continue;

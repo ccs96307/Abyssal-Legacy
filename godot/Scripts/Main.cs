@@ -227,11 +227,13 @@ public partial class Main : Node2D
         foreach (var pair in _creatureAnimators)
         {
             if (!GodotObject.IsInstanceValid(pair.Key)) { _creatureAnimators.Remove(pair.Key); continue; }
+            if (pair.Key is EnemyCombatant { IsDormantMimic: true }) continue;
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
             if (_player is not null)
             {
                 var distance = _player.GlobalPosition - pair.Key.GlobalPosition;
-                bool aiming = pair.Key is EnemyCombatant foe && foe.IsTelegraphing;
+                bool aiming = pair.Key is EnemyCombatant foe && (foe.IsTelegraphing || foe.MimicPhase is
+                    EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery);
                 if (!aiming && (pair.Key as CharacterBody2D)?.Velocity.LengthSquared() < 1)
                     pair.Value.Face(distance);
                 float reach = pair.Key is AbyssalGuardian ? 104f : 44f;
@@ -1442,11 +1444,14 @@ public partial class Main : Node2D
             SpawnMarker("survivor-encounter", "survivor", "Trapped Survivor", "A survivor signals from behind a crude goblin cage.", _dungeon.GetSpawnPosition() + new Vector2(48, -44), "");
         if (_floor == 4 && !_portalNetworkActive)
             SpawnMarker("waystone-awakening", "waystone_awake", "Dormant Waystone", "Awaken this ancient transit rune. It links only places you have reached.", _dungeon.GetSpawnPosition() + new Vector2(48, 14), PortalIcon);
-        if (_floor is >= 1 and <= 4) SpawnFloorEnemies();
-        else if (_floor == 5) SpawnGuardian();
-        if (createdChest) KeepTreasureChestClearOfEnemies();
-        SpawnPersistentMarkers();
         SpawnObjectiveMarkers();
+        if (_floor is >= 1 and <= 4) SpawnFloorEnemies(createdChest);
+        else if (_floor == 5)
+        {
+            SpawnGuardian();
+            if (createdChest) KeepTreasureChestClearOfEnemies();
+        }
+        SpawnPersistentMarkers();
         SpawnExpeditionShrines();
         if (_floor == 5 && !_collectedItemIds.Contains("abyssal-core") && _floorProgress.TryGetValue(5, out var done) && done.BossDefeated)
             SpawnMarker("abyssal-core", "relic", "Abyssal Core", "A warm fragment of the guardian's heart.", _dungeon.GetExitPosition() + new Vector2(0, 34), RelicIcon);
@@ -1544,6 +1549,7 @@ public partial class Main : Node2D
         }
         ResetSurfaceProjection();
         _worldRoot = null; _dungeon = null; _player = null; _playerHealth = null; _combat = null; _nearestMarker = null;
+        _mimicEncounter = null;
         _playerAnimator = null; _playerCreatureAnimator = null; _enemyAnimators.Clear(); _creatureAnimators.Clear(); _bossSprite = null; _raidTarget = null; _raidTargetHealth = null;
     }
 
@@ -1655,7 +1661,7 @@ public partial class Main : Node2D
             && threats.All(x => x.GlobalPosition.DistanceTo(candidate) >= 68f)) chest.Position = candidate;
     }
 
-    private void SpawnFloorEnemies()
+    private void SpawnFloorEnemies(bool createdChest)
     {
         if (!_floorProgress.TryGetValue(_floor, out var progress)) _floorProgress[_floor] = progress = new FloorProgress();
         var enemyScene = GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn"); if (enemyScene is null) return;
@@ -1757,7 +1763,9 @@ public partial class Main : Node2D
                     fighter.ConfigureContactDamage(fighter.AttackDamage * .52f, 0.9f);
             }
         }
+        if (createdChest) KeepTreasureChestClearOfEnemies();
         SpawnDungeonEvents();
+        SpawnDungeonMimic(enemyScene, progress, placed);
     }
 
     private void SpawnGuardian()
@@ -1853,11 +1861,11 @@ public partial class Main : Node2D
         return FindWalkablePoint(rng, minimumFromSpawn, 96, placed);
     }
 
-    private void OnEnemyDied(string id, Node2D enemy, Node? killer)
+    private void OnEnemyDied(string id, Node2D enemy, Node? killer, bool treasureReward = false)
     {
         if (!_deadEnemyIds.Add(id) || _activeCharacter is null) return;
         HandleMonsterDeath(enemy, killer);
-        SpawnEncounterLoot(EncounterLootId(id), enemy.GlobalPosition);
+        SpawnEncounterLoot(EncounterLootId(id), enemy.GlobalPosition, treasureWeapon: treasureReward);
         bool playerCredit = killer is null || killer == _player;
         if (_activeRaidEnemyIds.Remove(id))
         {
@@ -2377,6 +2385,14 @@ public partial class Main : Node2D
             float distance = marker.GlobalPosition.DistanceSquaredTo(feet);
             if (distance > best || marker.IsUsed || marker.IsQueuedForDeletion() || !IsAvailableHouseDoor(marker)) continue;
             next = marker; best = distance;
+        }
+        if (NearbyDormantMimic(next?.GlobalPosition) is not null)
+        {
+            if (IsInstanceValid(_nearestMarker)) _nearestMarker!.SetHighlighted(false);
+            _nearestMarker = null;
+            _refreshPrompt = true;
+            ShowMimicPrompt();
+            return;
         }
         if (next == _nearestMarker && !_refreshPrompt && _promptPanel.Visible == (next is not null)) return;
         _refreshPrompt = false;

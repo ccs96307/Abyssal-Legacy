@@ -65,6 +65,9 @@ public partial class Main
         entries.Add(new("elite_arrow_rain", "Skeleton Archer · Arrow Rain", "精銳骷髏弓手・箭雨",
             "Successive volleys fall into one area", "標記區內分波落箭", "skeleton_archer", 4,
             Elite: "arcane", Archery: EnemyCombatant.ArrowRain));
+        entries.Add(new("mimic", "Mimic", "擬態寶箱",
+            "A chest ambush with a committed lunge and an exposed maw", "偽裝成寶箱，直線撲擊後露出張開的弱點",
+            "mimic", 2));
         return entries;
     }
 
@@ -102,7 +105,8 @@ public partial class Main
             var health = actor.GetNodeOrNull<HealthComponent>("Health");
             if (health is not null)
             {
-                health.MaxHealth = entry.Guardian ? 330 : entry.Raider ? 28 : floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 };
+                health.MaxHealth = entry.AssetId == "mimic" ? BaseMimicHealth(floor)
+                    : entry.Guardian ? 330 : entry.Raider ? 28 : floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 };
                 health.CurrentHealth = health.MaxHealth;
             }
         }

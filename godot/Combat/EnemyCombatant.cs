@@ -89,6 +89,7 @@ public partial class EnemyCombatant : CharacterBody2D
     {
         var dt = (float)delta;
         if (State == CombatState.Dead) return;
+        if (IsMimic && TickMimic(dt)) return;
         _targetValidationTimer -= dt;
         if (Target is not null && (!GodotObject.IsInstanceValid(Target)
             || (_targetValidationTimer <= 0 && !IsCurrentTargetAlive())))
@@ -217,7 +218,8 @@ public partial class EnemyCombatant : CharacterBody2D
         TelegraphTarget = Target.GlobalPosition;
         AttackDirection = (TelegraphTarget - GlobalPosition).Normalized();
         if (AttackDirection.LengthSquared() < 0.01f) AttackDirection = Vector2.Left;
-        if (Archetype == AttackArchetype.Ranged) AttackPattern = ChooseRangedPattern(ref windup);
+        if (IsMimic) { AttackPattern = "mimic_lunge"; windup = MimicWindupDuration; }
+        else if (Archetype == AttackArchetype.Ranged) AttackPattern = ChooseRangedPattern(ref windup);
         else if (Archetype == AttackArchetype.Charger) AttackPattern = "charge_line";
         StateTimer = windup;
         EmitSignal(SignalName.TelegraphStarted, TelegraphTarget, windup, AttackPattern);
@@ -227,7 +229,7 @@ public partial class EnemyCombatant : CharacterBody2D
     {
         if (Archetype == AttackArchetype.Charger)
         {
-            _chargeDirection = (TelegraphTarget - GlobalPosition).Normalized();
+            _chargeDirection = IsMimic ? AttackDirection : (TelegraphTarget - GlobalPosition).Normalized();
             if (_chargeDirection.LengthSquared() < 0.01f) _chargeDirection = Vector2.Right;
             _chargeTimer = Mathf.Clamp((TelegraphTarget.DistanceTo(GlobalPosition) + Units(12f)) / Mathf.Max(1, Units(ChargeSpeed)), .15f, .56f);
             _chargeHasHit = false;
@@ -288,12 +290,14 @@ public partial class EnemyCombatant : CharacterBody2D
         var before = GlobalPosition;
         _chargeTimer = Mathf.Max(0, _chargeTimer - delta);
         Velocity = _chargeDirection * Units(ChargeSpeed);
-        MoveAndSlide();
+        bool blocked = IsMimic ? MoveAndCollide(Velocity * delta) is not null : MoveAndSlide();
         if (!_chargeHasHit && Target is not null && GodotObject.IsInstanceValid(Target)
-            && (Target as PlayerCombatController)?.IsInvulnerable != true)
+            && (Target as PlayerCombatController)?.IsInvulnerable != true
+            && (!IsMimic || (Target.GlobalPosition - before).Dot(_chargeDirection) >= 0))
         {
             var contact = Geometry2D.GetClosestPointToSegment(Target.GlobalPosition, before, GlobalPosition);
-            float radius = Units(Target is PlayerCombatController ? 15f : 18f);
+            float radius = Units(IsMimic && Target is PlayerCombatController ? 23f
+                : Target is PlayerCombatController ? 15f : 18f);
             if (contact.DistanceTo(Target.GlobalPosition) <= radius && HasLineOfSight(Target.GlobalPosition))
             {
                 var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
@@ -304,10 +308,11 @@ public partial class EnemyCombatant : CharacterBody2D
                 }
             }
         }
-        if (_chargeTimer > 0 && !_chargeHasHit && GetSlideCollisionCount() == 0) return;
+        if (_chargeTimer > 0 && !_chargeHasHit && !blocked) return;
 
         _chargeTimer = 0;
         Velocity = Vector2.Zero;
+        if (IsMimic) SetMimicRecovery(true);
         EmitSignal(SignalName.AttackResolved, _chargeHasHit, GlobalPosition, AttackPattern);
         State = CombatState.Recovery;
         StateTimer = RecoveryDuration;
@@ -346,6 +351,9 @@ public partial class EnemyCombatant : CharacterBody2D
                 Archetype = AttackArchetype.Melee; AttackPattern = "sweeping_strike"; AttackRange = 35f; AttackRadius = 45f; AttackDamage *= 1.12f; CanBeKnockedBack = false; break;
             case "goblin_captain":
                 Archetype = AttackArchetype.Melee; AttackPattern = "sweeping_strike"; AttackRange = 36f; AttackRadius = 46f; break;
+            case "mimic":
+                ConfigureMimic();
+                break;
         }
     }
 
@@ -408,6 +416,8 @@ public partial class EnemyCombatant : CharacterBody2D
     protected virtual void OnDamaged(float amount, string kind, Node? source, float current)
     {
         if (kind == "shield_blocked") return;
+        bool wokeMimicThisHit = IsDormantMimic && current > 0;
+        if (wokeMimicThisHit) WakeMimic(source as Node2D);
         if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
         if (CanBeKnockedBack && source is PlayerCombatController player && amount > 0)
         {
@@ -417,7 +427,7 @@ public partial class EnemyCombatant : CharacterBody2D
             _knockbackVelocity = away * Units(KnockbackSpeed);
         }
         // Small enemies are visibly interrupted by a player strike, including a short windup cancel.
-        if (CanBeKnockedBack && State == CombatState.Telegraph && (amount >= 10f || source is PlayerCombatController))
+        if (!wokeMimicThisHit && CanBeKnockedBack && State == CombatState.Telegraph && (amount >= 10f || source is PlayerCombatController))
         {
             State = CombatState.Staggered;
             StaggerTimer = source is PlayerCombatController ? 0.2f : 0.35f;
@@ -427,6 +437,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        SetMimicRecovery(false);
         State = CombatState.Dead;
         SetAlerted(false);
         Velocity = Vector2.Zero;

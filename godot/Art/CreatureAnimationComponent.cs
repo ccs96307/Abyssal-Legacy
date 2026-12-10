@@ -38,6 +38,7 @@ public partial class CreatureAnimationComponent : Node
     public float TexturePixelsPerUnit { get; private set; } = 1f;
     public string CurrentAction => _action;
     public string CurrentDirection => _direction;
+    public string RestAction { get; set; } = "idle";
     public event Action<string>? ActionCompleted;
 
     /// <summary>Set player loadout visuals while keeping the four-direction base sheet intact.</summary>
@@ -139,7 +140,7 @@ public partial class CreatureAnimationComponent : Node
         if (_moving && !_combatFacingLocked) Face(velocity);
         if (!_actionLocked)
         {
-            string next = _moving ? "walk" : "idle";
+            string next = _moving ? "walk" : RestAction;
             if (_action != next && _sprite?.SpriteFrames?.HasAnimation(AnimName(next, _direction)) == true)
             {
                 _action = next;
@@ -375,7 +376,7 @@ public partial class CreatureAnimationComponent : Node
         {
             _actionLocked = false;
             _combatFacingLocked = false;
-            _action = _moving ? "walk" : "idle";
+            _action = _moving ? "walk" : RestAction;
             ApplyAnimation(restart: true);
         }
     }

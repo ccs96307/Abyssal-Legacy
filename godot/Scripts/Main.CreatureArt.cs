@@ -10,6 +10,7 @@ public partial class Main
     {
         host.GetNodeOrNull<Sprite2D>("Sprite2D")?.QueueFree();
         bool boss = assetId == "jade_colossus";
+        bool mimic = assetId == "mimic";
         var sprite = new AnimatedSprite2D
         {
             Name = "CreatureSprite",
@@ -31,8 +32,22 @@ public partial class Main
         _creatureAnimators[host] = animator;
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
-            int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71, _ => 85 };
+            int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
+                "mimic" => 75, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
+            if (mimic)
+            {
+                feedback.Hide();
+                combatant.MimicWoke += _ => feedback.Show();
+            }
+        }
+        if (mimic)
+        {
+            combatant.MimicWoke += _ =>
+            {
+                if (animator.HasAction("active_idle")) animator.RestAction = "active_idle";
+                _audio.Sound("ChestOpen");
+            };
         }
         combatant.TelegraphStarted += (target, duration, pattern) =>
         {
@@ -41,6 +56,7 @@ public partial class Main
                 "ground_slam" when boss => "slam",
                 "rift_wave" when boss => "rift",
                 "charge_line" when animator.HasAction("charge") => "charge",
+                "mimic_lunge" => "charge",
                 _ => boss ? "melee" : "attack",
             };
             animator.WindUpCombatAction(action, target - host.GlobalPosition, duration);
@@ -48,11 +64,14 @@ public partial class Main
         combatant.AttackCommitted += (direction, pattern) =>
         {
             if (pattern == "contact_bite") animator.PlayAction("attack", direction);
+            else if (pattern == "mimic_lunge") animator.PlayAction("attack", direction);
             else animator.CommitCombatAction(pattern == "charge_line");
         };
         combatant.AttackResolved += (_, _, pattern) =>
         {
             if (pattern == "charge_line") animator.FinishChargeAnimation();
+            else if (pattern == "mimic_lunge" && combatant.MimicPhase == EnemyCombatant.MimicCombatPhase.Recovery)
+                animator.PlayAction("recovery");
         };
         combatant.Staggered += _ => animator.PlayAction("hit");
         combatant.EnemyDied += _ => animator.PlayAction("death");
@@ -68,7 +87,8 @@ public partial class Main
                     }
                     return;
                 }
-                if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging)
+                if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging
+                    && combatant.MimicPhase != EnemyCombatant.MimicCombatPhase.Recovery)
                     animator.PlayAction("hit");
             };
         if (combatant is AbyssalGuardian guardian)

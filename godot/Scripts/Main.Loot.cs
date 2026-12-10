@@ -263,7 +263,9 @@ public partial class Main
         if (_worldRoot is null || _player is null) return;
         if (InWorkshop)
         {
-            NearbyWorkshopPoint()?.Activate();
+            var point = NearbyWorkshopPoint();
+            if (NearbyDormantMimic(point?.Visual.GlobalPosition)?.TryInteractMimic(_player) != true)
+                point?.Activate();
             return;
         }
         const float reach = 55f;
@@ -272,7 +274,8 @@ public partial class Main
                 && !IsTouchLoot(marker.Kind) && IsAvailableHouseDoor(marker)
                 && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach)
             .MinBy(marker => marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition));
-        if (target is not null) InteractMarker(target);
+        if (NearbyDormantMimic(target?.GlobalPosition)?.TryInteractMimic(_player) != true && target is not null)
+            InteractMarker(target);
     }
 
     private string BaseItemName(string item) => _rolledWeapons.TryGetValue(item, out var roll) ? roll.BaseName

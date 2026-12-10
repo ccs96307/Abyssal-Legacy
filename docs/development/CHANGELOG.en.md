@@ -804,3 +804,9 @@ The workshop comparison used the same game camera for both versions. A player sw
 The skeleton warrior's raised shield now draws in front of its pauldron. On the inside views, the forearm and straps still draw over the inside of the shield. The same order applies to foreground shields in the other combat poses.
 
 Verified all 24 guard cels by comparing opaque shield pixels with and without the pauldron. Checked the corrected four-direction poses and a triggered block in the workshop.
+
+## 2026-12-11 — Classic monster 01 · Mimic
+
+The Mimic waits with its lid shut. Opening it with E or hitting it starts a visible lid raise, followed by a lunge along a locked direction. Players can dodge sideways and counter while the jaws stay open. The exposed Mimic takes 1.8× damage during recovery. Four-direction pixel animations cover the disguise, windup, lunge, recovery and collapse.
+
+The test workshop adds a peaceful display and a duel door for the Mimic. On Floors 2–4 the seed can add a Mimic ambush with gold and an affixed weapon as rewards. Tested 36 floor and seed combinations and verified spawn position, monster level, defeat state and unclaimed loot after restore. The regular chest, monster progression, floor transition and workshop regression tests passed.

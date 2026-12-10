@@ -305,6 +305,7 @@ public partial class Main
             ("goblin_archer", _) => Bilingual("Goblin Archer", "哥布林弓手"),
             ("goblin_captain", _) => Bilingual("Goblin Captain", "哥布林隊長"),
             ("cave_spider", _) => Bilingual("Cave Spider", "洞穴蜘蛛"),
+            ("mimic", _) => Bilingual("Mimic", "擬態寶箱"),
             ("skeleton_archer", _) => Bilingual("Skeleton Archer", "骷髏弓手"),
             ("skeleton_warrior", _) => Bilingual("Skeleton Warrior", "骷髏戰士"),
             ("tomb_guardian", _) => Bilingual("Tomb Guardian", "墓穴守衛"),

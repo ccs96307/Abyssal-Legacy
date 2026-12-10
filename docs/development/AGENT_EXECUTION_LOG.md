@@ -1357,3 +1357,14 @@ The 25 fps guard spans 0.24 seconds. A workshop player attack triggered the prod
 The primary session separated the shield board from the arm pass, so the pauldron is behind the raised shield. The north and east guard poses keep the forearm and leather straps visible over the inside of the shield. The native GPT-6 Luna specialist /root/shield_depth_qa reviewed the render order and guard captures.
 
 A source-pixel comparison with and without the pauldron checked all 24 guard cels. The previous atlas ordering altered 8,183 opaque south shield pixels, 2,087 north pixels and 143 west pixels across the cels. The corrected ordering alters zero in all directions. Idle and walk cels are pixel-identical. Live player input in the workshop triggered a block and confirmed that cels zero through five played. Logs and matched workshop views are under release/reviews/20261211-warrior-shield-layer.
+
+## 2026-12-11 · Classic monster 01 · Mimic
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/mimic_art | GPT-6 Luna | Authored the disguise, lid raise, lunge, exposed maw, movement and fall atlas from the original dungeon chest. Registered native cels and supplied a repeatable build and contact sheet. |
+| /root/mimic_combat | GPT-6 Luna | Implemented interaction and hit wake, locking the lunge's direction, collision and the vulnerable recovery. Aligned stats and isolated the Mimic collision resource from regular enemies. |
+| /root/mimic_qa | GPT-6 Luna | Exercised the actual workshop door and E path, lunge wall contact, a player sword strike in recovery and a timed dodge. Captured the encounter at the workshop's play scale. |
+| /root | Primary session | Scheduled the hourly series, integrated the workshop and optional campaign encounters, and checked animation cues, prompt routing, localized names, existing saves and reward handling. |
+
+The 36 floor and seed combinations yielded seven eligible ambushes. Rebuilding the same snapshot preserved the sampled placement and level on Floors 2–4. After simulated defeat the actor stayed gone and both the coin and weapon markers restored. A normal-zoom playtest covered the visible windup and recovery, with player input verifying the sword bonus and dodge. The 24-door workshop, regular treasure chest, monster progression, floor transitions, enemy pursuit, standard animations and elite archery regressions passed. Build and review evidence is under release/reviews/20261211-mimic.
