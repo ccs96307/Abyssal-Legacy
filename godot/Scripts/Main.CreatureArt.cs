@@ -34,7 +34,7 @@ public partial class Main
         {
             int clearance = assetId switch { "jade_colossus" => 122, "giant_rat" => 49, "cave_spider" => 71,
                 "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
-                "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, _ => 85 };
+                "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, "giant_burrower" => 82, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
             if (mimic)
             {
@@ -51,6 +51,7 @@ public partial class Main
             };
         }
         if (assetId == "will_o_wisp") combatant.WispSiphonedPlayer += DrainWispMana;
+        if (assetId == "giant_burrower") combatant.BurrowerErupted += (_, _) => _audio.Sound("BurrowerBurst");
         combatant.TelegraphStarted += (target, duration, pattern) =>
         {
             string action = pattern switch
@@ -64,6 +65,7 @@ public partial class Main
                 EnemyCombatant.BasiliskGazePattern => "charge",
                 EnemyCombatant.WispSiphonPattern => "charge",
                 EnemyCombatant.HarpyFeatherPattern => "charge",
+                EnemyCombatant.BurrowerPattern => "charge",
                 EnemyCombatant.TrollMendPattern => "mend",
                 _ => boss ? "melee" : "attack",
             };
@@ -76,7 +78,7 @@ public partial class Main
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
-            if (pattern is "mimic_lunge" or EnemyCombatant.GargoyleDivePattern)
+            if (pattern is "mimic_lunge" or EnemyCombatant.GargoyleDivePattern or EnemyCombatant.BurrowerPattern)
                 animator.PlayCommittedAction("attack", direction, startAtImpact: false);
             else if (pattern is "contact_bite" or EnemyCombatant.AmberRipplePattern
                 or EnemyCombatant.BasiliskGazePattern or EnemyCombatant.WispSiphonPattern or EnemyCombatant.HarpyFeatherPattern)
@@ -85,6 +87,7 @@ public partial class Main
             if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
             else if (pattern == EnemyCombatant.TrollClubPattern) _audio.Sound("StoneLanding");
             else if (pattern == EnemyCombatant.HarpyFeatherPattern) _audio.Sound("HarpyFeather");
+            else if (pattern == EnemyCombatant.BurrowerPattern) _audio.Sound("BurrowerDig");
         };
         combatant.AttackResolved += (succeeded, _, pattern) =>
         {
@@ -106,6 +109,8 @@ public partial class Main
             }
             else if (pattern == EnemyCombatant.HarpyFeatherPattern && combatant.State != EnemyCombatant.CombatState.Dead
                 && animator.CurrentAction != "attack") animator.PlayAction("recovery");
+            else if (pattern == EnemyCombatant.BurrowerPattern && combatant.State != EnemyCombatant.CombatState.Dead)
+                animator.PlayAction(combatant.State == EnemyCombatant.CombatState.Recovery ? "recovery" : "idle");
             else if (pattern == EnemyCombatant.GargoyleDivePattern)
             {
                 bool landed = combatant.State == EnemyCombatant.CombatState.Recovery;

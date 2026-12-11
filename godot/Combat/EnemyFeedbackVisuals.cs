@@ -13,6 +13,7 @@ public partial class EnemyFeedbackVisuals : Node2D
 
     private EnemyCombatant? _enemy;
     private HealthComponent? _health;
+    private CreatureAnimationComponent? _creature;
     private float _shownRatio = 1f;
     private bool _alerted;
     private float _alertPulse;
@@ -23,8 +24,8 @@ public partial class EnemyFeedbackVisuals : Node2D
     private float _labelSide = 1;
     private float _healthBarHold;
 
-    public bool IsHealthVisible => Visible && _health is not null;
-    public bool IsAlertVisible => Visible && _alerted;
+    public bool IsHealthVisible => Visible && _health is not null && _enemy?.IsBurrowerUnderground != true;
+    public bool IsAlertVisible => Visible && _alerted && _enemy?.IsBurrowerUnderground != true;
     public float DisplayedHealthRatio => _shownRatio;
 
     public override void _Ready()
@@ -32,7 +33,8 @@ public partial class EnemyFeedbackVisuals : Node2D
         _enemy = GetNodeOrNull<EnemyCombatant>(CombatantPath);
         _health = GetNodeOrNull<HealthComponent>(HealthPath);
         _sprite = GetParent()?.GetNodeOrNull<CanvasItem>("CreatureSprite") ?? GetParent()?.GetNodeOrNull<CanvasItem>("Sprite2D");
-        _isGiantRat = GetParent()?.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator")?.AssetId == "giant_rat";
+        _creature = GetParent()?.GetNodeOrNull<CreatureAnimationComponent>("CreatureAnimator");
+        _isGiantRat = _creature?.AssetId == "giant_rat";
         if (_sprite is not null) _spriteBaseColor = _sprite.Modulate;
         if (_health is not null)
         {
@@ -78,8 +80,11 @@ public partial class EnemyFeedbackVisuals : Node2D
 
     public override void _Draw()
     {
+        if (_enemy?.IsBurrowerUnderground == true) return;
         var offset = HealthBarOffset;
         if (_enemy is { IsGargoyleAirborne: true } gargoyle) offset.Y -= gargoyle.GargoyleFlightHeight;
+        if (_creature is { AssetId: "giant_burrower", CurrentDirection: "east" or "west", CurrentAction: not "recovery" })
+            offset.Y += 15f;
         float side = 1f;
         if (_isGiantRat && _alerted && _enemy?.PursuitTarget is { } hero && GodotObject.IsInstanceValid(hero))
         {

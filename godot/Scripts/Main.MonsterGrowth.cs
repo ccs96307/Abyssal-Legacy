@@ -133,6 +133,7 @@ public partial class Main
             "cave_troll" => (1.48f, 1f, 1f, .045f),
             "will_o_wisp" => (.76f, 1f, 1f, .015f),
             "harpy" => (.91f, 1f, 1.03f, .02f),
+            "giant_burrower" => (1.17f, 1.06f, .91f, .04f),
             "mimic" => (1.08f, 1.04f, .88f, .03f),
             "goblin_archer" => (.95f, 1.02f, 1.02f, 0f),
             "goblin_captain" => (1.11f, 1.08f, 1f, .03f),

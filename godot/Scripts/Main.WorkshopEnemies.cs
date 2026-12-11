@@ -86,6 +86,9 @@ public partial class Main
         entries.Add(new("harpy", "Harpy", "鷹身女妖",
             "Her feather comes back along the violet curve. Step clear of both trails or use a wall.",
             "羽刃會沿紫色弧線飛回來。避開來回兩條路徑，或躲到牆後。", "harpy", 4));
+        entries.Add(new("giant_burrower", "Giant Burrower", "穴居巨蟲",
+            "The cracks erupt in order. Step to the side, then strike as the worm resurfaces.",
+            "地面裂痕會依序炸開。向側面閃避，等巨蟲破土後再反擊。", "giant_burrower", 2));
         return entries;
     }
 

@@ -156,6 +156,9 @@ public partial class Main
         yield return new(Bilingual("Returning feather", "迴旋羽刃"), "dexterity",
             Bilingual("A Harpy's feather flies along the straight trail and returns along the violet curve. It can hit once during either pass. Solid walls stop the blade.",
                 "鷹身女妖的羽刃沿直線去程飛出，再沿紫色弧線回來。來回整趟只會命中一次，遇到實牆就會停下。"));
+        yield return new(Bilingual("Earth eruption", "地底破土"), "strength",
+            Bilingual("A Giant Burrower marks up to three eruptions in a row. Step sideways as it dives, then strike when it resurfaces. Solid rock stops the tunnel.",
+                "穴居巨蟲會標出最多三處連續的破土點。趁牠鑽地時橫向離開，等牠出土再反擊。實牆會截斷鑽地路線。"));
         yield return new(Bilingual("Healing Draught", "治療藥劑"), "potion",
             Bilingual($"1 · Restore up to {HeroStats.DraughtRecovery:0} life by consuming one draught.",
                 $"1 · 消耗一瓶藥劑，最多回復 {HeroStats.DraughtRecovery:0} 點生命。"), "Healing Draught");

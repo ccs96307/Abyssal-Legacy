@@ -28,7 +28,7 @@ public partial class HealthComponent : Node
 
     public float ApplyDamage(DamageInfo hit)
     {
-        if (IsDead || hit.Amount <= 0) return 0;
+        if (IsDead || hit.Amount <= 0 || GetParent() is EnemyCombatant { IsBurrowerUnderground: true }) return 0;
         bool blocked = GetParent() is PlayerCombatController player && player.TryGuardDamage(hit);
         float shieldReduction = 0;
         bool shieldBlocked = !blocked && GetParent() is EnemyCombatant enemy

@@ -860,3 +860,11 @@ Reviewed the full workshop and campaign creature roster at gameplay zoom. The Gi
 Reworked goblin rear views, bow handling and falls, and adjusted the Skeleton Archer and Tomb Guardian to read at the adventurer's scale. The Skeleton Warrior's idle breath eases in and out around planted feet. The Jade Colossus has new stone and bronze key drawings, planted walk cels, distinct punch, slam and rift contacts, and a collapse into rubble. Creature turns retain the gait phase, and direct attacks use their authored contact cel and locked facing at release.
 
 Checked all 15 runtime atlases and 1,944 action cels. Entered every creature duel at normal render scale and verified all 30 doors, the rat bite frame, directional locomotion, ranged attacks, and the Colossus's three contact poses, phase change, and collapse.
+
+## 2026-12-11 — Classic monster 08 · Giant Burrower
+
+The Giant Burrower coils up and marks a fixed run of ground cracks. The cracks burst in sequence while it tunnels. Move sideways to leave the route, or use solid cover to stop the tunnel. The worm is open to a counterattack after it resurfaces.
+
+Added four-direction pixel animations for coiling, diving and climbing back out, with separate scraping and eruption sounds. Try the encounter from the test workshop. A level 6–10 Burrower can occupy a seeded Floor 2 side room away from the Basilisk. Defeating it earns loot and experience while the floor objective tracks its existing encounters.
+
+Live workshop tests covered stepping sideways, a timed Space roll, a single hit across the whole sequence, a wall cutting off later bursts, and a sword counterattack after emergence. Checked 28 current and legacy Floor 2 seeds for placement, save stability and reward persistence.

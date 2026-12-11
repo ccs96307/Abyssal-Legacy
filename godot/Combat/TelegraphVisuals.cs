@@ -21,6 +21,10 @@ public partial class TelegraphVisuals : Node2D
     private bool _harpyFlightVisual;
     private readonly Vector2[] _harpyOutboundGuide = new Vector2[HarpyGuideSegments + 1];
     private readonly Vector2[] _harpyReturnGuide = new Vector2[HarpyGuideSegments + 1];
+    private bool _burrowerCommitted;
+    private float _burrowerBurstTimer;
+    private int _burrowerBurstIndex = -1;
+    private Vector2 _burrowerBurstCenter;
 
     public override void _Ready()
     {
@@ -33,6 +37,7 @@ public partial class TelegraphVisuals : Node2D
         _combatant.AttackResolved += OnResolved;
         _combatant.Staggered += OnStaggered;
         _combatant.EnemyDied += OnEnemyDied;
+        _combatant.BurrowerErupted += OnBurrowerErupted;
     }
     public override void _Process(double delta)
     {
@@ -47,11 +52,17 @@ public partial class TelegraphVisuals : Node2D
             _amberWaveProgress = _combatant.AmberRippleProgress;
             changed = true;
         }
-        if (changed || _harpyFlightVisual) QueueRedraw();
+        if (_burrowerBurstTimer > 0f)
+        {
+            _burrowerBurstTimer = Mathf.Max(0f, _burrowerBurstTimer - (float)delta);
+            changed = true;
+        }
+        if (changed || _harpyFlightVisual || _burrowerCommitted) QueueRedraw();
     }
     public override void _Draw()
     {
-        if ((_remaining <= 0 && _amberWaveProgress < 0f && !_harpyFlightVisual) || _combatant is null) return;
+        if ((_remaining <= 0 && _amberWaveProgress < 0f && !_harpyFlightVisual && !_burrowerCommitted
+            && _burrowerBurstTimer <= 0f) || _combatant is null) return;
         float progress = 1f - _remaining / Mathf.Max(0.01f, _duration);
         float pulse = 0.65f + 0.35f * Mathf.Sin(progress * Mathf.Pi * 10f);
         var color = WarningColor with { A = 0.4f + 0.45f * progress };
@@ -66,6 +77,9 @@ public partial class TelegraphVisuals : Node2D
         }
         if (_remaining > 0) switch (_pattern)
         {
+            case EnemyCombatant.BurrowerPattern:
+                DrawBurrowerLane(progress, pulse);
+                break;
             case EnemyCombatant.HarpyFeatherPattern:
                 DrawHarpyFeatherTell(progress, pulse);
                 break;
@@ -140,6 +154,9 @@ public partial class TelegraphVisuals : Node2D
                 DrawPixelDisk(targetLocal, 7f + (1f - progress) * 6f, color with { A = color.A * pulse }, 2);
                 break;
         }
+
+        if (_burrowerCommitted) DrawBurrowerLane(1f, pulse);
+        if (_burrowerBurstTimer > 0f) DrawBurrowerBurst();
 
         if (_harpyFlightVisual) DrawHarpyFeatherFlight();
 
@@ -328,6 +345,12 @@ public partial class TelegraphVisuals : Node2D
     {
         if (_isGiantRat) return;
         _target = target; _pattern = pattern; _duration = duration; _remaining = duration; _amberWaveProgress = -1f;
+        if (pattern == EnemyCombatant.BurrowerPattern)
+        {
+            _burrowerCommitted = false;
+            _burrowerBurstTimer = 0f;
+            _burrowerBurstIndex = -1;
+        }
         if (pattern == EnemyCombatant.HarpyFeatherPattern) CacheHarpyGuides();
         if (pattern == EnemyCombatant.AmberRipplePattern) CacheAmberWallOcclusion();
         if (pattern == EnemyCombatant.BasiliskGazePattern)
@@ -339,6 +362,13 @@ public partial class TelegraphVisuals : Node2D
     }
     private void OnCommitted(Vector2 direction, string pattern)
     {
+        if (pattern == EnemyCombatant.BurrowerPattern)
+        {
+            _burrowerCommitted = true;
+            _remaining = 0f;
+            QueueRedraw();
+            return;
+        }
         if (pattern == EnemyCombatant.HarpyFeatherPattern)
         {
             _harpyFlightVisual = true;
@@ -372,13 +402,72 @@ public partial class TelegraphVisuals : Node2D
     }
     private void OnResolved(bool hit, Vector2 point, string pattern)
     {
+        if (pattern == EnemyCombatant.BurrowerPattern) _burrowerCommitted = false;
         if (pattern == EnemyCombatant.HarpyFeatherPattern) _harpyFlightVisual = false;
         if (pattern == EnemyCombatant.BasiliskGazePattern && _basiliskPulse) return;
         _remaining = 0;
         if (pattern == EnemyCombatant.AmberRipplePattern) _amberWaveProgress = -1f;
         QueueRedraw();
     }
-    private void OnStaggered(float duration) { _remaining = 0; QueueRedraw(); }
+    private void OnStaggered(float duration) { _remaining = 0; _burrowerCommitted = false; QueueRedraw(); }
+
+    private void DrawBurrowerLane(float progress, float pulse)
+    {
+        if (_combatant is null || _combatant.BurrowerLaneCount <= 0) return;
+        Vector2 previous = ToLocal(_combatant.BurrowerLaneOrigin).Round();
+        Color lane = new("#db9a62", .26f + progress * .18f);
+        for (int i = 0; i < _combatant.BurrowerLaneCount; i++)
+        {
+            Vector2 center = ToLocal(_combatant.GetBurrowerLanePoint(i)).Round();
+            DrawLine(previous, center, new Color("#c17b4b", .18f), 2f, true);
+            bool released = _burrowerCommitted && i <= _combatant.BurrowerPulseIndex;
+            Color ink = released ? new Color("#f27e52", .62f) : lane;
+            DrawCircle(center, EnemyCombatant.BurrowerEruptionRadius * .65f * _combatant.WorldUnit,
+                new Color("#cb784a", released ? .08f : .05f + progress * .08f));
+            float radius = EnemyCombatant.BurrowerEruptionRadius * _combatant.WorldUnit;
+            // High-contrast pixel keyline and warm inner edge stay readable over orange brick.
+            DrawPixelDisk(center, radius, new Color("#292631", .96f), 5);
+            DrawPixelDisk(center, radius - 2f * _combatant.WorldUnit,
+                new Color("#ffe0a3", .98f), 2);
+            DrawPixelDisk(center, radius - 4f * _combatant.WorldUnit,
+                ink with { A = ink.A * (released ? 1f : pulse) }, 2);
+            // A small center crack and four ticks give the tell a distinct buried-impact read.
+            DrawLine(center + new Vector2(-3f, 0f), center + new Vector2(1f, 1f),
+                new Color("#332a31", .9f), 2f, true);
+            DrawLine(center + new Vector2(1f, 1f), center + new Vector2(4f, -2f),
+                new Color("#332a31", .9f), 2f, true);
+            float tick = 4f * _combatant.WorldUnit;
+            DrawLine(center - Vector2.Right * tick, center + Vector2.Right * tick, ink with { A = ink.A * .86f }, 2f, true);
+            DrawLine(center - Vector2.Up * tick, center + Vector2.Up * tick, ink with { A = ink.A * .86f }, 2f, true);
+            previous = center;
+        }
+    }
+
+    private void DrawBurrowerBurst()
+    {
+        float progress = 1f - _burrowerBurstTimer / .28f;
+        float radius = Mathf.Lerp(EnemyCombatant.BurrowerEruptionRadius * .38f,
+            EnemyCombatant.BurrowerEruptionRadius * 1.08f, progress) * (_combatant?.WorldUnit ?? 1f);
+        Color glow = new("#ffba66", .78f * (1f - progress));
+        DrawPixelDisk(ToLocal(_burrowerBurstCenter).Round(), radius, glow, 2);
+        Vector2 center = ToLocal(_burrowerBurstCenter).Round();
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = Mathf.Tau * i / 8f;
+            float distance = (8f + progress * 16f) * (_combatant?.WorldUnit ?? 1f);
+            Vector2 dust = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * distance;
+            DrawRect(new Rect2(dust.Round() - Vector2.One * 2f, new Vector2(4f, 3f)),
+                new Color("#d99a5e", .75f * (1f - progress)));
+        }
+    }
+
+    private void OnBurrowerErupted(Vector2 center, int index)
+    {
+        _burrowerBurstCenter = center;
+        _burrowerBurstIndex = index;
+        _burrowerBurstTimer = .28f;
+        QueueRedraw();
+    }
 
     private void DrawHarpyFeatherTell(float progress, float pulse)
     {
@@ -469,6 +558,9 @@ public partial class TelegraphVisuals : Node2D
     {
         _amberWaveProgress = -1f;
         _remaining = 0f;
+        _harpyFlightVisual = false;
+        _burrowerCommitted = false;
+        _burrowerBurstTimer = 0f;
         QueueRedraw();
     }
 }

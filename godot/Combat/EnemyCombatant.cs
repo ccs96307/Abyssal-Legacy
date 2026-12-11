@@ -13,6 +13,7 @@ public partial class EnemyCombatant : CharacterBody2D
     [Signal] public delegate void StaggeredEventHandler(float duration);
     [Signal] public delegate void EnemyDiedEventHandler(Node? killer);
     [Signal] public delegate void AwarenessChangedEventHandler(bool alerted);
+    [Signal] public delegate void BurrowerEruptedEventHandler(Vector2 center, int index);
 
     public enum CombatState { Idle, Chase, Telegraph, Recovery, Staggered, Dead }
     public enum AttackArchetype { Melee, Ranged, Charger }
@@ -93,6 +94,7 @@ public partial class EnemyCombatant : CharacterBody2D
         if (TickCaveTroll(dt)) return;
         if (TickWispTether(dt)) return;
         if (TickHarpyFeather(dt)) return;
+        if (TickBurrower(dt)) return;
         _targetValidationTimer -= dt;
         if (Target is not null && (!GodotObject.IsInstanceValid(Target)
             || (_targetValidationTimer <= 0 && !IsCurrentTargetAlive())))
@@ -100,7 +102,8 @@ public partial class EnemyCombatant : CharacterBody2D
             if (ReferenceEquals(Target, _rivalTarget)) _rivalTarget = null;
             if (State == CombatState.Telegraph)
             {
-                if (_isStoneGargoyle) CancelGargoyleDive();
+                if (IsBurrower) CancelBurrowerSequence(true);
+                else if (_isStoneGargoyle) CancelGargoyleDive();
                 else
                 {
                     State = CombatState.Idle;
@@ -142,6 +145,7 @@ public partial class EnemyCombatant : CharacterBody2D
         if (Target is null || !GodotObject.IsInstanceValid(Target)) FindTarget();
         if (Target is null)
         {
+            if (IsBurrower && State == CombatState.Recovery) EndBurrowerRecovery();
             SetAlerted(false);
             State = CombatState.Idle;
             Velocity = Vector2.Zero;
@@ -163,6 +167,7 @@ public partial class EnemyCombatant : CharacterBody2D
                 Velocity = Vector2.Zero;
                 if (StateTimer <= 0)
                 {
+                    if (IsBurrower) EndBurrowerRecovery();
                     State = CombatState.Chase;
                     Target = PreferredTarget();
                 }
@@ -226,6 +231,7 @@ public partial class EnemyCombatant : CharacterBody2D
         if (_isHarpy) { BeginHarpyFeather(); return; }
         if (IsBasilisk) { BeginBasiliskGaze(); return; }
         if (_isStoneGargoyle) { BeginGargoyleTelegraph(); return; }
+        if (IsBurrower) { BeginBurrowerTelegraph(); return; }
         if (Target is null) return;
         State = CombatState.Telegraph;
         float windup = TelegraphDuration;
@@ -241,6 +247,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void ResolveAttack()
     {
+        if (IsBurrower) { ResolveBurrowerTelegraph(); return; }
         if (_isHarpy) { ResolveHarpyFeather(); return; }
         if (IsBasilisk) { ResolveBasiliskGaze(); return; }
         if (Archetype == AttackArchetype.Charger)
@@ -389,6 +396,9 @@ public partial class EnemyCombatant : CharacterBody2D
             case "harpy":
                 ConfigureHarpy();
                 break;
+            case "giant_burrower":
+                ConfigureBurrower();
+                break;
         }
     }
 
@@ -456,6 +466,15 @@ public partial class EnemyCombatant : CharacterBody2D
         if (wokeMimicThisHit) WakeMimic(source as Node2D);
         if (IsAmberRippleActive) return;
         if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
+        if (IsBurrowerSequenceActive && State == CombatState.Telegraph && amount > 0)
+        {
+            CancelBurrowerSequence(true);
+            State = CombatState.Staggered;
+            StaggerTimer = source is PlayerCombatController ? .2f : .35f;
+            CooldownTimer = Mathf.Max(CooldownTimer, .42f);
+            EmitSignal(SignalName.Staggered, StaggerTimer);
+            return;
+        }
         if (CanBeKnockedBack && source is PlayerCombatController player && amount > 0)
         {
             var away = (GlobalPosition - player.GlobalPosition).Normalized();
@@ -474,6 +493,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        ClearBurrowerSequence();
         ClearHarpyFeather();
         _wispTetherTarget = null;
         ClearCaveTrollMend();

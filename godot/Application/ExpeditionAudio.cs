@@ -50,6 +50,8 @@ public partial class ExpeditionAudio : Node
         _gameplay["WispLink"] = MakePlayer("WispLink", -12, MakeWispSiphon(release: false));
         _gameplay["WispDrain"] = MakePlayer("WispDrain", -10, MakeWispSiphon(release: true));
         _gameplay["HarpyFeather"] = MakePlayer("HarpyFeather", -11, MakeHarpyFeather());
+        _gameplay["BurrowerDig"] = MakePlayer("BurrowerDig", -12, MakeBurrowerEarth(burst: false));
+        _gameplay["BurrowerBurst"] = MakePlayer("BurrowerBurst", -11, MakeBurrowerEarth(burst: true));
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
@@ -243,6 +245,28 @@ public partial class ExpeditionAudio : Node
             float whistle = MathF.Sin(MathF.Tau * pitch) * .28f;
             float envelope = MathF.Min(1f, t * 160f) * MathF.Pow(1f - t / duration, 1.7f);
             short sample = (short)((rush + whistle) * envelope * short.MaxValue);
+            pcm[i * 2] = (byte)(sample & 255);
+            pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Data = pcm, MixRate = sampleRate, Format = AudioStreamWav.FormatEnum.Format16Bits };
+    }
+
+    private static AudioStreamWav MakeBurrowerEarth(bool burst)
+    {
+        const int sampleRate = 22050;
+        float time = burst ? .21f : .44f;
+        int sampleCount = (int)(sampleRate * time);
+        var pcm = new byte[sampleCount * 2];
+        var grain = new Random(burst ? 0x18CA : 0x32DB);
+        float looseSoil = 0;
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = i / (float)sampleRate;
+            looseSoil += (grain.NextSingle() * 2f - 1f - looseSoil) * (burst ? .33f : .10f);
+            float pitch = burst ? 114f * t - 167f * t * t : 62f * t - 26f * t * t;
+            float body = MathF.Sin(MathF.Tau * pitch) * (burst ? .34f : .26f);
+            float envelope = MathF.Min(1f, t * (burst ? 240f : 22f)) * MathF.Pow(1f - t / time, burst ? 2f : 1.2f);
+            short sample = (short)((looseSoil * .32f + body) * envelope * short.MaxValue);
             pcm[i * 2] = (byte)(sample & 255);
             pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
         }

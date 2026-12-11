@@ -59,14 +59,18 @@ public partial class Main
             _ => ("stone_gargoyle", 0x5E618ADF),
         };
         Vector2? primarySite = SpawnDungeonSideEncounter(enemyScene, progress, enemySites, species, siteSalt);
-        if (_floor == 3)
+        if (_floor == 2)
+            SpawnDungeonSideEncounter(enemyScene, progress, enemySites,
+                "giant_burrower", 0x72E9A6BB, primarySite, countsTowardFloorObjective: false);
+        else if (_floor == 3)
             SpawnDungeonSideEncounter(enemyScene, progress, enemySites, "will_o_wisp", 0x4E0F39B5, primarySite);
         else if (_floor == 4)
             SpawnDungeonSideEncounter(enemyScene, progress, enemySites, "harpy", 0x1F794EB3, primarySite);
     }
 
     private Vector2? SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress,
-        IReadOnlyList<Vector2> enemySites, string species, int siteSalt, Vector2? reservedSite = null)
+        IReadOnlyList<Vector2> enemySites, string species, int siteSalt, Vector2? reservedSite = null,
+        bool countsTowardFloorObjective = true)
     {
         if (_worldRoot is null
             || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites, reservedSite) is not { } position) return null;
@@ -80,7 +84,7 @@ public partial class Main
         AddCreatureVisual(enemy, species);
         var health = enemy.GetNode<HealthComponent>("Health");
         health.MaxHealth = health.CurrentHealth = DungeonEnemyBaseHealth(_floor);
-        health.Died += killer => OnEnemyDied(id, enemy, killer);
+        health.Died += killer => OnEnemyDied(id, enemy, killer, countsTowardFloorObjective: countsTowardFloorObjective);
         _worldRoot.AddChild(enemy);
         RegisterMonster(enemy, id, species, _floor, _floorSeed);
         return position;

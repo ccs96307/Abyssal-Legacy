@@ -231,6 +231,8 @@ public partial class Main : Node2D
             if (pair.Key is EnemyCombatant { IsDormantMimic: true }) continue;
             if (pair.Value.AssetId == "stone_gargoyle" && pair.Key is EnemyCombatant gargoyle && pair.Value.Sprite is { } statue)
                 statue.Position = Vector2.Up * Mathf.Round(gargoyle.GargoyleFlightHeight);
+            if (pair.Value.AssetId == "giant_burrower" && pair.Key is EnemyCombatant burrower && pair.Value.Sprite is { } worm)
+                worm.Visible = !burrower.IsBurrowerUnderground;
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
             if (_player is not null)
             {
@@ -238,11 +240,12 @@ public partial class Main : Node2D
                 bool aiming = false;
                 if (pair.Key is EnemyCombatant foe)
                 {
-                    aiming = foe.IsTelegraphing || foe.IsGargoyleAirborne
+                    aiming = foe.IsTelegraphing || foe.IsGargoyleAirborne || foe.IsBurrowerSequenceActive
                         || foe.State == EnemyCombatant.CombatState.Recovery
                             && (foe.IsBasilisk || foe.AttackPattern is EnemyCombatant.GargoyleDivePattern
                                 or EnemyCombatant.TrollClubPattern or EnemyCombatant.TrollMendPattern
-                                or EnemyCombatant.WispSiphonPattern or EnemyCombatant.HarpyFeatherPattern)
+                                or EnemyCombatant.WispSiphonPattern or EnemyCombatant.HarpyFeatherPattern
+                                or EnemyCombatant.BurrowerPattern)
                         || foe.MimicPhase is EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery;
                     gazeThreat |= foe.IsBasilisk && foe.IsTelegraphing && foe.IsInsideBasiliskGaze(_player.GlobalPosition);
                 }
@@ -1878,7 +1881,8 @@ public partial class Main : Node2D
         return FindWalkablePoint(rng, minimumFromSpawn, 96, placed);
     }
 
-    private void OnEnemyDied(string id, Node2D enemy, Node? killer, bool treasureReward = false)
+    private void OnEnemyDied(string id, Node2D enemy, Node? killer, bool treasureReward = false,
+        bool countsTowardFloorObjective = true)
     {
         if (!_deadEnemyIds.Add(id) || _activeCharacter is null) return;
         HandleMonsterDeath(enemy, killer);
@@ -1894,7 +1898,7 @@ public partial class Main : Node2D
             _chronicle.Add(new ChronicleEntry(_chronicle.Count, "RaidEnemyDefeated", "A raider fell; supplies were recovered.")); RequestSnapshot(); return;
         }
         _activeCharacter.LastFloor = _floor;
-        if (_floor == 2)
+        if (_floor == 2 && countsTowardFloorObjective)
         {
             var progress = _floorProgress[_floor];
             progress.ObjectiveCount++;
