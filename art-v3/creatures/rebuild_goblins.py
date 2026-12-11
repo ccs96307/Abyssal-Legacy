@@ -4,7 +4,7 @@ from collections import deque
 project=Path(__file__).resolve().parents[2]
 root=project/'godot/Assets/Art/SwordReference'
 out=project/'godot/Assets/Art/CreaturesV3'
-CELL=128; FOOT=96
+CELL=128; FOOT=96; BODY_SCALE=1.20
 # Rebuilds the Goblin Archer/Captain atlases from registered LPC source cels.
 # LPC source credit/license is preserved in godot/Assets/Art/SwordReference/LPC_CREDITS.txt.
 # LPC row mapping (registered sheets): south, west, east, north.
@@ -103,15 +103,35 @@ def transform(src,archer,dirn,kind,frame):
   d.polygon([(51,36),(40,34),(46,45),(53,46)],fill=green)
  # Archetype headgear and identity, integrated into source contours.
  if archer:
-  # stitched olive hood and gold brow band, compact to avoid hiding source face.
-  d.polygon([(50,32),(55,25),(72,25),(79,32),(76,37),(53,37)],fill=(51,70,44,255))
-  d.line([(54,33),(75,33)],fill=(185,146,65,255),width=2)
-  d.point((55,35),fill=(232,193,85,255)); d.point((74,35),fill=(232,193,85,255))
+  if dirn == 'north':
+   # Back view: cover the LPC skin patch with the hood's shaded nape, seam and collar.
+   d.polygon([(50,32),(55,25),(72,25),(79,32),(77,42),(72,47),(56,47),(51,42)],fill=(35,48,37,255))
+   d.polygon([(54,32),(58,28),(69,28),(74,32),(73,40),(68,44),(58,44),(54,40)],fill=(66,86,50,255))
+   d.line([(64,29),(63,39),(64,43)],fill=(40,57,41,255),width=2)
+   d.line([(56,43),(71,43)],fill=(113,126,72,255),width=2)
+   d.line([(55,46),(72,46)],fill=(74,52,37,255),width=3)
+  else:
+   # stitched olive hood and front-facing gold brow, compact around the face.
+   d.polygon([(50,32),(55,25),(72,25),(79,32),(76,37),(53,37)],fill=(51,70,44,255))
+   d.line([(54,33),(75,33)],fill=(185,146,65,255),width=2)
+   eye_x = 55 if dirn == 'west' else 74 if dirn == 'east' else None
+   if eye_x is None:
+    d.point((55,35),fill=(232,193,85,255)); d.point((74,35),fill=(232,193,85,255))
+   else:
+    d.point((eye_x,35),fill=(232,193,85,255))
  else:
-  # scarlet officer plume over a battered steel cap, modeled with pixel clusters.
-  d.polygon([(51,34),(55,27),(73,27),(78,34),(75,38),(54,38)],fill=(129,136,127,255))
-  d.line([(55,33),(74,33)],fill=(191,177,126,255),width=2)
-  d.polygon([(61,29),(65,20),(69,29)],fill=(163,67,49,255)); d.line([(65,22),(65,28)],fill=(230,151,93,255))
+  if dirn == 'north':
+   # Dull steel back cap and dark leather nape strap; no front visor or plume from behind.
+   d.polygon([(51,32),(55,25),(73,25),(78,32),(77,41),(73,46),(56,46),(51,41)],fill=(60,67,65,255))
+   d.polygon([(54,32),(58,28),(70,28),(75,32),(74,39),(69,43),(57,43),(54,39)],fill=(112,119,112,255))
+   d.line([(64,29),(63,39)],fill=(73,79,74,255),width=2)
+   d.point((57,35),fill=(155,154,132,255)); d.point((71,35),fill=(155,154,132,255))
+   d.rectangle((54,43,74,46),fill=(72,42,37,255))
+  else:
+   # scarlet officer plume over a battered steel cap, modeled with pixel clusters.
+   d.polygon([(51,34),(55,27),(73,27),(78,34),(75,38),(54,38)],fill=(129,136,127,255))
+   d.line([(55,33),(74,33)],fill=(191,177,126,255),width=2)
+   d.polygon([(61,29),(65,20),(69,29)],fill=(163,67,49,255)); d.line([(65,22),(65,28)],fill=(230,151,93,255))
  # Native gear overlays follow body's 1.5x frame coordinates.
  if archer and kind!='death':
   # back quiver readable in side/rear views
@@ -148,18 +168,31 @@ def transform(src,archer,dirn,kind,frame):
   # Bow points along facing axis for all four views; phases are true draw/release/follow-through.
   # E/W are side profiles, N/S are vertically foreshortened toward the target.
   if dirn in ('east','west'):
-   bx=99 if dirn=='east' else 29; sign=1 if dirn=='east' else -1
-   # bow limb and string in pixel segments
+   sign=1 if dirn=='east' else -1
+   bx=64+sign*19
+   # Draw the leading arm back to the shoulder before placing the bow over its grip.
+   # This replaces the disconnected stock hand with a visible, anatomically linked pose.
+   shoulder=(64+sign*7,52); elbow=(64+sign*12,58); wrist=(bx-sign*2,65)
+   d.line([shoulder,elbow,wrist],fill=(37,43,34,255),width=7)
+   d.line([shoulder,elbow,wrist],fill=(53,91,47,255),width=5)
+   d.line([(shoulder[0],shoulder[1]-1),(elbow[0],elbow[1]-1),(wrist[0],wrist[1]-1)],fill=(153,185,98,255),width=1)
+   # bow limb and taut string stay immediately beside the front hand in both profiles
    d.line([(bx,43),(bx+sign*6,51),(bx+sign*7,65),(bx+sign*6,79),(bx,88)],fill=(143,91,43,255),width=3)
-   d.line([(bx,43),(bx-sign*1,65),(bx,88)],fill=(225,199,139,255),width=1)
-   # forward hand / draw grip, source thrust frame pose supplies the shoulder/elbow motion
+   d.line([(bx,43),(bx-sign,65),(bx,88)],fill=(225,199,139,255),width=1)
    if frame<2:
-    dx=[76,70][frame]; d.line([(bx,43),(dx,65),(bx,88)],fill=(226,216,183,255),width=1)
-    d.rectangle((dx-2,62,dx+2,68),fill=green)
-   else: d.line([(bx,43),(bx,65),(bx,88)],fill=(226,216,183,255),width=1)
+    dx=64+sign*([12,6][frame])
+   elif frame==2:
+    dx=64+sign*4
+   else:
+    dx=64+sign*([7,10][frame-3])
+   d.line([(bx,43),(dx,65),(bx,88)],fill=(226,216,183,255),width=1)
+   d.line([(64+sign*7,52),(64+sign*10,57),(dx,64)],fill=(37,43,34,255),width=6)
+   d.line([(64+sign*7,52),(64+sign*10,57),(dx,64)],fill=(101,148,70,255),width=3)
    if frame < 2:
     d.line([(bx-sign*6,65),(bx+sign*17,65)],fill=(190,157,91,255),width=2)
     d.polygon([(bx+sign*18,65),(bx+sign*14,62),(bx+sign*14,68)],fill=(232,203,133,255))
+   # Palm wraps the bow at the front grip, keeping a clear contact point in every draw/release phase.
+   d.rounded_rectangle((wrist[0]-2,wrist[1]-3,wrist[0]+2,wrist[1]+3),radius=1,fill=(101,148,70,255),outline=(37,43,34,255))
   else:
    # Top/bottom aiming silhouette: narrow bow is upright, string pulled laterally toward camera.
    bx=64; top=35 if dirn=='north' else 89; bot=89 if dirn=='north' else 35
@@ -186,10 +219,23 @@ def transform(src,archer,dirn,kind,frame):
   posed.alpha_composite(overlay.crop((0,103,128,128)),(0,103))
   posed.alpha_composite(upper,(0,0))
   overlay=posed
- # Scale ornaments and weapon additions around the hero foot/center anchor.
+ # Keep the hood, ears, gear and body on one enlarged pixel grid. The foot line
+ # stays fixed so the goblin reads near the hero's height at gameplay zoom.
  overlay=overlay.resize((85,85),Image.Resampling.NEAREST)
  canvas.alpha_composite(overlay,(21,32))
- return canvas
+ if kind == 'death':
+  angle = 0 if frame == 0 else (45 if dirn in ('south','east') else -45) if frame == 1 else (72 if frame == 2 else 88) * (1 if dirn in ('south','east') else -1)
+  if angle:
+   canvas=canvas.rotate(angle,resample=Image.Resampling.NEAREST,center=(64,82),expand=False)
+   if not archer and frame == 3:
+    # The sword leaves the hand in the final fall and lands on the same floor plane.
+    drop=ImageDraw.Draw(canvas)
+    x=40 if angle>0 else 84
+    drop.line([(x,97),(x+17,95)],fill=(47,38,35,255),width=4)
+    drop.line([(x+1,96),(x+16,94)],fill=(165,174,173,255),width=2)
+ scale=BODY_SCALE
+ return canvas.transform((128,128),Image.Transform.AFFINE,
+  (1/scale,0,64-64/scale,0,1/scale,FOOT-FOOT/scale),resample=Image.Resampling.NEAREST)
 
 def get(src,frame,row,archer,dirn,kind,pose_frame):
  return transform(lpc_cell(src,frame,row),archer,dirn,kind,pose_frame)
@@ -205,7 +251,7 @@ def create(name,archer):
     elif a=='walk': src,fr='lpc_walk.png',[0,2,4,6][f]
     elif a=='attack': src,fr=('lpc_unarmed_attack.png' if archer else 'slash_attack.png'), ([0,1,2,3,4][f] if archer else [0,1,3,4,5][f])
     elif a=='hit': src,fr='lpc_unarmed_attack.png',[0,1][f]
-    elif a=='death': src,fr='lpc_unarmed_attack.png',[2,3,4,5][f]
+    elif a=='death': src,fr='lpc_idle.png',0
     elif a=='charge':
      if archer: src,fr='lpc_walk.png',[1,3,5][f]
      else: src,fr=('lpc_idle.png',[0,0,1][f])

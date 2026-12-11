@@ -852,3 +852,11 @@ The Harpy folds her wings and marks the feather blade's two paths. The blade fli
 Added original four-direction pixel animation, a distinct wing snap at release, and colour changes that show the feather turning. The test workshop has a Harpy preview and duel. A seeded side room on Floor 4 can hold a level 16–20 Harpy apart from the Stone Gargoyle.
 
 The workshop duel verified a return-only hit, a Space roll through the incoming feather, and a wall stopping the blade. All 28 sampled current and legacy Floor 4 seeds preserved the existing Gargoyle site. The Harpy's identity, defeat and unclaimed coin drop survived restore.
+
+## 2026-12-11 — Creature art and animation pass
+
+Reviewed the full workshop and campaign creature roster at gameplay zoom. The Giant Rat and Cave Spider now have separate stride, lowered strike and fallen poses. The Basilisk and Gargoyle have clearer facing and attack silhouettes. The Harpy's wing feathers fold during movement and fan open at release. The Cave Troll has a distinct rear silhouette and a heavier fall. The Mimic, Amber Slime and Wisp have more readable lunge, pulse and hover rhythms.
+
+Reworked goblin rear views, bow handling and falls, and adjusted the Skeleton Archer and Tomb Guardian to read at the adventurer's scale. The Skeleton Warrior's idle breath eases in and out around planted feet. The Jade Colossus has new stone and bronze key drawings, planted walk cels, distinct punch, slam and rift contacts, and a collapse into rubble. Creature turns retain the gait phase, and direct attacks use their authored contact cel and locked facing at release.
+
+Checked all 15 runtime atlases and 1,944 action cels. Entered every creature duel at normal render scale and verified all 30 doors, the rat bite frame, directional locomotion, ranged attacks, and the Colossus's three contact poses, phase change, and collapse.

@@ -75,17 +75,26 @@ def wing(d, x, y, side, opened, beat=0, folded=False, hit=False, dying=0):
         for i,(tx,ty) in enumerate(tips[:4]):
             line(d,[(x+s*(22+i*2),y+3+i*4),(x+s*(tx-3),y+ty+2)],COPPER if i<2 else PLUM_L,1)
     else:
-        # Folded teardrop wing; narrow on side views, paired mantle on front/back.
-        dx=28 if folded else 32
-        if beat:
-            dx += [-2,1,2,-1][beat%4]
-        poly(d,[(x,y+1),(x+s*11,y-11),(x+s*dx,y-9),(x+s*(dx+7),y+4),(x+s*(dx-1),y+25),(x+s*14,y+20)],PLUM_D,INK)
-        poly(d,[(x+s*5,y+1),(x+s*15,y-9),(x+s*(dx-1),y-6),(x+s*(dx+3),y+5),(x+s*17,y+15)],PLUM,INK)
-        for i in range(3):
-            y0=y+2+i*5
-            feather(d,[(x+s*13,y0),(x+s*23,y0-3),(x+s*(dx+2-i*2),y0+5),(x+s*(dx-4-i),y0+9),(x+s*15,y0+7)],
-                    [RUST,PLUM,RUST_D][i],[COPPER,PLUM_L,RUST][i])
-        line(d,[(x+s*14,y+3),(x+s*(dx-2),y+7)],COPPER,1)
+        # Folded pinions fan behind the arms. Individual pointed feathers remain
+        # separated so the silhouette reads as plumage rather than gloves.
+        flap = (-2, 1, 4, 1, -2, -3)[beat % 6] if beat and not folded else 0
+        y += flap
+        poly(d, [(x,y+4),(x+s*5,y-7),(x+s*13,y-10),(x+s*17,y-5),
+                 (x+s*12,y+2),(x+s*4,y+10)], PLUM_D, INK)
+        # Four distinct coverts and primaries angle outward and down from the wing root.
+        fan = [
+            ([(3,1),(12,-8),(21,-7),(17,-1),(8,5)], PLUM, PLUM_L),
+            ([(5,4),(15,-1),(25,0),(21,6),(10,10)], RUST, COPPER),
+            ([(7,7),(18,6),(26,12),(21,18),(12,14)], RUST_D, RUST),
+            ([(6,10),(15,14),(21,22),(15,25),(9,18)], PLUM_D, PLUM_L),
+        ]
+        beat_tip = flap if not folded else 0
+        for points, base, light in fan:
+            feather(d, [(x+s*px, y+py+beat_tip) for px,py in points], base, light)
+        # Shoulder covert overlaps the pinion root without covering the feather edges.
+        poly(d, [(x-2,y-2),(x+s*4,y-11),(x+s*11,y-9),(x+s*14,y-2),
+                 (x+s*9,y+3),(x+s*2,y+4)], PLUM_L, INK)
+        line(d, [(x+s*3,y-1),(x+s*9,y-6),(x+s*13,y-4)], COPPER, 2)
 
 
 def head(d, x, y, direction, turn=0, hurt=False):

@@ -121,9 +121,11 @@ def pose(action, frame, direction):
     canvas = Image.new("RGBA", (CELL, CELL))
     draw = ImageDraw.Draw(canvas)
     sign = -1 if direction == "west" else 1
-    sway = [0, -2, 0, 2, 1, -1, 1, 0][frame]
+    # An eight-beat asymmetric hover: the wisp drifts up, pauses, then sinks
+    # and catches itself. The visible flame bends independently around the case.
+    sway = [0, -2, -3, -1, 1, 3, 2, -1][frame]
     x = CELL//2 + (sign * [0, 2, 3, 1, -2, -1][frame] if action == "walk" else 0)
-    y = 66 + [0, -2, -3, -1, 1, 0, -1, 0][frame]
+    y = 66 + [0, -3, -4, -2, 1, 2, 1, -1][frame]
     if action == "charge":
         y -= frame
     elif action == "attack":

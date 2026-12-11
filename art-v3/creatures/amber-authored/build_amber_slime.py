@@ -30,7 +30,10 @@ def pose(action, frame, direction):
     elif action=="death": sx,sy=(1.04+.12*frame),(.98-.09*frame)
     elif action=="hit": sx,sy=((.90,.92),(1.0,.96))[frame]
     elif action=="walk": sx,sy=1.0,(.96 if frame%2==0 else 1.03)
-    else: sx,sy=(1.0 if frame%2==0 else .98),(1.0 if frame%2==0 else 1.02)
+    else:
+        # A slow, four-beat gel settling cycle gives idle a visible living pulse
+        # while keeping the foot line anchored and avoiding a machine-like scale blink.
+        sx,sy=((1.0,.99),(1.02,.97),(.99,1.03),(1.01,1.04))[frame%4]
     cx=64 + ((-2,1,2,-1)[frame%4] if action=="walk" else (-2 if action=="hit" and frame==0 else 2 if action=="hit" else 0))
     w=round(44*sx); h=round(49*sy)
     bottom=BASE
@@ -60,7 +63,8 @@ def pose(action, frame, direction):
     d.rectangle((cx-18,top+33,cx-17,top+38),fill=GOLD)
     d.rectangle((cx+13,bottom-17,cx+17,bottom-12),fill=LIGHT)
     # Bright mineral heart with angular amber facets; pulses and intensifies while charging.
-    core_scale=1.0 + ((frame/3)*.32 if action=="charge" else (max(0,1-frame/3)*.14 if action=="recovery" else 0))
+    core_scale=(.94,1.0,1.08,1.0)[frame%4] if action=="idle" else 1.0
+    core_scale += ((frame/3)*.32 if action=="charge" else (max(0,1-frame/3)*.14 if action=="recovery" else 0))
     if action=="attack": core_scale=(.92,.68,.76,.86)[frame]
     if action=="death": core_scale=max(.2,1-frame*.16)
     cw=max(6,round(12*core_scale)); ch=max(8,round(16*core_scale))

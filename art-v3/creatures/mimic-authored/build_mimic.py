@@ -106,10 +106,10 @@ def tendrils(cell: Image.Image, frame: int) -> None:
 
 def open_pose(frame: int, lunge: int = 0, tongue: bool = False) -> Image.Image:
     # Stretch only during the strike; resize with nearest at the final native pixel grid.
-    w = 82 + (8 if lunge else 0)
+    w = 82 + (8 * lunge)
     h = round(OPEN.height * w / OPEN.width)
     chest = OPEN.resize((w, h), Image.Resampling.LANCZOS)
-    cell = anchored(chest, x_shift=(3 if lunge else 0), y_shift=(-2 if lunge else 0))
+    cell = anchored(chest, x_shift=(3 * lunge), y_shift=(-2 * lunge))
     teeth_and_eyes(cell, frame, tongue)
     return cell
 
@@ -152,9 +152,13 @@ def pose_for(action: str, frame: int) -> Image.Image:
         # full teeth on frame 1 so most of the tell holds clearly open.
         return open_pose(frame)
     if action == "attack":
-        # The charge action already opened the maw; the attack starts open, snaps
-        # forward on frames 2-4, then settles into the held-open recoil.
-        return open_pose(frame, lunge=(frame in (2, 3, 4)), tongue=frame in (2, 3, 4))
+        # The charge action already opened the maw. The box gathers, lunges to a
+        # two-beat maximum at impact, then visibly recoils into its open recovery.
+        if frame in (2, 4):
+            return open_pose(frame, lunge=1, tongue=frame == 4)
+        if frame == 3:
+            return open_pose(frame, lunge=2, tongue=True)
+        return open_pose(frame, tongue=frame == 5)
     if action == "recovery":
         cell = open_pose(frame, lunge=(frame == 0))
         # Six 6 fps frames keep the maw visibly open for a full second while the

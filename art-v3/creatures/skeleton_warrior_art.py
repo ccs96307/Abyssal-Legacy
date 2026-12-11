@@ -308,10 +308,19 @@ class WarriorArt:
 
     def neutral(self, facing, action, frame):
         source = self.views[facing]
-        if action == "idle" and frame != 2:
-            return source
+        if action == "idle":
+            # Preserve the authored resting cel, then ease the upper body through a
+            # restrained 0 / .45 / .75 / .45 effective-pixel breath. Feet stay planted.
+            if frame == 0:
+                return source
+            breath = (0, .45, .75, .45)[frame % 4]
+            lift_px = round(breath * DENSITY)
+            layer = feet(self.leg_paints[facing], VIEWS[facing], 0, False)
+            upper = source.crop((0, 0, PANEL, 46 * DENSITY))
+            layer.alpha_composite(upper, (0, -lift_px))
+            return layer
         stride = (3, 1, -3, -1)[frame] if action == "walk" else 0
-        lift = (-1, 0, -1, 0)[frame] if action == "walk" else -1
+        lift = (-1, 0, -1, 0)[frame] if action == "walk" else 0
         layer = feet(self.leg_paints[facing], VIEWS[facing], stride, action == "walk")
         layer.alpha_composite(source.crop((0, 0, PANEL, 46 * DENSITY)), pixels((0, lift)))
         return layer

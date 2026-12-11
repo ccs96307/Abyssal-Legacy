@@ -158,7 +158,7 @@ public partial class CreatureAnimationComponent : Node
             : (direction.Y < 0 ? "north" : "south");
         if (next == _direction) return;
         _direction = next;
-        ApplyAnimation(restart: true);
+        ApplyAnimation(restart: true, preserveLoopPhase: true);
     }
 
     /// <summary>Play a named action using the current facing. Non-loop actions return to idle/walk on completion.</summary>
@@ -215,6 +215,17 @@ public partial class CreatureAnimationComponent : Node
         if (!_holdingCharge || _sprite is null) return;
         _holdingCharge = false;
         _sprite.Play();
+    }
+
+    /// <summary>Start a separate release animation on its real hit or launch frame.</summary>
+    internal void PlayCommittedAction(string action, Vector2 direction, bool startAtImpact)
+    {
+        _combatFacingLocked = false;
+        Face(direction);
+        if (!PlayAction(action) || _sprite?.SpriteFrames is not { } frames) return;
+        _combatFacingLocked = true;
+        if (startAtImpact && _impactFrames.TryGetValue(action, out int impact))
+            _sprite.SetFrameAndProgress(Mathf.Clamp(impact, 0, frames.GetFrameCount(_sprite.Animation) - 1), 0);
     }
 
     /// <summary>Change facing and play an action in one call.</summary>
@@ -351,13 +362,18 @@ public partial class CreatureAnimationComponent : Node
         return new Rect2(frameIndex * size.X, row * size.Y, size.X, size.Y);
     }
 
-    private void ApplyAnimation(bool restart)
+    private void ApplyAnimation(bool restart, bool preserveLoopPhase = false)
     {
-        if (_sprite?.SpriteFrames is null) return;
+        if (_sprite?.SpriteFrames is not { } frames) return;
         string name = AnimName(_action, _direction);
-        if (!_sprite.SpriteFrames.HasAnimation(name)) return;
+        if (!frames.HasAnimation(name)) return;
+        bool keepPhase = preserveLoopPhase && frames.HasAnimation(_sprite.Animation)
+            && frames.GetAnimationLoopMode(_sprite.Animation) != SpriteFrames.LoopMode.None
+            && frames.GetAnimationLoopMode(name) != SpriteFrames.LoopMode.None;
+        int frame = keepPhase ? Mathf.Min(_sprite.Frame, frames.GetFrameCount(name) - 1) : 0;
+        float progress = keepPhase ? _sprite.FrameProgress : 0;
         if (restart || _sprite.Animation != name) _sprite.Play(name);
-        if (restart) _sprite.SetFrameAndProgress(0, 0);
+        if (restart) _sprite.SetFrameAndProgress(frame, progress);
     }
 
     private void AttachSprite(Node host, AnimatedSprite2D sprite)

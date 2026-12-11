@@ -32,7 +32,7 @@ public partial class Main
         _creatureAnimators[host] = animator;
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
-            int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
+            int clearance = assetId switch { "jade_colossus" => 122, "giant_rat" => 49, "cave_spider" => 71,
                 "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
                 "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
@@ -76,14 +76,11 @@ public partial class Main
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
-            if (pattern == EnemyCombatant.GargoyleDivePattern)
-            {
-                animator.PlayAction("attack");
-                animator.Face(direction);
-            }
-            else if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern
+            if (pattern is "mimic_lunge" or EnemyCombatant.GargoyleDivePattern)
+                animator.PlayCommittedAction("attack", direction, startAtImpact: false);
+            else if (pattern is "contact_bite" or EnemyCombatant.AmberRipplePattern
                 or EnemyCombatant.BasiliskGazePattern or EnemyCombatant.WispSiphonPattern or EnemyCombatant.HarpyFeatherPattern)
-                animator.PlayAction("attack", direction);
+                animator.PlayCommittedAction("attack", direction, startAtImpact: true);
             else animator.CommitCombatAction(pattern == "charge_line");
             if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
             else if (pattern == EnemyCombatant.TrollClubPattern) _audio.Sound("StoneLanding");

@@ -224,33 +224,49 @@ def pose(action: str, frame: int, direction: str) -> Image.Image:
         shoulder_right = (cx + 22, top + 17)
         head_x, head_y = cx + facing * 17, top + 8
     else:
-        # The front and back both show the same broad, tapered barrel chest.
         shoulder_half = 33 if direction == "south" else 31
         torso = [(cx - shoulder_half + 4, top + 12), (cx - shoulder_half + 10, top + 4),
                  (cx - 17, top), (cx + 15, top + 1), (cx + shoulder_half - 9, top + 9),
                  (cx + shoulder_half, body_y + 17), (cx + 24, hips_y),
                  (cx - 24, hips_y), (cx - shoulder_half, body_y + 17)]
         poly(d, torso, SKIN)
-        # Rounded pectoral masses and separate highlights model an organic barrel chest.
-        poly(d, [(cx-29,top+15),(cx-24,top+8),(cx-15,top+5),(cx-6,top+9),
+        if direction == "north":
+            # A back view has a different anatomy read: broad trapezius, paired
+            # scapulae and a deep spine groove. This prevents the rear atlas row
+            # from looking like the same chest with its eyes removed.
+            poly(d, [(cx-29,top+12),(cx-19,top+5),(cx-7,top+8),(cx-2,body_y+14),
+                     (cx-12,body_y+22),(cx-25,body_y+17)], MID, INK, 2)
+            poly(d, [(cx+29,top+12),(cx+19,top+5),(cx+7,top+8),(cx+2,body_y+14),
+                     (cx+12,body_y+22),(cx+25,body_y+17)], SHADOW, INK, 2)
+            poly(d, [(cx-7,top+6),(cx,top+2),(cx+7,top+7),(cx+11,body_y+20),
+                     (cx,body_y+27),(cx-11,body_y+20)], SKIN, INK, 1)
+            line(d, [(cx,top+8),(cx-1,body_y+22),(cx,hips_y-7)], DARK, 3)
+            line(d, [(cx-22,top+14),(cx-14,top+11),(cx-8,body_y+11)], LIGHT, 2)
+            line(d, [(cx+22,top+14),(cx+14,top+11),(cx+8,body_y+11)], MID, 2)
+            # Moss and healed marks are grouped along the shoulder ridge.
+            for x,y in [(-22,top+8),(-18,top+6),(-14,top+8),(19,top+7),(23,top+10)]:
+                d.ellipse((cx+x-2,y-2,cx+x+2,y+2), fill=LIGHT if x < 0 else DARK, outline=INK)
+        else:
+            # Rounded pectoral masses and separate highlights model an organic barrel chest.
+            poly(d, [(cx-29,top+15),(cx-24,top+8),(cx-15,top+5),(cx-6,top+9),
                  (cx-4,body_y+13),(cx-10,body_y+20),(cx-22,body_y+18),(cx-29,body_y+14)], MID, INK, 2)
-        poly(d, [(cx+5,top+10),(cx+14,top+5),(cx+23,top+9),(cx+29,top+17),
+            poly(d, [(cx+5,top+10),(cx+14,top+5),(cx+23,top+9),(cx+29,top+17),
                  (cx+24,body_y+17),(cx+16,body_y+20),(cx+8,body_y+15)], SKIN, INK, 2)
-        poly(d,[(cx-23,top+12),(cx-17,top+9),(cx-11,top+11),(cx-8,body_y+8),
+            poly(d,[(cx-23,top+12),(cx-17,top+9),(cx-11,top+11),(cx-8,body_y+8),
                 (cx-16,body_y+13),(cx-23,body_y+15)],LIGHT,None)
-        poly(d,[(cx+11,top+11),(cx+17,top+9),(cx+24,top+14),(cx+21,body_y+13),
+            poly(d,[(cx+11,top+11),(cx+17,top+9),(cx+24,top+14),(cx+21,body_y+13),
                 (cx+15,body_y+15),(cx+10,body_y+12)],MID,None)
-        poly(d, [(cx-18,body_y+15),(cx+18,body_y+15),(cx+20,hips_y-2),
+            poly(d, [(cx-18,body_y+15),(cx+18,body_y+15),(cx+20,hips_y-2),
                  (cx+10,hips_y+2),(cx-9,hips_y+2),(cx-19,hips_y-2)], BELLY, INK, 1)
-        # Rounded abdominal masses, offset highlights and deep center seam.
-        for y, half in ((body_y+19,13),(body_y+27,12),(body_y+34,9)):
-            line(d,[(cx-half,y),(cx-4,y+1)],BELLY_LIGHT,2)
-            line(d,[(cx+3,y+1),(cx+half,y)],BELLY_LIGHT,2)
-        line(d,[(cx,body_y+17),(cx-1,hips_y-4)],SHADOW,1)
-        # Healed scars and moss clusters are grouped into small irregular patches.
-        line(d, [(cx + 9, top + 16), (cx + 5, top + 21), (cx + 10, top + 25)], HIGHLIGHT, 2)
-        for x,y in [(-23,top+11),(-20,top+14),(-16,top+13),(20,top+22),(23,top+24),(17,top+26)]:
-            d.ellipse((cx+x-2,y-2,cx+x+2,y+2),fill=LIGHT if x<0 else SHADOW,outline=INK,width=1)
+            # Rounded abdominal masses, offset highlights and deep center seam.
+            for y, half in ((body_y+19,13),(body_y+27,12),(body_y+34,9)):
+                line(d,[(cx-half,y),(cx-4,y+1)],BELLY_LIGHT,2)
+                line(d,[(cx+3,y+1),(cx+half,y)],BELLY_LIGHT,2)
+            line(d,[(cx,body_y+17),(cx-1,hips_y-4)],SHADOW,1)
+            # Healed scars and moss clusters are grouped into small irregular patches.
+            line(d, [(cx + 9, top + 16), (cx + 5, top + 21), (cx + 10, top + 25)], HIGHLIGHT, 2)
+            for x,y in [(-23,top+11),(-20,top+14),(-16,top+13),(20,top+22),(23,top+24),(17,top+26)]:
+                d.ellipse((cx+x-2,y-2,cx+x+2,y+2),fill=LIGHT if x<0 else SHADOW,outline=INK,width=1)
         # Raised warts on the shoulder ridge cast a small dark lower edge.
         for x,y,r in [(-25,top+4,3),(-10,top-1,2),(13,top+2,3),(27,top+8,2)]:
             d.ellipse((cx+x-r,y-r,cx+x+r,y+r),fill=MID,outline=INK,width=1)
@@ -391,6 +407,16 @@ def pose(action: str, frame: int, direction: str) -> Image.Image:
     if action == "death" and frame >= 5:
         d.ellipse((cx - 38, feet_y - 7, cx + 39, feet_y + 1), fill=(31, 36, 25, 170))
 
+    if action == "death" and frame >= 4:
+        # The late death beats tip the whole silhouette onto the ground. Rotate
+        # around the planted foot line so the collapse reads as a fall, not a squat.
+        fall = (46, 64, 78, 82)[frame - 4]
+        if direction == "north":
+            fall = -fall
+        elif direction == "west":
+            fall = -fall
+        image = image.rotate(fall, resample=Image.Resampling.NEAREST,
+                             center=(80, FOOT_Y - 3), expand=False)
     return image
 
 def main():

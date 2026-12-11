@@ -24,7 +24,7 @@ def poly(d, pts, fill, outline=INK, width=2):
     d.polygon(pts, fill=fill)
     if outline: d.line(pts+[pts[0]], fill=outline, width=width, joint="curve")
 
-def pose(action, f, direction):
+def _legacy_pose(action, f, direction):
     im=Image.new("RGBA",(CELL,CELL)); d=ImageDraw.Draw(im)
     step=[0,-1,0,1,0,-1][f%6] if action=="walk" else 0
     bob=([0,-1,0][f%3] if action=="idle" else [1,0,-1,-2,-2][f] if action=="charge" else [-1,-3,-2,0,1,0][f] if action=="attack" else [1,0,-1,0][f] if action=="recovery" else 0)
@@ -166,6 +166,198 @@ def pose(action, f, direction):
         for i in range(max(1,f-1)):
             x=cx-12+i*10; y=87-(i%2)*3
             d.polygon([(x,y),(x+4,y-5),(x+9,y)],fill=STONE,outline=INK)
+    return im
+
+
+def pose(action, f, direction):
+    """Low, four-footed basilisk with a long tail and readable attack phases."""
+    im = Image.new("RGBA", (CELL, CELL)); d = ImageDraw.Draw(im)
+    side = direction in ("west", "east")
+    flip = direction == "west"
+    facing = 1 if direction in ("east", "south") else -1
+    idle_bob = (0, -1, 0)[f % 3]
+    walk_bob = (0, -1, 0, 1, 0, -1)[f % 6]
+    bob_frames = {"idle": (idle_bob,), "walk": (walk_bob,), "charge": (1, 2, 3, 2, 0),
+                  "attack": (1, 0, -2, -2, -1, 0), "recovery": (1, 0, -1, 0),
+                  "hit": (1, -1), "death": (0, 2, 4, 7, 9, 10)}
+    bob = bob_frames[action][f % len(bob_frames[action])]
+    if action == "death" and f >= 3:
+        # A genuine collapse: belly turns sideways, legs slacken, crest breaks apart.
+        d.ellipse((23, 91, 105, 102), fill=(11, 18, 15, 105))
+        poly(d, [(27, 78+bob),(36,68+bob),(57,64+bob),(83,68+bob),(96,76+bob),
+                 (92,88+bob),(68,93+bob),(43,90+bob),(30,86+bob)], DEEP)
+        poly(d, [(34,77+bob),(45,70+bob),(66,70+bob),(84,75+bob),(85,84+bob),
+                 (68,89+bob),(45,86+bob)], BASE, None)
+        d.line((30,80+bob,18,85+bob,10,82+bob), fill=INK, width=8, joint="curve")
+        d.line((30,80+bob,18,84+bob,10,82+bob), fill=SHADE, width=4, joint="curve")
+        for x,y in ((42,88),(58,90),(78,88),(91,84)):
+            d.line((x,y,x-4,y+7,x-10,y+8), fill=INK, width=7, joint="curve")
+            d.line((x,y,x-4,y+6,x-10,y+7), fill=DEEP, width=4, joint="curve")
+        for i in range(max(1, f-2)):
+            x=47+i*12; d.polygon([(x,71),(x+5,64),(x+9,72)], fill=STONE, outline=INK)
+        d.ellipse((76,72,80,76), fill=EYE)
+        return im
+
+    # Ground shadow and a tapering tail, both visible beneath the low torso.
+    d.ellipse((22,91,105,101), fill=(11,18,15,90))
+    tail_y = 73 + bob
+    if side:
+        tail_dir = -facing
+        tail_pts=[(52,tail_y),(42,tail_y+5),(31,tail_y+9),(20,tail_y+8),(13,tail_y+2),(11,tail_y-3)]
+        d.line(tail_pts, fill=INK, width=12, joint="curve")
+        d.line(tail_pts[:-1], fill=BASE, width=8, joint="curve")
+        d.line((42,tail_y+5,31,tail_y+8,21,tail_y+7), fill=MID, width=3)
+        poly(d,[(11,tail_y-4),(7,tail_y-9),(15,tail_y-6),(18,tail_y-1)],LIT,None)
+    else:
+        if direction == "south":
+            d.line((64,65+bob,64,59+bob,58,53+bob,51,52+bob),fill=INK,width=11,joint="curve")
+            d.line((64,65+bob,64,59+bob,58,54+bob,52,53+bob),fill=BASE,width=7,joint="curve")
+        else:
+            d.line((64,tail_y,64,tail_y+7,70,tail_y+13,77,tail_y+11),fill=INK,width=11,joint="curve")
+            d.line((64,tail_y,64,tail_y+7,70,tail_y+12,76,tail_y+10),fill=BASE,width=7,joint="curve")
+    # Four independently articulated legs. Walk alternates diagonal pairs; attack
+    # raises the near foreleg as the neck snaps forward, then plants on recovery.
+    stride = (-3,-1,2,3,1,-2)[f%6] if action=="walk" else 0
+    for i,(hip,far) in enumerate(((40,True),(77,True),(34,False),(81,False))):
+        phase=(f+i*2)%6
+        lift=(0,1,2,1,0,0)[phase] if action=="walk" else 0
+        if action=="charge": lift=0
+        if action=="attack" and i>=2: lift=(0,1,3,2,0,0)[f]
+        if action=="hit" and not far: lift=2 if f==0 else 0
+        if side:
+            x=hip; dx=(stride if i%2==0 else -stride)//2
+            knee=x+(7 if hip<60 else -6)+dx; footx=knee+(5 if hip<60 else -4)+dx
+            hy=74+bob+(2 if far else 0); ky=82+bob-lift; fy=92-lift+(2 if far else 0)
+            shade=DEEP if far else SHADE
+            d.line((x,hy,knee,ky,footx,fy),fill=INK,width=10 if not far else 8,joint="curve")
+            d.line((x,hy,knee,ky,footx,fy-1),fill=shade,width=6 if not far else 4,joint="curve")
+            d.ellipse((knee-3,ky-3,knee+3,ky+3),fill=MID if not far else BASE,outline=INK)
+            d.line((footx,fy,footx+4,fy+1),fill=INK,width=6)
+            d.line((footx,fy-1,footx+3,fy),fill=GLINT if not far else MID,width=2)
+        else:
+            sx=-1 if i in (0,2) else 1
+            is_fore = i >= 2
+            x=64+sx*(15 if is_fore else 12)
+            dx=(stride if (i+f)%2==0 else -stride//2)
+            knee=x+sx*(4 if far else 7)+dx; footx=knee+sx*3+dx
+            hy=(65 if is_fore else 77)+bob+(2 if far else 0)
+            ky=(73 if is_fore else 86)+bob-lift
+            fy=(83 if is_fore else 94)-lift+(1 if far else 0)
+            shade=DEEP if far else SHADE
+            d.line((x,hy,knee,ky,footx,fy),fill=INK,width=9 if not far else 7,joint="curve")
+            d.line((x,hy,knee,ky,footx,fy-1),fill=shade,width=5 if not far else 4,joint="curve")
+            d.ellipse((knee-3,ky-3,knee+3,ky+3),fill=MID if not far else BASE,outline=INK)
+            d.line((footx,fy,footx+sx*5,fy+1),fill=INK,width=5)
+            d.line((footx,fy-1,footx+sx*4,fy),fill=GLINT if not far else MID,width=2)
+
+    # Elongated ribcage, plated back, pale throat and belly. The horizontal
+    # silhouette separates the species from an upright frog or humanoid.
+    if side:
+        body=[(30,65+bob),(36,57+bob),(48,53+bob),(75,55+bob),(88,62+bob),
+              (89,75+bob),(81,82+bob),(48,83+bob),(34,77+bob)]
+        poly(d,body,BASE)
+        poly(d,[(35,66+bob),(41,59+bob),(54,57+bob),(62,61+bob),(56,68+bob),
+                (42,71+bob)],MID,None)
+        poly(d,[(51,72+bob),(79,68+bob),(85,73+bob),(80,80+bob),(55,81+bob),(44,77+bob)],BELLY,None)
+        d.line((53,75+bob,77,74+bob),fill=BELLYHI,width=3)
+        # Large separated osteoderm plates, each with a clean highlight ridge.
+        for x,y,w in ((40,59,9),(51,55,10),(63,56,10),(75,59,9),(48,65,8),(62,64,9),(74,66,7)):
+            poly(d,[(x,y+bob),(x+3,y-4+bob),(x+w,y-2+bob),(x+w-1,y+4+bob),(x+3,y+5+bob)],LIT if x in (51,63) else MID,None)
+            d.line((x+2,y-1+bob,x+5,y-3+bob,x+w-2,y-1+bob),fill=GLINT,width=2)
+            d.point((x+w-2,y+2+bob),fill=DEEP)
+    else:
+        half=22 if direction=="south" else 19
+        poly(d,[(64-half,62+bob),(64-16,55+bob),(64,52+bob),(64+16,55+bob),
+                (64+half,62+bob),(64+half-2,77+bob),(64+12,84+bob),(64-12,84+bob),(64-half+2,77+bob)],BASE)
+        if direction == "north":
+            # Rear-facing view shows a continuous armored back, never the pale
+            # throat/underbelly. A segmented dorsal ridge also makes orientation
+            # immediately readable even with no face visible.
+            poly(d,[(64-13,70+bob),(64+13,70+bob),(64+10,81+bob),(64,84+bob),(64-10,81+bob)],SHADE,None)
+            for yy,span in ((72,8),(76,10),(80,7)):
+                d.line((64-span,yy+bob,64,yy+2+bob,64+span,yy+bob),fill=MID,width=3)
+                d.line((64-span+2,yy-1+bob,64,yy+1+bob,64+span-2,yy-1+bob),fill=GLINT,width=1)
+        else:
+            poly(d,[(64-12,71+bob),(64+12,71+bob),(64+10,81+bob),(64,84+bob),(64-10,81+bob)],BELLY,None)
+        for x,y in ((46,62),(54,57),(62,55),(70,57),(78,62),(50,68),(58,65),(66,65),(74,68)):
+            poly(d,[(x,y+bob),(x+3,y-4+bob),(x+8,y-2+bob),(x+7,y+3+bob),(x+2,y+4+bob)],LIT if x%3 else MID,None)
+            d.line((x+2,y-1+bob,x+5,y-3+bob,x+8,y-1+bob),fill=GLINT,width=1)
+        if direction != "north":
+            for yy in (74,78): d.line((58,yy+bob,64,yy+2+bob,70,yy+bob),fill=BELLYHI,width=2)
+        # Near forelegs sit visibly over the shoulder plates so the frontal
+        # silhouette reads as a four-footed animal rather than a torso with arms.
+        for sx in (-1,1):
+            lift=(0,1,2,1,0,0)[(f+(0 if sx<0 else 3))%6] if action=="walk" else 0
+            if action=="attack" and f in (1,2,3): lift=(1,3,2)[f-1]
+            x0=64+sx*17; knee=64+sx*23; foot=64+sx*26
+            d.line((x0,64+bob,knee,71+bob-lift,foot,79-lift),fill=INK,width=10,joint="curve")
+            d.line((x0,64+bob,knee,71+bob-lift,foot,78-lift),fill=SHADE,width=6,joint="curve")
+            d.ellipse((knee-3,68+bob-lift,knee+3,74+bob-lift),fill=MID,outline=INK)
+            d.line((foot,78-lift,foot+sx*5,79-lift),fill=INK,width=6)
+            d.line((foot,77-lift,foot+sx*4,78-lift),fill=GLINT,width=2)
+
+    # Head sits low in front of the shoulder, with a wedge snout and horns that
+    # sweep backward. Lateral eyes are amber slits; frontal views show paired eyes.
+    head_y=51+bob-(2 if action=="charge" else 0)
+    if side:
+        fsgn=facing
+        poly(d,[(70,head_y-5),(78,head_y-9),(85,head_y-6),(88,head_y-1),
+                (97,head_y+2),(105,head_y+6),(101,head_y+11),(88,head_y+13),
+                (78,head_y+9),(72,head_y+5)],MID)
+        poly(d,[(86,head_y+5),(103,head_y+6),(101,head_y+10),(87,head_y+11),(80,head_y+8)],BASE,None)
+        d.line((90,head_y+10,101,head_y+10),fill=DEEP,width=2)
+        eye_x=85 if fsgn>0 else 79
+        d.rectangle((eye_x-2,head_y-2,eye_x+3,head_y+2),fill=DEEP)
+        d.line((eye_x,head_y-1,eye_x+2,head_y-1),fill=EYE,width=2)
+        d.point((eye_x+1,head_y-1),fill=(255,245,173,255))
+        d.point((101 if fsgn>0 else 77,head_y+5),fill=INK)
+        # paired swept-back brow horns
+        poly(d,[(77,head_y-5),(72,head_y-13),(79,head_y-11),(84,head_y-7)],OCHRE)
+        poly(d,[(81,head_y-7),(82,head_y-16),(88,head_y-9),(88,head_y-5)],GOLD)
+        d.line((74,head_y-11,78,head_y-8),fill=(237,190,105,255),width=2)
+    else:
+        poly(d,[(49,head_y-5),(54,head_y-11),(74,head_y-11),(79,head_y-5),
+                (77,head_y+6),(70,head_y+12),(58,head_y+12),(50,head_y+6)],MID)
+        if direction=="south":
+            poly(d,[(55,head_y+1),(73,head_y+1),(71,head_y+10),(68,head_y+15),
+                    (64,head_y+17),(60,head_y+15),(57,head_y+10)],BASE,None)
+            for ex in (56,72):
+                poly(d,[(ex-4,head_y-2),(ex-2,head_y-5),(ex+3,head_y-4),
+                        (ex+4,head_y),(ex+1,head_y+2),(ex-3,head_y+1)],DEEP,None)
+                d.line((ex-1,head_y-1,ex+2,head_y-1),fill=EYE,width=2)
+                d.point((ex+1,head_y-1),fill=(255,245,173,255))
+            d.polygon([(61,head_y+7),(67,head_y+7),(66,head_y+12),(64,head_y+14),(62,head_y+12)],fill=MID)
+            d.point((61,head_y+10),fill=INK); d.point((67,head_y+10),fill=INK)
+            d.line((60,head_y+15,64,head_y+16,68,head_y+15),fill=INK,width=2)
+        else:
+            poly(d,[(56,head_y-4),(72,head_y-4),(69,head_y+8),(64,head_y+11),(59,head_y+8)],DEEP,None)
+            d.line((58,head_y-2,70,head_y-2),fill=SHADE,width=2)
+        poly(d,[(55,head_y-6),(49,head_y-14),(58,head_y-11),(62,head_y-7)],OCHRE)
+        poly(d,[(67,head_y-7),(70,head_y-15),(76,head_y-11),(72,head_y-5)],GOLD)
+        d.line((52,head_y-12,57,head_y-8),fill=(237,190,105,255),width=2)
+
+    # Readable attack cycle: lowered stalking windup, eye flare at impact,
+    # then neck recoil. Charge is a separate full-body compression and launch.
+    if action=="charge":
+        if f<3: d.line((18,80+bob,24,79+bob,28,78+bob),fill=MID,width=3)
+        if f>=2 and direction != "north":
+            for ex in ((85,) if side else (56,72)):
+                d.line((ex-3,head_y,ex+3,head_y),fill=JADE,width=3)
+                d.point((ex,head_y),fill=(220,255,186,255))
+    elif action=="attack" and direction != "north":
+        eye_pos=(85,head_y) if side else (56,head_y)
+        if f==2:
+            d.ellipse((eye_pos[0]-7,eye_pos[1]-7,eye_pos[0]+7,eye_pos[1]+7),fill=(27,85,58,255))
+            d.line((eye_pos[0]-4,eye_pos[1],eye_pos[0]+4,eye_pos[1]),fill=JADE,width=3)
+            d.point(eye_pos,fill=(226,255,198,255))
+        elif f==3:
+            d.line((eye_pos[0]-2,eye_pos[1],eye_pos[0]+2,eye_pos[1]),fill=JADE,width=2)
+    elif action=="hit" and f==0:
+        d.line((38,55,32,50,28,51),fill=GLINT,width=3)
+        d.line((88,61,94,56,98,58),fill=GLINT,width=3)
+    elif action=="recovery":
+        d.line((26,93,20,96,17,94),fill=STONE,width=3)
+    if flip: im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     return im
 
 def make_icon():

@@ -63,9 +63,15 @@ def wing(d, side: int, spread: int, flap: int, direction: str):
         points = [(64 + (x - 64) * .72, y) for x, y in points]
     fill = (79, 83, 91, 255) if side < 0 else (63, 69, 78, 255)
     polygon(d, points, fill, INK, 3)
+    # Separate the stretched membrane into cooler shadow and warmer stone-lit
+    # panels. These broad shapes survive at game scale, unlike pixel noise.
+    root = (shoulder, 55)
+    panel_mid = points[6]
+    d.polygon([root, points[4], panel_mid,
+               (int((root[0]+panel_mid[0])/2), int((root[1]+panel_mid[1])/2))], fill=(55,61,73,255))
+    d.polygon([root, panel_mid, points[8], points[9]], fill=(91,94,98,255))
     # Three raised ribs branch from the shoulder; dark grooves between them
     # form separate scalloped recesses that read as a bat wing at game scale.
-    root = (shoulder, 55)
     for end in (points[4], points[6], points[8]):
         d.line((root[0], root[1] + 4, end[0], end[1]), fill=(39, 44, 53, 255), width=4)
         d.line((root[0], root[1] + 3, end[0], end[1] - 1), fill=(151, 153, 146, 255), width=2)
@@ -76,6 +82,8 @@ def wing(d, side: int, spread: int, flap: int, direction: str):
     d.line((points[2][0], points[2][1], points[3][0], points[3][1]), fill=EDGE, width=2)
     for a, b in ((3, 4), (5, 6), (7, 8), (8, 9)):
         d.line((points[a][0], points[a][1], points[b][0], points[b][1]), fill=(124, 130, 132, 255), width=2)
+    d.line((points[2][0],points[2][1],points[2][0]+side*5,points[2][1]-3),fill=EDGE,width=2)
+    d.line((points[6][0],points[6][1],points[6][0]+side*3,points[6][1]+3),fill=SHADE,width=2)
 
 
 def body(action, frame, direction, xshift, yshift):
@@ -108,8 +116,18 @@ def body(action, frame, direction, xshift, yshift):
         beat += [0, 2, 3, 4, 4, 3, 2][frame]
 
     # Wings: for side views the far wing sits higher and tucks behind the near one.
-    wing(d, -1, spread - 5, beat, direction)
-    wing(d, 1, spread, beat, direction)
+    # Near and far membranes flex on offset beats so the silhouette does not
+    # feel like two copies of a flat sprite attached to the back.
+    if action == "walk":
+        far_flap = (-3, -1, 2, 4, 2, -2)[frame]
+        near_flap = (-1, 1, 4, 3, 0, -3)[frame]
+    elif action == "idle":
+        far_flap = (0, -2, 0)[frame]
+        near_flap = (1, -1, 2)[frame]
+    else:
+        far_flap = near_flap = beat
+    wing(d, -1, spread - 5, far_flap, direction)
+    wing(d, 1, spread, near_flap, direction)
     # Wing shoulder armor overlaps the membrane roots.
     for sx in (48, 80):
         polygon(d, [(sx-7, 47+beat), (sx-5, 39+beat), (sx+3, 37+beat),
@@ -122,9 +140,13 @@ def body(action, frame, direction, xshift, yshift):
     cx = 64 + xshift
     torso_y = 59 + beat + yshift
     # Shattered slate tail points behind; no tail crosses the foot contact line.
-    tail_dir = -1 if direction != "east" else 1
-    polygon(d, [(cx+tail_dir*13, 65+beat+yshift), (cx+tail_dir*31, 75+beat+yshift),
-                (cx+tail_dir*20, 78+beat+yshift), (cx+tail_dir*8, 71+beat+yshift)], SHADE, INK, 2)
+    tail_dir = -1
+    tail_lash = ([0, 1, 2, 1, 0, -1][frame] if action == "walk" else
+                 [-2, -1, 0, 2, 3, 2, 0, -1][frame] if action == "attack" else
+                 [0, -1, 1, 0, -1][frame] if action == "charge" else 0)
+    polygon(d, [(cx+tail_dir*13, 65+beat+yshift), (cx+tail_dir*31, 75+beat+yshift+tail_lash),
+                (cx+tail_dir*20, 78+beat+yshift+tail_lash), (cx+tail_dir*8, 71+beat+yshift)], SHADE, INK, 2)
+    d.line((cx-18,73+beat+yshift+tail_lash,cx-29,77+beat+yshift+tail_lash),fill=MID,width=2)
 
     # Torso and stone breastplate, built from large facets rather than smooth shading.
     if side:
@@ -134,6 +156,9 @@ def body(action, frame, direction, xshift, yshift):
         polygon(d, [(cx+2, 52+beat+yshift), (cx+15, 57+beat+yshift),
                     (cx+10, 69+beat+yshift), (cx+1, 72+beat+yshift)], MID, None)
         d.line((cx+3, 54+beat+yshift, cx+12, 59+beat+yshift), fill=LIT, width=2)
+        polygon(d,[(cx-7,59+beat+yshift),(cx-1,56+beat+yshift),(cx+4,60+beat+yshift),
+                   (cx+1,65+beat+yshift),(cx-5,64+beat+yshift)],SHADE,None)
+        d.line((cx-6,59+beat+yshift,cx-2,57+beat+yshift,cx+1,60+beat+yshift),fill=EDGE,width=2)
     else:
         polygon(d, [(cx-15, 51+beat+yshift), (cx-8, 46+beat+yshift),
                     (cx+9, 46+beat+yshift), (cx+16, 52+beat+yshift),
@@ -147,28 +172,42 @@ def body(action, frame, direction, xshift, yshift):
                     (cx+2, 60+beat+yshift)], SHADE, None)
         d.line((cx-9, 53+beat+yshift, cx-4, 57+beat+yshift), fill=LIT, width=2)
         d.line((cx+3, 50+beat+yshift, cx+10, 54+beat+yshift), fill=(129, 134, 136, 255), width=2)
+        d.polygon([(cx-2,58+beat+yshift),(cx+1,54+beat+yshift),(cx+5,57+beat+yshift),(cx+4,64+beat+yshift)],fill=SHADE)
+        d.line((cx-3,55+beat+yshift,cx-1,60+beat+yshift,cx+2,63+beat+yshift),fill=LIT,width=2)
+        d.line((cx+7,65+beat+yshift,cx+3,69+beat+yshift,cx+6,73+beat+yshift),fill=DEEP,width=2)
     # Shoulder and arms, with one hand forward in profile.
     if side:
         polygon(d, [(cx-3, 52+beat+yshift), (cx+7, 49+beat+yshift),
                     (cx+14, 55+beat+yshift), (cx+11, 61+beat+yshift),
                     (cx+2, 61+beat+yshift)], MID)
+        reach = (0, 1, 4, 8, 10, 7, 3, 0)[frame] if action == "attack" else 0
+        elbow = (0, 1, 2, 1, 0, -1)[frame] if action == "walk" else 0
+        hand_y = 70 + beat + yshift - (4 if action == "attack" and frame in (3,4) else 0)
         polygon(d, [(cx+9, 57+beat+yshift), (cx+19, 61+beat+yshift),
-                    (cx+20, 70+beat+yshift), (cx+13, 72+beat+yshift),
+                    (cx+20+reach, hand_y+elbow), (cx+13+reach, hand_y+2+elbow),
                     (cx+8, 64+beat+yshift)], STONE)
-        d.line((cx+14, 63+beat+yshift, cx+18, 68+beat+yshift), fill=LIT, width=2)
+        d.line((cx+14, 63+beat+yshift, cx+18+reach, 68+beat+yshift+elbow), fill=LIT, width=2)
+        claw_x=cx+19+reach
+        d.line((claw_x,hand_y+elbow,claw_x+5,hand_y-2+elbow,claw_x+8,hand_y-1+elbow),fill=INK,width=3)
+        d.line((claw_x,hand_y+1+elbow,claw_x+5,hand_y+1+elbow,claw_x+8,hand_y+3+elbow),fill=EDGE,width=2)
+        d.line((claw_x,hand_y+3+elbow,claw_x+4,hand_y+5+elbow,claw_x+7,hand_y+5+elbow),fill=LIT,width=2)
     else:
         for sx, sg in ((cx-14, -1), (cx+14, 1)):
             polygon(d, [(sx-5, 52+beat+yshift), (sx+4, 49+beat+yshift),
                         (sx+9, 56+beat+yshift), (sx+7, 62+beat+yshift),
                         (sx-1, 61+beat+yshift)], MID)
-            elbow_y = 64 + (2 if (action == "walk" and (frame + (sg > 0)) % 2) else 0)
+            walk_phase = (frame + (1 if sg > 0 else 0)) % 6
+            elbow_y = 64 + (2 if (action == "walk" and walk_phase in (2,3)) else 0)
+            arm_reach = (0, 1, 3, 7, 9, 6, 2, 0)[frame] if action == "attack" else 0
+            hand_x = sx + (sg*arm_reach if action == "attack" else 0)
+            hand_drop = -4 if action == "attack" and frame in (3,4) else 0
             polygon(d, [(sx-2, 58+beat+yshift), (sx+6, 60+beat+yshift),
-                        (sx+7, elbow_y+8+beat+yshift), (sx+1, 72+beat+yshift),
-                        (sx-5, 68+beat+yshift)], STONE)
-            d.line((sx+1, 61+beat+yshift, sx+4, 66+beat+yshift), fill=LIT, width=2)
+                        (hand_x+7, elbow_y+8+beat+yshift+hand_drop), (hand_x+1, 72+beat+yshift+hand_drop),
+                        (hand_x-5, 68+beat+yshift+hand_drop)], STONE)
+            d.line((sx+1, 61+beat+yshift, hand_x+4, 66+beat+yshift+hand_drop), fill=LIT, width=2)
             # Long talons split into stair-stepped claws.
-            d.line((sx+2, 68+beat+yshift, sx+5, 74+beat+yshift, sx+8, 75+beat+yshift), fill=EDGE, width=2)
-            d.line((sx-1, 69+beat+yshift, sx, 75+beat+yshift), fill=LIT, width=2)
+            d.line((hand_x+2, 68+beat+yshift+hand_drop, hand_x+5, 74+beat+yshift+hand_drop, hand_x+8, 75+beat+yshift+hand_drop), fill=EDGE, width=2)
+            d.line((hand_x-1, 69+beat+yshift+hand_drop, hand_x, 75+beat+yshift+hand_drop), fill=LIT, width=2)
 
     # Head is a compact crowned gargoyle mask, with side profile snout / rear helm.
     hy = 35 + beat + yshift
@@ -201,13 +240,17 @@ def body(action, frame, direction, xshift, yshift):
         d.polygon([(cx-7, hy+1), (cx+7, hy+1), (cx+5, hy+9),
                    (cx, hy+12), (cx-5, hy+8)], fill=DEEP)
         if side:
-            d.rectangle((eye_x, hy-1, eye_x+3, hy+1), fill=(98, 50, 34, 255))
-            d.point((eye_x+1, hy), fill=EYE)
+            d.rectangle((eye_x-1, hy-2, eye_x+4, hy+2), fill=DEEP)
+            d.rectangle((eye_x, hy-1, eye_x+3, hy+1), fill=(147, 69, 34, 255))
+            d.line((eye_x,hy,eye_x+2,hy),fill=EYE,width=2)
+            d.point((eye_x+1, hy), fill=(255,220,131,255))
             d.line((cx+6, hy+6, cx+13, hy+6), fill=(180, 167, 143, 255), width=2)
         else:
             for ex in (cx-6, cx+6):
-                d.rectangle((ex-2, hy-1, ex+2, hy+2), fill=(101, 53, 34, 255))
-                d.point((ex, hy), fill=EYE)
+                d.rectangle((ex-3, hy-2, ex+3, hy+3), fill=DEEP)
+                d.rectangle((ex-2, hy-1, ex+2, hy+2), fill=(147, 69, 34, 255))
+                d.line((ex-1,hy,ex+1,hy),fill=EYE,width=2)
+                d.point((ex, hy), fill=(255,220,131,255))
             d.line((cx-2, hy+7, cx+2, hy+7), fill=(187, 172, 145, 255), width=2)
 
     # Hip plates, planted clawed feet. Air attack tucks both legs while flight-height
@@ -219,23 +262,28 @@ def body(action, frame, direction, xshift, yshift):
             polygon(d, [(cx+3, hip+7), (cx+12, hip+9), (cx+15, hip+15), (cx+5, hip+15)], STONE)
             d.line((cx+6, hip+13, cx+15, hip+15), fill=EDGE, width=2)
         else:
-            polygon(d, [(cx-5, hip-2), (cx+7, hip-1), (cx+9, hip+10),
-                        (cx+3, FOOT-9), (cx-6, FOOT-7), (cx-10, hip+6)], STONE)
-            d.line((cx-3, hip+4, cx+4, hip+7), fill=LIT, width=2)
-            d.line((cx-7, FOOT-5, cx+5, FOOT-4, cx+11, FOOT-1), fill=EDGE, width=3)
-            d.line((cx+6, FOOT-2, cx+12, FOOT-1), fill=INK, width=2)
+            step=(0,2,4,2,0,-2)[frame] if action=="walk" else 0
+            lift=(0,1,3,2,0,0)[frame] if action=="walk" else 0
+            polygon(d, [(cx-5+step, hip-2), (cx+7+step, hip-1), (cx+9+step, hip+10),
+                        (cx+3+step, FOOT-9-lift), (cx-6+step, FOOT-7-lift), (cx-10+step, hip+6)], STONE)
+            d.line((cx-3+step, hip+4, cx+4+step, hip+7), fill=LIT, width=2)
+            d.line((cx-7+step, FOOT-5-lift, cx+5+step, FOOT-4-lift, cx+11+step, FOOT-1-lift), fill=EDGE, width=3)
+            d.line((cx+6+step, FOOT-2-lift, cx+12+step, FOOT-1-lift), fill=INK, width=2)
     else:
-        for sx in (cx-8, cx+5):
+        for leg_index, sx in enumerate((cx-8, cx+5)):
+            walk_phase=(frame+(0 if leg_index==0 else 3))%6
+            leg_dx=(-2,0,3,4,1,-2)[walk_phase] if action=="walk" else 0
+            leg_lift=(0,1,3,2,0,0)[walk_phase] if action=="walk" else 0
             if airborne:
-                polygon(d, [(sx-1, hip), (sx+8, hip+1), (sx+7, hip+8), (sx, hip+9)], SHADE)
-                polygon(d, [(sx, hip+7), (sx+8, hip+8), (sx+10, hip+14), (sx+2, hip+14)], STONE)
-                d.line((sx+4, hip+13, sx+10, hip+14), fill=EDGE, width=2)
+                polygon(d, [(sx-1+leg_dx, hip), (sx+8+leg_dx, hip+1), (sx+7+leg_dx, hip+8), (sx+leg_dx, hip+9)], SHADE)
+                polygon(d, [(sx+leg_dx, hip+7), (sx+8+leg_dx, hip+8), (sx+10+leg_dx, hip+14), (sx+2+leg_dx, hip+14)], STONE)
+                d.line((sx+4+leg_dx, hip+13, sx+10+leg_dx, hip+14), fill=EDGE, width=2)
             else:
-                polygon(d, [(sx-3, hip-2), (sx+7, hip-1), (sx+8, FOOT-8),
-                            (sx+1, FOOT-5), (sx-5, FOOT-7)], STONE)
-                d.line((sx-1, hip+2, sx+5, hip+5), fill=LIT, width=2)
-                d.line((sx-5, FOOT-5, sx+6, FOOT-4, sx+11, FOOT-1), fill=EDGE, width=3)
-                d.line((sx+6, FOOT-2, sx+12, FOOT-1), fill=INK, width=2)
+                polygon(d, [(sx-3+leg_dx, hip-2), (sx+7+leg_dx, hip-1), (sx+8+leg_dx, FOOT-8-leg_lift),
+                            (sx+1+leg_dx, FOOT-5-leg_lift), (sx-5+leg_dx, FOOT-7-leg_lift)], STONE)
+                d.line((sx-1+leg_dx, hip+2, sx+5+leg_dx, hip+5), fill=LIT, width=2)
+                d.line((sx-5+leg_dx, FOOT-5-leg_lift, sx+6+leg_dx, FOOT-4-leg_lift, sx+11+leg_dx, FOOT-1-leg_lift), fill=EDGE, width=3)
+                d.line((sx+6+leg_dx, FOOT-2-leg_lift, sx+12+leg_dx, FOOT-1-leg_lift), fill=INK, width=2)
 
     if action == "charge":
         # Crouched takeoff: low silhouette first, then wings peel open overhead.

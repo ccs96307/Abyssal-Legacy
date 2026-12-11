@@ -12,6 +12,7 @@ from undead_archer_poses import archer_pose, bow_release_point, draw_archer_weap
 
 CELL = 128
 FOOT = 96
+ARCHER_SCALE = 1.14
 DIRECTIONS = ("north", "west", "east", "south")
 ACTIONS = {
     "skeleton_warrior": dict(idle=4, walk=4, attack=8, charge=6, hit=2, death=4, guard=GUARD_FRAMES),
@@ -52,6 +53,17 @@ def line(draw, points, color, width=1):
 
 def shape(draw, x, y, points, color):
     poly(draw, [(x + dx, y + dy) for dx, dy in points], color)
+
+
+def scale_archer_cell(im):
+    """Enlarge the archer around the ground contact point on the native pixel grid."""
+    scale = ARCHER_SCALE
+    return im.transform(
+        (CELL, CELL), Image.Transform.AFFINE,
+        (1 / scale, 0, CELL / 2 - (CELL / 2) / scale,
+         0, 1 / scale, FOOT - FOOT / scale),
+        resample=Image.Resampling.NEAREST,
+    )
 
 
 def at(point, dx, dy):
@@ -342,7 +354,7 @@ def paint_archer(facing, action, frame, source):
     draw = ImageDraw.Draw(canvas)
     if action == "death" and frame >= 2:
         collapsed(canvas, draw, source, facing, frame)
-        return canvas
+        return scale_archer_cell(canvas)
 
     center = torso_position(facing, action, frame)
     pelvis = at(center, 0, 13 - (2 if action == "death" else 0))
@@ -372,7 +384,7 @@ def paint_archer(facing, action, frame, source):
     draw_archer_weapon(canvas, facing, action, frame, lh, rh)
     hand(draw, lh, le)
     hand(draw, rh, re, action == "attack" and frame < 2)
-    return canvas
+    return scale_archer_cell(canvas)
 
 
 def build(asset):
@@ -400,7 +412,12 @@ def write_archer_release_points():
         center = torso_position(facing, "attack", 2)
         right, left = shoulder_positions(center, facing)
         _, _, _, grip = archer_pose(facing, "attack", 2, right, left)
-        points[facing] = list(bow_release_point(facing, grip))
+        raw = bow_release_point(facing, grip)
+        scale = ARCHER_SCALE
+        points[facing] = [
+            round(CELL / 2 + (raw[0] - CELL / 2) * scale),
+            round(FOOT + (raw[1] - FOOT) * scale),
+        ]
     path = DESTINATION / "manifest.json"
     manifest = json.loads(path.read_text())
     archer = next(entry for entry in manifest["assets"] if entry["id"] == "skeleton_archer")

@@ -174,9 +174,16 @@ func _run() -> void:
 			var trial_hero := hall.get_node("Player") as Node2D
 			var hp := trial_hero.get_node("Health")
 			var initial: float = hp.CurrentHealth
+			var rat_animator := enemy.get_node("CreatureAnimator") as CreatureAnimationComponent
+			var bite_cels: Array[int] = []
+			enemy.AttackCommitted.connect(func(_direction: Vector2, pattern: String):
+				if pattern == "contact_bite": bite_cels.append(rat_animator.Sprite.frame)
+			)
 			trial_hero.global_position = enemy.global_position + Vector2(15, 0)
 			for frame in 130: await physics_frame
 			if not check(hp.CurrentHealth < initial, "The real rat did not attack in its arena"): return
+			if not check(not bite_cels.is_empty() and bite_cels.all(func(cel: int): return cel == 3),
+				"The contact bite did not begin on its authored impact cel"): return
 		if tag == "abyssal_guardian":
 			if not check(enemy.get_node("CreatureAnimator").AssetId == "jade_colossus", "Boss used the wrong sprite"): return
 			await photograph("guardian-arena")

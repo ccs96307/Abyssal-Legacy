@@ -343,7 +343,23 @@ def skeleton_frame(kind, direction, action, frame):
         # add fractured loose pieces at the feet, all kept within the grounded footprint
         q=T(P(-21,9),direction); point(d,*q,GOLD if guardian else BONE_LIGHT)
         q=T(P(20,14),direction); line(d,[q,(q[0]+3,q[1]+2)],IRON_LIGHT,2)
-    return scale_about_baseline(im)
+    if action == 'death' and guardian:
+        # The guardian finishes on its side instead of remaining a standing silhouette.
+        # Rotate around the pelvis and lower the pose to the same ground-contact plane.
+        angles = (0, 20, 46, 62)
+        angle = angles[frame % len(angles)]
+        if direction in ('north', 'west'):
+            angle = -angle
+        if angle:
+            im = im.rotate(angle, resample=Image.Resampling.NEAREST, center=(64, 70), expand=False)
+            im = im.transform((CELL, CELL), Image.Transform.AFFINE,
+                              (1, 0, 0, 0, 1, -10), resample=Image.Resampling.NEAREST)
+        # Rebuild a wide, low contact shadow beneath the fallen plate and bones.
+        shade = Image.new('RGBA', (CELL, CELL), (0,0,0,0))
+        sd = ImageDraw.Draw(shade)
+        ellipse(sd, (34, 87, 96, 100), (9, 12, 18, 92))
+        im.alpha_composite(shade)
+    return scale_about_baseline(im, scale=0.82 if guardian else SPRITE_SCALE)
 
 def build_asset(kind):
     if kind=='tomb_guardian': counts={'idle':4,'walk':4,'attack':8,'hit':2,'death':4}; fps={'idle':4,'walk':6,'attack':11,'hit':9,'death':5}

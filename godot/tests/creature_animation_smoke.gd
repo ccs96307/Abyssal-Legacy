@@ -40,6 +40,13 @@ func _run() -> void:
 		push_error("Creature sprites are not using nearest texture filtering")
 		quit(1)
 		return
+	goblin.PlayAction("walk", Vector2.LEFT)
+	goblin_sprite.set_frame_and_progress(2, .6)
+	goblin.Face(Vector2.DOWN)
+	if goblin_sprite.animation != "walk_south" or goblin_sprite.frame != 2 or not is_equal_approx(goblin_sprite.frame_progress, .6):
+		push_error("Changing direction reset the creature's gait mid-stride")
+		quit(1)
+		return
 
 	var boss_host := Node2D.new()
 	root.add_child(boss_host)
@@ -100,5 +107,5 @@ func _run() -> void:
 				push_error("Repeated skeleton Configure changed its normalized world scale")
 				quit(1)
 				return
-	print("PASS: creature manifest loading, enemy/boss frame rects, actions, cardinal facing and nearest filtering")
+	print("PASS: creature manifest loading, enemy/boss frame rects, actions, gait phase through cardinal turns and nearest filtering")
 	quit(0)
