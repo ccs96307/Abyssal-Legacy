@@ -93,8 +93,9 @@ func _run() -> void:
 	if not check(walk != null, "Missing walk view for the active seed"): return
 	var street := walk.get_node("TownWalkWorld") as Node2D
 	var hero := street.get_node("TownAdventurer") as Node2D
-	var hero_height := 48.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.y
-	var hero_width := 30.0 * (hero.get_node("RpgMakerSprite") as AnimatedSprite2D).scale.x
+	var hero_animator := hero.get_node("TownAnimator") as RpgMakerCharacterAnimator
+	var hero_height: float = 48.0 * hero_animator.NativeScale
+	var hero_width: float = 30.0 * hero_animator.NativeScale
 	var front_dist := INF
 	var effects := {}
 	for decoration in street.get_children():

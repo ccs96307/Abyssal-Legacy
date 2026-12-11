@@ -32,10 +32,16 @@ public partial class Main
         _playerCreatureAnimator.SetBladeAccent(weapon is null ? Colors.White : ItemAccentColor(weapon));
         _playerCreatureAnimator.SetWardrobe(gear.ToDictionary(pair => pair.Key, pair => BaseItemName(pair.Value)),
             _combat?.HasShield == true);
+        RefreshHeroPortrait();
+    }
+
+    private void RefreshHeroPortrait()
+    {
+        if (_playerCreatureAnimator is not { } hero || !GodotObject.IsInstanceValid(hero)) return;
         if (_paperdoll?.FindChild("HeroPaperdoll", true, false) is TextureRect portrait)
         {
-            portrait.Texture = _playerCreatureAnimator.WardrobePortrait ?? portrait.Texture;
-            portrait.Material = _playerCreatureAnimator.Sprite.Material;
+            portrait.Texture = hero.WardrobePortrait ?? portrait.Texture;
+            portrait.Material = hero.Sprite.Material;
         }
     }
 

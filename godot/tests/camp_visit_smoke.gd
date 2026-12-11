@@ -247,6 +247,7 @@ func _run() -> void:
 		"idle": "lpc_idle.png", "walk": "lpc_walk.png", "attack": "slash_attack.png",
 		"unarmed": "lpc_unarmed_attack.png", "dodge": "lpc_roll.png"
 	}
+	var native_ratio: float = hero_animator.NativeScale / hero_sprite.scale.y
 	for action in expected_atlases:
 		for direction in ["down", "left", "right", "up"]:
 			var name := "%s_%s" % [action, direction]
@@ -254,12 +255,12 @@ func _run() -> void:
 				_fail("Camp roll is missing cels in " + direction)
 				return
 			var cel := hero_sprite.sprite_frames.get_frame_texture(name, 0) as AtlasTexture
-			if cel == null or cel.region.size != Vector2(128, 128) \
+			if cel == null or not cel.get_size().is_equal_approx(Vector2(128, 128) * native_ratio) \
 				or cel.atlas.resource_path.get_file() != expected_atlases[action] \
-				or cel.region.position.y != 128 * ["down", "left", "right", "up"].find(direction):
+					or (native_ratio == 1.0 and cel.region.position.y != 128 * ["down", "left", "right", "up"].find(direction)):
 				_fail("Camp warrior loaded the wrong sheet or facing for " + name)
 				return
-	var feet := hero_sprite.position + (hero_sprite.offset + Vector2(0, 32)) * hero_sprite.scale
+	var feet := hero_sprite.position + (hero_sprite.offset + Vector2(0, 32) * native_ratio) * hero_sprite.scale
 	if feet.length() > 0.05 or hero_sprite.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
 		_fail("Camp warrior sprite origin does not keep its feet on the movement plane")
 		return

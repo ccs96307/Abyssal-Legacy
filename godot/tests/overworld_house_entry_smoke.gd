@@ -81,8 +81,8 @@ func _run() -> void:
 	if not check(hall_index >= 0 and cottage_index >= 0 and chunk.HouseDoorBlocksPassage(hall_index),
 		"This generated village is missing a walk-in hall with a closed gate"): return
 	var hall_gate: Vector2 = chunk.HouseGateVisualSize(hall_index)
-	if not check(hall_gate.x >= 96 and hall_gate.y >= 110,
-		"The hall gate is out of scale with the adventurer"): return
+	if not check(hall_gate.x >= 96 and hall_gate.y >= 90 and hall_gate.y <= 100,
+		"The hall gate is not at the revised adventurer scale: " + str(hall_gate)): return
 	if not check(chunk.IsHouseRoofVisible(cottage_index) and chunk.IsHouseRoofVisible(hall_index),
 		"Cottage roofs were missing or hidden before physical entry"): return
 	if not check(chunk.HouseDoorBlocksPassage(cottage_index) and not chunk.IsHouseDoorOpen(cottage_index),

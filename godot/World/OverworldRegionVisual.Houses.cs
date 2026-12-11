@@ -30,7 +30,9 @@ public partial class OverworldRegionVisual
 
     private readonly List<GeneratedVillageHouse> _generatedVillageHouses = new();
 
-    private const float VillageFacadeHeightScale = 1.95f;
+    // Keep the wall, eaves, roof and gate closer to the adventurer's height.
+    // This is a visual scale only; floor cells and door collision stay in world units.
+    private const float VillageFacadeHeightScale = 1.46f;
 
     private bool AddDryVillageHouse(Vector2I preferred, Vector2I size, bool hall = false, bool tightSite = false, string role = "home")
     {
@@ -204,13 +206,14 @@ public partial class OverworldRegionVisual
     }
 
     // The rear roof line and inside back wall share their projected lot edge.
-    // Only the front wall remains below the eave. Add one small side overhang.
+    // The fixed eave overlap covers the stepped alpha in the roof's lower edge.
     private static Rect2 VillageRoofBounds(int x, int y, int width, int height)
     {
         const float sideOverhang = 8f;
+        const float eaveOverlap = 32f;
         float wallHeight = TileSize * 2 * VillageFacadeHeightScale;
         float rear = (y + 1) * TileSize - wallHeight;
-        float front = (y + height) * TileSize - wallHeight * .76f;
+        float front = (y + height) * TileSize - wallHeight + eaveOverlap;
         return new Rect2(x * TileSize - sideOverhang, rear,
             width * TileSize + sideOverhang * 2, front - rear);
     }

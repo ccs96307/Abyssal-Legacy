@@ -882,3 +882,13 @@ Reviewed the three skeletons and Mimic side by side at the same live workshop ca
 Replaced the Mimic's foreshortened chest face with hand-drawn lateral cels. The side board fills the silhouette and the lid hinges at the back. During a lunge, the jaws reach and close horizontally toward the target. The same profile carries through alert idle, walking, windup, recovery, hit and death.
 
 Verified both real E-activated Workshop lunges at the attack's contact cel and checked all 64 redrawn cels for connected outlines and texture bounds. The front, rear and dormant cels are pixel-identical to the prior revision.
+
+## 2026-12-12 — Adventurer appearances and settlement proportions
+
+Settings → Character appearance offers a bald adventurer in linen underclothes. The four-direction master is 2170 × 725 and its front pose is 564 pixels high. Standing frames preserve the painted scale and pixels. Articulated action frames use the same texture density. Lossless PNGs and trimmed cel coordinates retain the original foot anchors and world-space height. Weapons and worn items can be equipped separately through the Workshop Armory.
+
+The original adventurer, Frontier Ranger and Ember Knight are available for comparison. All looks support four-way idles, walking, running, unarmed, sword, dagger, greatsword, staff and rolls with aligned shield layers. Swapping during an action retains its current frame and progress. The campaign and Workshop share the same persistent selection.
+
+Template village walls and doors are about 25% lower, with the eave overlapping the façade. Procedural towns cap the ground storey of ordinary buildings lower and reduce the pitch of standalone domestic roofs by 18%. Halls and shrines keep their taller profile, and attached wings keep their shared roof pitch. Room dimensions, thresholds and collision stay on the original building grid.
+
+Verified that visible pixels in all four neutral poses match the master exactly and checked 212 high-detail cels. Native input tests exercised four attack and roll directions, running and guarding. Verified style selection and reload, dungeon and Workshop transitions, town door interaction and indoor cutaways. Captured a matched-seed comparison of the village doorway before and after the change.

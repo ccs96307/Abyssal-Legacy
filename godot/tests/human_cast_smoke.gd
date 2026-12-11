@@ -129,6 +129,8 @@ func _actor_body(main: Node, visual_path: NodePath, sheet_path: String) -> Sprit
 		return null
 	var player: Node2D = main.get_node("World/Player")
 	var hero_anim = player.get_node("RpgMakerCharacterAnimator")
+	# These NPC sheets were drawn against the original hero's anatomy.
+	hero_anim.SetAppearanceStyle("original")
 	var hero_sprite: AnimatedSprite2D = player.get_node("RpgMakerSprite")
 	if not _require(body.scale.is_equal_approx(Vector2.ONE * hero_anim.NativeScale),
 		"NPC scale differs from the active hero: " + sheet_path):

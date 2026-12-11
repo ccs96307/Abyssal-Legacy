@@ -160,14 +160,15 @@ internal static class ProceduralTownArchitecture
             }
         }
         var cells = building.FootprintCells.ToHashSet();
-        // Grow the ground floor and the full doorway together, within the
-        // same rear sightline budget as the roof. Both wings inherit this rise.
+        // Keep domestic eaves and arches near the traveler scale. Civic halls
+        // and shrines retain their taller entrance, with the same sightline budget.
         int headroom = Mathf.FloorToInt((clearance * 22 - 15) / TownProjection.HeightScale)
             - (stories - 1) * TownStructure.UpperStorey;
+        int groundCeiling = building.Use is Layout.BuildingUse.Hall or Layout.BuildingUse.Shrine ? 102 : 92;
         var structure = new TownStructure(building, cells, stories, roof, wall, style)
         {
             SharedEdges = sharedEdges, BackClearance = clearance, Glaze = glaze,
-            BaseStorey = campaign ? Math.Clamp(headroom, TownStructure.GroundStorey, 102) : TownStructure.GroundStorey,
+            BaseStorey = campaign ? Math.Clamp(headroom, TownStructure.GroundStorey, groundCeiling) : TownStructure.GroundStorey,
         };
         Vector2[] corners =
         [

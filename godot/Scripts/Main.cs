@@ -1492,6 +1492,7 @@ public partial class Main : Node2D
         _player.Name = "Player"; _player.Position = spawn;
         var heroArt = _player.GetNode<RpgMakerCharacterAnimator>("RpgMakerCharacterAnimator");
         heroArt.UseLpcWarrior = true;
+        heroArt.AppearanceStyleId = _heroAppearanceStyle;
         heroArt.UseCampRhythm = campArt;
         if (campArt)
         {

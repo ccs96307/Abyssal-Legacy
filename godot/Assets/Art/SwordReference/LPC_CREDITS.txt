@@ -59,3 +59,13 @@ the original LPC idle and walking poses detailed above. Abyssal Legacy
 authored the faces, hair, clothes and trade tools on the shared poses.
 These derivative atlases are offered under OGA-BY 3.0 with the packer at
 art-v3/creatures/rpgmaker/cast/pack_lpc_jobs.py.
+
+Frontier Ranger and Ember Knight replace the faces and costume of the LPC
+adventurer cels. Their atlases retain the credited motion, pose and weapon
+layers and are offered under OGA-BY 3.0. Original turnaround paintings and the
+build recipe are in art-v3/creatures/rpgmaker/source/hero_variants/.
+
+The high-detail customizable adventurer uses new body and clothing artwork.
+Its poses and weapons reference the credited LPC animations and sword layers.
+The atlases are offered under OGA-BY 3.0. The turnaround, atlas layout and
+build recipe are in art-v3/creatures/rpgmaker/source/hero_variants/.

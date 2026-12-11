@@ -2,15 +2,20 @@
 // above the shoulders so bright grass cannot form a halo beside the head.
 global uniform vec4 campaign_pose;
 global uniform sampler2D campaign_cels : filter_linear, repeat_disable;
+global uniform vec2 campaign_cell_size;
+global uniform vec4 campaign_cell_bounds;
 
 float traveler_opacity(vec2 from_feet) {
     // During a roll or strike, sample the very cel the actor draws.
     // No readbacks or secondary viewport. Skip all lookups when idle.
     if (campaign_pose.z != 0.0) {
-        vec2 p = from_feet * abs(campaign_pose.zw) + vec2(64.0, 96.0);
-        if (min(p.x,p.y) < 0.0 || max(p.x,p.y) >= 128.0) return 1.0;
+        vec2 p = from_feet * abs(campaign_pose.zw) + vec2(campaign_cell_size.x * 0.5, campaign_cell_size.y * 0.75);
+        if (min(p.x,p.y) < 0.0 || p.x >= campaign_cell_size.x || p.y >= campaign_cell_size.y) return 1.0;
+        vec2 trim_start = campaign_cell_bounds.xy;
+        vec2 trim_end = trim_start + campaign_cell_bounds.zw;
+        if (any(lessThan(p, trim_start)) || any(greaterThanEqual(p, trim_end))) return 1.0;
         vec2 step_uv = 1.0 / vec2(textureSize(campaign_cels, 0));
-        vec2 uv = (campaign_pose.xy + p) * step_uv;
+        vec2 uv = (campaign_pose.xy + p - trim_start) * step_uv;
         float ink = texture(campaign_cels, uv).a;
         // Inverted faces travel near the ground. Keep some foreground
         // there during a roll, but mask the boots completely mid-swing.

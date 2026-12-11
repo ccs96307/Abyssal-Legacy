@@ -23,6 +23,7 @@ public partial class Main
     private string _catalogQuery = "";
     private float _masterVolume = 1f;
     private bool _fullScreen;
+    private string _heroAppearanceStyle = HeroAppearanceStyle.CustomBase;
     private VBoxContainer _catalogEntries = null!;
 
     private string Bilingual(string english, string chinese) => _traditionalChinese ? chinese : english;
@@ -37,6 +38,7 @@ public partial class Main
         _cameraZoomScale = Mathf.Clamp(_preferences.GetValue("video", "camera_zoom", 1f).AsSingle(),
             MinimumCameraZoomScale, MaximumCameraZoomScale);
         _runMode = _preferences.GetValue("game", "run_mode", false).AsBool();
+        _heroAppearanceStyle = HeroAppearanceStyle.Normalize(_preferences.GetValue("game", "hero_style", HeroAppearanceStyle.CustomBase).AsString());
         ApplyMasterVolume();
         if (_fullScreen && DisplayServer.GetName() != "headless")
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -145,15 +147,25 @@ public partial class Main
 
     private void BuildPreferences()
     {
+        var scroll = new ScrollContainer
+        {
+            Name = "SettingsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        var rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        rows.AddThemeConstantOverride("separation", 9);
+        scroll.AddChild(rows);
+        _settingsContent.AddChild(scroll);
+
         var language = SettingsControl("LanguageToggle", Bilingual("English", "繁體中文"), ToggleLanguage);
-        _settingsContent.AddChild(SettingRow(Bilingual("Game language", "遊戲語言"), language));
+        rows.AddChild(SettingRow(Bilingual("Game language", "遊戲語言"), language));
 
         var mute = SettingsControl("SoundToggle", Bilingual(_audio.Muted ? "Enable sounds" : "Mute sounds", _audio.Muted ? "開啟音效" : "關閉音效"), () =>
         {
             _audio.ToggleMute();
             RefreshSettings();
         });
-        _settingsContent.AddChild(SettingRow(Bilingual("Sound effects and ambience", "音效與環境聲"), mute));
+        rows.AddChild(SettingRow(Bilingual("Sound effects and ambience", "音效與環境聲"), mute));
 
         var cameraZoom = new HSlider
         {
@@ -183,7 +195,47 @@ public partial class Main
             cameraZoomValue.Text = $"{amount:0}%";
             SetCameraZoomScale((float)amount / 100f);
         };
-        _settingsContent.AddChild(SettingRow(Bilingual("Camera zoom", "鏡頭縮放"), cameraZoomControls));
+        rows.AddChild(SettingRow(Bilingual("Camera zoom", "鏡頭縮放"), cameraZoomControls));
+
+        var heroStyle = new OptionButton
+        {
+            Name = "HeroAppearanceStyle", FocusMode = Control.FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(210, 32), TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        var styleIds = new[] { HeroAppearanceStyle.CustomBase, HeroAppearanceStyle.Original, HeroAppearanceStyle.Ranger, HeroAppearanceStyle.Knight };
+        var styleNames = _traditionalChinese
+            ? new[] { "光頭底模 · 高細節", "原版旅人", "林境遊俠", "餘燼騎士" }
+            : new[] { "High-detail base avatar", "Original", "Frontier Ranger", "Ember Knight" };
+        for (int i = 0; i < styleIds.Length; i++)
+        {
+            heroStyle.AddItem(styleNames[i]);
+            heroStyle.SetItemMetadata(i, styleIds[i]);
+            if (styleIds[i] == _heroAppearanceStyle) heroStyle.Select(i);
+        }
+        StyleButton(heroStyle, new Color("#342c22"));
+        var heroPortrait = new TextureRect
+        {
+            Name = "HeroAppearancePortrait", CustomMinimumSize = new Vector2(42, 42),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        };
+        heroPortrait.Texture = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(_heroAppearanceStyle, "portrait.png"));
+        var heroStyleControls = new HBoxContainer { CustomMinimumSize = new Vector2(260, 42), Alignment = BoxContainer.AlignmentMode.End };
+        heroStyleControls.AddChild(heroStyle);
+        heroStyleControls.AddChild(heroPortrait);
+        heroStyle.ItemSelected += index =>
+        {
+            string id = HeroAppearanceStyle.Normalize(heroStyle.GetItemMetadata((int)index).AsString());
+            heroPortrait.Texture = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(id, "portrait.png"));
+            _heroAppearanceStyle = id;
+            _preferences.SetValue("game", "hero_style", id);
+            SaveSettings();
+            if (_playerCreatureAnimator is { } hero && GodotObject.IsInstanceValid(hero))
+                hero.SetAppearanceStyle(id);
+            RefreshHeroPortrait();
+        };
+        rows.AddChild(SettingRow(Bilingual("Character appearance", "人物外觀"), heroStyleControls));
 
         var volume = new HSlider { Name = "MasterVolume", MinValue = 0, MaxValue = 100, Step = 1, Value = (int)Mathf.Round(_masterVolume * 100), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
         var rail = new StyleBoxFlat { BgColor = new Color("#282319"), BorderColor = new Color("#71572f"), BorderWidthBottom = 1, BorderWidthTop = 1, ContentMarginTop = 3, ContentMarginBottom = 3 };
@@ -206,7 +258,7 @@ public partial class Main
             ApplyMasterVolume();
         };
         volume.DragEnded += _ => SaveSettings();
-        _settingsContent.AddChild(SettingRow(Bilingual("Master volume", "主音量"), controls));
+        rows.AddChild(SettingRow(Bilingual("Master volume", "主音量"), controls));
 
         var display = SettingsControl("DisplayMode", Bilingual(_fullScreen ? "Use windowed mode" : "Use fullscreen", _fullScreen ? "切換成視窗" : "切換成全螢幕"), () =>
         {
@@ -217,34 +269,34 @@ public partial class Main
             SaveSettings();
             RefreshSettings();
         });
-        _settingsContent.AddChild(SettingRow(Bilingual("Display mode", "顯示模式"), display));
+        rows.AddChild(SettingRow(Bilingual("Display mode", "顯示模式"), display));
         var armory = SettingsControl("EnterArmory", InWorkshop
             ? Bilingual("Open armory", "開啟測試武器庫")
             : Bilingual("Travel to armory", "前往測試武器庫"), () => Callable.From(TravelToWorkshopArmory).CallDeferred());
-        _settingsContent.AddChild(SettingRow(Bilingual("Free equipment trials", "自由試穿與試武器"), armory));
+        rows.AddChild(SettingRow(Bilingual("Free equipment trials", "自由試穿與試武器"), armory));
         if (!InWorkshop)
         {
             var workshop = SettingsControl("EnterWorkshop", Bilingual("Travel to test workshop", "傳送到測試工坊"),
                 () => Callable.From(EnterWorkshop).CallDeferred());
-            _settingsContent.AddChild(SettingRow(Bilingual("Enemies, props and NPCs", "敵人、互動物件與職業角色"), workshop));
+            rows.AddChild(SettingRow(Bilingual("Enemies, props and NPCs", "敵人、互動物件與職業角色"), workshop));
         }
         else
         {
             var town = SettingsControl("OpenTownLaboratory", Bilingual("Open Procedural Town Laboratory", "開啟程序化城鎮實驗室"),
                 OpenWorkshopTownLaboratory);
-            _settingsContent.AddChild(SettingRow(Bilingual("Town planning", "城鎮規劃"), town));
+            rows.AddChild(SettingRow(Bilingual("Town planning", "城鎮規劃"), town));
             var leave = SettingsControl("LeaveWorkshop", Bilingual("Return to campaign", "返回原本的位置"), LeaveWorkshopFromLab);
-            _settingsContent.AddChild(SettingRow(Bilingual("Test workshop", "測試工坊"), leave));
+            rows.AddChild(SettingRow(Bilingual("Test workshop", "測試工坊"), leave));
             if (_workshopFight is { } fight)
             {
                 var retry = SettingsControl("RetryWorkshopFight", Bilingual("Restart fight", "重新挑戰"),
                     () => { CloseSettings(); EnterWorkshopFight(fight); });
-                _settingsContent.AddChild(SettingRow(Bilingual("Current opponent", "目前的敵人"), retry));
+                rows.AddChild(SettingRow(Bilingual("Current opponent", "目前的敵人"), retry));
             }
             else
             {
                 var reset = SettingsControl("ResetWorkshop", Bilingual("Reset exhibits", "重置所有展品"), ResetWorkshopFromSettings);
-                _settingsContent.AddChild(SettingRow(Bilingual("Interactive displays", "互動展區"), reset));
+                rows.AddChild(SettingRow(Bilingual("Interactive displays", "互動展區"), reset));
             }
         }
     }

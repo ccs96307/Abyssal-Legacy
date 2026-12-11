@@ -11,6 +11,10 @@ namespace AbyssalLegacy;
 internal static class ProceduralTownRoofs
 {
     private const int Tile = ProceduralTownExperiment.TilePixels;
+    // Keep the generated domestic silhouettes slightly lower against the
+    // adventurer. Low wings calculate their pitch from the shared join rise;
+    // leave those (and civic roofs) untouched so attached roof planes stay put.
+    internal const float StandardRoofRiseScale = .82f;
     private readonly record struct SouthGableRun(int StartCellX, int EndCellX, int CellY);
     private readonly record struct RoofWing(int X, int Y, int Width, int Depth, bool Hipped,
         bool FrontCrossGable, int SupportX, int SupportY, int SupportWidth, int SupportDepth);
@@ -45,6 +49,8 @@ internal static class ProceduralTownRoofs
                 "terracotta" => .72f,
                 _ => .60f,
             };
+        if (!structure.Civic && !structure.LowWing && !structure.HasLowWing)
+            pitch *= StandardRoofRiseScale;
         int Lift(int level) => Mathf.RoundToInt(Math.Max(level - 1, 0) * pitch);
         bool[] occupiedCells = new bool[cellsWide * cellsDeep];
         var wings = new List<RoofWing>();

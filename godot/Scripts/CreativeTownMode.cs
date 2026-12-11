@@ -98,7 +98,11 @@ public partial class CreativeTownMode : Node2D
         }
         _player = new Node2D { Name = "TownAdventurer", Position = Center(start) };
         _player.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * .95f });
-        _animator = new RpgMakerCharacterAnimator { Name = "TownAnimator", UseLpcWarrior = true };
+        _animator = new RpgMakerCharacterAnimator
+        {
+            Name = "TownAnimator", UseLpcWarrior = true,
+            AppearanceStyleId = HeroAppearanceStyle.ReadPreference(),
+        };
         _player.AddChild(_animator);
         _actors.AddChild(_player);
         _camera = new Camera2D

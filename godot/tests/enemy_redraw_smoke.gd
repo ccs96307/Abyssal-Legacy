@@ -68,8 +68,9 @@ func _run() -> void:
 	var warrior := await enter_door("skeleton_warrior")
 	if not require(warrior != null, "Skeleton workshop door failed"): return
 	var hero: Node2D = hall.get_node("Player")
+	var hero_animator := hero.get_node("RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
 	var steel: AnimatedSprite2D = warrior.get_node("CreatureSprite")
-	if not require((steel.scale * warrior.get_node("CreatureAnimator").TexturePixelsPerUnit).is_equal_approx(hero.get_node("RpgMakerSprite").scale)
+	if not require((steel.scale * warrior.get_node("CreatureAnimator").TexturePixelsPerUnit).is_equal_approx(Vector2.ONE * hero_animator.NativeScale)
 		and is_equal_approx(steel.offset.y * steel.scale.y, -48.0),
 		"Skeleton and LPC adventurer do not share rendered pitch and the registered ground line"): return
 	var frame_art := steel.sprite_frames.get_frame_texture("idle_south", 0) as AtlasTexture

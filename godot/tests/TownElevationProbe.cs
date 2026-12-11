@@ -298,7 +298,8 @@ public partial class TownElevationProbe : RefCounted
         ProceduralTownRoofs.Paint(image, structure, origin, structure.WallHeight, materials, massingOnly: true);
 
         int localCenter = 3 * tile / 2;
-        int lift = Mathf.RoundToInt(Math.Min(localCenter, 3 * tile - 1 - localCenter) * .64f);
+        int lift = Mathf.RoundToInt(Math.Min(localCenter, 3 * tile - 1 - localCenter)
+            * .64f * ProceduralTownRoofs.StandardRoofRiseScale);
         Vector2 ground = TownProjection.Ground(new Vector2(localCenter, 0));
         int x = Mathf.RoundToInt(ground.X) - origin.X;
         int y = Mathf.RoundToInt(ground.Y) - origin.Y - wallRise - TownProjection.ScreenHeight(lift);
@@ -451,7 +452,7 @@ public partial class TownElevationProbe : RefCounted
         vent.Resize(ventWidth, ventHeight, Image.Interpolation.Nearest);
         int localCenter = (3 * tile - 1) / 2;
         int across = Math.Min(localCenter, 3 * tile - 1 - localCenter);
-        int pitchLift = Mathf.RoundToInt(across * .64f);
+        int pitchLift = Mathf.RoundToInt(across * .64f * ProceduralTownRoofs.StandardRoofRiseScale);
         int peakRise = TownProjection.ScreenHeight(pitchLift);
         int baseY = 4 * tile - 1;
         Vector2 ground = TownProjection.Ground(new Vector2(localCenter, baseY));

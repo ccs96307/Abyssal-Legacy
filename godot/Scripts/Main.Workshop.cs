@@ -57,6 +57,7 @@ public partial class Main
         _runMode = workshop._runMode;
         _fullScreen = workshop._fullScreen;
         _masterVolume = workshop._masterVolume;
+        _heroAppearanceStyle = workshop._heroAppearanceStyle;
         _workshopSession = null;
         workshop.Free();
 
@@ -67,6 +68,9 @@ public partial class Main
             camera?.MakeCurrent();
             camera?.ForceUpdateScroll();
         }
+        if (_playerCreatureAnimator is { } hero && GodotObject.IsInstanceValid(hero))
+            hero.SetAppearanceStyle(_heroAppearanceStyle);
+        RefreshHeroPortrait();
         ProcessMode = ProcessModeEnum.Always;
         _ui.Show();
         SetCampaignAudioSuspended(false);
@@ -101,6 +105,7 @@ public partial class Main
         var source = _workshopOwner!;
         _traditionalChinese = source._traditionalChinese;
         _preferences = source._preferences;
+        _heroAppearanceStyle = source._heroAppearanceStyle;
         _fullScreen = source._fullScreen;
         _runMode = source._runMode;
         _masterVolume = source._masterVolume;

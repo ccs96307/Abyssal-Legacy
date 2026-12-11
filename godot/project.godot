@@ -100,3 +100,11 @@ campaign_cels={
 "type": "sampler2D",
 "value": ""
 }
+campaign_cell_size={
+"type": "vec2",
+"value": Vector2(128, 128)
+}
+campaign_cell_bounds={
+"type": "vec4",
+"value": Vector4(0, 0, 128, 128)
+}

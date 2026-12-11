@@ -69,7 +69,7 @@ func check_profession_gallery(workshop: Node, hall: Node) -> bool:
 	if not check(hero.position.x > 2112 and hero.position.y > 864 and court != null,
 		"Real E input did not enter the profession gallery"): return false
 	var professions := ["smith", "farmer", "apothecary", "cook", "mason", "cartographer"]
-	var hero_sprite := hero.get_node("RpgMakerSprite") as AnimatedSprite2D
+	var hero_animator := hero.get_node("RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
 	var faces: Array[PackedByteArray] = []
 	for id in professions:
 		var actor := hall.get_node_or_null("WorkshopProfession_" + id) as Node2D
@@ -79,7 +79,7 @@ func check_profession_gallery(workshop: Node, hall: Node) -> bool:
 			"Missing matching profession furniture: " + id): return false
 		var body := actor.get_node("Body") as Sprite2D
 		if not check(body.texture.resource_path.ends_with("job_" + id + "_lpc_idle.png")
-			and body.hframes == 2 and body.vframes == 4 and body.scale.is_equal_approx(hero_sprite.scale)
+			and body.hframes == 2 and body.vframes == 4 and body.scale.is_equal_approx(Vector2.ONE * hero_animator.NativeScale)
 			and absf(body.position.y + 32.0 * body.scale.y) < .05,
 			"Incorrect profession atlas, scale or foot origin: " + id): return false
 		var face := body.texture.get_image().get_region(Rect2i(57, 58, 14, 9)).get_data()

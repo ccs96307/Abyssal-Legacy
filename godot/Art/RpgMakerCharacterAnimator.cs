@@ -11,8 +11,11 @@ namespace AbyssalLegacy.Art;
 public partial class RpgMakerCharacterAnimator : Node
 {
     private const int LpcCell = 128;
+    private int LpcVirtualCell => HeroAppearanceStyle.CellSize(AppearanceStyleId);
+    private float LpcTextureDensity => HeroAppearanceStyle.Density(AppearanceStyleId);
+    private Vector2 _lpcNativeOffset;
     private const string LpcArt = "res://Assets/Art/SwordReference/";
-    private static readonly Dictionary<(string Kind, Color Accent), Texture2D> LpcBladePalettes = new();
+    private static readonly Dictionary<(string Style, string Kind, Color Accent), Texture2D> LpcBladePalettes = new();
     private const string EquipmentPaletteShaderPath = "res://Art/HeroEquipmentPalette.gdshader";
 
     private static readonly string[] Directions = ["down", "left", "right", "up"];
@@ -35,6 +38,7 @@ public partial class RpgMakerCharacterAnimator : Node
     private string _lpcWeapon = "";
     private Node? _campAtmosphere;
     public bool UseLpcWarrior { get; set; }
+    public string AppearanceStyleId { get; set; } = HeroAppearanceStyle.Original;
     public bool UseCampRhythm { get; set; }
     public bool ShowCombatAim { get; set; }
     private PlayerCombatController? _controller;
@@ -63,6 +67,7 @@ public partial class RpgMakerCharacterAnimator : Node
         PixelArtFactory.ApplyPixelRules(_sprite);
         if (UseLpcWarrior)
         {
+            AppearanceStyleId = HeroAppearanceStyle.Normalize(AppearanceStyleId);
             ConfigureLpcWarrior();
             ConfigureLpcArmorPalette();
             ConfigureWardrobe();
@@ -303,6 +308,41 @@ public partial class RpgMakerCharacterAnimator : Node
             _equipment?.SetEquipment(weapon, armor);
     }
 
+    public void SetAppearanceStyle(string styleId)
+    {
+        string style = HeroAppearanceStyle.Normalize(styleId);
+        if (style == AppearanceStyleId) return;
+        foreach (var key in LpcBladePalettes.Keys.Where(k => k.Style == HeroAppearanceStyle.CustomBase).ToArray())
+            LpcBladePalettes.Remove(key);
+        AppearanceStyleId = style;
+        if (!IsInsideTree() || !UseLpcWarrior) return;
+
+        // Rebuild only the sprite frames. Combat controller, equipment modules,
+        // wardrobe state, facing, motion timing and save data remain untouched.
+        string action = CurrentAction;
+        string animation = _sprite.Animation.ToString();
+        int frame = _sprite.Frame;
+        float frameProgress = _sprite.FrameProgress;
+        bool wasPlaying = _sprite.IsPlaying();
+        float actionClock = _elapsed;
+        ConfigureLpcWarrior();
+        CurrentAction = action;
+        _elapsed = actionClock;
+        if (_sprite.SpriteFrames.HasAnimation(animation))
+        {
+            if (_sprite.Animation != animation) _sprite.Animation = animation;
+            int last = _sprite.SpriteFrames.GetFrameCount(animation) - 1;
+            if (wasPlaying) _sprite.Play(animation);
+            else _sprite.Pause();
+            _sprite.SetFrameAndProgress(Mathf.Clamp(frame, 0, last), frameProgress);
+        }
+        ApplyLpcArmorPalette();
+        _renderedWeaponKind = "";
+        InstallLpcWeaponLook(_lpcBladeAccent);
+        UpdateWardrobePortrait();
+        if (!InAction) RenderPose();
+    }
+
     private void ConfigureLpcArmorPalette()
     {
         var shader = GD.Load<Shader>(EquipmentPaletteShaderPath);
@@ -360,32 +400,43 @@ public partial class RpgMakerCharacterAnimator : Node
         if (_lpcBladeAccent == accent && _renderedWeaponKind == _lpcWeaponKind) return;
         _lpcBladeAccent = accent;
         _renderedWeaponKind = _lpcWeaponKind;
-        var sheet = LpcSlashPalette(_lpcWeaponKind, accent);
-        using var frames = _sprite.SpriteFrames;
+        var sheet = LpcSlashPalette(AppearanceStyleId, _lpcWeaponKind, accent);
+        var frames = _sprite.SpriteFrames;
         for (int row = 0; row < Directions.Length; row++)
         {
             string animation = $"attack_{Directions[row]}";
+            string file = (_lpcWeaponKind == "sword" ? "slash" : _lpcWeaponKind) + "_attack.png";
             for (int frame = 0; frame < frames.GetFrameCount(animation); frame++)
             {
-                using var region = PixelArtFactory.MakeRegion(sheet, new Vector2I(LpcCell, LpcCell), frame, row);
-                frames.SetFrame(animation, frame, region);
+                if (HeroAppearanceStyle.TryGetPackedCel(AppearanceStyleId, file, animation, frame, out var cel))
+                    frames.SetFrame(animation, frame, HeroAppearanceStyle.MakePackedFrame(sheet, cel));
+                else if (HeroAppearanceStyle.IsHighDetail(AppearanceStyleId))
+                    throw new InvalidOperationException($"High-detail hero weapon atlas has no packed frame: {file} / {animation} / {frame}");
+                else
+                    frames.SetFrame(animation, frame, PixelArtFactory.MakeRegion(sheet, new Vector2I(LpcCell, LpcCell), frame, row));
             }
         }
     }
 
-    private static Texture2D LpcSlashPalette(string kind, Color accent)
+    private static Texture2D LpcSlashPalette(string styleId, string kind, Color accent)
     {
         string variantPrefix = kind == "sword" ? "slash" : kind;
-        Texture2D original = GD.Load<Texture2D>(LpcArt + variantPrefix + "_attack.png");
+        Texture2D original = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(styleId, variantPrefix + "_attack.png"));
         if (accent == Colors.White) return original;
-        var key = (kind, accent);
+        var key = (Style: HeroAppearanceStyle.Normalize(styleId), Kind: kind, Accent: accent);
         if (LpcBladePalettes.TryGetValue(key, out var cached)) return cached;
 
         using var image = original.GetImage();
-        using var maskTexture = GD.Load<Texture2D>(LpcArt + variantPrefix + "_blade_mask.png");
+        var maskTexture = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(styleId, variantPrefix + "_blade_mask.png"));
         using var mask = maskTexture.GetImage();
         image.Convert(Image.Format.Rgba8);
         mask.Convert(Image.Format.Rgba8);
+        if (mask.GetSize() != image.GetSize())
+        {
+            if (HeroAppearanceStyle.IsHighDetail(styleId))
+                throw new InvalidOperationException($"High-detail hero weapon mask does not match its atlas: {variantPrefix}");
+            return original;
+        }
         int width = image.GetWidth();
         byte[] maskPixels = mask.GetData();
         for (int i = 3; i < maskPixels.Length; i += 4)
@@ -401,6 +452,13 @@ public partial class RpgMakerCharacterAnimator : Node
             image.SetPixel(x, y, steel.Lerp(dyed, .82f));
         }
         var variant = ImageTexture.CreateFromImage(image);
+        if (HeroAppearanceStyle.IsHighDetail(styleId))
+        {
+            // High-density sheets are large. Keep at most the currently required
+            // colored atlas in memory; the uncolored source atlas remains reusable.
+            foreach (var old in LpcBladePalettes.Keys.Where(k => k.Style == HeroAppearanceStyle.CustomBase && k != key).ToArray())
+                LpcBladePalettes.Remove(old);
+        }
         LpcBladePalettes.Add(key, variant);
         return variant;
     }
@@ -461,12 +519,16 @@ public partial class RpgMakerCharacterAnimator : Node
 
     private static readonly StringName PoseUniform = "campaign_pose";
     private static readonly StringName CelsUniform = "campaign_cels";
+    private static readonly StringName CellSizeUniform = "campaign_cell_size";
+    private static readonly StringName CellBoundsUniform = "campaign_cell_bounds";
     private AtlasTexture? _revealedFrame;
 
     internal static void ResetForegroundPose()
     {
         RenderingServer.GlobalShaderParameterSet(PoseUniform, Vector4.Zero);
         RenderingServer.GlobalShaderParameterSet(CelsUniform, default(Variant));
+        RenderingServer.GlobalShaderParameterSet(CellSizeUniform, new Vector2(LpcCell, LpcCell));
+        RenderingServer.GlobalShaderParameterSet(CellBoundsUniform, Vector4.Zero);
     }
 
     // Run after RenderPose, including on the frame combat returns to idle.
@@ -480,17 +542,24 @@ public partial class RpgMakerCharacterAnimator : Node
         {
             if (frame.Atlas != _revealedFrame?.Atlas)
                 RenderingServer.GlobalShaderParameterSet(CelsUniform, frame.Atlas.GetRid());
+            var bounds = frame.Margin;
+            RenderingServer.GlobalShaderParameterSet(CellSizeUniform, new Vector2(LpcVirtualCell, LpcVirtualCell));
+            RenderingServer.GlobalShaderParameterSet(CellBoundsUniform,
+                new Vector4(bounds.Position.X, bounds.Position.Y, frame.Region.Size.X, frame.Region.Size.Y));
             var corner = frame.Region.Position;
             RenderingServer.GlobalShaderParameterSet(PoseUniform, new Vector4(corner.X, corner.Y,
-                (CurrentAction == "dodge" ? -1f : 1f) / _restScale.X, 1f / _restScale.Y));
+                (CurrentAction == "dodge" ? -1f : 1f) / _sprite.Scale.X, 1f / _sprite.Scale.Y));
         }
         _revealedFrame = frame;
     }
 
     private void ConfigureLpcWarrior()
     {
+        HeroAppearanceStyle.EnsureAssetsReady(AppearanceStyleId);
         const int baseline = 96;
-        using var frames = new SpriteFrames();
+        int density = Mathf.Max(1, (int)LpcTextureDensity);
+        int virtualCell = LpcVirtualCell;
+        var frames = new SpriteFrames();
         frames.RemoveAnimation("default");
         foreach (var (action, resource, loop) in new[]
         {
@@ -499,8 +568,9 @@ public partial class RpgMakerCharacterAnimator : Node
             ("dodge", LpcRollAnimation.FileName, false)
         })
         {
-            using var sheet = GD.Load<Texture2D>(LpcArt + resource);
-            if (action == "dodge" && sheet.GetSize() != new Vector2(LpcCell * LpcRollAnimation.FrameCount, LpcCell * Directions.Length))
+            string sheetPath = HeroAppearanceStyle.TexturePath(AppearanceStyleId, resource);
+            var sheet = GD.Load<Texture2D>(sheetPath);
+            if (action == "dodge" && density == 1 && sheet.GetSize() != new Vector2(LpcCell * LpcRollAnimation.FrameCount, LpcCell * Directions.Length))
                 throw new InvalidOperationException("Invalid LPC roll atlas dimensions.");
             for (int row = 0; row < Directions.Length; row++)
             {
@@ -508,17 +578,39 @@ public partial class RpgMakerCharacterAnimator : Node
                 frames.AddAnimation(name);
                 frames.SetAnimationSpeed(name, 1 / CampVisualBeat.CelSeconds);
                 frames.SetAnimationLoopMode(name, loop ? SpriteFrames.LoopMode.Linear : SpriteFrames.LoopMode.None);
-                for (int column = 0; column < sheet.GetWidth() / LpcCell; column++)
+                string metadataAction = action == "unarmed" ? "unarmed" : action;
+                string metadataKey = $"{metadataAction}_{Directions[row]}";
+                bool packed = HeroAppearanceStyle.TryGetPackedCel(AppearanceStyleId, resource, metadataKey, 0, out _);
+                if (density > 1 && !packed)
+                    throw new InvalidOperationException($"High-detail hero atlas has no packed frames for {resource} / {metadataKey}.");
+                int frameCount = packed
+                    ? GetPackedFrameCount(AppearanceStyleId, resource, metadataKey)
+                    : sheet.GetWidth() / LpcCell;
+                if (action == "dodge" && frameCount != LpcRollAnimation.FrameCount)
+                    throw new InvalidOperationException($"Expected {LpcRollAnimation.FrameCount} roll frames for {Directions[row]}, got {frameCount}.");
+                for (int column = 0; column < frameCount; column++)
                 {
-                    using var region = PixelArtFactory.MakeRegion(sheet, new Vector2I(LpcCell, LpcCell), column, row);
-                    frames.AddFrame(name, region);
+                    if (HeroAppearanceStyle.TryGetPackedCel(AppearanceStyleId, resource, metadataKey, column, out var cel))
+                        frames.AddFrame(name, HeroAppearanceStyle.MakePackedFrame(sheet, cel));
+                    else
+                        frames.AddFrame(name, PixelArtFactory.MakeRegion(sheet, new Vector2I(LpcCell, LpcCell), column, row));
                 }
             }
         }
         _sprite.SpriteFrames = frames;
-        _sprite.Offset = new Vector2(-_restPosition.X / _restScale.X,
+        _lpcNativeOffset = new Vector2(-_restPosition.X / _restScale.X,
             LpcCell * .5f - baseline - _restPosition.Y / _restScale.Y);
+        _sprite.Scale = _restScale / density;
+        _sprite.Offset = _lpcNativeOffset * density;
+        RefreshWardrobeScale();
         Locomotion();
+    }
+
+    private static int GetPackedFrameCount(string styleId, string resource, string animation)
+    {
+        int count = 0;
+        while (HeroAppearanceStyle.TryGetPackedCel(styleId, resource, animation, count, out _)) count++;
+        return count;
     }
 
     private void RenderLpcPose()

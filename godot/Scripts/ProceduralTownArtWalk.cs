@@ -172,7 +172,11 @@ public partial class ProceduralTownArtWalk : Control
         // The animator offsets the LPC sprite so the parent origin is its foot baseline.
         _hero = new Node2D { Name = "TownAdventurer", Position = TownProjection.Ground(Center(start)), ZIndex = 3 };
         _hero.AddChild(new AnimatedSprite2D { Name = "RpgMakerSprite", Scale = Vector2.One * AdventurerScale, TextureFilter = CanvasItem.TextureFilterEnum.Nearest });
-        _animator = new RpgMakerCharacterAnimator { Name = "TownAnimator", UseLpcWarrior = true };
+        _animator = new RpgMakerCharacterAnimator
+        {
+            Name = "TownAnimator", UseLpcWarrior = true,
+            AppearanceStyleId = HeroAppearanceStyle.ReadPreference(),
+        };
         _hero.AddChild(_animator);
         _world.AddChild(_hero);
         _cameraCenter = _hero.Position;
