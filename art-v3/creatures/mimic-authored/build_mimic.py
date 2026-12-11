@@ -4,7 +4,7 @@ import hashlib
 import json
 
 from PIL import Image, ImageDraw
-from mimic_profile import side_profile
+from mimic_profile import draw_profile
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "art-v3/dungeon/chests/treasure_chest_source.png"
@@ -178,9 +178,6 @@ def open_pose(frame: int, direction: str, lunge: int = 0, tongue: bool = False,
         teeth_and_eyes(cell, frame, tongue, lunge)
     if walking:
         tendrils(cell, frame, lunge)
-    if direction in ("east", "west"):
-        return side_profile(cell, direction, scale=width / 82,
-                            offset_x=3 * lunge, offset_y=-2 * lunge)
     return cell
 
 
@@ -192,6 +189,8 @@ def pose_for(action: str, frame: int, direction: str) -> Image.Image:
         draw.point((64, 68), fill=(226, 170, 78, 255))
         draw.point((64, 69), fill=(100, 48, 27, 255))
         return cell
+    if direction in ("east", "west"):
+        return draw_profile(action, frame, direction, CELL)
     if action == "active_idle":
         cell = anchored(CLOSED, y_shift=(0 if frame in (0, 3) else -1))
         draw = ImageDraw.Draw(cell)
@@ -229,8 +228,7 @@ def pose_for(action: str, frame: int, direction: str) -> Image.Image:
             return open_pose(frame, direction, lunge=frame, tongue=frame == 1)
         if frame == 2:
             cell = open_pose(frame, direction)
-            return cell.rotate(-4 if direction == "east" else 4,
-                               resample=Image.Resampling.NEAREST, center=(64, BASELINE))
+            return cell.rotate(4, resample=Image.Resampling.NEAREST, center=(64, BASELINE))
         return anchored(CLOSED, x_shift=(-3, 2, 0)[frame - 3], y_shift=(6, 10, 14)[frame - 3])
     raise KeyError(action)
 

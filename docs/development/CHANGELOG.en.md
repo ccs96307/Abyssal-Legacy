@@ -876,3 +876,9 @@ The Skeleton Archer and Tomb Guardian now share the original sword-and-shield wa
 The Mimic's upper teeth move with the lid and its lower teeth sit in the chest rim. Distinct fangs and a recessed tongue keep the mouth readable from the front and both sides. The side views show the hinges and depth of the opened box all the way through the lunge, recovery and collapse. All four closed disguise cels are identical to the prior version.
 
 Reviewed the three skeletons and Mimic side by side at the same live workshop camera zoom. Verified all 300 updated cels, normal and elite archer shots, the Floor 4 guardian sweep, and the Mimic duel from reveal through recovery.
+
+## 2026-12-11 — True side views for the Mimic
+
+Replaced the Mimic's foreshortened chest face with hand-drawn lateral cels. The side board fills the silhouette and the lid hinges at the back. During a lunge, the jaws reach and close horizontally toward the target. The same profile carries through alert idle, walking, windup, recovery, hit and death.
+
+Verified both real E-activated Workshop lunges at the attack's contact cel and checked all 64 redrawn cels for connected outlines and texture bounds. The front, rear and dormant cels are pixel-identical to the prior revision.

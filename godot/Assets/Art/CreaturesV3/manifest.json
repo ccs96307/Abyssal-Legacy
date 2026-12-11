@@ -2049,8 +2049,8 @@
       ],
       "foot_y": 96,
       "source_file": "art-v3/creatures/mimic-authored/build_mimic.py + art-v3/dungeon/chests/treasure_chest_source.png + art-v3/creatures/mimic-authored/mimic_profile.py",
-      "sha256": "271d2893930ce48ded4e4ef0e34ba6d269d79f723cf5d7deb6544c04c2df63c9",
-      "size_bytes": 502931
+      "sha256": "57d4567d4751d09af6ba22b7c9c4b8c619633cb008016a3867207235a421ab67",
+      "size_bytes": 376791
     },
     {
       "id": "amber_slime",

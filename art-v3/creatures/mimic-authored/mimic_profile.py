@@ -1,94 +1,189 @@
-"""Quarter profile: project the chest's depth independently of the jaw face."""
+"""Draw the Mimic's side end-board, jaws and rear hinge at native resolution."""
+
+import math
+from dataclasses import dataclass
+
 from PIL import Image, ImageDraw
 
-# Shape is authored on the original 82px-wide open pose; front jaw and brass
-# rims are still sampled from the asset rather than invented a second time.
-FACE_X_LEFT, FACE_X_RIGHT = 36, 92
-FACE_CENTER_X = (FACE_X_LEFT + FACE_X_RIGHT) / 2
-SIDE_DEPTH = 24
-FOOT_LINE = 96
+INK = "#241510"
+GRAIN = ("#48291e", "#613724", "#7c4b2d", "#925c36", "#ad7346")
+BRASS = ("#463022", "#755031", "#9d6d3b", "#c19051", "#deb478")
+GUM = ("#2d1517", "#4a2020", "#703032", "#9d4d47")
+IVORY = ("#9a7350", "#bf9b6c", "#e1c58e", "#fae4b0")
+HINGE = (94, 66)
 
 
-def side_profile(front, direction, *, scale, offset_x, offset_y):
-    cell = Image.new("RGBA", front.size)
+@dataclass(frozen=True)
+class Pose:
+    gape: int
+    forward: int = 0
+    lift: int = 0
+    reach: float = 1
+    step: int = 0
+    alive: bool = True
+
+
+POSES = {
+    "active_idle": (Pose(3), Pose(5, lift=1), Pose(6, lift=1), Pose(4)),
+    "walk": (Pose(16, step=-3), Pose(13, lift=1, step=-1), Pose(17, step=3), Pose(14, lift=1, step=1)),
+    "charge": (Pose(6), Pose(19, -2), Pose(32, -4, -1), Pose(36, -5, -2)),
+    # Rock back and lift the lid, thrust the end-board, then bring the
+    # upper row down onto the lower row at the committed contact frame.
+    "attack": (Pose(25, -4, -1), Pose(35, -2, 1), Pose(38, 3, 3, 1.05),
+               Pose(19, 9, 2, 1.10), Pose(14, 5, 1, 1.05), Pose(16, 2)),
+    "recovery": (Pose(18, 3), Pose(16, 1), Pose(14), Pose(10), Pose(7), Pose(5)),
+    "hit": (Pose(12, -3, 1), Pose(7, 1)),
+    "death": (Pose(27, -1), Pose(31, 1, -1), Pose(18, 1, -3),
+              Pose(8, -1, -5, alive=False), Pose(3, 0, -7, alive=False), Pose(0, 0, -8, alive=False)),
+}
+
+
+class ProfilePaint:
+    def __init__(self, draw, project):
+        self.draw = draw
+        self.project = project
+
+    def shape(self, points, colour):
+        self.draw.polygon([self.project(x, y) for x, y in points], fill=colour)
+
+    def line(self, points, colour, width=1):
+        self.draw.line([self.project(x, y) for x, y in points], fill=colour, width=width, joint="curve")
+
+    def rivet(self, x, y):
+        px, py = self.project(x, y)
+        self.draw.ellipse((px - 2, py - 2, px + 2, py + 2), fill=BRASS[0])
+        self.draw.rectangle((px - 1, py - 1, px + 1, py + 1), fill=BRASS[2])
+        self.draw.point((px - 1, py - 1), fill=BRASS[4])
+
+
+def paint_base(paint):
+    # The end-board is the whole visible base in profile. Its front is the
+    # left edge of this drawing, with the back hinge on the far right.
+    paint.shape(((-64, -5), (-50, -3), (-24, -2), (1, -4), (4, -1), (4, 19),
+                 (1, 23), (-10, 25), (-55, 26), (-64, 23), (-68, 19), (-68, 2)), INK)
+    paint.shape(((-65, -3), (-51, 0), (-23, 1), (1, -2), (2, 2),
+                 (2, 18), (-3, 21), (-10, 23), (-55, 24), (-64, 21), (-66, 18), (-66, 2)), GRAIN[1])
+    paint.shape(((-65, 0), (-54, 3), (-22, 4), (1, 1), (1, 6),
+                 (-17, 9), (-39, 8), (-61, 9), (-65, 6)), GRAIN[2])
+    paint.shape(((-65, 12), (-46, 10), (-35, 12), (-15, 11), (2, 9), (2, 13),
+                 (-19, 16), (-39, 15), (-63, 17)), GRAIN[2])
+    paint.shape(((-63, 17), (-37, 15), (-25, 17), (-8, 16), (2, 13), (2, 18),
+                 (-9, 23), (-55, 24), (-63, 22)), GRAIN[0])
+    paint.line(((-63, 5), (-52, 5), (-44, 6), (-25, 5), (-10, 6), (-2, 4)), GRAIN[0], 2)
+    paint.line(((-63, 13), (-49, 11), (-34, 13), (-21, 12), (-7, 13), (-2, 11)), GRAIN[0], 2)
+    paint.line(((-61, 7), (-53, 7), (-45, 8), (-29, 8), (-24, 7)), GRAIN[3])
+    paint.line(((-53, 16), (-39, 15), (-33, 17), (-17, 16), (-11, 15)), GRAIN[3])
+    paint.line(((-60, 20), (-45, 21), (-37, 19), (-30, 19)), GRAIN[1])
+    # The curl of the grain breaks up the uninterrupted timber side.
+    paint.line(((-43, 11), (-39, 9), (-34, 9), (-30, 11), (-34, 12), (-39, 12), (-43, 11)), GRAIN[0])
+    paint.line(((-38, 10), (-35, 10), (-34, 11)), GRAIN[3])
+    paint.shape(((-65, -5), (-55, -2), (-32, 0), (-13, -1), (1, -4), (3, -1),
+                 (-1, 3), (-29, 6), (-56, 4), (-65, 1)), BRASS[1])
+    paint.line(((-64, -3), (-54, 0), (-31, 2), (-10, 0), (0, -2)), BRASS[3], 2)
+    paint.line(((-62, -3), (-56, -2), (-50, -1)), BRASS[4])
+    for x in (-58, -8):
+        paint.shape(((x - 3, 2), (x + 3, 3), (x + 3, 23), (x - 2, 24), (x - 4, 21)), BRASS[0])
+        paint.shape(((x - 2, 3), (x + 1, 4), (x + 1, 21), (x - 2, 22), (x - 3, 20)), BRASS[2])
+        paint.line(((x - 2, 5), (x - 2, 16), (x - 1, 20)), BRASS[3])
+        paint.rivet(x - 1, 7)
+        paint.rivet(x - 1, 19)
+    paint.line(((-58, 24), (-18, 24), (-8, 22)), GRAIN[0], 2)
+
+
+def paint_lid(paint):
+    # The arched end of the lid rotates as one piece about the rear pin.
+    # Its bottom edge is a single side jaw pointing left in every open cel.
+    paint.shape(((-66, -1), (-65, -11), (-60, -19), (-49, -24), (-33, -26),
+                 (-17, -23), (-6, -17), (2, -8), (3, -1), (-2, 4), (-23, 4),
+                 (-40, 3), (-57, 1), (-64, 3)), INK)
+    paint.shape(((-64, -2), (-63, -10), (-58, -17), (-48, -22), (-32, -24),
+                 (-18, -21), (-7, -15), (0, -7), (1, -1), (-3, 2), (-22, 2),
+                 (-44, 1), (-57, -1), (-63, 1)), GRAIN[1])
+    paint.shape(((-63, -9), (-58, -16), (-48, -21), (-32, -23), (-17, -20),
+                 (-8, -14), (-13, -12), (-27, -15), (-48, -14), (-59, -9)), GRAIN[3])
+    paint.shape(((-61, -7), (-50, -12), (-37, -14), (-22, -13), (-9, -11), (-3, -6),
+                 (-11, -3), (-27, -6), (-49, -5), (-58, -2)), GRAIN[2])
+    paint.line(((-62, -9), (-50, -14), (-40, -16), (-24, -15), (-11, -12), (-3, -7)), GRAIN[0], 2)
+    paint.line(((-58, -6), (-46, -9), (-37, -10), (-30, -9), (-21, -9), (-11, -7)), GRAIN[3])
+    paint.line(((-58, -17), (-50, -21), (-37, -23), (-29, -22), (-22, -21)), GRAIN[4])
+    paint.line(((-49, -4), (-41, -5), (-31, -4), (-29, -5), (-20, -4)), GRAIN[0])
+    paint.line(((-61, -3), (-47, -1), (-23, 0), (-9, -1), (-2, -3)), BRASS[0], 3)
+    paint.line(((-61, -3), (-48, -2), (-26, -1), (-14, -2), (-7, -3)), BRASS[2])
+    for strap in (
+        ((-59, -18), (-53, -20), (-53, -16), (-55, -12), (-56, -5), (-55, 1), (-61, 0), (-61, -8)),
+        ((-18, -22), (-12, -19), (-11, -15), (-11, -8), (-10, 0), (-16, 1), (-17, -8), (-16, -15)),
+    ):
+        paint.shape(strap, BRASS[0])
+        paint.line((strap[0], strap[-1], strap[-2]), BRASS[2], 2)
+        paint.line((strap[1], strap[2], strap[3], strap[4]), BRASS[3], 2)
+        paint.line((strap[1], strap[2]), BRASS[4])
+        paint.rivet(*strap[4])
+
+
+def paint_teeth(paint, row, downward):
+    sign = 1 if downward else -1
+    for x, root, height, width in row:
+        tip = x + (1 if downward else 2)
+        paint.shape(((x - width, root - sign), (x + width, root), (tip + 1, root + sign * (height - 2)),
+                     (tip, root + sign * height), (x - 1, root + sign * (height - 2))), GUM[0])
+        paint.shape(((x - width + 1, root), (x + width - 1, root + sign), (tip, root + sign * (height - 1)),
+                     (x, root + sign * (height - 2))), IVORY[1])
+        paint.line(((x - 1, root + sign), (tip, root + sign * (height - 2))), IVORY[2])
+
+
+def draw_profile(action, frame, direction, cell_size):
+    pose = POSES[action][frame]
+    cell = Image.new("RGBA", (cell_size, cell_size))
     draw = ImageDraw.Draw(cell)
-    side = -1 if direction == "east" else 1
-    squash = .67
-    facing_axis = 64 - side * 6.5
+    hinge_x = HINGE[0] - pose.forward
+    hinge_y = HINGE[1] - pose.lift
+    angle = math.radians(pose.gape)
+    sine, cosine = math.sin(angle), math.cos(angle)
 
-    def project(x, y, depth):
-        # Depth recedes upward about a quarter as far as it recedes sideways.
-        return (round(facing_axis + (x - FACE_CENTER_X) * squash * scale +
-                      side * (depth * SIDE_DEPTH * scale - offset_x)),
-                round(FOOT_LINE + (y - FOOT_LINE - depth * 8) * scale + offset_y))
+    def project(x, y):
+        return round(hinge_x + x), round(hinge_y + y)
 
-    edge_x = FACE_X_LEFT if direction == "east" else FACE_X_RIGHT
+    def lower_point(x, y):
+        return project(x * pose.reach, y)
 
-    def panel(colour, points, lid=False):
-        inset = -2.1 if lid else 0
-        draw.polygon([project(edge_x + (dx + inset) * side, y, depth) for dx, y, depth in points], fill=colour)
+    def lid_point(x, y):
+        x *= pose.reach
+        return project(x * cosine - y * sine, x * sine + y * cosine)
 
-    def seams(colour, points, lid=False, width=1):
-        inset = -2.1 if lid else 0
-        draw.line([project(edge_x + (dx + inset) * side, y, depth) for dx, y, depth in points],
-                  fill=colour, width=max(1, round(width*scale)))
-
-    ink = "#291916"
-    base = 80.7
-    sill = 62.25
-    back = 54.2
-    # The inside wall and recessed hinge sit behind the open side of the maw.
-    # The face and cheek cover their edges, so dungeon tiles never show through.
-    panel("#2b1918", [(-1.6, 40.4, 0), (0, 41.1, .25), (0, 46.5, .65),
-                      (0, 49.6, .98), (0, back + 1, 1), (0, sill + .4, 0)])
-    panel("#3c2620", [(-.85, 44.7, .34), (0, 46.5, .64), (0, 50.8, .98),
-                      (0, 52.3, .98), (0, 48.8, .65), (0, 47.4, .34)])
-    # Near cheek continues from the front rim to the rear hinge. This plane
-    # never covers the front aperture and tracks the base during the lunge.
-    panel(ink, [(0,sill,0), (0,back,1), (0,base-7,1), (0,base,0)])
-    panel("#603a28", [(0,sill+.8,.03),(0,back+.8,.96),(0,base-7.85,.96),(0,base-.79,.03)])
-    for y, color in ((64.4,"#6e442d"), (67.5,"#4c2c24"), (70.1,"#774a31"),
-                     (73.1,"#6f402c"), (76.2,"#4d2d23"), (78.1,"#835135")):
-        seams(color, [(0,y,.03),(0,y+.6,.38),(0,y-.3,.64),(0,y+.2,.97)], width=1.6)
-    seams("#ad773b", [(0,sill+.15,.01),(0,back-.25,.98)], width=1.3)
-    seams("#563122", [(0,sill+2.5,.01),(0,back+2.2,.98)], width=1.0)
-    for depth in (.13,.82):
-        seams("#39261e", [(0,sill+2.4,depth),(0,base-.75,depth)], width=3.7)
-        seams("#a06a35", [(0,sill+2.6,depth),(0,base-2,depth)], width=2.1)
-        seams("#bb8549", [(0,sill+3.0,depth-.022),(0,base-3,depth-.022)], width=.7)
-    # Interior lining ties each visible hinge, corner and rim into the dark
-    # cavity. Draw the lid side separately so opening the maw exposes depth.
-    cap_y = 35.7
-    hinge_y = 52.0
-    crest = cap_y - 8.6
-    panel(ink, [(0, cap_y-3.8, 0), (-1.0, crest+.7, .23), (-.8, crest, .46),
-                (0, crest+3, .73), (0, cap_y+1.9, .94), (0, hinge_y, 1),
-                (0, cap_y+9.6, .24), (0, cap_y+6, 0)], lid=True)
-    panel("#65412e", [(0, cap_y-2.7, .01), (-.8, crest+1.65, .23), (-.6, crest+1, .46),
-                      (0, crest+4, .72), (0, cap_y+2.8, .92), (0, hinge_y-1.35, .96),
-                      (0, cap_y+8.1, .24), (0, cap_y+4.8, .03)], lid=True)
-    panel("#3e281f", [(0, cap_y+4.6, .04), (0, cap_y+4.2, .28), (0, cap_y+5.6, .54),
-                      (0, hinge_y-2.95, .87), (0, hinge_y-1.1, .96), (0, cap_y+8.4, .24)], lid=True)
-    seams("#805437", [(0,cap_y-2.1,.04),(-.6,crest+2.2,.23),(-.6,crest+1.9,.43),
-                      (0,crest+4.33,.69),(0,cap_y+3.15,.91)], True, 1.38)
-    seams("#8b5c37", [(0,cap_y+3,.04),(0,cap_y+2.3,.30),(0,cap_y+4.85,.68),(0,hinge_y-1.9,.96)], True, 1.0)
-    seams("#4a3023", [(0,cap_y+1.82,.07),(0,cap_y+1.17,.29),(0,cap_y+3.55,.68),(0,hinge_y-3.2,.9)], True, .83)
-    for depth in (.24, .74):
-        upper = crest+1.7 if depth < .5 else crest+4.2
-        lower = cap_y+7.0 if depth < .5 else cap_y+12.2
-        seams("#41291d", [(0,upper,depth),(0,lower,depth)], True, 3.05)
-        seams("#9b6936", [(0,upper,depth),(0,lower-.6,depth)], True, 1.73)
-        seams("#bc8649", [(0,upper+.8,depth-.014),(0,lower-1.6,depth-.014)], True, .62)
-    # Hinge hardware bridges the side of the lid and the back rim while the
-    # jaw opens. Its darkest edge separates it from the interior teeth.
-    panel("#2a1a16", [(-.7,49.7,.947),(0,49.5,1.016),(0,56.1,1.008),(-.4,56.7,.945)])
-    seams("#a4743d", [(0,51.1,.956),(0,55.0,.956)], width=1.7)
-    # Warp only the front surface, including the already joined jaws, to the
-    # shared side-panel corner. This keeps the tooth roots on their lip.
-    original_x = 64 + offset_x
-    new_x = facing_axis - side * offset_x
-    warped = front.transform(front.size, Image.Transform.AFFINE,
-                             (1/squash, 0, original_x - new_x/squash, 0, 1, 0),
-                             resample=Image.Resampling.NEAREST)
-    cell.alpha_composite(warped)
+    base = ProfilePaint(draw, lower_point)
+    lid = ProfilePaint(draw, lid_point)
+    if action == "walk":
+        for x, stride in ((-48, pose.step), (-17, -pose.step)):
+            base.shape(((x-5, 19), (x+4, 20), (x+5+stride, 26), (x+4+stride, 30+pose.lift),
+                        (x-5+stride, 30+pose.lift), (x-5+stride, 27)), INK)
+            base.line(((x-2, 22), (x+1+stride, 27), (x-2+stride, 29+pose.lift)), GRAIN[3], 2)
+    if pose.gape > 7:
+        # The small triangular cheek originates at the live hinge. The
+        # empty wedge in front opens toward the target rather than the camera.
+        upper_cheek = lid_point(-30, 3)
+        lower_cheek = lower_point(-36, -1)
+        cheek = [upper_cheek, lid_point(-20, 4), project(-2, -4), project(4, 3),
+                 lower_point(-17, 5), lower_cheek, lower_point(-32, -7)]
+        draw.polygon(cheek, fill=GUM[0], outline=INK)
+        draw.line([upper_cheek, lower_point(-28, -6), lower_point(-29, -1)], fill=GUM[2], width=2)
+        draw.line([lid_point(-19, 4), lower_point(-17, 4)], fill=GUM[1], width=2)
+    if pose.gape >= 11:
+        paint_teeth(base, ((-59, -3, 8, 3), (-50, -1, 7, 2), (-42, 0, 6, 2),
+                           (-34, 1, 5, 2), (-26, 1, 4, 2)), False)
+        paint_teeth(lid, ((-59, 0, 8, 3), (-50, 1, 7, 2), (-42, 2, 6, 2),
+                          (-34, 3, 4, 2), (-26, 3, 4, 2)), True)
+    paint_base(base)
+    paint_lid(lid)
+    if pose.alive:
+        # Only the eye on the visible cheek is drawn in a profile.
+        eye = lid_point(-45, -3)
+        draw.ellipse((eye[0]-4, eye[1]-2, eye[0]+4, eye[1]+2), fill="#37191a")
+        draw.line((eye[0]-2, eye[1], eye[0]+2, eye[1]), fill=GUM[3], width=2)
+        draw.point((eye[0], eye[1]), fill="#f1a367" if frame % 2 else "#ffd296")
+    base.shape(((-5, -3), (2, -6), (6, -4), (7, 3), (3, 8), (-4, 6), (-7, 2)), INK)
+    base.shape(((-4, -2), (2, -4), (4, -3), (5, 3), (2, 6), (-3, 5), (-5, 2)), BRASS[2])
+    base.line(((-3, -2), (1, -3), (3, -2)), BRASS[4])
+    base.rivet(0, 1)
+    if direction == "east":
+        return cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     return cell
