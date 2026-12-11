@@ -157,7 +157,7 @@ func _run() -> void:
 			var display := hall.get_node_or_null(PREVIEW + id.trim_prefix(DOOR))
 			if not check(display != null and display.has_node("CreatureAnimator") and not display.is_in_group("damageable"),
 				"A door has no peaceful live sprite display: " + id): return
-	if not check(entries.size() == 29 and get_nodes_in_group("damageable").is_empty(),
+	if not check(entries.size() == 30 and get_nodes_in_group("damageable").is_empty(),
 		"Unexpected roster, or the display actors can fight"): return
 
 	for door in entries:
@@ -246,7 +246,7 @@ func _run() -> void:
 	if not await take_settings_button(test, "LeaveWorkshop"): return
 	if not check(main.get_node("World") == dungeon_world and get_nodes_in_group("damageable").size() == before_enemies.size()
 		and before_enemies[0].is_inside_tree(), "Returning did not restore the same active dungeon"): return
-	print("PASS: Settings from title, camp and dungeon; 29 named duels and peaceful previews; 26 props; six professions; four-way walk; live changes, reset, and unchanged campaign/save")
+	print("PASS: Settings from title, camp and dungeon; 30 named duels and peaceful previews; 26 props; six professions; four-way walk; live changes, reset, and unchanged campaign/save")
 	quit()
 
 func blocks_footprint(world: Node2D, body: StaticBody2D, label: String) -> bool:

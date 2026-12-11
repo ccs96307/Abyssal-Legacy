@@ -242,7 +242,7 @@ public partial class Main : Node2D
                         || foe.State == EnemyCombatant.CombatState.Recovery
                             && (foe.IsBasilisk || foe.AttackPattern is EnemyCombatant.GargoyleDivePattern
                                 or EnemyCombatant.TrollClubPattern or EnemyCombatant.TrollMendPattern
-                                or EnemyCombatant.WispSiphonPattern)
+                                or EnemyCombatant.WispSiphonPattern or EnemyCombatant.HarpyFeatherPattern)
                         || foe.MimicPhase is EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery;
                     gazeThreat |= foe.IsBasilisk && foe.IsTelegraphing && foe.IsInsideBasiliskGaze(_player.GlobalPosition);
                 }

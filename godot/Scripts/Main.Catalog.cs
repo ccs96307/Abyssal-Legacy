@@ -153,6 +153,9 @@ public partial class Main
         yield return new(Bilingual("Soul tether", "繫魂線"), "energy",
             Bilingual($"A Will-o'-the-wisp drains up to {WispManaDrain:0} MP when its tether finishes. Break the line with solid cover or move away before it flashes.",
                 $"引魂鬼火的繫魂線完成時，最多汲取 {WispManaDrain:0} 點法力。趁連線閃亮前繞到牆後或拉遠距離即可扯斷。"));
+        yield return new(Bilingual("Returning feather", "迴旋羽刃"), "dexterity",
+            Bilingual("A Harpy's feather flies along the straight trail and returns along the violet curve. It can hit once during either pass. Solid walls stop the blade.",
+                "鷹身女妖的羽刃沿直線去程飛出，再沿紫色弧線回來。來回整趟只會命中一次，遇到實牆就會停下。"));
         yield return new(Bilingual("Healing Draught", "治療藥劑"), "potion",
             Bilingual($"1 · Restore up to {HeroStats.DraughtRecovery:0} life by consuming one draught.",
                 $"1 · 消耗一瓶藥劑，最多回復 {HeroStats.DraughtRecovery:0} 點生命。"), "Healing Draught");

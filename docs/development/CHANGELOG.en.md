@@ -844,3 +844,11 @@ The floating lantern stays put when it catches a traveller in its soul tether. A
 The wisp has original four-direction pixel animation, a brightening link, and separate cues for the tether and drain. Its preview and duel are in the test workshop. On Floor 3 a seeded side room can hold a level 11–15 wisp, with its own room away from the Amber Slime.
 
 Live workshop tests verified a single hit and mana loss, movement away, and a wall cutting the link. Across 28 current and legacy Floor 3 seeds, the new encounter retained its position after the neighboring Slime or Mimic was defeated. Defeat and an unclaimed coin drop survived restore.
+
+## 2026-12-11 — Classic monster 07 · Harpy
+
+The Harpy folds her wings and marks the feather blade's two paths. The blade flies out along an amber line and curves back along a violet trail. It can damage the traveller once during the whole flight. Stay clear of both paths or use a solid wall to stop the blade.
+
+Added original four-direction pixel animation, a distinct wing snap at release, and colour changes that show the feather turning. The test workshop has a Harpy preview and duel. A seeded side room on Floor 4 can hold a level 16–20 Harpy apart from the Stone Gargoyle.
+
+The workshop duel verified a return-only hit, a Space roll through the incoming feather, and a wall stopping the blade. All 28 sampled current and legacy Floor 4 seeds preserved the existing Gargoyle site. The Harpy's identity, defeat and unclaimed coin drop survived restore.

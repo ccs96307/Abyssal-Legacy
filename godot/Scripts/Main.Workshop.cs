@@ -288,7 +288,7 @@ public partial class Main
         CreateWorkshopPlayer(new Vector2(2688, 464), WorkshopArena);
         var enemy = SpawnWorkshopEnemyActor(entry, new Vector2(2688, 255));
         if (enemy.IsMimic) _mimicEncounter = enemy;
-        if (entry.Id is "basilisk" or "cave_troll" or "will_o_wisp") ShowMessage(Bilingual(entry.DetailEn, entry.DetailZh));
+        if (entry.Id is "basilisk" or "cave_troll" or "will_o_wisp" or "harpy") ShowMessage(Bilingual(entry.DetailEn, entry.DetailZh));
         enemy.GetNode<HealthComponent>("Health").Died += killer =>
         {
             HandleMonsterDeath(enemy, killer);
@@ -342,7 +342,8 @@ public partial class Main
         _mimicEncounter = null;
         foreach (var node in _worldRoot!.GetChildren().OfType<Node2D>().ToArray())
         {
-            if (node is not (EnemyCombatant or EnemyProjectile or EnemyArrowRain) || !WorkshopArena.HasPoint(node.Position)) continue;
+            if (node is not (EnemyCombatant or EnemyProjectile or EnemyArrowRain or HarpyFeather)
+                || !WorkshopArena.HasPoint(node.Position)) continue;
             _creatureAnimators.Remove(node);
             node.Free();
         }

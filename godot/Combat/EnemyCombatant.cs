@@ -92,6 +92,7 @@ public partial class EnemyCombatant : CharacterBody2D
         if (IsMimic && TickMimic(dt)) return;
         if (TickCaveTroll(dt)) return;
         if (TickWispTether(dt)) return;
+        if (TickHarpyFeather(dt)) return;
         _targetValidationTimer -= dt;
         if (Target is not null && (!GodotObject.IsInstanceValid(Target)
             || (_targetValidationTimer <= 0 && !IsCurrentTargetAlive())))
@@ -222,6 +223,7 @@ public partial class EnemyCombatant : CharacterBody2D
     protected virtual void BeginTelegraph()
     {
         if (_isWisp) { BeginWispTether(); return; }
+        if (_isHarpy) { BeginHarpyFeather(); return; }
         if (IsBasilisk) { BeginBasiliskGaze(); return; }
         if (_isStoneGargoyle) { BeginGargoyleTelegraph(); return; }
         if (Target is null) return;
@@ -239,6 +241,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void ResolveAttack()
     {
+        if (_isHarpy) { ResolveHarpyFeather(); return; }
         if (IsBasilisk) { ResolveBasiliskGaze(); return; }
         if (Archetype == AttackArchetype.Charger)
         {
@@ -383,6 +386,9 @@ public partial class EnemyCombatant : CharacterBody2D
             case "will_o_wisp":
                 ConfigureWisp();
                 break;
+            case "harpy":
+                ConfigureHarpy();
+                break;
         }
     }
 
@@ -468,6 +474,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        ClearHarpyFeather();
         _wispTetherTarget = null;
         ClearCaveTrollMend();
         ClearGargoyleDive();

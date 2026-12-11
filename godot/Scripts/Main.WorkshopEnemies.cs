@@ -83,6 +83,9 @@ public partial class Main
         entries.Add(new("will_o_wisp", "Will-o'-the-wisp", "引魂鬼火",
             "Break the tether by retreating or getting behind a wall before it flashes.",
             "被繫魂線連上時，繞到牆後或拉開距離，就能扯斷連線。", "will_o_wisp", 3));
+        entries.Add(new("harpy", "Harpy", "鷹身女妖",
+            "Her feather comes back along the violet curve. Step clear of both trails or use a wall.",
+            "羽刃會沿紫色弧線飛回來。避開來回兩條路徑，或躲到牆後。", "harpy", 4));
         return entries;
     }
 

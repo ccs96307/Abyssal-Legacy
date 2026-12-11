@@ -311,6 +311,7 @@ public partial class Main
             ("basilisk", _) => Bilingual("Basilisk", "石化蜥蜴"),
             ("cave_troll", _) => Bilingual("Cave Troll", "洞穴巨魔"),
             ("will_o_wisp", _) => Bilingual("Will-o'-the-wisp", "引魂鬼火"),
+            ("harpy", _) => Bilingual("Harpy", "鷹身女妖"),
             ("skeleton_archer", _) => Bilingual("Skeleton Archer", "骷髏弓手"),
             ("skeleton_warrior", _) => Bilingual("Skeleton Warrior", "骷髏戰士"),
             ("tomb_guardian", _) => Bilingual("Tomb Guardian", "墓穴守衛"),

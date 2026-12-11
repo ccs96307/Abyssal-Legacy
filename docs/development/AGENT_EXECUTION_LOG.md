@@ -1424,3 +1424,16 @@ GPT-6 Luna specialist tasks were dispatched for combat, art, and QA. The primary
 The generator produced 28 directional action rows and 224 cels with transparent margins. A separate image check verified dimensions, animation variation and the atlas hash. The build reported zero warnings and errors. The live workshop exercised the real door and E entry, the stationary tether and one scaled hit, the 12 MP loss and floating readout, movement breaking the tether and a wall breaking contact. The 29-door workshop, enemy variety, monster progression and floor descents passed. The Cave Troll regression's gameplay assertions passed, followed by a Mono shutdown error on headless runs. Its OpenGL run passed and exited normally.
 
 The campaign probe covered 24 current and four legacy Floor 3 seeds. All Wisp spawns were in the level 11–15 band and in a room at least 250 pixels from the Slime. Slime sites matched the previous revision across all samples. Ten cases also contained a Mimic. Defeating the neighboring encounters retained the Wisp's identity and placement. A defeated Wisp stayed cleared and preserved one unclaimed coin marker on restore. The Linux export packaged the Wisp atlas and reached campaign initialization.
+
+## 2026-12-11 · Classic monster 07 · Harpy
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/harpy_art | GPT-6 Luna | Authored seven four-direction actions and the reproducible Harpy atlas. Revised facing, head and wing silhouettes after sprite review. Checked that all 224 cels have transparent margins and two generator runs produce identical PNG hashes. |
+| /root/harpy_combat | GPT-6 Luna | Implemented locked path geometry, swept feather contact, cover and recovery. Reused cached guide points and looked up the active feather directly to avoid allocating paths or scanning siblings while drawing. |
+| /root/harpy_qa | GPT-6 Luna | Authored the live workshop duel exercise covering the E interaction, both legs, a return-only hit, roll invulnerability and wall contact. |
+| /root | Primary session | Integrated the workshop, Floor 4 sites, growth, bilingual text and original release sound. Reviewed the sprite at normal gameplay zoom and adjusted the lane width to show the feather's collision envelope. |
+
+The campaign probe covered 24 current and four legacy Floor 4 seeds. Each Harpy was level 16–20, at least 250 pixels from the Gargoyle in a separate side room, and clear of the regular objectives and treasure. All 28 Gargoyle sites matched the previous revision and five samples also supported a Mimic. Neighboring deaths kept the Harpy's ID, level and position. Its defeat stayed cleared after restore with one unclaimed coin pile and the normal objective count intact.
+
+The build completed without warnings or errors. The 30-door workshop, enemy variety, monster growth, floor descents, and the Mimic, Amber Slime, Stone Gargoyle, Basilisk and Wisp duels passed. The Harpy went through the actual workshop door and both fixed lanes. The test verified one return-leg hit, evasion using Space roll invulnerability and a physical wall stopping the feather. The Linux export includes the Harpy atlas. The play-scale captures and verification logs are under `release/reviews/20261211-harpy`.

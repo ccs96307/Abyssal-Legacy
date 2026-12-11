@@ -17,6 +17,10 @@ public partial class TelegraphVisuals : Node2D
     private readonly float[] _amberVisibleRadius = new float[AmberRingSegments];
     private readonly Vector2[] _basiliskFan = new Vector2[EnemyCombatant.BasiliskOcclusionRays + 1];
     private bool _basiliskPulse;
+    private const int HarpyGuideSegments = 20;
+    private bool _harpyFlightVisual;
+    private readonly Vector2[] _harpyOutboundGuide = new Vector2[HarpyGuideSegments + 1];
+    private readonly Vector2[] _harpyReturnGuide = new Vector2[HarpyGuideSegments + 1];
 
     public override void _Ready()
     {
@@ -43,11 +47,11 @@ public partial class TelegraphVisuals : Node2D
             _amberWaveProgress = _combatant.AmberRippleProgress;
             changed = true;
         }
-        if (changed) QueueRedraw();
+        if (changed || _harpyFlightVisual) QueueRedraw();
     }
     public override void _Draw()
     {
-        if ((_remaining <= 0 && _amberWaveProgress < 0f) || _combatant is null) return;
+        if ((_remaining <= 0 && _amberWaveProgress < 0f && !_harpyFlightVisual) || _combatant is null) return;
         float progress = 1f - _remaining / Mathf.Max(0.01f, _duration);
         float pulse = 0.65f + 0.35f * Mathf.Sin(progress * Mathf.Pi * 10f);
         var color = WarningColor with { A = 0.4f + 0.45f * progress };
@@ -62,6 +66,9 @@ public partial class TelegraphVisuals : Node2D
         }
         if (_remaining > 0) switch (_pattern)
         {
+            case EnemyCombatant.HarpyFeatherPattern:
+                DrawHarpyFeatherTell(progress, pulse);
+                break;
             case EnemyCombatant.GargoyleDivePattern:
                 DrawGargoyleLanding(targetLocal, color, pulse);
                 break;
@@ -133,6 +140,8 @@ public partial class TelegraphVisuals : Node2D
                 DrawPixelDisk(targetLocal, 7f + (1f - progress) * 6f, color with { A = color.A * pulse }, 2);
                 break;
         }
+
+        if (_harpyFlightVisual) DrawHarpyFeatherFlight();
 
         if (_amberWaveProgress >= 0f)
         {
@@ -319,6 +328,7 @@ public partial class TelegraphVisuals : Node2D
     {
         if (_isGiantRat) return;
         _target = target; _pattern = pattern; _duration = duration; _remaining = duration; _amberWaveProgress = -1f;
+        if (pattern == EnemyCombatant.HarpyFeatherPattern) CacheHarpyGuides();
         if (pattern == EnemyCombatant.AmberRipplePattern) CacheAmberWallOcclusion();
         if (pattern == EnemyCombatant.BasiliskGazePattern)
         {
@@ -329,6 +339,13 @@ public partial class TelegraphVisuals : Node2D
     }
     private void OnCommitted(Vector2 direction, string pattern)
     {
+        if (pattern == EnemyCombatant.HarpyFeatherPattern)
+        {
+            _harpyFlightVisual = true;
+            _remaining = 0;
+            QueueRedraw();
+            return;
+        }
         if (pattern == EnemyCombatant.BasiliskGazePattern)
         {
             _duration = _remaining = EnemyCombatant.BasiliskGazePulseDuration;
@@ -355,12 +372,59 @@ public partial class TelegraphVisuals : Node2D
     }
     private void OnResolved(bool hit, Vector2 point, string pattern)
     {
+        if (pattern == EnemyCombatant.HarpyFeatherPattern) _harpyFlightVisual = false;
         if (pattern == EnemyCombatant.BasiliskGazePattern && _basiliskPulse) return;
         _remaining = 0;
         if (pattern == EnemyCombatant.AmberRipplePattern) _amberWaveProgress = -1f;
         QueueRedraw();
     }
     private void OnStaggered(float duration) { _remaining = 0; QueueRedraw(); }
+
+    private void DrawHarpyFeatherTell(float progress, float pulse)
+    {
+        if (_combatant is null) return;
+        Color warm = new Color("#ffd28a", .45f + .48f * pulse);
+        Color violet = new Color("#c6a4ef", .52f + .42f * pulse);
+        float featherWidth = EnemyCombatant.HarpyFeatherHitRadius * 2f;
+        float bandAlpha = .14f + .09f * progress;
+        DrawPolyline(_harpyOutboundGuide, new Color("#f7b75e", bandAlpha), featherWidth, true);
+        DrawPolyline(_harpyOutboundGuide, warm, 2.5f, true);
+        DrawPolyline(_harpyReturnGuide, new Color("#9270c7", bandAlpha), featherWidth, true);
+        DrawPolyline(_harpyReturnGuide, violet, 2f, true);
+        Vector2 outboundEnd = _harpyOutboundGuide[^1];
+        DrawLine(outboundEnd - Vector2.One * 5f, outboundEnd + Vector2.One * 5f, warm, 2f, true);
+    }
+
+    private void DrawHarpyFeatherFlight()
+    {
+        if (_combatant is null) return;
+        // Continue showing the exact same locked two-lane geometry after release.
+        DrawPolyline(_harpyOutboundGuide, new Color("#f4bd68", .32f), 1f, true);
+        DrawPolyline(_harpyReturnGuide, new Color("#c6a4ef", .34f), 1f, true);
+        if (_combatant.ActiveHarpyFeather is not { } feather) return;
+        Vector2 at = ToLocal(feather.GlobalPosition + Vector2.Up * (24f * feather.WorldUnit));
+        Color ink = feather.Leg == HarpyFeather.FlightLeg.Outbound
+            ? new Color("#ffe2a6") : new Color("#d9c4ff");
+        DrawCircle(at, 6f, ink with { A = .24f });
+        DrawRect(new Rect2(at.Round() - Vector2.One * 2f, Vector2.One * 4f), ink);
+    }
+
+    private void CacheHarpyGuides()
+    {
+        if (_combatant is null) return;
+        Vector2 origin = _combatant.HarpyFeatherOrigin;
+        Vector2 direction = _combatant.HarpyFeatherDirection;
+        float length = _combatant.HarpyFeatherWorldLength;
+        float sideOffset = _combatant.HarpyFeatherWorldSideOffset;
+        for (int i = 0; i <= HarpyGuideSegments; i++)
+        {
+            float progress = i / (float)HarpyGuideSegments;
+            _harpyOutboundGuide[i] = ToLocal(HarpyFeather.EvalPath(origin,
+                direction, length, false, progress, sideOffset));
+            _harpyReturnGuide[i] = ToLocal(HarpyFeather.EvalPath(origin,
+                direction, length, true, progress, sideOffset));
+        }
+    }
 
     private void CacheAmberWallOcclusion()
     {

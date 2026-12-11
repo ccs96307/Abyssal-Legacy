@@ -61,6 +61,8 @@ public partial class Main
         Vector2? primarySite = SpawnDungeonSideEncounter(enemyScene, progress, enemySites, species, siteSalt);
         if (_floor == 3)
             SpawnDungeonSideEncounter(enemyScene, progress, enemySites, "will_o_wisp", 0x4E0F39B5, primarySite);
+        else if (_floor == 4)
+            SpawnDungeonSideEncounter(enemyScene, progress, enemySites, "harpy", 0x1F794EB3, primarySite);
     }
 
     private Vector2? SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress,
