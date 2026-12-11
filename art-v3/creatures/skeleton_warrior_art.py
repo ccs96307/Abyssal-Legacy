@@ -488,20 +488,18 @@ def draw_fall(source, facing, frame, canvas, foot_y):
     canvas.alpha_composite(fall, (x, foot_y - fall.height))
 
 
-def build_warrior(source, actions, directions, output, cell, foot_y, torso_position, warrior_pose):
-    warrior = WarriorArt(source)
-    cel_size, foot_line = cell * DENSITY, foot_y * DENSITY
+def pack_cels(output, cels):
+    """Store each distinct cel once, preserving its offset on the shared logical grid."""
     unique = {}
     ordered = []
-    for action, frames in actions.items():
-        for facing in directions:
-            for frame in range(frames):
-                cel = warrior.frame(facing, action, frame, cel_size, foot_line, torso_position, warrior_pose)
-                bounds = cel.getbbox()
-                piece = cel.crop(bounds)
-                key = (piece.size, hashlib.sha256(piece.tobytes()).digest())
-                unique.setdefault(key, piece)
-                ordered.append((key, bounds[0], bounds[1]))
+    for cel in cels:
+        bounds = cel.getbbox()
+        if not bounds:
+            raise ValueError(f"Empty animation cel in {output.name}")
+        piece = cel.crop(bounds)
+        key = (piece.size, hashlib.sha256(piece.tobytes()).digest())
+        unique.setdefault(key, piece)
+        ordered.append((key, bounds[0], bounds[1]))
 
     # Fill shelves in height order and store only each occupied rectangle.
     # Gutters isolate neighbours as the anti-aliased mip levels get smaller.
@@ -521,12 +519,23 @@ def build_warrior(source, actions, directions, output, cell, foot_y, torso_posit
         shelf[0] += width
     width = max(shelf[0] for shelf in shelves)
     if max(width, height) > 8192:
-        raise ValueError(f"Warrior atlas {width} × {height} exceeds the texture budget.")
+        raise ValueError(f"Atlas {output.name}: {width} × {height} exceeds the texture budget.")
     atlas = Image.new("RGBA", (width, height))
     for key, piece in unique.items():
         atlas.alpha_composite(piece, located[key][:2])
-    atlas.save(output / "skeleton_warrior_actions.png", optimize=True)
+    atlas.save(output, optimize=True)
 
+    print(f"{output.name}: {width} × {height}, {len(unique)} drawings, {len(ordered)} cels")
+    return [[*located[key], x, y] for key, x, y in ordered]
+
+
+def build_warrior(source, actions, directions, output, cell, foot_y, torso_position, warrior_pose):
+    warrior = WarriorArt(source)
+    cel_size, foot_line = cell * DENSITY, foot_y * DENSITY
+    atlas_path = output / "skeleton_warrior_actions.png"
+    cels = (warrior.frame(facing, action, frame, cel_size, foot_line, torso_position, warrior_pose)
+            for action, frames in actions.items() for facing in directions for frame in range(frames))
+    frame_rects = pack_cels(atlas_path, cels)
     manifest_path = output / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     asset = next(entry for entry in manifest["assets"] if entry["id"] == "skeleton_warrior")
@@ -536,7 +545,7 @@ def build_warrior(source, actions, directions, output, cell, foot_y, torso_posit
         layout="Trimmed original-resolution cels in action, north/west/east/south, frame order",
         foot_y=foot_line,
         texture_pixels_per_unit=DENSITY,
-        frame_rects=[[*located[key], x, y] for key, x, y in ordered],
+        frame_rects=frame_rects,
     )
     asset["actions"]["guard"].update(frames=GUARD_FRAMES, fps=25)
     readable = json.dumps(manifest, indent=2, ensure_ascii=False)
@@ -544,4 +553,3 @@ def build_warrior(source, actions, directions, output, cell, foot_y, torso_posit
     lines = re.compile(r"\[\n(          \d+,\n){5}          \d+\n        \]")
     readable = lines.sub(lambda match: json.dumps(json.loads(match.group())), readable)
     manifest_path.write_text(readable + "\n")
-    print(f"Warrior atlas: {width} × {height}, {len(unique)} drawings, {len(ordered)} cels")

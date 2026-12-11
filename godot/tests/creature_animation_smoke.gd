@@ -107,5 +107,40 @@ func _run() -> void:
 				push_error("Repeated skeleton Configure changed its normalized world scale")
 				quit(1)
 				return
-	print("PASS: creature manifest loading, enemy/boss frame rects, actions, gait phase through cardinal turns and nearest filtering")
+		elif asset_id == "skeleton_archer" or asset_id == "tomb_guardian":
+			if not _check_skeleton_variant(animator, asset_id):
+				quit(1)
+				return
+	print("PASS: creature frame rects, actions, gait phase, filtering, and scale and contact poses across the skeleton family")
 	quit(0)
+
+func _check_skeleton_variant(animator: CreatureAnimationComponent, asset_id: String) -> bool:
+	var sprite: AnimatedSprite2D = animator.Sprite
+	var density: float = animator.TexturePixelsPerUnit
+	var cell_size := Vector2(animator.CellSize)
+	var archer := asset_id == "skeleton_archer"
+	var attack_count := 6 if archer else 8
+	var contact := 2 if archer else 4
+	if density <= 1.0 or not (cell_size / density).is_equal_approx(Vector2(128, 128)) \
+		or not is_equal_approx(sprite.offset.y / density, -32.0) \
+		or sprite.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS:
+		push_error(asset_id + " did not preserve the warrior's logical scale, foot line and filtering")
+		return false
+
+	var definition := CreatureAnimationComponent.FindAssetDefinition(animator.ManifestPath, asset_id)
+	for direction in ["north", "west", "east", "south"]:
+		var animation: String = "attack_" + direction
+		if sprite.sprite_frames.get_frame_count(animation) != attack_count:
+			push_error(asset_id + " lost authored attack frames for " + direction)
+			return false
+		var frame := sprite.sprite_frames.get_frame_texture(animation, contact) as AtlasTexture
+		if frame == null or not frame.filter_clip or not frame.get_size().is_equal_approx(cell_size):
+			push_error(asset_id + " has an invalid packed attack contact frame for " + direction)
+			return false
+		if archer:
+			var point: Array = definition["projectile_release_px"][direction]
+			var cel_bounds := Rect2(frame.margin.position, frame.region.size)
+			if not cel_bounds.has_point(Vector2(point[0], point[1])):
+				push_error("Skeleton archer release point misses the contact pose for " + direction)
+				return false
+	return true

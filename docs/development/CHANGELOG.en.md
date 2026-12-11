@@ -868,3 +868,11 @@ The Giant Burrower coils up and marks a fixed run of ground cracks. The cracks b
 Added four-direction pixel animations for coiling, diving and climbing back out, with separate scraping and eruption sounds. Try the encounter from the test workshop. A level 6–10 Burrower can occupy a seeded Floor 2 side room away from the Basilisk. Defeating it earns loot and experience while the floor objective tracks its existing encounters.
 
 Live workshop tests covered stepping sideways, a timed Space roll, a single hit across the whole sequence, a wall cutting off later bursts, and a sword counterattack after emergence. Checked 28 current and legacy Floor 2 seeds for placement, save stability and reward persistence.
+
+## 2026-12-11 — Skeleton family and Mimic jaws
+
+The Skeleton Archer and Tomb Guardian now share the original sword-and-shield warrior's directional skulls, bones, limbs and planted boots at the same native texture density. The archer wears a cloth mantle and equipped quiver, with its recurve bow and draw hand animated around a directional arrow release. The guardian wears a bronze circlet, ward and matching steel shoulder plates, and sweeps a two-handed glaive. The sword-and-shield warrior's atlas is identical to the approved one.
+
+The Mimic's upper teeth move with the lid and its lower teeth sit in the chest rim. Distinct fangs and a recessed tongue keep the mouth readable from the front and both sides. The side views show the hinges and depth of the opened box all the way through the lunge, recovery and collapse. All four closed disguise cels are identical to the prior version.
+
+Reviewed the three skeletons and Mimic side by side at the same live workshop camera zoom. Verified all 300 updated cels, normal and elite archer shots, the Floor 4 guardian sweep, and the Mimic duel from reveal through recovery.

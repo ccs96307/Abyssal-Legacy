@@ -1,8 +1,10 @@
 """Build the Mimic's high-detail, four-direction action sheet from the dungeon chest source."""
 from pathlib import Path
+import hashlib
 import json
 
 from PIL import Image, ImageDraw
+from mimic_profile import side_profile
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "art-v3/dungeon/chests/treasure_chest_source.png"
@@ -64,197 +66,183 @@ def anchored(chest: Image.Image, x_shift: int = 0, y_shift: int = 0) -> Image.Im
     return cell
 
 
-def teeth_and_eyes(cell: Image.Image, frame: int = 0, tongue: bool = False) -> None:
+def teeth_and_eyes(cell: Image.Image, frame: int = 0, tongue: bool = False,
+                   lunge: int = 0) -> None:
     d = ImageDraw.Draw(cell)
-    # The original open chest has a deep triangular cavity. Teeth sit on its rim and
-    # use high-contrast warm ivory pixels to stay readable at the normal game scale.
-    x0, x1 = 35, 93
-    top, bottom = 48, 61
-    d.line((x0, top, x1, top), fill=(28, 15, 12, 255), width=2)
-    d.line((x0 + 2, bottom, x1 - 2, bottom), fill=(31, 16, 14, 255), width=2)
-    for i, x in enumerate(range(x0 + 3, x1 - 2, 7)):
-        tip = top + 5 + (i % 2)
-        d.polygon([(x - 1, top), (x + 2, top), (x, tip)], fill=(236, 207, 151, 255))
-        d.line((x, top + 2, x, tip - 1), fill=(255, 238, 190, 255))
-    for i, x in enumerate(range(x0 + 3, x1 - 2, 8)):
-        tip = bottom - 4 - (i % 2)
-        d.polygon([(x - 1, bottom), (x + 2, bottom), (x, tip)], fill=(226, 190, 137, 255))
-    # Deep red eyes peer from just behind the upper teeth.
-    for ex in (46, 81):
-        ey = 44 + ((frame + (ex // 10)) % 2)
-        d.ellipse((ex - 3, ey - 3, ex + 3, ey + 3), fill=(68, 17, 24, 255))
-        d.point((ex, ey), fill=(255, 94, 68, 255))
-        d.point((ex - 1, ey - 1), fill=(255, 218, 151, 255))
+    # Teeth are attached to the real open chest's inner lid edge and lower sill.
+    # All coordinates are authored at the rest width, then follow the lid/base
+    # scale and lunge translation used to assemble the chest itself.
+    def point(x: float, y: float) -> tuple[int, int]:
+        return pose_point(x, y, lunge)
+
+    def fang(x: float, root_y: float, length: float, upper: bool, width: float) -> None:
+        direction = 1 if upper else -1
+        # A dark root shadow seats each tooth in the mouth. Warm dentine and a
+        # small enamel glint preserve shape at the actual gameplay size.
+        outline = [(x - width, root_y - .6), (x + width, root_y - .3),
+                   (x + width * .64, root_y + direction * length * .62),
+                   (x + .08, root_y + direction * length),
+                   (x - width * .58, root_y + direction * length * .68)]
+        d.polygon([point(px, py) for px, py in outline], fill=(43, 22, 19, 255))
+        inset = [(x - width * .55, root_y), (x + width * .55, root_y + .25),
+                 (x + width * .34, root_y + direction * length * .56),
+                 (x + .05, root_y + direction * (length - .8)),
+                 (x - width * .24, root_y + direction * length * .58)]
+        d.polygon([point(px, py) for px, py in inset],
+                  fill=(211, 180, 133, 255) if upper else (188, 155, 112, 255))
+        glint = [(x - width * .24, root_y + direction * .8),
+                 (x + .2, root_y + direction * 1.0),
+                 (x + .02, root_y + direction * max(1.6, length * .48))]
+        d.line([point(px, py) for px, py in glint], fill=(245, 224, 183, 255), width=1)
+
+    # The upper lid overhang and the lower brass lip stay visible as the gums;
+    # irregular canine lengths stop the opening reading as a zipper.
+    upper = ((42.5, 5.4, 1.25), (49.7, 3.9, .95), (57.0, 3.6, 1.0),
+             (64.0, 3.7, 1.0), (71.2, 3.8, .95), (78.5, 4.2, 1.0),
+             (85.4, 5.6, 1.25))
+    lower = ((43.8, 4.4, 1.05), (51.0, 3.5, .9), (58.0, 3.8, .95),
+             (65.0, 3.5, .95), (72.0, 3.9, .95), (79.0, 3.5, .9),
+             (86.0, 4.5, 1.05))
+    # Eyes sit behind the tooth rows inside the cavity, with a dark socket to
+    # prevent detached red pixels on the narrow side views.
+    eye_y = 49.5 + ((frame // 2) % 2)
+    for ex in (45.5, 82.5):
+        x, y = point(ex, eye_y)
+        d.ellipse((x - 2, y - 1, x + 2, y + 1), fill=(45, 19, 19, 255))
+        d.point((x, y), fill=(224, 61, 48, 255))
+        d.point((x - 1, y - 1), fill=(255, 183, 105, 255))
     if tongue:
-        y = 64 + (frame % 2)
-        d.polygon([(59, y), (67, y + 1), (71, y + 14), (65, y + 17), (61, y + 11)], fill=(145, 41, 48, 255))
-        d.line((65, y + 4, 66, y + 12), fill=(232, 91, 86, 255), width=1)
+        # Tongue stays inside the dark cavity and behind the lower teeth, so it
+        # reads as coming from the throat instead of hanging from the chest.
+        y = 50 + (frame % 2)
+        tongue_shape = [(62, y), (66, y), (68, y + 3), (66, y + 9),
+                        (64, y + 10), (62, y + 7)]
+        d.polygon([point(x, py) for x, py in tongue_shape], fill=(91, 26, 34, 255))
+        d.polygon([point(x, py) for x, py in ((62.5, y + 1), (65.5, y + 1),
+                                               (66, y + 4), (64.8, y + 7),
+                                               (63, y + 6))],
+                  fill=(169, 49, 58, 255))
+        d.line([point(63, y + 2), point(64, y + 5)],
+               fill=(224, 103, 99, 255), width=1)
+    for x, length, width in upper:
+        fang(x, 37.6, length, True, width)
+    for x, length, width in lower:
+        fang(x, 61.7, length, False, width)
 
 
-def tendrils(cell: Image.Image, frame: int) -> None:
-    d = ImageDraw.Draw(cell)
-    dy = (frame % 2)
-    wood = (66, 39, 31, 255)
-    hi = (148, 86, 50, 255)
-    for flip in (False, True):
-        sign = -1 if flip else 1
-        x = 29 if flip else 99
-        d.polygon([(x, 88), (x + sign * 7, 91), (x + sign * 10, 98 + dy), (x + sign * 3, 96 + dy)], fill=wood)
-        d.line((x + sign * 4, 91, x + sign * 7, 96 + dy), fill=hi, width=2)
-        d.line((x + sign * 7, 96 + dy, x + sign * 12, 99 + dy), fill=wood, width=2)
+def pose_point(x, y, lunge):
+    scale = (82 + 8 * lunge) / 82
+    return (round(64 + (x - 64) * scale + 3 * lunge),
+            round(BASELINE + (y - BASELINE) * scale - 2 * lunge))
 
 
-def open_pose(frame: int, lunge: int = 0, tongue: bool = False) -> Image.Image:
-    # Stretch only during the strike; resize with nearest at the final native pixel grid.
-    w = 82 + (8 * lunge)
-    h = round(OPEN.height * w / OPEN.width)
-    chest = OPEN.resize((w, h), Image.Resampling.LANCZOS)
-    cell = anchored(chest, x_shift=(3 * lunge), y_shift=(-2 * lunge))
-    teeth_and_eyes(cell, frame, tongue)
+def tendrils(cell: Image.Image, frame: int, lunge: int) -> None:
+    draw = ImageDraw.Draw(cell)
+    stride = (0, -2, 1, 2)[frame]
+    for side in (-1, 1):
+        x, y = pose_point(64 + 18 * side, 78, lunge)
+        tip = (x + side * (9 + stride * side), BASELINE - 2)
+        points = [(x - side * 3, y), (x + side * 3, y - 1), (tip[0] - side, tip[1] - 4),
+                  (tip[0] + side * 2, tip[1]), (tip[0] - side * 4, tip[1]),
+                  (x - side * 1, y + 8)]
+        draw.polygon(points, fill="#48291f", outline="#221613")
+        draw.line([(x + side, y + 1), (tip[0] - side * 2, tip[1] - 5), (tip[0] + side, tip[1] - 1)],
+                  fill="#95613f", width=1)
+
+
+def rear_hardware(cell: Image.Image, lunge: int) -> None:
+    # Replace the lock on the rear with planking sampled from the same chest.
+    left, top = pose_point(54.5, 60, lunge)
+    right, bottom = pose_point(73.5, 73.5, lunge)
+    board_left, _ = pose_point(47.6, 60, lunge)
+    board_right, _ = pose_point(54, 60, lunge)
+    board = cell.crop((board_left, top, board_right, bottom))
+    cell.paste(board.resize((right - left, bottom - top), Image.Resampling.NEAREST), (left, top))
+    draw = ImageDraw.Draw(cell)
+    for x in (48.5, 80.25):
+        hinge = (*pose_point(x - 2.2, 46, lunge), *pose_point(x + 2.2, 52.6, lunge))
+        draw.rounded_rectangle(hinge, radius=1, fill="#6c462d", outline="#2e1e19")
+        draw.line([pose_point(x - 1.3, 47, lunge), pose_point(x + 1.65, 47, lunge)], fill="#c29551")
+        draw.point(pose_point(x, 50.8, lunge), fill="#d0a169")
+
+
+def open_pose(frame: int, direction: str, lunge: int = 0, tongue: bool = False,
+              walking: bool = False) -> Image.Image:
+    width = 82 + 8 * lunge
+    height = round(OPEN.height * width / OPEN.width)
+    chest = OPEN.resize((width, height), Image.Resampling.LANCZOS)
+    cell = anchored(chest, x_shift=3 * lunge, y_shift=-2 * lunge)
+    if direction == "north":
+        rear_hardware(cell, lunge)
+    else:
+        teeth_and_eyes(cell, frame, tongue, lunge)
+    if walking:
+        tendrils(cell, frame, lunge)
+    if direction in ("east", "west"):
+        return side_profile(cell, direction, scale=width / 82,
+                            offset_x=3 * lunge, offset_y=-2 * lunge)
     return cell
 
 
-def blend_pose(amount: float, frame: int) -> Image.Image:
-    closed = anchored(CLOSED)
-    opening = open_pose(frame)
-    return Image.blend(closed, opening, amount)
-
-
-def pose_for(action: str, frame: int) -> Image.Image:
+def pose_for(action: str, frame: int, direction: str) -> Image.Image:
     if action == "idle":
-        cell = anchored(CLOSED, x_shift=(1 if frame in (1, 2) else 0))
-        d = ImageDraw.Draw(cell)
-        # Tiny moving latch notch makes the disguise alive without revealing the maw.
-        d.point((64 + (frame % 2), 68), fill=(226, 170, 78, 255))
-        d.point((64 + (frame % 2), 69), fill=(100, 48, 27, 255))
+        # Preserve the disguise cel exactly, including its latch glint.
+        cell = anchored(CLOSED)
+        draw = ImageDraw.Draw(cell)
+        draw.point((64, 68), fill=(226, 170, 78, 255))
+        draw.point((64, 69), fill=(100, 48, 27, 255))
         return cell
     if action == "active_idle":
         cell = anchored(CLOSED, y_shift=(0 if frame in (0, 3) else -1))
-        d = ImageDraw.Draw(cell)
-        # Hairline jaw seam and a restrained ember flicker read as a living chest
-        # while preserving the convincing shut silhouette.
-        d.line((48, 54, 53, 55, 58, 54), fill=(35, 16, 13, 255), width=1)
+        draw = ImageDraw.Draw(cell)
+        # The closed seam can pulse while the chest still looks shut.
+        draw.line((48, 54, 53, 55, 58, 54), fill=(35, 16, 13, 255), width=1)
         eye_x = 53 + (frame % 2)
-        d.rectangle((eye_x - 1, 53, eye_x + 1, 54), fill=(175, 48, 40, 255))
-        d.point((eye_x, 53), fill=(255, 145, 72, 255))
-        d.point((77, 54), fill=(211, 78, 54, 255))
-        d.point((64, 68), fill=(246, 189, 100, 255))
+        draw.rectangle((eye_x - 1, 53, eye_x + 1, 54), fill=(175, 48, 40, 255))
+        draw.point((eye_x, 53), fill=(255, 145, 72, 255))
+        draw.point((77, 54), fill=(211, 78, 54, 255))
+        draw.point((64, 68), fill=(246, 189, 100, 255))
         return cell
     if action == "walk":
-        cell = open_pose(frame, lunge=(frame == 2))
-        tendrils(cell, frame)
-        return cell
+        return open_pose(frame, direction, lunge=int(frame == 2), walking=True)
     if action == "charge":
         if frame == 0:
-            # A living seam glow is the first telegraph cue before the maw snaps open.
-            return pose_for("active_idle", 2)
-        # The wind-up player only advances frames 0..2 before impact; reveal the
-        # full teeth on frame 1 so most of the tell holds clearly open.
-        return open_pose(frame)
+            return pose_for("active_idle", 2, direction)
+        return open_pose(frame, direction)
     if action == "attack":
-        # The charge action already opened the maw. The box gathers, lunges to a
-        # two-beat maximum at impact, then visibly recoils into its open recovery.
-        if frame in (2, 4):
-            return open_pose(frame, lunge=1, tongue=frame == 4)
-        if frame == 3:
-            return open_pose(frame, lunge=2, tongue=True)
-        return open_pose(frame, tongue=frame == 5)
+        lunge = (0, 0, 1, 2, 1, 0)[frame]
+        return open_pose(frame, direction, lunge=lunge, tongue=frame >= 3)
     if action == "recovery":
-        cell = open_pose(frame, lunge=(frame == 0))
-        # Six 6 fps frames keep the maw visibly open for a full second while the
-        # whole box eases back from the lunge before snapping to its living idle.
-        if frame in (1, 2):
-            cell = cell.transform((CELL, CELL), Image.Transform.AFFINE, (1, 0, -1, 0, 1, 0), resample=Image.Resampling.NEAREST)
-        elif frame in (3, 4, 5):
-            cell = cell.transform((CELL, CELL), Image.Transform.AFFINE, (1, 0, 1, 0, 1, 0), resample=Image.Resampling.NEAREST)
-        return cell
+        cell = open_pose(frame, direction, lunge=int(frame == 0))
+        # Settle the complete mouth, hinges and base in one movement.
+        shift = (0, 1, 1, -1, -1, -1)[frame]
+        return cell.transform(cell.size, Image.Transform.AFFINE,
+                              (1, 0, -shift, 0, 1, 0), resample=Image.Resampling.NEAREST)
     if action == "hit":
         cell = anchored(CLOSED, x_shift=(-3 if frame == 0 else 2), y_shift=(1 if frame == 0 else -1))
-        d = ImageDraw.Draw(cell)
-        d.line((31, 61, 36, 58), fill=(250, 216, 153, 255), width=2)
-        d.line((93, 62, 98, 59), fill=(250, 216, 153, 255), width=2)
+        draw = ImageDraw.Draw(cell)
+        draw.line((31, 61, 36, 58), fill=(250, 216, 153, 255), width=2)
+        draw.line((93, 62, 98, 59), fill=(250, 216, 153, 255), width=2)
         return cell
     if action == "death":
-        if frame == 0:
-            return open_pose(frame)
-        if frame == 1:
-            return open_pose(frame, lunge=True, tongue=True)
+        if frame < 2:
+            return open_pose(frame, direction, lunge=frame, tongue=frame == 1)
         if frame == 2:
-            c = open_pose(frame)
-            return c.rotate(4, resample=Image.Resampling.NEAREST, center=(64, 96))
-        if frame == 3:
-            return anchored(CLOSED, x_shift=-3, y_shift=6)
-        if frame == 4:
-            return anchored(CLOSED, x_shift=2, y_shift=10)
-        return anchored(CLOSED, y_shift=14)
+            cell = open_pose(frame, direction)
+            return cell.rotate(-4 if direction == "east" else 4,
+                               resample=Image.Resampling.NEAREST, center=(64, BASELINE))
+        return anchored(CLOSED, x_shift=(-3, 2, 0)[frame - 3], y_shift=(6, 10, 14)[frame - 3])
     raise KeyError(action)
 
 
-def orient(cell: Image.Image, direction: str, action: str) -> Image.Image:
-    # The disguised pose is a real chest prop in its authored south-facing angle.
-    # Keep it exactly the same for every requested facing until the reveal.
-    if action == "idle" or direction == "south":
-        return cell
-
-    if direction == "north":
-        # Rear-facing view stays upright: remove the front lock plate, add wood
-        # rear-planking and two brass hinge tabs while leaving an open maw legible.
-        result = cell.copy()
-        d = ImageDraw.Draw(result)
-        d.rectangle((53, 63, 75, 82), fill=(77, 41, 29, 255))
-        d.line((55, 65, 55, 80), fill=(111, 60, 36, 255), width=1)
-        d.line((59, 65, 59, 81), fill=(50, 26, 22, 255), width=1)
-        d.line((68, 64, 68, 81), fill=(105, 54, 34, 255), width=1)
-        d.line((73, 65, 73, 80), fill=(48, 25, 21, 255), width=1)
-        d.line((53, 63, 75, 63), fill=(119, 68, 39, 255), width=1)
-        hinge_y = 41 if action in ("walk", "attack", "charge", "recovery") else 54
-        for hx in (42, 82):
-            d.rectangle((hx, hinge_y, hx + 6, hinge_y + 5), fill=(80, 44, 28, 255), outline=(158, 106, 53, 255))
-            d.rectangle((hx + 2, hinge_y + 1, hx + 4, hinge_y + 3), fill=(215, 166, 85, 255))
-        return result
-
-    # Side facings remain upright and foreshorten the broad front plane. A narrow,
-    # darker end board with brass edging establishes depth without rotating the art.
-    narrow_width = 68
-    front = cell.resize((narrow_width, CELL), Image.Resampling.LANCZOS)
-    result = Image.new("RGBA", (CELL, CELL))
-    result.alpha_composite(front, ((CELL - narrow_width) // 2, 0))
-    d = ImageDraw.Draw(result)
-    # East view has the visible end board on the right; west is its true mirror.
-    # Find the actual front edge in this pose so the end board always joins it,
-    # including the wider attack stretch and the crawling tendrils.
-    alpha = front.getchannel("A")
-    front_bounds = alpha.getbbox()
-    lower_bounds = alpha.crop((0, 64, CELL, 92)).getbbox() or front_bounds
-    front_right = (CELL - narrow_width) // 2 + lower_bounds[2]
-    left = min(104, max(70, front_right - 4))
-    right = min(CELL - 5, left + 12)
-    # Keep the lid silhouette untouched; this shallow board is the visible side
-    # of the wooden base below the teeth and sits directly over the front's edge.
-    d.polygon([(left, 65), (right, 68), (right, 90), (left + 3, 96), (left, 92)], fill=(54, 29, 24, 255), outline=(31, 19, 17, 255))
-    d.line((left + 2, 68, left + 2, 90), fill=(124, 72, 40, 255), width=2)
-    d.line((right - 3, 69, right - 3, 89), fill=(35, 21, 19, 255), width=1)
-    d.line((left, 77, right, 79), fill=(184, 130, 63, 255), width=2)
-    d.line((left + 1, 87, right, 88), fill=(184, 130, 63, 255), width=2)
-    d.point((right - 3, 79), fill=(236, 190, 102, 255))
-    d.point((right - 3, 88), fill=(236, 190, 102, 255))
-    if direction == "west":
-        result = result.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    return result
-
-
 def build() -> Image.Image:
-    rows = []
-    for action in ORDER:
-        for direction in DIRECTIONS:
-            frames = []
-            for i in range(COUNTS[action]):
-                frames.append(orient(pose_for(action, i), direction, action))
-            rows.append(frames)
-    sheet = Image.new("RGBA", (max(COUNTS.values()) * CELL, len(rows) * CELL))
-    for row, frames in enumerate(rows):
-        for column, frame in enumerate(frames):
-            sheet.alpha_composite(frame, (column * CELL, row * CELL))
+    sheet = Image.new("RGBA", (max(COUNTS.values()) * CELL, len(ORDER) * len(DIRECTIONS) * CELL))
+    for action_index, action in enumerate(ORDER):
+        for direction_index, direction in enumerate(DIRECTIONS):
+            row = action_index * len(DIRECTIONS) + direction_index
+            for frame in range(COUNTS[action]):
+                cel = pose_for(action, frame, direction)
+                sheet.alpha_composite(cel, (frame * CELL, row * CELL))
     return sheet
 
 
@@ -265,17 +253,24 @@ def contact(sheet: Image.Image) -> Image.Image:
 
 
 def register_manifest() -> None:
-    """Append the entry once without reserializing or reformatting existing assets."""
+    """Record the atlas fingerprint without rewriting the other creature entries."""
     text = MANIFEST.read_text(encoding="utf-8")
-    if '"id": "mimic"' in text:
-        return
-    close = "  ]\n}\n"
-    if not text.endswith(close):
-        raise ValueError(f"Unexpected creature manifest ending: {MANIFEST}")
-    entry = json.dumps(MIMIC_DEFINITION, indent=2, ensure_ascii=False)
+    contents = OUTPUT.read_bytes()
+    definition = dict(MIMIC_DEFINITION,
+                      source_file=f"{MIMIC_DEFINITION['source_file']} + art-v3/creatures/mimic-authored/mimic_profile.py",
+                      sha256=hashlib.sha256(contents).hexdigest(), size_bytes=len(contents))
+    entry = json.dumps(definition, indent=2, ensure_ascii=False)
     entry = "\n".join("    " + line for line in entry.splitlines())
-    prefix = text[:-len(close)].rstrip()
-    MANIFEST.write_text(prefix + ",\n" + entry + "\n  ]\n}\n", encoding="utf-8")
+    start = text.find('    {\n      "id": "mimic"')
+    if start != -1:
+        end = text.index("\n    }", start) + len("\n    }")
+        text = text[:start] + entry + text[end:]
+    else:
+        close = "  ]\n}\n"
+        if not text.endswith(close):
+            raise ValueError(f"Unexpected creature manifest ending: {MANIFEST}")
+        text = text[:-len(close)].rstrip() + ",\n" + entry + "\n" + close
+    MANIFEST.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

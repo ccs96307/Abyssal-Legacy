@@ -1465,3 +1465,14 @@ The original key bank was created with built-in ImageGen from a four-direction r
 The campaign probe checked 24 current and four legacy Floor 2 seeds. All Burrowers were level 6–10, at least 250 pixels from the Basilisk in a separate side room, and clear of the sampled chest and event fixtures. The earlier Basilisk sites stayed fixed and five seeds also had a Mimic. Neighboring deaths preserved the Burrower's identifier, level and position. Its defeat persisted one coin drop and left the Floor 2 objective count intact. The workbench roster, animation, enemy variety, monster progression, floor descents and earlier duel regressions passed. Evidence is under `release/reviews/20261211-giant-burrower`.
 
 The Workshop duel exercised the actual door and verified three fixed markers, lateral evasion, Space invulnerability, exactly one hit while entering all three zones, a wall clipping the second and third eruptions, and a left-click sword hit during the resurfacing recovery. The sprite and ground cue were inspected under OpenGL at default play zoom. The 28 directional rows have 144 populated cels, checked against the manifest hash and cell boundaries.
+
+## 2026-12-11 · Skeleton family and Mimic jaws
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/undead_style | GPT-6 Luna | Audited the different skeleton pipelines, reviewed the normal-zoom renders, and routed the existing rebuild command through the shared family generator. |
+| /root/mimic_jaw | GPT-6 Luna | Diagnosed the detached tooth rows and painted fangs, socketed eyes and a tongue in local jaw coordinates in `mimic-authored/build_mimic.py`. |
+| /root/undead_mimic_qa | GPT-6 Luna | Captured the pre-change workshop roster by entering the actual doors. Rechecked imported skeletons and captured live directional attacks. |
+| /root | Primary session | Built the native-density family compositor, Archer and Guardian equipment, shared atlas packing, Mimic side timber projection and frame routing, and integrated both changes. |
+
+The canonical skeleton build reproduced all three runtime atlases byte for byte, including the unchanged Sword-and-Shield Warrior. Checked 80 Archer, 88 Guardian and 132 Mimic cels for frame bounds and populated animation rows. All four closed Mimic disguise cels matched the previous revision pixel for pixel. The Godot animation test checked trimmed logical cels and Archer release points in all directions. Live OpenGL checks exercised the Mimic's actual E door, reveal, locked lunge, wall collision, 1.8× recovery, player roll and damage. Native Archer testing covered long-range attacks and all elite bow patterns. The Floor 4 Guardian sweep, 31 Workshop doors, Warrior guard and campaign transitions through Floor 5 also passed. Normal-zoom before/after evidence is under `release/reviews/20261211-undead-mimic`.

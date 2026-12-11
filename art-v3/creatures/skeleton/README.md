@@ -2,7 +2,9 @@
 
 The swordsman uses `warrior_turnaround.png`, the approved, unresampled full-body artwork. The directional drawings retain about 555 painted pixels from feet to skull. The action builder extracts major parts from that same artwork and moves them together with the existing sword, shield and gait poses. The predecessor's head-only crop remains in `warrior_heads.png`.
 
-The warrior atlas stores each distinct drawing once. The manifest records each trimmed rectangle, its offset within the logical cel and its source texture density. Godot uses that density to keep the original actor size and planted foot line while making the full texture available at closer zooms. The archer uses `archer_heads.png` with painted body and weapon poses. Its arrow releases on frame 2. Rebuild both atlases with `python3 art-v3/creatures/build_skeleton_atlases.py`.
+All three runtime skeletons share the four directional skulls, rib cages, arm painting and planted boots from `warrior_turnaround.png`. The archer adds a cloth mantle, back quiver, recurve bow and a frame-2 arrow release anchored to the bow. The Tomb Guardian adds bronze-edged steel, a circlet and a two-handed glaive with a frame-4 sweep.
+
+Each atlas stores the distinct painted cels once. The manifest records the trimmed rectangle, its offset on the logical cel and its source texture density. Godot keeps the same actor scale and foot line, and can sample the full texture at closer zooms. Rebuild all three with `python3 art-v3/creatures/build_skeleton_atlases.py`.
 
 ## ImageGen prompts
 
