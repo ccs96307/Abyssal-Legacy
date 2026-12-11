@@ -91,6 +91,7 @@ public partial class EnemyCombatant : CharacterBody2D
         if (State == CombatState.Dead) return;
         if (IsMimic && TickMimic(dt)) return;
         if (TickCaveTroll(dt)) return;
+        if (TickWispTether(dt)) return;
         _targetValidationTimer -= dt;
         if (Target is not null && (!GodotObject.IsInstanceValid(Target)
             || (_targetValidationTimer <= 0 && !IsCurrentTargetAlive())))
@@ -220,6 +221,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void BeginTelegraph()
     {
+        if (_isWisp) { BeginWispTether(); return; }
         if (IsBasilisk) { BeginBasiliskGaze(); return; }
         if (_isStoneGargoyle) { BeginGargoyleTelegraph(); return; }
         if (Target is null) return;
@@ -378,6 +380,9 @@ public partial class EnemyCombatant : CharacterBody2D
             case "cave_troll":
                 ConfigureCaveTroll();
                 break;
+            case "will_o_wisp":
+                ConfigureWisp();
+                break;
         }
     }
 
@@ -463,6 +468,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        _wispTetherTarget = null;
         ClearCaveTrollMend();
         ClearGargoyleDive();
         ClearAmberRipple();

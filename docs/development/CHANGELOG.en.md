@@ -836,3 +836,11 @@ The Cave Troll lifts its club and commits to a heavy blow in the marked directio
 The troll has original four-direction pixel animation, including the braced club and the kneeling mend, with sound cues and separate strike and mend markers. Its peaceful preview and duel are in the test workshop. A seeded side room on Floor 1 can hold a level 1–5 troll.
 
 Tested the club hit, sidestep, completed heal, and both interrupts with live inputs in the Godot workshop. Checked placement, level, relic caches, and save restoration on 28 Floor 1 seeds, including four using the older layout rules.
+
+## 2026-12-11 — Classic monster 06 · Will-o'-the-wisp
+
+The floating lantern stays put when it catches a traveller in its soul tether. A link that lasts through the 1.05-second windup lands one hit and drains up to 12 MP. Run far enough to snap the tether or step behind solid cover. A broken tether leaves the lantern dim and open to a counterattack.
+
+The wisp has original four-direction pixel animation, a brightening link, and separate cues for the tether and drain. Its preview and duel are in the test workshop. On Floor 3 a seeded side room can hold a level 11–15 wisp, with its own room away from the Amber Slime.
+
+Live workshop tests verified a single hit and mana loss, movement away, and a wall cutting the link. Across 28 current and legacy Floor 3 seeds, the new encounter retained its position after the neighboring Slime or Mimic was defeated. Defeat and an unclaimed coin drop survived restore.

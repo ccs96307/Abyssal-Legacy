@@ -1,5 +1,6 @@
 using AbyssalLegacy.Application;
 using AbyssalLegacy.Art;
+using AbyssalLegacy.Combat;
 using Godot;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,7 @@ public partial class Main
     private AnimatedSprite2D? _impactBody;
     private Vector2 _restBodyScale;
     private Vector2 _restBodyPosition;
+    private const float WispManaDrain = 12f;
 
     private static bool IsTouchLoot(string kind) =>
         kind is "coins" or "supply" or "gear" or "relic" or "potion" or "cache" or "fungus" or "dropped_item";
@@ -224,18 +226,34 @@ public partial class Main
             _playerHurtTween.TweenProperty(body, "scale", _restBodyScale, .23).SetEase(Tween.EaseType.Out);
             _playerHurtTween.TweenProperty(body, "position", _restBodyPosition, .23).SetEase(Tween.EaseType.Out);
         }
-        var damage = Txt($"−{amount:0.#}", 13, new Color("#ffb1a0"), true);
-        damage.AddThemeConstantOverride("outline_size", 4);
-        damage.AddThemeColorOverride("font_outline_color", new Color("#421d21"));
-        damage.Size = new Vector2(80, 20);
-        damage.Position = new Vector2(-40, -86) * ActorUnit;
-        damage.Scale = Vector2.One * ActorUnit;
-        damage.ZIndex = 50;
-        _player.AddChild(damage);
-        var tween = damage.CreateTween();
-        tween.TweenProperty(damage, "position:y", -110f * ActorUnit, .48);
-        tween.Parallel().TweenProperty(damage, "modulate:a", 0f, .48).SetDelay(.18);
-        tween.TweenCallback(Callable.From(damage.QueueFree));
+        ShowPlayerLoss(_player, $"−{amount:0.#}", new Color("#ffb1a0"), new Color("#421d21"), new Vector2(-40, -86));
+    }
+
+    private void DrainWispMana(PlayerCombatController target)
+    {
+        if (target != _combat || _activeCharacter is not { Alive: true } hero) return;
+        float drained = Mathf.Min(hero.Mana, WispManaDrain);
+        if (drained <= 0) return;
+        hero.Mana -= drained;
+        ShowPlayerLoss(target, Bilingual($"−{drained:0.#} MP", $"−{drained:0.#} 法力"),
+            new Color("#a2edfa"), new Color("#14303d"), new Vector2(14, -84));
+        RequestSnapshot();
+    }
+
+    private void ShowPlayerLoss(Node2D target, string text, Color color, Color outline, Vector2 offset)
+    {
+        var label = Txt(text, 13, color, true);
+        label.AddThemeConstantOverride("outline_size", 4);
+        label.AddThemeColorOverride("font_outline_color", outline);
+        label.Size = new Vector2(80, 20);
+        label.Position = offset * ActorUnit;
+        label.Scale = Vector2.One * ActorUnit;
+        label.ZIndex = 50;
+        target.AddChild(label);
+        var tween = label.CreateTween();
+        tween.TweenProperty(label, "position:y", (offset.Y - 24f) * ActorUnit, .48);
+        tween.Parallel().TweenProperty(label, "modulate:a", 0f, .48).SetDelay(.18);
+        tween.TweenCallback(Callable.From(label.QueueFree));
     }
 
     private void ShowChestRewards(Vector2 origin, IReadOnlyList<string> contents)

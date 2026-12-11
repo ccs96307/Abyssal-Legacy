@@ -47,6 +47,8 @@ public partial class ExpeditionAudio : Node
         _gameplay["BasiliskGaze"] = MakePlayer("BasiliskGaze", -11, MakeBasiliskGaze());
         _gameplay["TrollMend"] = MakePlayer("TrollMend", -12, MakeTrollMending(completed: false));
         _gameplay["TrollHealed"] = MakePlayer("TrollHealed", -11, MakeTrollMending(completed: true));
+        _gameplay["WispLink"] = MakePlayer("WispLink", -12, MakeWispSiphon(release: false));
+        _gameplay["WispDrain"] = MakePlayer("WispDrain", -10, MakeWispSiphon(release: true));
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
@@ -196,6 +198,26 @@ public partial class ExpeditionAudio : Node
             float overtone = MathF.Sin(MathF.Tau * pitch * (completed ? 1.5f : 2.03f));
             float envelope = MathF.Min(1f, t * 38f) * MathF.Pow(1f - t / duration, 1.35f);
             short sample = (short)((rumble * .36f + overtone * .19f) * envelope * short.MaxValue);
+            pcm[i * 2] = (byte)(sample & 255);
+            pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Data = pcm, MixRate = sampleRate, Format = AudioStreamWav.FormatEnum.Format16Bits };
+    }
+
+    private static AudioStreamWav MakeWispSiphon(bool release)
+    {
+        const int sampleRate = 22050;
+        float duration = release ? .26f : .52f;
+        int sampleCount = (int)(sampleRate * duration);
+        byte[] pcm = new byte[sampleCount * 2];
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = i / (float)sampleRate;
+            float pitch = release ? 510f * t - 380f * t * t : 247f * t + 155f * t * t;
+            float glint = MathF.Sin(MathF.Tau * pitch * 1.51f) * .16f;
+            float fundamental = MathF.Sin(MathF.Tau * pitch) * .33f;
+            float envelope = MathF.Min(1f, t * (release ? 175f : 25f)) * MathF.Pow(1f - t / duration, 1.5f);
+            short sample = (short)((fundamental + glint) * envelope * short.MaxValue);
             pcm[i * 2] = (byte)(sample & 255);
             pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
         }

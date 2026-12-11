@@ -150,6 +150,9 @@ public partial class Main
         yield return new(Bilingual("Troll mending", "巨魔療傷"), "vitality",
             Bilingual("A Cave Troll tries to heal once when its life falls to half. Use Ember Pulse (F) or land two hits while it kneels to interrupt the heal.",
                 "洞穴巨魔生命降到一半時會嘗試療傷一次。趁牠跪下時施放火焰脈衝（F）或擊中兩次，即可打斷。"));
+        yield return new(Bilingual("Soul tether", "繫魂線"), "energy",
+            Bilingual($"A Will-o'-the-wisp drains up to {WispManaDrain:0} MP when its tether finishes. Break the line with solid cover or move away before it flashes.",
+                $"引魂鬼火的繫魂線完成時，最多汲取 {WispManaDrain:0} 點法力。趁連線閃亮前繞到牆後或拉遠距離即可扯斷。"));
         yield return new(Bilingual("Healing Draught", "治療藥劑"), "potion",
             Bilingual($"1 · Restore up to {HeroStats.DraughtRecovery:0} life by consuming one draught.",
                 $"1 · 消耗一瓶藥劑，最多回復 {HeroStats.DraughtRecovery:0} 點生命。"), "Healing Draught");

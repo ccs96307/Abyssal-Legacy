@@ -80,6 +80,9 @@ public partial class Main
         entries.Add(new("cave_troll", "Cave Troll", "洞穴巨魔",
             "Sidestep the club. When it kneels to heal, use F or land two hits to interrupt.",
             "側移避開木棒。牠跪下療傷時，按 F 或連續擊中兩次即可打斷。", "cave_troll", 1));
+        entries.Add(new("will_o_wisp", "Will-o'-the-wisp", "引魂鬼火",
+            "Break the tether by retreating or getting behind a wall before it flashes.",
+            "被繫魂線連上時，繞到牆後或拉開距離，就能扯斷連線。", "will_o_wisp", 3));
         return entries;
     }
 

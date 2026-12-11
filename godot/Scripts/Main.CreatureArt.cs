@@ -33,7 +33,8 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
-                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76, "cave_troll" => 108, _ => 85 };
+                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
+                "cave_troll" => 108, "will_o_wisp" => 76, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
             if (mimic)
             {
@@ -49,6 +50,7 @@ public partial class Main
                 _audio.Sound("ChestOpen");
             };
         }
+        if (assetId == "will_o_wisp") combatant.WispSiphonedPlayer += DrainWispMana;
         combatant.TelegraphStarted += (target, duration, pattern) =>
         {
             string action = pattern switch
@@ -60,6 +62,7 @@ public partial class Main
                 EnemyCombatant.AmberRipplePattern => "charge",
                 EnemyCombatant.GargoyleDivePattern => "charge",
                 EnemyCombatant.BasiliskGazePattern => "charge",
+                EnemyCombatant.WispSiphonPattern => "charge",
                 EnemyCombatant.TrollMendPattern => "mend",
                 _ => boss ? "melee" : "attack",
             };
@@ -68,6 +71,7 @@ public partial class Main
             animator.WindUpCombatAction(action, target - host.GlobalPosition, windup);
             if (pattern == EnemyCombatant.BasiliskGazePattern) _audio.Sound("BasiliskGaze");
             else if (pattern == EnemyCombatant.TrollMendPattern) _audio.Sound("TrollMend");
+            else if (pattern == EnemyCombatant.WispSiphonPattern) _audio.Sound("WispLink");
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
@@ -76,7 +80,8 @@ public partial class Main
                 animator.PlayAction("attack");
                 animator.Face(direction);
             }
-            else if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern or EnemyCombatant.BasiliskGazePattern)
+            else if (pattern is "contact_bite" or "mimic_lunge" or EnemyCombatant.AmberRipplePattern
+                or EnemyCombatant.BasiliskGazePattern or EnemyCombatant.WispSiphonPattern)
                 animator.PlayAction("attack", direction);
             else animator.CommitCombatAction(pattern == "charge_line");
             if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
@@ -94,6 +99,11 @@ public partial class Main
             {
                 if (succeeded) _audio.Sound("TrollHealed");
                 else animator.PlayAction(combatant.State == EnemyCombatant.CombatState.Recovery ? "recovery" : "idle");
+            }
+            else if (pattern == EnemyCombatant.WispSiphonPattern)
+            {
+                if (succeeded) _audio.Sound("WispDrain");
+                else if (animator.CurrentAction != "attack") animator.PlayAction("recovery");
             }
             else if (pattern == EnemyCombatant.GargoyleDivePattern)
             {

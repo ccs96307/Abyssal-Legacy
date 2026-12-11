@@ -12,15 +12,16 @@ public partial class Main
 {
     private readonly record struct DungeonEventScene(string Key, string Name, string Detail, string Icon);
 
-    private Vector2? FindDungeonEncounterSite(Random rng, IReadOnlyList<Vector2> enemySites)
+    private Vector2? FindDungeonEncounterSite(Random rng, IReadOnlyList<Vector2> enemySites, Vector2? reservedSite = null)
     {
         if (_dungeon is not { } dungeon) return null;
         var fixtures = _persistentMarkers.Where(m => m.Floor == _floor && m.Kind is "chest" or "dungeon_event")
             .Select(m => m.Position)
             .Concat(_worldMarkers.Where(m => m.MarkerId.StartsWith("objective-", StringComparison.Ordinal)).Select(m => m.Position))
             .Concat(dungeon.FurnishingSites.Select(DungeonWorld.CellCenter)).ToArray();
+        int reservedRoom = reservedSite is { } site ? dungeon.GetRoomIdAt(DungeonWorld.WorldToCell(site)) : -1;
         var rooms = Enumerable.Range(0, dungeon.GetRoomCount())
-            .Where(r => r != dungeon.GetSpawnRoomId() && r != dungeon.GetExitRoomId())
+            .Where(r => r != dungeon.GetSpawnRoomId() && r != dungeon.GetExitRoomId() && r != reservedRoom)
             .OrderBy(_ => rng.Next());
         foreach (int room in rooms)
         {
@@ -38,6 +39,7 @@ public partial class Main
             {
                 if (point.DistanceSquaredTo(dungeon.GetSpawnPosition()) < 360 * 360
                     || point.DistanceSquaredTo(dungeon.GetDescentPosition()) < 250 * 250
+                    || (reservedSite is { } prior && point.DistanceSquaredTo(prior) < 250 * 250)
                     || fixtures.Any(p => p.DistanceSquaredTo(point) < 110 * 110)
                     || enemySites.Any(p => p.DistanceSquaredTo(point) < 88 * 88)) continue;
                 return point;
@@ -46,7 +48,7 @@ public partial class Main
         return null;
     }
 
-    private void SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress, IReadOnlyList<Vector2> enemySites)
+    private void SpawnDungeonSideEncounters(PackedScene enemyScene, FloorProgress progress, IReadOnlyList<Vector2> enemySites)
     {
         if (_worldRoot is null || _floor is < 1 or > 4) return;
         var (species, siteSalt) = _floor switch
@@ -56,9 +58,19 @@ public partial class Main
             3 => ("amber_slime", 0x579A1F2D),
             _ => ("stone_gargoyle", 0x5E618ADF),
         };
+        Vector2? primarySite = SpawnDungeonSideEncounter(enemyScene, progress, enemySites, species, siteSalt);
+        if (_floor == 3)
+            SpawnDungeonSideEncounter(enemyScene, progress, enemySites, "will_o_wisp", 0x4E0F39B5, primarySite);
+    }
+
+    private Vector2? SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress,
+        IReadOnlyList<Vector2> enemySites, string species, int siteSalt, Vector2? reservedSite = null)
+    {
+        if (_worldRoot is null
+            || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites, reservedSite) is not { } position) return null;
         string id = FloorEnemyPrefix(_floor, progress) + species;
-        if (_deadEnemyIds.Contains(id)
-            || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites) is not { } position) return;
+        // Reserve the encounter's original site even after it is defeated.
+        if (_deadEnemyIds.Contains(id)) return position;
 
         var enemy = enemyScene.Instantiate<EnemyCombatant>();
         enemy.Name = id;
@@ -69,6 +81,7 @@ public partial class Main
         health.Died += killer => OnEnemyDied(id, enemy, killer);
         _worldRoot.AddChild(enemy);
         RegisterMonster(enemy, id, species, _floor, _floorSeed);
+        return position;
     }
 
     private void SpawnDungeonEvents()

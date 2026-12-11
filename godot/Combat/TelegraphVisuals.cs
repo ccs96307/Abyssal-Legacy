@@ -77,6 +77,9 @@ public partial class TelegraphVisuals : Node2D
             case EnemyCombatant.TrollMendPattern:
                 DrawCaveTrollMend(_combatant.CaveTrollMendProgress, pulse);
                 break;
+            case EnemyCombatant.WispSiphonPattern:
+                DrawWispTether(_combatant);
+                break;
             case "ground_slam":
                 float slamRadius = _combatant is AbyssalGuardian boss ? boss.SlamRadius : 40f;
                 DrawPixelDisk(Vector2.Zero, slamRadius, color with { A = color.A * pulse }, 2);
@@ -155,6 +158,29 @@ public partial class TelegraphVisuals : Node2D
         DrawColoredPolygon(_basiliskFan, new Color("#92ef8d", fill));
         DrawPolyline(_basiliskFan, edge, 2f, true);
         DrawLine(_basiliskFan[^1], _basiliskFan[0], edge, 2f, true);
+    }
+
+    private void DrawWispTether(EnemyCombatant wisp)
+    {
+        if (!wisp.IsWispTetherActive) return;
+        float progress = wisp.WispTetherProgress;
+        Vector2 source = Vector2.Up * 34f * wisp.WorldUnit;
+        Vector2 end = ToLocal(wisp.WispTetherPoint) + Vector2.Up * 31f * wisp.WorldUnit;
+        Vector2 side = source.DirectionTo(end).Orthogonal();
+        float tension = Mathf.Clamp(source.DistanceTo(end) / (EnemyCombatant.WispTetherReach * wisp.WorldUnit), 0, 1);
+        Vector2 joint = source.Lerp(end, .48f) + side * Mathf.Sin(progress * Mathf.Tau * 2) * (1f - tension) * 8f;
+        Color wire = new Color("#55adc6", .72f).Lerp(new Color("#d6fcff"), progress);
+        Color halo = new Color("#488ac0", .22f + progress * .19f);
+        DrawLine(source, joint, halo, 7f, true);
+        DrawLine(joint, end, halo, 7f, true);
+        DrawLine(source, joint, wire, 2f, true);
+        DrawLine(joint, end, wire, 2f, true);
+        for (int i = 0; i < 3; i++)
+        {
+            float along = (progress * 2f + i / 3f) % 1f;
+            Vector2 mote = along < .48f ? source.Lerp(joint, along / .48f) : joint.Lerp(end, (along - .48f) / .52f);
+            DrawRect(new Rect2(mote.Round() - Vector2.One, new Vector2(3, 3)), new Color("#d6fcff"));
+        }
     }
 
     private void DrawCaveTrollClub(Color color, float pulse)

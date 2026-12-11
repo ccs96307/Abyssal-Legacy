@@ -241,7 +241,8 @@ public partial class Main : Node2D
                     aiming = foe.IsTelegraphing || foe.IsGargoyleAirborne
                         || foe.State == EnemyCombatant.CombatState.Recovery
                             && (foe.IsBasilisk || foe.AttackPattern is EnemyCombatant.GargoyleDivePattern
-                                or EnemyCombatant.TrollClubPattern or EnemyCombatant.TrollMendPattern)
+                                or EnemyCombatant.TrollClubPattern or EnemyCombatant.TrollMendPattern
+                                or EnemyCombatant.WispSiphonPattern)
                         || foe.MimicPhase is EnemyCombatant.MimicCombatPhase.Lunge or EnemyCombatant.MimicCombatPhase.Recovery;
                     gazeThreat |= foe.IsBasilisk && foe.IsTelegraphing && foe.IsInsideBasiliskGaze(_player.GlobalPosition);
                 }
@@ -1781,7 +1782,7 @@ public partial class Main : Node2D
         if (createdChest) KeepTreasureChestClearOfEnemies();
         SpawnDungeonEvents();
         SpawnDungeonMimic(enemyScene, progress, placed);
-        SpawnDungeonSideEncounter(enemyScene, progress, placed);
+        SpawnDungeonSideEncounters(enemyScene, progress, placed);
     }
 
     private void SpawnGuardian()

@@ -1159,6 +1159,75 @@
       "source_file": "art-v3/creatures/cave-troll-authored/build_cave_troll.py",
       "sha256": "e88dcd7427d3f81fa4f03430f1b90c1d31c9bfac2a1f047d469dbd11236b930c",
       "size_bytes": 251675
+    },
+    {
+      "id": "will_o_wisp",
+      "name": "Will-o'-the-wisp",
+      "role": "soul tether caster",
+      "file": "will_o_wisp_actions.png",
+      "cell_px": [
+        128,
+        128
+      ],
+      "layout": "128px action-major cels with fixed footing and hovering lantern, eight columns",
+      "texture_pixels_per_unit": 1.65,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 6,
+          "fps": 9,
+          "loop": true
+        },
+        "charge": {
+          "frames": 6,
+          "fps": 7,
+          "loop": false,
+          "impact_frame": 5
+        },
+        "attack": {
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        },
+        "recovery": {
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "hit": {
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "frames": 8,
+          "fps": 9,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "charge",
+        "attack",
+        "recovery",
+        "hit",
+        "death"
+      ],
+      "foot_y": 104,
+      "source_file": "art-v3/creatures/will-o-wisp-authored/build_wisp.py",
+      "sha256": "2e53673d011651be706b4bab1c6f324e6f1d2259354b7fba6c50c552a3fa5c37",
+      "size_bytes": 140962
     }
   ]
 }

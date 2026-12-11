@@ -42,6 +42,7 @@ internal static class DeathMessages
         new("stone_gargoyle", "Stone Gargoyle", "石像鬼"),
         new("basilisk", "Basilisk", "石化蜥蜴"),
         new("cave_troll", "Cave Troll", "洞穴巨魔"),
+        new("will_o_wisp", "Will-o'-the-wisp", "引魂鬼火"),
         new("goblin_captain", "Goblin Captain", "哥布林隊長"),
         new("goblin_archer", "Goblin Archer", "哥布林弓手"),
         new("skeleton_warrior", "Skeleton Warrior", "骷髏戰士"),
