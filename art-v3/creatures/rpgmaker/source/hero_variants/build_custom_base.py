@@ -14,13 +14,13 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance
 
-from build_variants import ART, BASE_SHEETS, DIRECTIONS, HERE, OUTPUT, Artist, clean_turnaround
+from build_variants import ART, BASE_SHEETS, DIRECTIONS, HERE, OUTPUT, clean_turnaround
 from pack_hero_gear import pose_measure, source_cell
 from wardrobe_clothing import SLASH_HANDS
 
 sys.path.insert(0, str(ART.parents[3] / "art-v3/third-party/lpc-slash"))
 from extract import ROWS, SOURCE
-from pack_weapon_variants import AXES, GRIPS, broaden, scale_at_grip, staff_at_grip
+from pack_weapon_variants import AXES, GRIPS, STEEL, broaden, scale_at_grip, staff_at_grip
 
 # The source stands 564 pixels tall. Its original pixels align to the existing
 # 47-world-pixel silhouette at this density, without resampling the neutral art.
@@ -340,9 +340,11 @@ class Figure:
 
     def render(self, offset: Point = (0, 0), angle: float = 0, compress: float = 1,
                hands: tuple[Point, Point] | None = None, feet: tuple[Point, Point] | None = None,
-               *, head_neck: Point | None = None, attack_lead: int | None = None,
-               arm_bends: tuple[Point, Point] | None = None,
-               leg_bends: tuple[Point, Point] | None = None
+               *, head_neck: Point | None = None, head_angle: float | None = None,
+               head_art: Bone | None = None, attack_lead: int | None = None,
+               lead_behind: bool = False, arm_bends: tuple[Point, Point] | None = None,
+               leg_bends: tuple[Point, Point] | None = None,
+               foot_angles: tuple[float, float] | None = None,
                ) -> tuple[Image.Image, Image.Image | None]:
         target = Image.new("RGBA", (CANVAS, CANVAS))
         base = add(self.at(self.core), offset)
@@ -359,7 +361,8 @@ class Figure:
             joint = add(joint, times(difference(tip, core(leg.tip)), 0.48))
             if leg_bends:
                 joint = leg_bends[index]
-            leg.paint(target, root, joint, tip, angle if leg_bends else 0)
+            pitch = foot_angles[index] if foot_angles else angle if leg_bends else 0
+            leg.paint(target, root, joint, tip, pitch)
 
         def paint_arm(surface: Image.Image, index: int) -> None:
             arm = self.arms[index]
@@ -389,123 +392,259 @@ class Figure:
             paint_arm(target, 0)
         if attack_lead != 1:
             paint_arm(target, 1)
+        head = head_art if head_art is not None else self.head
         neck = head_neck if head_neck is not None else core(self.head.start)
-        head_endpoint = add(neck, rotate(difference(self.head.end, self.head.start), angle))
-        self.head.paint(target, neck, head_endpoint)
+        head_endpoint = add(neck, rotate(difference(head.end, head.start), angle if head_angle is None else head_angle))
+        head.paint(target, neck, head_endpoint)
         foreground = None
         if attack_lead is not None:
             foreground = Image.new("RGBA", (CANVAS, CANVAS))
             paint_arm(foreground, attack_lead)
-            target.alpha_composite(foreground)
+            if lead_behind:
+                forearm = foreground.copy()
+                foreground.putalpha(ImageChops.subtract(foreground.getchannel("A"), target.getchannel("A")))
+                forearm.alpha_composite(target)
+                target = forearm
+            else:
+                target.alpha_composite(foreground)
         return target, foreground
 
 
 def idle(figure: Figure, frame: int) -> Image.Image:
     if frame == 0:
         return figure.neutral()
+    # Keep both soles fixed and let the ribcage rise by half a displayed pixel.
+    # The hands lag slightly behind the inhale instead of lifting with the body.
     paws = tuple(figure.at(part.tip) for part in figure.legs)
-    hands = tuple(add(figure.at(part.tip), (0, -4)) for part in figure.arms)
-    return figure.render(offset=(0, -10), feet=paws, hands=hands)[0]
+    hands = tuple(add(figure.at(part.tip), (0, -3)) for part in figure.arms)
+    head_neck = add(figure.at(figure.head.start), (0, -6))
+    return figure.render(offset=(0, -6), feet=paws, hands=hands,
+                         head_neck=head_neck, compress=1.003)[0]
 
 
-def walking(figure: Figure, frame: int) -> Image.Image:
-    if frame == 0:
-        return figure.neutral()
-    phase = (frame - 1) * pi / 4
+# One 8-phase stride plus a ninth cel that closes the loop. Values are source
+# pixels at DENSITY 12. Keeping the first two phases planted gives weight time
+# to settle before toe-off; phase four is the opposing foot's contact.
+FRONT_STEP = (
+    (25, 0, 8), (25, 0, 8), (17, 8, 2), (4, 19, -8),
+    (-18, 4, -8), (-18, 4, -8), (0, 19, -2), (15, 9, 8),
+)
+PROFILE_STEP = (54, 54, 38, 19, 0, -23, -53, -28)
+PROFILE_LIFT = (0, 0, 2, 14, 24, 15, 3, 8)
+
+
+def walking(figure: Figure, frame: int, *, brace: Point | None = None) -> Image.Image:
+    """Render a locomotion cel, optionally pinning the free/offhand to brace.
+
+    `brace` is an absolute high-resolution canvas position, in the same space
+    as Figure.render's hand overrides. It leaves the gait feet and torso intact.
+    """
+    phase_index = frame % 8
+    phase = phase_index * pi / 4
     profile = figure.profile
-    swing = sin(phase)
-    front_stride = 25 * swing if figure.direction == "down" else -25 * swing
-    side_stride = (-1 if figure.direction == "left" else 1) * 62 * swing
-    pedal = []
-    fists = []
+    travel = -1 if figure.direction == "left" else 1
+    depth = -1 if figure.direction == "up" else 1
+    weight = cos(phase)
+    # The body lowers on each landing and rises at the two passing poses.
+    body_y = -8 * (1 - cos(2 * phase)) / 2
+    if profile:
+        body_offset = (travel * 4 * weight, body_y)
+        angle = travel * .025 * sin(phase)
+    else:
+        # Alternate over the supporting leg without shifting the planted feet.
+        body_offset = (-6 * weight, body_y)
+        angle = .018 * sin(phase)
+
+    pedal, fists = [], []
     for index, (arm, leg) in enumerate(zip(figure.arms, figure.legs)):
         sign = -1 if index == 0 else 1
-        stride = side_stride * sign if profile else -(1.0 - abs(swing)) * sign * 13
-        lift = -max(0, sign * cos(phase)) * (20 if profile else 25)
-        pedal.append(add(figure.at(leg.tip), (stride, lift + (0 if profile else front_stride * sign * .50))))
-        fists.append(add(figure.at(arm.tip), (-sign * side_stride * .60 if profile else 4 * abs(swing) * sign,
-                                             -sign * front_stride * .85 if not profile else -abs(swing) * 10)))
-    body_offset = (2 * swing, 9 * abs(swing) - 5)
-    return figure.render(offset=body_offset, angle=0.014 * swing, feet=tuple(pedal), hands=tuple(fists))[0]
+        local_phase = (phase_index + (4 if index else 0)) % 8
+        if profile:
+            stride = PROFILE_STEP[local_phase]
+            lift = PROFILE_LIFT[local_phase]
+            pedal.append(add(figure.at(leg.tip), (travel * stride, -lift)))
+            # Arms counter-swing the same-side leg with a smaller, softer arc.
+            fists.append(add(figure.at(arm.tip), (-travel * stride * .53,
+                                                   -sin(local_phase * pi / 4) * 8)))
+        else:
+            forward, lift, width = FRONT_STEP[local_phase]
+            pedal.append(add(figure.at(leg.tip), (sign * width, depth * forward - lift)))
+            # Forward and back views project the same arm swing into depth.
+            fists.append(add(figure.at(arm.tip), (sign * 2,
+                                                   -depth * forward * .42)))
+    if brace is not None:
+        offhand = 0 if figure.direction == "down" else 1
+        fists[offhand] = brace
+    return figure.render(offset=body_offset, angle=angle,
+                         feet=tuple(pedal), hands=tuple(fists))[0]
 
 
-# The blade grip lands on the same gameplay hand anchors and frame timings.
-# Left-facing uses the extended far hand. Other directions use the near/right.
-def attack(figure: Figure, motion: Image.Image, frame: int) -> tuple[Image.Image, Image.Image]:
-    direction = figure.direction
-    pose = pose_measure(motion, direction, "attack")
-    keys = SLASH_HANDS[direction][frame]
-    lead = 0 if direction == "left" else 1
-    if len(keys) == 1:
-        keys = (keys[0], (72, 70))
-    if direction == "right":
-        keys = tuple(reversed(keys))
-    keys = list(keys)
-    grip = GRIPS[ROWS[DIRECTIONS.index(direction)]][frame]
-    keys[lead] = grip
-    palms = tuple(on_canvas((x + .5, y + .5)) for x, y in keys)
-    chest_delta = difference(pose["torso"], (63.5, 71.5) if not figure.profile else
-                              ((61.7, 72.0) if direction == "left" else (65.2, 72.0)))
-    angle = {"down": (0, .05, .17, -.06, -.14, -.12),
-             "up": (0, -.05, .06, -.06, -.12, -.15),
-             "left": (0, -.11, -.09, .09, .13, .10),
-             "right": (0, .11, .09, -.09, -.13, -.10)}[direction][frame]
-    feet = tuple(add(figure.at(foot.tip), (chest_delta[0] * (5 if n == 0 else 3),
-                                          max(-3, min(9, chest_delta[1] * 3)))) for n, foot in enumerate(figure.legs))
-    body, fist = figure.render(offset=on_canvas(chest_delta), angle=angle, feet=feet, hands=palms,
-                               attack_lead=lead)
-    return body, fist
-
-
-# First reach, shoulder tuck, contact, turnover and both recovery poses.
-# Left/right rotate the same amount around the forward shoulder.
-ROLL_ANGLE = {
-    "down": (0, -.08, -.32, -1.17, -2.11, -3.14, .98, .35, .17, .06),
-    "left": (0, -.27, -.66, -1.34, -2.14, -2.83, -3.92, .88, .54, .18),
-    "right": (0, .27, .66, 1.34, 2.14, 2.83, 3.92, -.88, -.54, -.18),
-    "up": (0, .09, .36, 1.21, 2.14, 3.14, -.98, -.35, -.17, -.06),
+# The source cel's head offset, stance and fist reach are registered
+# independently. Transferring the sword grip to an unarmed cel would put
+# its wrist on the other side of the body in three north-facing frames.
+ATTACK_HEAD_SHIFT = {
+    "down": ((0, 0), (0, 0), (-1, 2), (2, 1), (3, 0), (3, 0)),
+    "left": ((0, 0), (-2, 2), (-2, 0), (-3, 0), (-4, 0), (-4, 0)),
+    "right": ((0, 0), (2, 2), (2, 0), (3, 0), (4, 0), (4, 0)),
+    "up": ((0, 0), (0, 1), (-1, 1), (1, 0), (2, 0), (2, 0)),
 }
-ROLL_DEPTH = (1, .85, .72, .64, .68, .72, .68, .71, .79, .87)
-ROLL_FOLD = (0, .49, .84, 1, 1, .98, .95, .80, .63, .38)
+# Screen-left then right for front/back views, far then near in profile.
+ATTACK_FEET_SHIFT = {
+    "down": (((0, 0), (0, 0)),) + (((0, 0), (1, -.6)),) * 5,
+    "left": (((0, 0), (0, 0)),) + (((-1.85, 0), (-.36, .28)),) * 5,
+    "right": (((0, 0), (0, 0)),) + (((.36, .28), (1.85, 0)),) * 5,
+    "up": (((0, 0), (0, 0)),) + (((-.28, .18), (1, 1)),) * 5,
+}
+ATTACK_TORSO = {"down": (63.5, 71), "left": (61.7, 71.9), "right": (65.2, 72), "up": (63.7, 71.5)}
+# The grip on the actual painted shaft, including the small north-facing
+# hidden handle on the first cel and the hand that passes behind the back.
+ATTACK_GRIPS = {
+    "down": ((74, 78), (67, 80), (62, 79), (68, 80), (83, 77), (86, 73)),
+    "left": ((56, 78), (52, 81), (55, 80), (46, 77), (43, 65), (47, 61)),
+    "right": ((71, 78), (75, 81), (72, 80), (81, 77), (84, 65), (80, 61)),
+    "up": ((75, 79), (53, 80), (54, 79), (54, 72), (81, 62), (86, 67)),
+}
 
 
-def dodge(figures: dict[str, Figure], figure: Figure, motion: Image.Image, frame: int) -> Image.Image:
+def attack_grip(direction: str, index: int, name: str) -> Point:
+    source_row = ROWS[DIRECTIONS.index(direction)]
+    return GRIPS[source_row][index] if name == "staff" else ATTACK_GRIPS[direction][index]
+
+
+def attack(figure: Figure, motion: Image.Image, frame: int, weapon: str = "") -> tuple[Image.Image, Image.Image | None]:
+    if not weapon and frame == 0:
+        return figure.neutral(), None
+    direction = figure.direction
+    lead = 0 if direction == "left" or (direction == "up" and weapon == "staff" and frame == 0) else 1
+    # The original fist goes behind the shoulder in the second north recoil.
+    keys = SLASH_HANDS[direction][frame]
+    if len(keys) == 1:
+        keys = (keys[0], (71, 70))
+    neutral = SLASH_HANDS[direction][0]
+    if direction == "right":
+        keys, neutral = tuple(reversed(keys)), tuple(reversed(neutral))
+
+    palms = []
+    for index, arm in enumerate(figure.arms):
+        delta = on_canvas(difference(keys[index], neutral[index]))
+        point = mix(add(figure.at(arm.tip), delta), on_canvas(keys[index]), .28)
+        if weapon and index == lead:
+            point = on_canvas(add(attack_grip(direction, frame, weapon), (.5, .5)))
+        palms.append(point)
+
+    pose = pose_measure(motion, direction, "attack")
+    chest_delta = difference(pose["torso"], ATTACK_TORSO[direction])
+    head_delta = ATTACK_HEAD_SHIFT[direction][frame]
+    angle = max(-.19, min(.19, (head_delta[0] - chest_delta[0]) * .058))
+    rise = on_canvas(head_delta)
+    neck = add(figure.at(figure.head.start), rise)
+    feet = tuple(add(figure.at(foot.tip), on_canvas(shift))
+                 for foot, shift in zip(figure.legs, ATTACK_FEET_SHIFT[direction][frame]))
+    north_recoil = direction == "up" and (frame in (1, 2, 3) if weapon else frame == 2)
+    lead_behind = north_recoil or (direction == "left" and frame == 0)
+    return figure.render(offset=on_canvas(chest_delta), angle=angle, feet=feet, hands=tuple(palms),
+                         head_neck=neck, attack_lead=lead, lead_behind=lead_behind)
+
+
+GUARD_HANDS = {
+    "down": ((56.6, 77), (58, 72), 0, (54.5, 72)),
+    "left": ((61.5, 77), (55, 72), 1, (62, 72.5)),
+    "right": ((66.5, 77), (73, 72), 1, (66, 72.5)),
+    "up": ((71.4, 77), (70, 71), 1, (73.4, 72)),
+}
+
+
+def shield_pose(figure: Figure, frame: int) -> Image.Image:
+    if frame == 0:
+        return figure.neutral()
+    start, raised, offhand, bent = GUARD_HANDS[figure.direction]
+    progress = frame / 4
+    hands = [figure.at(part.tip) for part in figure.arms]
+    elbows = [figure.at(part.joint) for part in figure.arms]
+    hands[offhand] = on_canvas(mix(start, raised, progress))
+    elbows[offhand] = mix(elbows[offhand], on_canvas(bent), progress)
+    steer = {"left": -.08, "right": .08, "up": -.03, "down": .03}[figure.direction]
+    return figure.render(offset=(0, 10 * progress), angle=steer * progress,
+                         feet=tuple(figure.at(part.tip) for part in figure.legs),
+                         hands=tuple(hands), arm_bends=tuple(elbows))[0]
+
+
+@dataclass(frozen=True)
+class RollKey:
+    head: Point
+    lean: float
+    look: float
+    depth: float
+    elbows: tuple[Point, Point]
+    hands: tuple[Point, Point]
+    knees: tuple[Point, Point]
+    feet: tuple[Point, Point]
+    toe_pitch: float = 0
+
+
+# Keys use the original 128-unit pose space. Frames 2/3 catch the ground with
+# the hands, 4/5 pass over the shoulder, and 6–9 plant the hand and leading foot
+# to recover. The vertical clips stay on the travel axis in screen space.
+ROLL_RIGHT = (
+    RollKey((69, 60), .52, .10, .88, ((74, 73), (62, 72)), ((78, 75), (65, 77)), ((67, 85), (56, 82)), ((71, 92), (53, 89))),
+    RollKey((73, 66), .93, .24, .78, ((68, 83), (73, 82)), ((69, 92), (77, 92)), ((58, 82), (65, 85)), ((55, 88), (62, 92))),
+    RollKey((75, 76), 1.53, .64, .77, ((65, 85), (72, 88)), ((69, 92), (77, 92)), ((56, 76), (59, 79)), ((52, 69), (55, 76)), .68),
+    RollKey((72, 86), 2.13, 1.75, .66, ((63, 77), (67, 84)), ((67, 77), (71, 81)), ((55, 74), (59, 73)), ((62, 71), (67, 75)), 1.15),
+    RollKey((69, 86), 2.82, 2.68, .82, ((66, 76), (62, 79)), ((61, 72), (65, 73)), ((58, 68), (62, 63)), ((56, 61), (63, 55)), 2.54),
+    RollKey((59, 71), -.81, -.33, .69, ((64, 77), (70, 80)), ((72, 79), (77, 78)), ((73, 78), (78, 82)), ((73, 87), (78, 90)), -.4),
+    RollKey((72, 72), .64, .28, .84, ((65, 80), (71, 84)), ((69, 87), (75, 92)), ((59, 84), (67, 85)), ((55, 92), (70, 92))),
+    RollKey((71, 65), .52, .19, .83, ((62, 76), (72, 82)), ((60, 80), (73, 91)), ((59, 84), (67, 85)), ((54, 92), (67, 92))),
+    RollKey((69, 60), .28, .08, .91, ((67, 73), (65, 75)), ((73, 77), (72, 80)), ((57, 83), (69, 85)), ((56, 92), (72, 92))),
+)
+
+ROLL_DOWN = (
+    RollKey((64, 61), -.08, .03, .82, ((55, 72), (73, 76)), ((56, 77), (69, 81)), ((58, 84), (68, 84)), ((58, 92), (69, 90))),
+    RollKey((64, 67), .07, -.02, .64, ((54, 81), (74, 82)), ((52, 92), (75, 92)), ((59, 85), (69, 83)), ((59, 92), (70, 91))),
+    RollKey((59, 77), -1.62, -.70, .65, ((56, 84), (70, 86)), ((55, 92), (70, 92)), ((69, 77), (72, 73)), ((67, 78), (71, 70)), -.77),
+    RollKey((64, 87), -2.83, -2.76, .65, ((57, 82), (71, 81)), ((59, 77), (69, 75)), ((58, 76), (65, 73)), ((58, 68), (66, 68)), 2.97),
+    RollKey((64, 86), pi, pi, .87, ((57, 77), (71, 77)), ((59, 72), (70, 72)), ((58, 65), (69, 64)), ((58, 56), (70, 56)), pi),
+    RollKey((66, 71), .24, .11, .58, ((56, 79), (74, 84)), ((53, 85), (76, 93)), ((59, 85), (69, 84)), ((58, 92), (71, 91))),
+    RollKey((64, 72), -.25, -.11, .62, ((52, 83), (75, 80)), ((52, 93), (72, 86)), ((58, 84), (69, 85)), ((59, 91), (71, 92))),
+    RollKey((63, 65), -.16, -.04, .77, ((54, 77), (73, 82)), ((55, 84), (74, 92)), ((57, 83), (70, 85)), ((57, 92), (70, 92))),
+    RollKey((64, 59), .03, 0, .91, ((54, 73), (74, 74)), ((56, 81), (72, 80)), ((57, 83), (71, 84)), ((56, 92), (72, 92))),
+)
+
+ROLL_UP = (
+    RollKey((63, 59), .09, -.05, .87, ((55, 76), (74, 71)), ((54, 82), (74, 76)), ((58, 84), (69, 84)), ((58, 92), (69, 89))),
+    RollKey((64, 63), .06, .03, .78, ((53, 79), (75, 78)), ((51, 88), (76, 89)), ((58, 84), (70, 83)), ((59, 92), (68, 91))),
+    RollKey((70, 74), 1.57, .76, .64, ((57, 83), (75, 84)), ((56, 89), (77, 92)), ((55, 73), (62, 77)), ((52, 69), (60, 72)), .72),
+    RollKey((66, 86), 2.83, 2.74, .66, ((58, 81), (73, 80)), ((60, 75), (71, 76)), ((61, 73), (69, 74)), ((61, 67), (69, 68)), 2.98),
+    RollKey((64, 86), pi, pi, .86, ((57, 77), (71, 76)), ((59, 72), (70, 72)), ((58, 65), (69, 64)), ((58, 56), (70, 56)), pi),
+    RollKey((66, 66), .25, .12, .64, ((54, 79), (74, 75)), ((51, 91), (74, 84)), ((58, 85), (68, 80)), ((57, 93), (66, 89))),
+    RollKey((66, 69), .19, .14, .64, ((55, 79), (74, 83)), ((52, 86), (76, 93)), ((60, 85), (70, 84)), ((56, 92), (69, 92))),
+    RollKey((63, 57), -.07, .05, .89, ((53, 72), (74, 74)), ((50, 85), (74, 83)), ((57, 81), (69, 85)), ((55, 90), (68, 92))),
+    RollKey((64, 58), 0, 0, .91, ((53, 73), (75, 74)), ((53, 81), (74, 82)), ((57, 83), (71, 84)), ((55, 92), (72, 92))),
+)
+
+
+def dodge(figures: dict[str, Figure], figure: Figure, frame: int) -> Image.Image:
     if frame in (0, 10, 11):
         return idle(figure, 1 if frame == 10 else 0)
     direction = figure.direction
-    angle = ROLL_ANGLE[direction][frame]
-    depth = ROLL_DEPTH[frame]
-    fold = ROLL_FOLD[frame]
-    skull = Artist.skull_bounds(motion, direction, frame)
-    head_center = on_canvas(((skull[0] + skull[2]) / 2, (skull[1] + skull[3]) / 2))
-    if direction == "down" and 3 <= frame <= 6:
-        figure = figures["left" if frame <= 5 else "right"]
-    if direction == "up" and 3 <= frame <= 6:
-        figure = figures["right" if frame <= 5 else "left"]
-    neck = add(head_center, rotate((0, 72), angle))
-    core_position = add(neck, rotate((0, 97 * depth), angle))
-    shift = difference(core_position, figure.at(figure.core))
+    key = (ROLL_RIGHT if figure.profile else ROLL_DOWN if direction == "down" else ROLL_UP)[frame - 1]
+    flip = -1 if direction == "left" else 1
+    lean, look = key.lean * flip, key.look * flip
 
-    def bend_position(neutral: Point, tucked: Point) -> Point:
-        relative = difference(neutral, figure.core)
-        return add(core_position, rotate(mix(relative, tucked, fold), angle))
+    def point(p: Point) -> Point:
+        return on_canvas((64 + (p[0] - 64) * flip, p[1]))
 
-    knees, feet, elbows, hands = [], [], [], []
-    for index, (leg, arm) in enumerate(zip(figure.legs, figure.arms)):
-        side = -1 if index == 0 else 1
-        forward = -1 if figure.direction == "left" else 1
-        stagger = side if figure.profile else 0
-        knee_x = forward * (93 + stagger * 16) if figure.profile else 49 * side
-        elbow_x = forward * (78 + stagger * 13) if figure.profile else 75 * side
-        knees.append(bend_position(leg.joint, (knee_x, 88 + stagger * 13)))
-        feet.append(bend_position(leg.tip, (knee_x * .51, 144 + stagger * 20)))
-        elbows.append(bend_position(arm.joint, (elbow_x, -4 + stagger * 12)))
-        hands.append(bend_position(arm.tip, (knee_x * .81, 60 + stagger * 12)))
-
-    body, _ = figure.render(offset=shift, angle=angle, compress=depth, hands=tuple(hands), feet=tuple(feet),
-                            head_neck=neck, arm_bends=tuple(elbows), leg_bends=tuple(knees))
-    # The contact point transfers smoothly from the feet to shoulder and back.
-    # Lock its floor line so neither extremity can dip below the player shadow.
+    head = figures["up"].head if not figure.profile and frame in (4, 5) else figure.head
+    neck = difference(point(key.head), rotate(difference(head.end, head.start), look))
+    tx, ty = difference(figure.core, figure.trunk.start)
+    core = add(neck, rotate((tx, (ty + 12) * key.depth), lean))
+    shift = difference(core, figure.at(figure.core))
+    body, _ = figure.render(offset=shift, angle=lean, compress=key.depth,
+                            head_neck=neck, head_angle=look, head_art=head,
+                            hands=tuple(map(point, key.hands)), feet=tuple(map(point, key.feet)),
+                            arm_bends=tuple(map(point, key.elbows)), leg_bends=tuple(map(point, key.knees)),
+                            foot_angles=(key.toe_pitch * flip,) * 2)
+    # Contact moves from planted hand to shoulder and finally to the lead foot.
+    # Ensure the outline sits on the same floor line throughout the transfer.
     placed = Image.new("RGBA", (CANVAS, CANVAS))
     left, top, right, bottom = body.getbbox()
     placed.alpha_composite(body.crop((left, top, right, bottom)), (left, 94 * DENSITY - (bottom - top)))
@@ -553,21 +692,36 @@ def pack(cels: dict[str, list[Cel]], size: int = ATLAS_WIDTH) -> tuple[Image.Ima
     return art, dict(cell_size=CANVAS, animations=records), blade
 
 
-def weapon_cel(canvas: Image.Image, forearm: Image.Image, name: str, source_row: int, index: int,
-               behind: Image.Image, foreground: Image.Image, blade: Image.Image) -> Cel:
-    grip = GRIPS[source_row][index]
+def blade_surface(behind: Image.Image, foreground: Image.Image) -> Image.Image:
+    exposed = Image.new("L", foreground.size)
+    width, height = foreground.size
+    for y in range(height):
+        for x in range(width):
+            front = foreground.getpixel((x, y))
+            if front in STEEL or (not front[3] and behind.getpixel((x, y)) in STEEL):
+                exposed.putpixel((x, y), 255)
+    return exposed
+
+
+def weapon_cel(canvas: Image.Image, forearm: Image.Image, name: str, direction: str, index: int,
+               behind: Image.Image, foreground: Image.Image) -> Cel:
+    grip = attack_grip(direction, index, name)
+    source_row = ROWS[DIRECTIONS.index(direction)]
     distance = DENSITY
     if name == "staff":
-        staff, blade = staff_at_grip(grip, AXES[source_row][index])
+        staff, marker = staff_at_grip(grip, AXES[source_row][index])
         if behind.getbbox() is not None and foreground.getbbox() is None:
             behind, foreground = staff, Image.new("RGBA", staff.size)
         else:
             behind, foreground = Image.new("RGBA", staff.size), staff
-    elif name != "slash":
-        scale = .60 if name == "dagger" else 1.16
-        behind, foreground = (scale_at_grip(p, grip, scale) for p in (behind, foreground))
-        if name == "greatsword":
-            behind, foreground = broaden(behind), broaden(foreground)
+        blade = marker.getchannel("A")
+    else:
+        if name != "slash":
+            scale = .60 if name == "dagger" else 1.16
+            behind, foreground = (scale_at_grip(p, grip, scale) for p in (behind, foreground))
+            if name == "greatsword":
+                behind, foreground = broaden(behind), broaden(foreground)
+        blade = blade_surface(behind, foreground)
 
     def native(weapon: Image.Image) -> Image.Image:
         return weapon.resize(canvas.size, Image.Resampling.NEAREST)
@@ -586,19 +740,18 @@ def weapon_cel(canvas: Image.Image, forearm: Image.Image, name: str, source_row:
         sx, sy = grip
         near = [(u, v) for u in range(max(0, sx - 9), min(128, sx + 10))
                 for v in range(max(0, sy - 9), min(128, sy + 10)) if alpha.getpixel((u, v))]
-        if near:
+        if near and grip not in near:
             nearest = min(near, key=lambda p: (p[0] - sx) ** 2 + (p[1] - sy) ** 2)
             tip = on_canvas((nearest[0] + .5, nearest[1] + .5))
             axis = unit(difference(tip, (x, y)))
             tail = difference((x, y), times(axis, 18))
             ink = ImageDraw.Draw(result)
-            ink.line((tail, tip), fill="#2a2029", width=19)
-            ink.line((tail, tip), fill="#694b3e", width=11)
-            if nearest != grip:
-                for share in (.20, .55, .80):
-                    center = mix(tail, tip, share)
-                    span = times(perpendicular(axis), 5)
-                    ink.line((difference(center, span), add(center, span)), fill="#99733c", width=3)
+            ink.line((tail, tip), fill="#2a2029", width=23)
+            ink.line((tail, tip), fill="#84583f", width=13)
+            for share in (.20, .55, .80):
+                center = mix(tail, tip, share)
+                span = times(perpendicular(axis), 5)
+                ink.line((difference(center, span), add(center, span)), fill="#99733c", width=3)
     close = Image.new("L", canvas.size)
     radius = 2.25 * distance
     ImageDraw.Draw(close).ellipse((x - radius, y - radius, x + radius, y + radius), fill=255)
@@ -607,11 +760,12 @@ def weapon_cel(canvas: Image.Image, forearm: Image.Image, name: str, source_row:
     fingers.putalpha(grip_alpha)
     result.alpha_composite(fingers)
     # Palette changes only target visible blade pixels, never the knuckles.
-    dye = native(blade).getchannel("A")
+    dye = native(blade)
+    blocked = canvas.getchannel("A").point(lambda n: 255 if n else 0)
     visible_weapon = ImageChops.lighter(above.getchannel("A"),
-                                        ImageChops.subtract(under.getchannel("A"), canvas.getchannel("A")))
+                                        ImageChops.subtract(under.getchannel("A"), blocked))
     dye = ImageChops.multiply(dye, visible_weapon)
-    dye = ImageChops.subtract(dye, grip_alpha)
+    dye = ImageChops.subtract(dye, grip_alpha.point(lambda n: 255 if n else 0))
     return Cel.trim(result, dye)
 
 
@@ -622,7 +776,6 @@ def build() -> Iterator[tuple[str, Image.Image, dict | None, Image.Image | None]
     strikes = ("slash", "dagger", "greatsword", "staff")
     behind = Image.open(SOURCE / "lpc-back.png").convert("RGBA")
     foreground = Image.open(SOURCE / "lpc-sword.png").convert("RGBA")
-    masks = {name: Image.open(ART / f"{name}_blade_mask.png").convert("RGBA") for name in strikes}
     for action, path in BASE_SHEETS.items():
         source = originals[action]
         clips: dict[str, list[Cel]] = {}
@@ -635,26 +788,34 @@ def build() -> Iterator[tuple[str, Image.Image, dict | None, Image.Image | None]
                 for name in strikes:
                     weapons[name][f"attack_{direction}"] = []
             for index in range(source.width // 128):
-                old = source_cell(source, index, row)
                 if action == "idle":
                     pose = idle(figure, index)
                 elif action == "walk":
                     pose = walking(figure, index)
                 elif action == "dodge":
-                    pose = dodge(figures, figure, old, index)
+                    pose = dodge(figures, figure, index)
                 else:
-                    pose, forearm = attack(figure, old, index)
+                    old = source_cell(source, index, row)
+                    pose, _ = attack(figure, old, index)
+                    sword_pose = attack(figure, old, index, "slash")
+                    staff_pose = attack(figure, old, index, "staff")
                     back = source_cell(behind, index, ROWS[row])
                     front = source_cell(foreground, index, ROWS[row])
                     for name in strikes:
-                        blade = source_cell(masks[name], index, row)
+                        held, forearm = staff_pose if name == "staff" else sword_pose
                         weapons[name][f"attack_{direction}"].append(
-                            weapon_cel(pose, forearm, name, ROWS[row], index, back, front, blade))
+                            weapon_cel(held, forearm, name, direction, index, back, front))
                 clips[key].append(Cel.trim(pose))
         yield path, *pack(clips)
         for name, frames in weapons.items():
             if frames:
                 yield f"{name}_attack.png", *pack(frames)
+    guarding = {}
+    for direction, figure in figures.items():
+        guarding[f"guard_{direction}"] = [Cel.trim(shield_pose(figure, frame)) for frame in range(5)]
+        brace = on_canvas(GUARD_HANDS[direction][1])
+        guarding[f"guardwalk_{direction}"] = [Cel.trim(walking(figure, frame, brace=brace)) for frame in range(9)]
+    yield "lpc_guard.png", *pack(guarding)
     yield "portrait.png", poses[0], None, None
 
 

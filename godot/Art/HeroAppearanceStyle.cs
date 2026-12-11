@@ -29,7 +29,7 @@ public static class HeroAppearanceStyle
     public static void EnsureAssetsReady(string? id)
     {
         if (Normalize(id) != CustomBase) return;
-        string[] packed = ["lpc_idle", "lpc_walk", "lpc_roll", "lpc_unarmed_attack", "slash_attack", "dagger_attack", "greatsword_attack", "staff_attack"];
+        string[] packed = ["lpc_idle", "lpc_walk", "lpc_roll", "lpc_unarmed_attack", "lpc_guard", "slash_attack", "dagger_attack", "greatsword_attack", "staff_attack"];
         foreach (string name in packed)
         {
             string png = VariantDirectory(id) + name + ".png";

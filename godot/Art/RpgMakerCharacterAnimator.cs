@@ -44,11 +44,14 @@ public partial class RpgMakerCharacterAnimator : Node
     private PlayerCombatController? _controller;
     private bool _moving, _drivenByCombat;
     private float _breathClock, _elapsed;
+    private float _guardProgress;
+    private bool _guardMoving;
     private Vector2 _aim = Vector2.Down;
     private Vector2 _restPosition, _restScale;
     public AnimatedSprite2D Sprite => _sprite;
     public string FacingDirection { get; private set; } = "down";
     public string CurrentAction { get; private set; } = "idle";
+    public bool UsesHighDetailAppearance => UseLpcWarrior && HeroAppearanceStyle.IsHighDetail(AppearanceStyleId);
     private bool InAction => CurrentAction is "attack" or "dodge";
     public event Action<string>? ActionCompleted;
     public Vector2 StrikePlaneOffset => _restPosition;
@@ -252,9 +255,17 @@ public partial class RpgMakerCharacterAnimator : Node
     {
         _moving = velocity.LengthSquared() > .04f;
         if (InAction) return;
-        if (_controller is { } combat && (combat.IsGuarding || ShowCombatAim)) Face(combat.GuardFacing);
+        if (_controller is { } combat && (combat.IsGuarding || ShowCombatAim
+            || (UsesHighDetailAppearance && _guardProgress > .001f))) Face(combat.GuardFacing);
         else if (_moving) Face(velocity);
         Locomotion();
+    }
+
+    internal void SetGuardPose(float raisedProgress, bool moving)
+    {
+        if (!UseLpcWarrior) return;
+        _guardProgress = Mathf.Clamp(raisedProgress, 0, 1);
+        _guardMoving = moving;
     }
 
     public void Face(Vector2 direction)
@@ -486,6 +497,28 @@ public partial class RpgMakerCharacterAnimator : Node
         CurrentAction = _moving ? "walk" : "idle";
         string name = $"{CurrentAction}_{FacingDirection}";
         _sprite.SpeedScale = _moving && _controller?.IsSprinting == true ? PlayerCombatController.SprintMultiplier : 1f;
+        if (UseLpcWarrior && HeroAppearanceStyle.IsHighDetail(AppearanceStyleId) && _guardProgress > .001f)
+        {
+            bool guardWalking = _guardProgress >= .999f && _moving && _guardMoving;
+            string guardName = $"{(guardWalking ? "guardwalk" : "guard")}_{FacingDirection}";
+            if (_sprite.Animation != guardName)
+            {
+                _sprite.Animation = guardName;
+                if (guardWalking) _sprite.Play(guardName);
+                else _sprite.Pause();
+            }
+            if (guardWalking)
+            {
+                if (!_sprite.IsPlaying()) _sprite.Play(guardName);
+            }
+            else
+            {
+                if (_sprite.IsPlaying()) _sprite.Pause();
+                int progressFrame = Mathf.Clamp(Mathf.RoundToInt(_guardProgress * 4), 0, 4);
+                if (_sprite.Frame != progressFrame) _sprite.SetFrameAndProgress(progressFrame, 0);
+            }
+            return;
+        }
         if (UseCampRhythm && !_moving)
         {
             if (_sprite.Animation != name) _sprite.Animation = name;
@@ -561,12 +594,18 @@ public partial class RpgMakerCharacterAnimator : Node
         int virtualCell = LpcVirtualCell;
         var frames = new SpriteFrames();
         frames.RemoveAnimation("default");
-        foreach (var (action, resource, loop) in new[]
+        var actions = new List<(string Action, string Resource, bool Loop)>
         {
             ("idle", "lpc_idle.png", true), ("walk", "lpc_walk.png", true),
             ("attack", "slash_attack.png", false), ("unarmed", "lpc_unarmed_attack.png", false),
             ("dodge", LpcRollAnimation.FileName, false)
-        })
+        };
+        if (HeroAppearanceStyle.IsHighDetail(AppearanceStyleId))
+        {
+            actions.Add(("guard", "lpc_guard.png", false));
+            actions.Add(("guardwalk", "lpc_guard.png", true));
+        }
+        foreach (var (action, resource, loop) in actions)
         {
             string sheetPath = HeroAppearanceStyle.TexturePath(AppearanceStyleId, resource);
             var sheet = GD.Load<Texture2D>(sheetPath);
@@ -586,14 +625,20 @@ public partial class RpgMakerCharacterAnimator : Node
                 int frameCount = packed
                     ? GetPackedFrameCount(AppearanceStyleId, resource, metadataKey)
                     : sheet.GetWidth() / LpcCell;
+                if (density > 1 && action == "guard" && frameCount != 5)
+                    throw new InvalidOperationException($"Expected five guard progress frames for {Directions[row]}, got {frameCount}.");
+                if (density > 1 && (action is "walk" or "guardwalk") && frameCount != 9)
+                    throw new InvalidOperationException($"Expected nine locomotion frames for {Directions[row]}, got {frameCount}.");
                 if (action == "dodge" && frameCount != LpcRollAnimation.FrameCount)
                     throw new InvalidOperationException($"Expected {LpcRollAnimation.FrameCount} roll frames for {Directions[row]}, got {frameCount}.");
                 for (int column = 0; column < frameCount; column++)
                 {
+                    float duration = density > 1 && (action is "walk" or "guardwalk") && (column == 0 || column == 8)
+                        ? .5f : 1f;
                     if (HeroAppearanceStyle.TryGetPackedCel(AppearanceStyleId, resource, metadataKey, column, out var cel))
-                        frames.AddFrame(name, HeroAppearanceStyle.MakePackedFrame(sheet, cel));
+                        frames.AddFrame(name, HeroAppearanceStyle.MakePackedFrame(sheet, cel), duration);
                     else
-                        frames.AddFrame(name, PixelArtFactory.MakeRegion(sheet, new Vector2I(LpcCell, LpcCell), column, row));
+                        frames.AddFrame(name, PixelArtFactory.MakeRegion(sheet, new Vector2I(LpcCell, LpcCell), column, row), duration);
                 }
             }
         }

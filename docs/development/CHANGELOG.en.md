@@ -892,3 +892,11 @@ The original adventurer, Frontier Ranger and Ember Knight are available for comp
 Template village walls and doors are about 25% lower, with the eave overlapping the façade. Procedural towns cap the ground storey of ordinary buildings lower and reduce the pitch of standalone domestic roofs by 18%. Halls and shrines keep their taller profile, and attached wings keep their shared roof pitch. Room dimensions, thresholds and collision stay on the original building grid.
 
 Verified that visible pixels in all four neutral poses match the master exactly and checked 212 high-detail cels. Native input tests exercised four attack and roll directions, running and guarding. Verified style selection and reload, dungeon and Workshop transitions, town door interaction and indoor cutaways. Captured a matched-seed comparison of the village doorway before and after the change.
+
+## 2026-12-12 — High-detail adventurer motion review
+
+Compared all four facings of the original and high-detail avatars at the same foot origin, camera scale, and 60 Hz action timing. Idles use a smaller breathing cycle. The gait alternates weight, foot lift, and arm counter-swing, with a faster cadence for running.
+
+Unarmed strikes have their own fist positions. Weapon handles meet the gripping hand, and the north-facing recoil places the tucked arm behind the torso. Re-keyed the roll around the planted hand, tucked knees, shoulder turn, and lead-foot recovery. Vertical rolls keep their own facing. The high-detail avatar now raises and lowers its arm with the shield and keeps stepping while guarding. The artwork retains the source texture density and the original adventurer retains its existing motions.
+
+Checked 268 high-detail cels and confirmed all four neutral poses match the preceding release pixel for pixel. Recorded original and revised avatars with matched live input for four-way slashes, twelve-frame rolls, and guarded movement. Regression checks covered raising and lowering the shield, guarded movement, strike contact, rolling, and the Workshop.

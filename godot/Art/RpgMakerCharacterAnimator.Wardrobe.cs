@@ -94,6 +94,8 @@ public partial class RpgMakerCharacterAnimator
         {
             "attack" => $"attack_{_lpcWeaponKind}",
             "unarmed" => "attack",
+            "guard" => "idle",
+            "guardwalk" => "walk",
             _ => action,
         };
         foreach (var (slot, layer) in _wardrobeLayers)
@@ -101,7 +103,8 @@ public partial class RpgMakerCharacterAnimator
             layer.Texture = _wardrobePieces.TryGetValue(slot, out string? piece)
                 ? WardrobeSheet(piece, actionSheet) : null;
             layer.Visible = layer.Texture is not null && (slot != "offhand" || !_shieldRaised);
-            layer.RegionRect = new Rect2(_sprite.Frame * LpcCell, row * LpcCell, LpcCell, LpcCell);
+            int frame = action == "guard" ? Mathf.Min(_sprite.Frame, 1) : _sprite.Frame;
+            layer.RegionRect = new Rect2(frame * LpcCell, row * LpcCell, LpcCell, LpcCell);
         }
     }
 

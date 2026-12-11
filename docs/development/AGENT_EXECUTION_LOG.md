@@ -1492,3 +1492,11 @@ The primary session also performed both combat strikes through E in a normal God
 - The primary session generated and integrated the original artworks, added package and test coverage, and reviewed the four swing directions and twelve-frame rolls at 60 Hz in the native OpenGL game. Frame checks covered all 212 high-density cels and compared all visible resting pixels against the original turnaround. The four motion textures for equipped weapons preserve the original stroke geometry and use a high-density connection at the hand.
 
 Review images, source-pixel audit, simulation logs, and the live capture are under `release/reviews/20261212-hero-variants`.
+
+## 2026-12-12 · High-detail adventurer motion review
+
+- `/root/hero_and_house_qa` matched old and high-detail animation cels for all 32 action and facing pairs. The same live actor retained its floor anchor and camera zoom on appearance change. The front high-detail silhouette is narrower than the original even though its standing height is comparable.
+- `/root/hero_locomotion` set the breathing and gait phases, including a pinned support foot, lifted passing foot and opposing arm swing. The primary session strengthened the travel silhouette and checked the gait seam.
+- `/root/native_hero_poses` separated the unarmed and equipped pose keys, registered the 96 weapon cels to their grips, and fitted the north-facing arm behind the body during recoil.
+- `/root/hero_appearance_runtime` added native-density guard progress and walking playback, coordinated the shield and forearm position, and retained the original appearance's shield placement. The primary session keyed the raised arm, aligned the direction during shield lowering, and re-keyed all four rolls around distinct hand, shoulder and foot contact phases.
+- The primary session verified the deterministic atlas output and checked all 268 high-detail cels, including the four unchanged neutral poses, the roll baseline and the gait seam. Recorded both versions at matched 60 Hz input and confirmed four complete slashes and rolls. The live loadout, active strike, expedition HUD and Workshop checks passed. The full paired review, archive-ready playback and logs are under `release/reviews/20261212-hero-motion-audit/`.

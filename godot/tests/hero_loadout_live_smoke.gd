@@ -87,18 +87,50 @@ func _run() -> void:
 			or not (sprite.offset * sprite.scale).is_equal_approx(previous_offset * previous_scale):
 		_fail("The high-density appearance changed the world-scale foot anchor.")
 		return
-	for action in ["idle", "walk", "unarmed", "dodge"]:
+	for action in ["idle", "walk", "unarmed", "dodge", "guard", "guardwalk"]:
 		for direction in FACINGS:
 			if not _check_custom_base_frames(sprite, "%s_%s" % [action, direction]): return
 	for weapon in ["Rustbound Sword", "Ratfang Dagger", "Deepstone Greatsword", "Wayfarer Staff"]:
 		animator.SetEquipment(weapon, "")
 		for direction in FACINGS:
 			if not _check_custom_base_frames(sprite, "attack_" + direction): return
+	animator.SetEquipment("Rustbound Sword", "")
+	var player := main.get_node("World/Player")
+	player.HasShield = true
+	for frame in 40:
+		await physics_frame
+	var guard := InputEventMouseButton.new()
+	guard.position = root.get_mouse_position()
+	guard.button_index = MOUSE_BUTTON_RIGHT
+	guard.pressed = true
+	Input.parse_input_event(guard)
+	for frame in 14:
+		await physics_frame
+	if not player.IsGuarding or not str(sprite.animation).begins_with("guard_") or sprite.frame != 4:
+		_fail("Holding the shield never raised the adventurer's guard pose.")
+		return
+	Input.action_press("move_right")
+	for frame in 6:
+		await physics_frame
+	Input.action_release("move_right")
+	if not str(sprite.animation).begins_with("guardwalk_"):
+		_fail("The adventurer slid using the stationary guard pose while walking.")
+		return
+	guard.pressed = false
+	Input.parse_input_event(guard)
+	for frame in 16:
+		await physics_frame
+	if player.IsGuarding or not str(sprite.animation).begins_with("idle_"):
+		_fail("Lowering the shield did not restore the regular idle stance.")
+		return
 
-	print("PASS: Shared hero loadout, in-progress appearance swaps and four-direction high-density gameplay cels.")
+	print("PASS: Shared hero loadout, four-direction native-density cels, guard raise, guarded gait and release.")
 	quit(0)
 
 func _check_custom_base_frames(sprite: AnimatedSprite2D, pose: String) -> bool:
+	if not sprite.sprite_frames.has_animation(pose) or sprite.sprite_frames.get_frame_count(pose) == 0:
+		_fail("High-detail pose is missing: " + pose)
+		return false
 	for index in sprite.sprite_frames.get_frame_count(pose):
 		var cel := sprite.sprite_frames.get_frame_texture(pose, index) as AtlasTexture
 		if cel == null or cel.get_size() != Vector2(1536, 1536) \
