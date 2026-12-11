@@ -360,6 +360,7 @@ public partial class PlayerCombatController : CharacterBody2D
                 float radius = target switch
                 {
                     AbyssalGuardian => 25f * WorldUnit,
+                    EnemyCombatant { IsCaveTroll: true } troll => EnemyCombatant.TrollBodyRadius * troll.WorldUnit,
                     EnemyCombatant enemy when enemy.GetNodeOrNull<AnimatedSprite2D>("CreatureSprite") is { } sprite
                         => Mathf.Clamp(8f * sprite.Scale.X / .95f, 8, 16) * WorldUnit,
                     _ => 8f * WorldUnit,

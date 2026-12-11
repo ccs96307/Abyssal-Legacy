@@ -828,3 +828,11 @@ The workshop adds a peaceful display and its 26th combat door. A seeded Floor 4 
 The Basilisk's jade eyes light up for 0.85 seconds as it fixes the direction of its gaze. The cone flashes once. A traveller caught looking back takes level-scaled damage and briefly moves at 58% speed. Turn the cursor away, step outside the cone, put a wall in the way, or time a roll to avoid the gaze. A stone tint and status icon show when the slow is active. The Basilisk has original four-direction animation and a hiss that announces its gaze.
 
 The workshop adds a peaceful preview and its 27th combat door. A seeded Floor 2 side room can hold a level 6–10 Basilisk. Checked placement across 24 seeds, including five with a Mimic. Verified stable actor identity and that defeat persists with one unclaimed coin drop after restore.
+
+## 2026-12-11 — Classic monster 05 · Cave Troll
+
+The Cave Troll lifts its club and commits to a heavy blow in the marked direction. Sidestep the strike and counter as the troll lifts the club off the ground. At half life the troll kneels once and spends 1.6 seconds mending. A completed mend restores 28% of its maximum life. Ember Pulse (F) or two landed hits during the kneel stop the heal and leave a one-second opening.
+
+The troll has original four-direction pixel animation, including the braced club and the kneeling mend, with sound cues and separate strike and mend markers. Its peaceful preview and duel are in the test workshop. A seeded side room on Floor 1 can hold a level 1–5 troll.
+
+Tested the club hit, sidestep, completed heal, and both interrupts with live inputs in the Godot workshop. Checked placement, level, relic caches, and save restoration on 28 Floor 1 seeds, including four using the older layout rules.

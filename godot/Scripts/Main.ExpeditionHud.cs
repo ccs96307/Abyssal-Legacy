@@ -309,6 +309,7 @@ public partial class Main
             ("amber_slime", _) => Bilingual("Amber Slime", "琥珀史萊姆"),
             ("stone_gargoyle", _) => Bilingual("Stone Gargoyle", "石像鬼"),
             ("basilisk", _) => Bilingual("Basilisk", "石化蜥蜴"),
+            ("cave_troll", _) => Bilingual("Cave Troll", "洞穴巨魔"),
             ("skeleton_archer", _) => Bilingual("Skeleton Archer", "骷髏弓手"),
             ("skeleton_warrior", _) => Bilingual("Skeleton Warrior", "骷髏戰士"),
             ("tomb_guardian", _) => Bilingual("Tomb Guardian", "墓穴守衛"),

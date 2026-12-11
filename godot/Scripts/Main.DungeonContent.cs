@@ -48,9 +48,10 @@ public partial class Main
 
     private void SpawnDungeonSideEncounter(PackedScene enemyScene, FloorProgress progress, IReadOnlyList<Vector2> enemySites)
     {
-        if (_worldRoot is null || _floor is < 2 or > 4) return;
+        if (_worldRoot is null || _floor is < 1 or > 4) return;
         var (species, siteSalt) = _floor switch
         {
+            1 => ("cave_troll", 0x38927217),
             2 => ("basilisk", 0x37BB8D51),
             3 => ("amber_slime", 0x579A1F2D),
             _ => ("stone_gargoyle", 0x5E618ADF),

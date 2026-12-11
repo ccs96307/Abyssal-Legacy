@@ -1403,3 +1403,16 @@ All 24 Floor 4 samples had a valid level 16–20 side encounter. Five contained 
 The local .NET build passed with zero warnings and errors. All 24 sampled Floor 2 seeds had a reachable side-room encounter in the level 6–10 range, with five also containing a Mimic. Verified that clearing the Mimic kept the Basilisk's position, level and identifier, and that defeating the Basilisk saved exactly one unclaimed coin marker. The 27-door workshop, monster progression, floor transitions through Floor 5, and the previous three classic-monster duels passed. Evidence is under release/reviews/20261211-basilisk.
 
 The portable duel fixture also verified scaled damage, fixed aim and protection outside the cone. Recorded the live cursor test and verified startup of the standalone Linux export with both new textures packaged.
+
+## 2026-12-11 · Classic monster 05 · Cave Troll
+
+| Contributor | Model | Work and evidence |
+| --- | --- | --- |
+| /root/troll_art | GPT-6 Luna | Authored the four-direction troll, club, kneeling mend and recovery frames, with a reproducible atlas generator and a contact sheet. |
+| /root/troll_combat | GPT-6 Luna | Implemented the locked club strike, one-use half-life mend, Ember and two-hit interrupts, and their ground markers. Verified the project build. |
+| /root/troll_qa | GPT-6 Luna | Built a workshop exercise using the actual encounter door, Ember key, and clickable sword aim. |
+| /root | Primary session | Reviewed action direction and canvas margins, matched melee contact to the troll's ground collision, and integrated the work with the Floor 1 spare-room generator, workshop, catalog, bilingual names and audio. |
+
+The campaign probe found a legal level 1–5 troll on 24 current and four legacy Floor 1 seeds. Each sample retained its relic caches and chest. The troll's identifier, position and level survived restore, and its defeat persisted one unclaimed coin drop without advancing the relic objective. The 28-door workshop, regular spawn counts, Floor 1 rat bite, Floor 4 guardian, creature loader, treasure, Ember, monster growth, floor entry and descent, and previous four duel regressions passed. Evidence is under release/reviews/20261211-cave-troll.
+
+The final atlas contains 224 cels, including held poses, with transparent margins on every edge. The local .NET build reported zero warnings and errors. The live workshop duel passed headless and under OpenGL, including a lateral escape from the locked club lane, a completed 28% heal, one Ember hit to cancel, and two genuine sword contacts to cancel. The Linux export packaged the atlas and started a campaign in an isolated data directory.

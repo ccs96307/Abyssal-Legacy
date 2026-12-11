@@ -147,6 +147,9 @@ public partial class Main
         yield return new(Bilingual("Petrifying gaze", "石化凝視"), "petrified",
             Bilingual("A Basilisk slows movement when it catches you looking back. Turn your aim away, leave the cone, or take cover before the flash.",
                 "與石化蜥蜴對視會降低移動速度。閃光出現前可轉開視線、走出凝視範圍，或躲到牆後。"));
+        yield return new(Bilingual("Troll mending", "巨魔療傷"), "vitality",
+            Bilingual("A Cave Troll tries to heal once when its life falls to half. Use Ember Pulse (F) or land two hits while it kneels to interrupt the heal.",
+                "洞穴巨魔生命降到一半時會嘗試療傷一次。趁牠跪下時施放火焰脈衝（F）或擊中兩次，即可打斷。"));
         yield return new(Bilingual("Healing Draught", "治療藥劑"), "potion",
             Bilingual($"1 · Restore up to {HeroStats.DraughtRecovery:0} life by consuming one draught.",
                 $"1 · 消耗一瓶藥劑，最多回復 {HeroStats.DraughtRecovery:0} 點生命。"), "Healing Draught");

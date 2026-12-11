@@ -140,8 +140,12 @@ func _run() -> void:
 	var footsteps: Array[Vector2] = []
 	var elites := 0
 	var packed := false
+	var cave_trolls := 0
 	for enemy in main.get_node("World").get_children():
-		if str(enemy.name).begins_with("enemy-1-"):
+		var id := str(enemy.name)
+		if not id.begins_with("enemy-1-"): continue
+		if id.ends_with("-cave_troll"): cave_trolls += 1
+		if id.get_slice("-", 3).is_valid_int():
 			var art := enemy.get_node_or_null("CreatureAnimator")
 			if art != null: floor_one_roster[art.AssetId] = true
 			for point in footsteps:
@@ -152,7 +156,10 @@ func _run() -> void:
 		_fail("The adjacent-growth Floor 1 must mix creature types")
 		return
 	if footsteps.size() < 38 or footsteps.size() > 50 or not packed or elites == 0:
-		_fail("A fresh Floor 1 needs 38–50 dense mixed enemies, clustered packs and visible elites")
+		_fail("A fresh Floor 1 needs 38–50 regular enemies, clustered packs and visible elites")
+		return
+	if cave_trolls != 1:
+		_fail("The sampled Floor 1 must have one Cave Troll side encounter")
 		return
 	var hp_before: float = player_health.CurrentHealth
 	first.set("NoticeRange", 200.0)

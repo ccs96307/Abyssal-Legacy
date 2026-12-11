@@ -90,6 +90,7 @@ public partial class EnemyCombatant : CharacterBody2D
         var dt = (float)delta;
         if (State == CombatState.Dead) return;
         if (IsMimic && TickMimic(dt)) return;
+        if (TickCaveTroll(dt)) return;
         _targetValidationTimer -= dt;
         if (Target is not null && (!GodotObject.IsInstanceValid(Target)
             || (_targetValidationTimer <= 0 && !IsCurrentTargetAlive())))
@@ -374,6 +375,9 @@ public partial class EnemyCombatant : CharacterBody2D
             case "basilisk":
                 ConfigureBasilisk();
                 break;
+            case "cave_troll":
+                ConfigureCaveTroll();
+                break;
         }
     }
 
@@ -436,6 +440,7 @@ public partial class EnemyCombatant : CharacterBody2D
     protected virtual void OnDamaged(float amount, string kind, Node? source, float current)
     {
         if (kind == "shield_blocked") return;
+        HandleCaveTrollDamage(amount, kind, source, current);
         bool wokeMimicThisHit = IsDormantMimic && current > 0;
         if (wokeMimicThisHit) WakeMimic(source as Node2D);
         if (IsAmberRippleActive) return;
@@ -458,6 +463,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void OnDied(Node? killer)
     {
+        ClearCaveTrollMend();
         ClearGargoyleDive();
         ClearAmberRipple();
         SetMimicRecovery(false);

@@ -71,6 +71,12 @@ public partial class TelegraphVisuals : Node2D
             case EnemyCombatant.BasiliskGazePattern:
                 DrawBasiliskGaze(progress, pulse);
                 break;
+            case EnemyCombatant.TrollClubPattern:
+                DrawCaveTrollClub(color, pulse);
+                break;
+            case EnemyCombatant.TrollMendPattern:
+                DrawCaveTrollMend(_combatant.CaveTrollMendProgress, pulse);
+                break;
             case "ground_slam":
                 float slamRadius = _combatant is AbyssalGuardian boss ? boss.SlamRadius : 40f;
                 DrawPixelDisk(Vector2.Zero, slamRadius, color with { A = color.A * pulse }, 2);
@@ -149,6 +155,43 @@ public partial class TelegraphVisuals : Node2D
         DrawColoredPolygon(_basiliskFan, new Color("#92ef8d", fill));
         DrawPolyline(_basiliskFan, edge, 2f, true);
         DrawLine(_basiliskFan[^1], _basiliskFan[0], edge, 2f, true);
+    }
+
+    private void DrawCaveTrollClub(Color color, float pulse)
+    {
+        Vector2 forward = _combatant!.CaveTrollLockedDirection.Normalized();
+        Vector2 side = forward.Orthogonal();
+        float reach = EnemyCombatant.TrollClubRange * _combatant.WorldUnit;
+        float halfWidth = EnemyCombatant.TrollClubRange * .52f * _combatant.WorldUnit;
+        var nearLeft = -side * halfWidth;
+        var nearRight = side * halfWidth;
+        var farRight = forward * reach + side * halfWidth;
+        var farLeft = forward * reach - side * halfWidth;
+        var vertices = new[] { nearLeft, nearRight, farRight, farLeft };
+        DrawColoredPolygon(vertices, new Color("#d89b54", .10f + .08f * pulse));
+        var edge = new Color("#ffd990", .48f + .42f * pulse);
+        DrawPolyline(vertices, edge, 2f, true);
+        // Emphasize the far edge of the locked strike.
+        DrawLine(farLeft, farRight, new Color("#f3c077", .75f + .2f * pulse), 3f, true);
+        DrawPixelDisk(forward * reach, 3f, color with { A = .75f }, 2);
+    }
+
+    private void DrawCaveTrollMend(float progress, float pulse)
+    {
+        const int segments = 12;
+        const float radius = 19f;
+        var muted = new Color("#83a75a", .32f + .12f * pulse);
+        var bright = new Color("#b6e17b", .88f);
+        for (int i = 0; i < segments; i++)
+        {
+            float start = Mathf.Tau * i / segments;
+            float end = Mathf.Tau * (i + .68f) / segments;
+            var a = new Vector2(Mathf.Cos(start), Mathf.Sin(start)) * radius;
+            var b = new Vector2(Mathf.Cos(end), Mathf.Sin(end)) * radius;
+            DrawLine(a, b, i < Mathf.RoundToInt(progress * segments) ? bright : muted, 3f, true);
+        }
+        DrawLine(new Vector2(-5, 0), new Vector2(5, 0), new Color("#b6e17b", .62f), 2f);
+        DrawLine(new Vector2(0, -5), new Vector2(0, 5), new Color("#d4f59b", .75f), 2f);
     }
 
     private void DrawGargoyleLanding(Vector2 center, Color color, float pulse)

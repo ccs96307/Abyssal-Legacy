@@ -45,6 +45,8 @@ public partial class ExpeditionAudio : Node
         _gameplay["AmberRipple"] = MakePlayer("AmberRipple", -11, MakeAmberRipple());
         _gameplay["StoneLanding"] = MakePlayer("StoneLanding", -10, MakeStoneLanding());
         _gameplay["BasiliskGaze"] = MakePlayer("BasiliskGaze", -11, MakeBasiliskGaze());
+        _gameplay["TrollMend"] = MakePlayer("TrollMend", -12, MakeTrollMending(completed: false));
+        _gameplay["TrollHealed"] = MakePlayer("TrollHealed", -11, MakeTrollMending(completed: true));
         var settings = new ConfigFile();
         if (settings.Load("user://audio.cfg") == Error.Ok) Muted = settings.GetValue("audio", "mute", false).AsBool();
         if (!Muted && _audible) _activeAmbience.Play();
@@ -174,6 +176,26 @@ public partial class ExpeditionAudio : Node
             float resonance = MathF.Sin(MathF.Tau * (178f * t + 63f * t * t)) * .14f;
             float envelope = MathF.Min(1f, t * 35f) * (1f - t / duration);
             short sample = (short)((hiss + resonance) * envelope * short.MaxValue);
+            pcm[i * 2] = (byte)(sample & 255);
+            pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
+        }
+        return new AudioStreamWav { Data = pcm, MixRate = sampleRate, Format = AudioStreamWav.FormatEnum.Format16Bits };
+    }
+
+    private static AudioStreamWav MakeTrollMending(bool completed)
+    {
+        const int sampleRate = 22050;
+        float duration = completed ? .37f : .63f;
+        int sampleCount = (int)(sampleRate * duration);
+        byte[] pcm = new byte[sampleCount * 2];
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = i / (float)sampleRate;
+            float pitch = (completed ? 192f : 79f) * t + 22f * t * t;
+            float rumble = MathF.Sin(MathF.Tau * pitch);
+            float overtone = MathF.Sin(MathF.Tau * pitch * (completed ? 1.5f : 2.03f));
+            float envelope = MathF.Min(1f, t * 38f) * MathF.Pow(1f - t / duration, 1.35f);
+            short sample = (short)((rumble * .36f + overtone * .19f) * envelope * short.MaxValue);
             pcm[i * 2] = (byte)(sample & 255);
             pcm[i * 2 + 1] = (byte)((sample >> 8) & 255);
         }

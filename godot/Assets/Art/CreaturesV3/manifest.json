@@ -1089,6 +1089,76 @@
       "source_file": "art-v3/creatures/basilisk-authored/build_basilisk.py",
       "sha256": "d2f2c0b107e65b4b4bfff18db5c298c822f3bd0496ea96abad8719003424fede",
       "size_bytes": 105550
+    },
+    {
+      "id": "cave_troll",
+      "name": "Cave Troll",
+      "role": "regenerating club brute",
+      "file": "cave_troll_actions.png",
+      "cell_px": [
+        160,
+        160
+      ],
+      "layout": "160px action-major cels; north, west, east, south; foot line at y=112; 8 frame columns with held terminal cels",
+      "texture_pixels_per_unit": 1.8,
+      "direction_order": [
+        "north",
+        "west",
+        "east",
+        "south"
+      ],
+      "actions": {
+        "idle": {
+          "frames": 4,
+          "fps": 4.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "frames": 8,
+          "fps": 12,
+          "loop": false,
+          "impact_frame": 3
+        },
+        "mend": {
+          "frames": 8,
+          "fps": 8,
+          "loop": false,
+          "impact_frame": 5
+        },
+        "recovery": {
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "hit": {
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "frames": 8,
+          "fps": 7,
+          "loop": false
+        }
+      },
+      "action_order": [
+        "idle",
+        "walk",
+        "attack",
+        "mend",
+        "recovery",
+        "hit",
+        "death"
+      ],
+      "foot_y": 112,
+      "source_file": "art-v3/creatures/cave-troll-authored/build_cave_troll.py",
+      "sha256": "e88dcd7427d3f81fa4f03430f1b90c1d31c9bfac2a1f047d469dbd11236b930c",
+      "size_bytes": 251675
     }
   ]
 }

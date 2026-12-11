@@ -33,7 +33,7 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 114, "giant_rat" => 49, "cave_spider" => 71,
-                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76, _ => 85 };
+                "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76, "cave_troll" => 108, _ => 85 };
             feedback.HealthBarOffset = new Vector2(0, -clearance);
             if (mimic)
             {
@@ -60,12 +60,14 @@ public partial class Main
                 EnemyCombatant.AmberRipplePattern => "charge",
                 EnemyCombatant.GargoyleDivePattern => "charge",
                 EnemyCombatant.BasiliskGazePattern => "charge",
+                EnemyCombatant.TrollMendPattern => "mend",
                 _ => boss ? "melee" : "attack",
             };
             float windup = pattern == EnemyCombatant.GargoyleDivePattern
                 ? EnemyCombatant.GargoyleCrouchDuration : duration;
             animator.WindUpCombatAction(action, target - host.GlobalPosition, windup);
             if (pattern == EnemyCombatant.BasiliskGazePattern) _audio.Sound("BasiliskGaze");
+            else if (pattern == EnemyCombatant.TrollMendPattern) _audio.Sound("TrollMend");
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
@@ -78,14 +80,20 @@ public partial class Main
                 animator.PlayAction("attack", direction);
             else animator.CommitCombatAction(pattern == "charge_line");
             if (pattern == EnemyCombatant.AmberRipplePattern) _audio.Sound("AmberRipple");
+            else if (pattern == EnemyCombatant.TrollClubPattern) _audio.Sound("StoneLanding");
         };
-        combatant.AttackResolved += (_, _, pattern) =>
+        combatant.AttackResolved += (succeeded, _, pattern) =>
         {
             if (pattern == "charge_line") animator.FinishChargeAnimation();
             else if (pattern == EnemyCombatant.AmberRipplePattern) animator.PlayAction("recovery");
             else if (pattern == EnemyCombatant.BasiliskGazePattern)
             {
                 if (combatant.State != EnemyCombatant.CombatState.Recovery) animator.PlayAction("idle");
+            }
+            else if (pattern == EnemyCombatant.TrollMendPattern)
+            {
+                if (succeeded) _audio.Sound("TrollHealed");
+                else animator.PlayAction(combatant.State == EnemyCombatant.CombatState.Recovery ? "recovery" : "idle");
             }
             else if (pattern == EnemyCombatant.GargoyleDivePattern)
             {

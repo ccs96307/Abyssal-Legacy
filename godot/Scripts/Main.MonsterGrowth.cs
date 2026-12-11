@@ -130,6 +130,7 @@ public partial class Main
             "amber_slime" => (1.08f, 1f, 1f, .02f),
             "stone_gargoyle" => (1.03f, 1f, 1f, .06f),
             "basilisk" => (1.06f, 1f, 1f, .035f),
+            "cave_troll" => (1.48f, 1f, 1f, .045f),
             "mimic" => (1.08f, 1.04f, .88f, .03f),
             "goblin_archer" => (.95f, 1.02f, 1.02f, 0f),
             "goblin_captain" => (1.11f, 1.08f, 1f, .03f),

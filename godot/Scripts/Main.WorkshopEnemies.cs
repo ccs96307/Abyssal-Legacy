@@ -77,6 +77,9 @@ public partial class Main
         entries.Add(new("basilisk", "Basilisk", "石化蜥蜴",
             "Move the mouse to look away when its eyes light up, or break line of sight.",
             "牠雙眼亮起時，移動滑鼠讓角色轉開視線，或躲到牆後。", "basilisk", 2));
+        entries.Add(new("cave_troll", "Cave Troll", "洞穴巨魔",
+            "Sidestep the club. When it kneels to heal, use F or land two hits to interrupt.",
+            "側移避開木棒。牠跪下療傷時，按 F 或連續擊中兩次即可打斷。", "cave_troll", 1));
         return entries;
     }
 
