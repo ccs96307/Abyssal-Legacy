@@ -8,12 +8,14 @@ public partial class HumanNpcVisual : Node2D
     private const string Directory = "res://Assets/Art/CharactersRpgMaker/";
     private const string StandardIdle = "res://Assets/Art/SwordReference/lpc_idle.png";
     private const string StandardWalk = "res://Assets/Art/SwordReference/lpc_walk.png";
-    private const int Cell = 128;
+    private const int StandardCell = 128;
     private static readonly string[] DirectionNames = ["down", "left", "right", "up"];
 
     private Sprite2D _body = null!;
     private Node2D _player = null!;
     private string _sheet = "";
+    private string? _walkSheet;
+    private int _cell = StandardCell;
     private bool _camp;
     private Texture2D? _idle;
     private Texture2D? _walk;
@@ -52,6 +54,15 @@ public partial class HumanNpcVisual : Node2D
         _bodyOffset = Vector2.Up * (32 * hero.NativeScale),
     };
 
+    public static HumanNpcVisual CreateWorkshopLpc(string directory, RpgMakerCharacterAnimator hero)
+    {
+        var actor = Create(directory + "idle.png", hero);
+        actor._walkSheet = directory + "walk.png";
+        actor._cell = WorkshopLpcVisuals.Cell;
+        actor._bodyOffset = WorkshopLpcVisuals.FootOffset * hero.NativeScale;
+        return actor;
+    }
+
     public void FollowPlayer(Node2D player)
     {
         _player = player;
@@ -67,16 +78,16 @@ public partial class HumanNpcVisual : Node2D
     public override void _Ready()
     {
         _idle = GD.Load<Texture2D>(_sheet);
-        string walkPath = _sheet == StandardIdle
+        string walkPath = _walkSheet ?? (_sheet == StandardIdle
             ? StandardWalk
-            : _sheet.Replace("_lpc_idle.png", "_lpc_walk.png");
+            : _sheet.Replace("_lpc_idle.png", "_lpc_walk.png"));
         _walk = GD.Load<Texture2D>(walkPath);
         ValidateSheet(_idle, "idle");
         ValidateSheet(_walk, "walk");
         _body = new Sprite2D
         {
             Name = "Body", Texture = _idle,
-            Hframes = _idle.GetWidth() / Cell, Vframes = DirectionNames.Length,
+            Hframes = _idle.GetWidth() / _cell, Vframes = DirectionNames.Length,
             Position = _bodyOffset, Scale = Vector2.One * _nativeScale,
             TextureFilter = TextureFilterEnum.Nearest,
             TextureRepeat = TextureRepeatEnum.Disabled,
@@ -125,7 +136,7 @@ public partial class HumanNpcVisual : Node2D
         if (_body.Texture != texture)
         {
             _body.Texture = texture;
-            _body.Hframes = texture.GetWidth() / Cell;
+            _body.Hframes = texture.GetWidth() / _cell;
         }
 
         if (_camp && GodotObject.IsInstanceValid(_player))
@@ -135,10 +146,10 @@ public partial class HumanNpcVisual : Node2D
         _body.FrameCoords = new Vector2I(CampVisualBeat.FrameAt(elapsed, _body.Hframes), _row);
     }
 
-    private static void ValidateSheet(Texture2D? texture, string action)
+    private void ValidateSheet(Texture2D? texture, string action)
     {
-        if (texture is null || texture.GetHeight() != Cell * DirectionNames.Length || texture.GetWidth() % Cell != 0)
-            throw new System.InvalidOperationException($"Invalid 128px four-direction LPC {action} sheet.");
+        if (texture is null || texture.GetHeight() != _cell * DirectionNames.Length || texture.GetWidth() % _cell != 0)
+            throw new System.InvalidOperationException($"Invalid {_cell}px four-direction LPC {action} sheet: {_sheet}.");
     }
 
     private void ApplyResponse(double delta)

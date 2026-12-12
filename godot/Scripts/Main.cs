@@ -1521,6 +1521,11 @@ public partial class Main : Node2D
             _combat.GuardImpact += () => _audio.Sound("ShieldBlock");
             _combat.AttackReleased += () =>
             {
+                if (heroArt.WorkshopLpcId is { } trial)
+                {
+                    _audio.Attack(thrust: trial is "skeleton_archer" or "farmer" or "fisher");
+                    return;
+                }
                 string? weapon = _activeCharacter?.Equipment.GetValueOrDefault("weapon");
                 if (string.IsNullOrEmpty(weapon)) return;
                 weapon = BaseItemName(weapon);

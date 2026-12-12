@@ -900,3 +900,11 @@ Compared all four facings of the original and high-detail avatars at the same fo
 Unarmed strikes have their own fist positions. Weapon handles meet the gripping hand, and the north-facing recoil places the tucked arm behind the torso. Re-keyed the roll around the planted hand, tucked knees, shoulder turn, and lead-foot recovery. Vertical rolls keep their own facing. The high-detail avatar now raises and lowers its arm with the shield and keeps stepping while guarding. The artwork retains the source texture density and the original adventurer retains its existing motions.
 
 Checked 268 high-detail cels and confirmed all four neutral poses match the preceding release pixel for pixel. Recorded original and revised avatars with matched live input for four-way slashes, twelve-frame rolls, and guarded movement. Regression checks covered raising and lowering the shield, guarded movement, strike contact, rolling, and the Workshop.
+
+## 2026-12-12 — LPC character trials
+
+Added a trial room in the test workshop. Press E at a display to control the original Wanderer, skeleton swordsman, skeleton archer, heavy knight, blacksmith, miner, farmer, or fisher. Take the selected role into the existing combat doors. Sword users can guard while moving, the archer fires a projectile, and the professions each have a tool action.
+
+The four-facing LPC art uses lossless textures at the original hero's world scale and foot origin. The native source layers and reproducible atlas packer are included. The room's credits board lists the artists and licenses, with per-layer records alongside the assets and in the Linux notices.
+
+Verified all seven roles with movement and attack input in four directions, both guarded gaits, a ranged hit in the arena, original-pixel texture imports, and campaign save isolation. Reviewed the roster and action poses at normal game zoom. Exported and launched the Linux build.

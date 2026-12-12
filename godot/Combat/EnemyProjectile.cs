@@ -24,6 +24,8 @@ public partial class EnemyProjectile : Node2D
     public Node? Source { get; set; }
     public Node2D? Target { get; set; }
     public string AttackKind { get; set; } = "arcane_bolt";
+    internal string? TravelTargetGroup { get; set; }
+    internal event System.Action<Node2D, float, Vector2>? TravelHit;
 
     private Vector2 _direction;
     private float _traveled;
@@ -136,23 +138,29 @@ public partial class EnemyProjectile : Node2D
             return;
         }
 
-        if (!IsValidTarget())
+        Node2D? target = TravelTargetGroup is { } group
+            ? FindTravelTarget(group, old, GlobalPosition) : IsValidTarget() ? Target : null;
+        if (target is null)
         {
             if (_traveled >= Units(MaxTravel)) QueueFree();
             else QueueRedraw();
             return;
         }
 
-        var toTarget = Target!.GlobalPosition;
+        var toTarget = target.GlobalPosition;
         var segment = GlobalPosition - old;
         var nearest = old + (segment.LengthSquared() > 0 ? segment * Mathf.Clamp((toTarget - old).Dot(segment) / segment.LengthSquared(), 0f, 1f) : Vector2.Zero);
         float hitRadius = Units(HitRadius);
         if (nearest.DistanceSquaredTo(toTarget) <= hitRadius * hitRadius
             && (nearest.IsEqualApprox(toTarget) || HasClearPath(nearest, toTarget)))
         {
-            var health = Target.GetNodeOrNull<HealthComponent>("Health") ?? Target.GetNodeOrNull<HealthComponent>("HealthComponent");
-            if ((Target as PlayerCombatController)?.IsInvulnerable != true)
-                health?.ApplyDamage(new DamageInfo(GodotObject.IsInstanceValid(Source) ? Source : null, Damage, AttackKind, Origin: old));
+            var health = target.GetNodeOrNull<HealthComponent>("Health") ?? target.GetNodeOrNull<HealthComponent>("HealthComponent");
+            if ((target as PlayerCombatController)?.IsInvulnerable != true)
+            {
+                float applied = health?.ApplyDamage(new DamageInfo(GodotObject.IsInstanceValid(Source) ? Source : null,
+                    Damage, AttackKind, Origin: old)) ?? 0f;
+                if (applied > 0) TravelHit?.Invoke(target, applied, nearest);
+            }
             QueueFree();
             return;
         }
@@ -161,6 +169,26 @@ public partial class EnemyProjectile : Node2D
     }
 
     private bool IsValidTarget() => Target is not null && GodotObject.IsInstanceValid(Target) && Target.IsInsideTree();
+
+    private Node2D? FindTravelTarget(string group, Vector2 from, Vector2 to)
+    {
+        float radius = Units(HitRadius);
+        float closest = float.PositiveInfinity;
+        Node2D? result = null;
+        foreach (var node in GetTree().GetNodesInGroup(group))
+        {
+            if (node is not Node2D target || target == Source || target.IsQueuedForDeletion()) continue;
+            var center = target.GlobalPosition;
+            var contact = Geometry2D.GetClosestPointToSegment(center, from, to);
+            float distance = from.DistanceSquaredTo(center);
+            if (distance >= closest || contact.DistanceSquaredTo(center) > radius * radius) continue;
+            var health = target.GetNodeOrNull<HealthComponent>("Health") ?? target.GetNodeOrNull<HealthComponent>("HealthComponent");
+            if (health is null || health.IsDead || (!contact.IsEqualApprox(center) && !HasClearPath(contact, center))) continue;
+            result = target;
+            closest = distance;
+        }
+        return result;
+    }
 
     private void BeginExplosion(Vector2 point)
     {

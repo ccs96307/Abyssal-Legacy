@@ -15,6 +15,7 @@ python3 "$ROOT/art-v3/third-party/lpc-slash/extract.py" --check
 python3 "$ROOT/art-v3/third-party/lpc-slash/pack_weapon_variants.py" --check
 python3 "$ROOT/art-v3/hero-gear/pack_hero_gear.py" --check
 python3 "$ROOT/art-v3/third-party/lpc-slash/build_thrust.py" --check
+python3 "$ROOT/art-v3/third-party/lpc-workshop/pack_workshop_lpc.py" --check
 python3 "$ROOT/art-v3/reference-rolls/pack.py" --check
 python3 "$ROOT/art-v3/creatures/pack_lpc_roll.py" --check
 python3 "$ROOT/godot/Art/tools/create_pixel_gear_icons.py" --check
@@ -56,6 +57,7 @@ mkdir -p "$TEST_XDG/camera"
 XDG_DATA_HOME="$TEST_XDG/camera" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/camera_zoom_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/workshop_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/workshop_armory_smoke.gd
+"$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/workshop_lpc_trials_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/creative_town_build_smoke.gd
 # The outdoor input smoke starts from an empty town, separate from the furnished-room save.
 mkdir -p "$TEST_XDG/creative-outdoors"

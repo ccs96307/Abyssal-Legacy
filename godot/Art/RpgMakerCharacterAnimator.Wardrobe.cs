@@ -12,7 +12,8 @@ public partial class RpgMakerCharacterAnimator
     private readonly Dictionary<string, string> _wardrobePieces = new();
 
     private bool _shieldRaised;
-    public Texture2D? WardrobePortrait { get; private set; }
+    private Texture2D? _wardrobePortrait;
+    public Texture2D? WardrobePortrait => _workshopLpcPortrait ?? _wardrobePortrait;
 
     internal void SetShieldRaised(bool raised)
     {
@@ -126,7 +127,7 @@ public partial class RpgMakerCharacterAnimator
             composition.BlendRect(overlay, cell, Vector2I.Zero);
         }
         using var cropped = composition.GetRegion(new Rect2I(37, 39, 54, 58));
-        WardrobePortrait = ImageTexture.CreateFromImage(cropped);
+        _wardrobePortrait = ImageTexture.CreateFromImage(cropped);
     }
 
     private void RefreshWardrobeScale()
@@ -170,6 +171,6 @@ public partial class RpgMakerCharacterAnimator
             cropped.Resize(cropWidth, cropHeight, Image.Interpolation.Nearest);
             composition.BlendRect(cropped, new Rect2I(0, 0, cropWidth, cropHeight), Vector2I.Zero);
         }
-        WardrobePortrait = ImageTexture.CreateFromImage(composition);
+        _wardrobePortrait = ImageTexture.CreateFromImage(composition);
     }
 }

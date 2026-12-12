@@ -23,12 +23,13 @@ internal partial class ShieldGuardVisual : Node2D
         Hide();
     }
 
-    public void Step(float delta, bool guarding, Vector2 facing, float nativeScale, bool highDetail)
+    public void Step(float delta, bool guarding, Vector2 facing, float nativeScale, bool highDetail, bool showShield)
     {
         _raised = Mathf.MoveToward(_raised, guarding ? 1 : 0, delta * (guarding ? 8.5f : 10f));
         _impact = Mathf.Max(0, _impact - delta * 5.4f);
         Visible = _raised > 0;
         if (!Visible) return;
+        _shield.Visible = showShield;
 
         float amount = RaisedProgress;
         string pose = HeroSwordStroke.Facing(facing);
@@ -60,6 +61,13 @@ internal partial class ShieldGuardVisual : Node2D
     }
 
     public void Impact() => _impact = 1;
+
+    public void Reset()
+    {
+        _raised = 0;
+        _impact = 0;
+        Hide();
+    }
 
     public override void _Draw()
     {

@@ -38,6 +38,7 @@ public partial class PlayerCombatController : CharacterBody2D
     public bool RunMode { get; set; }
     public bool HasShield { get; set; }
     public bool IsGuarding { get; private set; }
+    private bool CanUseShield => _animator is { WorkshopLpcId: not null } trial ? trial.WorkshopLpcHasShield : HasShield;
     public Vector2 GuardFacing => _facing;
     private Node2D? _weaponPivot;
     private Vector2 _facing = Vector2.Right;
@@ -113,6 +114,20 @@ public partial class PlayerCombatController : CharacterBody2D
         _queuedAim = null;
     }
 
+    internal void ResetWorkshopLpcCombat()
+    {
+        if (IsAttacking)
+        {
+            IsAttacking = false;
+            AttackElapsed = 0;
+            EmitSignal(SignalName.AttackEnded);
+        }
+        IsGuarding = false;
+        _guardVisual.Reset();
+        _animator?.SetShieldRaised(false);
+        SuppressAttackUntilRelease();
+    }
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button || _attackSuppressedUntilRelease) return;
@@ -179,10 +194,11 @@ public partial class PlayerCombatController : CharacterBody2D
             return;
         }
 
-        IsGuarding = HasShield && !IsAttacking && !IsDodging && _stamina > 0
+        var workshop = _animator is { WorkshopLpcId: not null } actor ? actor : null;
+        IsGuarding = CanUseShield && !IsAttacking && !IsDodging && _stamina > 0
             && Input.IsMouseButtonPressed(MouseButton.Right);
         _guardVisual.Step(dt, IsGuarding, _facing, _animator?.NativeScale ?? 1,
-            _animator?.UsesHighDetailAppearance == true);
+            _animator?.UsesHighDetailAppearance == true, showShield: workshop is null);
         _animator?.SetShieldRaised(_guardVisual.Visible);
         _animator?.SetGuardPose(_guardVisual.RaisedProgress, move.LengthSquared() > .01f);
         if (IsGuarding)
@@ -251,7 +267,8 @@ public partial class PlayerCombatController : CharacterBody2D
         float petrifiedSpeed = IsPetrified ? EnemyCombatant.BasiliskPetrificationSpeedMultiplier : 1f;
         float speed = MoveSpeed * (IsGuarding ? .52f : IsSprinting ? SprintMultiplier : 1f) * petrifiedSpeed;
         Velocity = move * speed * WorldUnit * commitment;
-        if (IsAttacking && AttackElapsed >= HeroSwordStroke.Windup && AttackElapsed < HeroSwordStroke.LungeEnd)
+        if (IsAttacking && (workshop is null || workshop.WorkshopLpcHasShield)
+            && AttackElapsed >= HeroSwordStroke.Windup && AttackElapsed < HeroSwordStroke.LungeEnd)
             Velocity += _attackDirection * HeroSwordStroke.LungeSpeed(AttackElapsed) * WorldUnit;
         var beforeMove = GlobalPosition;
         MoveAndSlide();
@@ -259,15 +276,20 @@ public partial class PlayerCombatController : CharacterBody2D
 
         float previous = AttackElapsed;
         bool lpc = _animator?.UseLpcWarrior == true;
-        float duration = lpc ? LpcWarriorStroke.Duration : HeroSwordStroke.Duration;
-        float contactStart = lpc ? LpcWarriorStroke.ContactStart : HeroSwordStroke.ContactStart(_attackDirection);
-        float contactEnd = lpc ? LpcWarriorStroke.ContactEnd : HeroSwordStroke.ActiveEnd;
+        float duration = workshop?.WorkshopLpcAttackDuration ?? (lpc ? LpcWarriorStroke.Duration : HeroSwordStroke.Duration);
+        float contactStart = workshop?.WorkshopLpcContactStart ?? (lpc ? LpcWarriorStroke.ContactStart : HeroSwordStroke.ContactStart(_attackDirection));
+        float contactEnd = workshop is not null ? Mathf.Min(duration, contactStart + .2f)
+            : lpc ? LpcWarriorStroke.ContactEnd : HeroSwordStroke.ActiveEnd;
         AttackElapsed = Mathf.Min(duration, previous + dt);
-        float release = lpc ? LpcWarriorStroke.SlashSoundTime : HeroSwordStroke.Windup;
+        float release = workshop?.WorkshopLpcReleaseTime ?? (lpc ? LpcWarriorStroke.SlashSoundTime : HeroSwordStroke.Windup);
         if (previous < release && AttackElapsed >= release)
+        {
+            if (workshop?.WorkshopLpcUsesBow == true) ShootWorkshopArrow(workshop);
             EmitSignal(SignalName.AttackReleased);
-        if (previous <= contactEnd && AttackElapsed >= contactStart)
-            ResolveSweep(previous, AttackElapsed, beforeMove, contactStart, contactEnd, lpc);
+        }
+        if (workshop?.WorkshopLpcUsesBow != true && workshop?.WorkshopLpcUsesFishingRod != true
+            && previous <= contactEnd && AttackElapsed >= contactStart)
+            ResolveSweep(previous, AttackElapsed, beforeMove, contactStart, contactEnd, lpc, workshop);
         if (AttackElapsed >= duration)
         {
             IsAttacking = false;
@@ -277,7 +299,7 @@ public partial class PlayerCombatController : CharacterBody2D
 
     internal bool TryGuardDamage(DamageInfo hit)
     {
-        if (!IsGuarding || !HasShield || IsInvulnerable || hit.Source is not EnemyCombatant enemy) return false;
+        if (!IsGuarding || !CanUseShield || IsInvulnerable || hit.Source is not EnemyCombatant enemy) return false;
         Vector2 arrival = hit.Origin ?? enemy.GlobalPosition;
         Vector2 toward = GlobalPosition.DirectionTo(arrival);
         if (toward != Vector2.Zero && toward.Dot(_facing) < .46f) return false;
@@ -297,12 +319,13 @@ public partial class PlayerCombatController : CharacterBody2D
         if (IsAttacking || IsDodging) return;
         var point = _queuedAim ?? GetGlobalMousePosition();
         _queuedAim = null;
+        float aimSnapRange = (_animator?.WorkshopLpcUsesBow == true ? WorkshopArrowRange : 84f) * WorldUnit;
         // Aim at the body the player clicked, including the upper half of a towering enemy.
         foreach (var node in GetTree().GetNodesInGroup("damageable"))
         {
             if (node is not EnemyCombatant enemy || enemy.IsQueuedForDeletion()) continue;
             var visibleBody = enemy.GetNodeOrNull<AnimatedSprite2D>("CreatureSprite");
-            if (visibleBody?.SpriteFrames is null || GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) > Mathf.Pow(84 * WorldUnit, 2)) continue;
+            if (visibleBody?.SpriteFrames is null || GlobalPosition.DistanceSquaredTo(enemy.GlobalPosition) > aimSnapRange * aimSnapRange) continue;
             var frame = visibleBody.SpriteFrames.GetFrameTexture(visibleBody.Animation, visibleBody.Frame);
             if (frame is null || !new Rect2(-frame.GetSize() / 2, frame.GetSize()).HasPoint(visibleBody.ToLocal(point))) continue;
             point = enemy.GlobalPosition;
@@ -316,7 +339,8 @@ public partial class PlayerCombatController : CharacterBody2D
         EmitSignal(SignalName.AttackStarted, _facing);
     }
 
-    private void ResolveSweep(float previous, float now, Vector2 beforeMove, float contactStart, float contactEnd, bool lpc)
+    private void ResolveSweep(float previous, float now, Vector2 beforeMove, float contactStart, float contactEnd, bool lpc,
+        RpgMakerCharacterAnimator? workshop)
     {
         float first = Mathf.Max(previous, contactStart);
         float last = Mathf.Min(now, contactEnd);
@@ -332,9 +356,10 @@ public partial class PlayerCombatController : CharacterBody2D
             LpcWarriorStroke.Blade blade;
             if (lpc)
             {
-                blade = LpcWarriorStroke.Sample(_attackDirection, sample, armed);
+                float strokeTime = workshop is null ? sample : LpcWarriorStroke.ContactStart + sample - contactStart;
+                blade = LpcWarriorStroke.Sample(_attackDirection, strokeTime, armed);
                 if (armed && _animator is { } animator)
-                    blade = blade with { Tip = blade.Hand.Lerp(blade.Tip, animator.WeaponReachScale) };
+                    blade = blade with { Tip = blade.Hand.Lerp(blade.Tip, workshop?.WorkshopLpcReachScale ?? animator.WeaponReachScale) };
             }
             else
             {

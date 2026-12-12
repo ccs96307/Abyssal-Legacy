@@ -233,6 +233,7 @@ public partial class Main
             SaveSettings();
             if (_playerCreatureAnimator is { } hero && GodotObject.IsInstanceValid(hero))
                 hero.SetAppearanceStyle(id);
+            if (InWorkshop) ApplyWorkshopLpcSelection();
             RefreshHeroPortrait();
         };
         rows.AddChild(SettingRow(Bilingual("Character appearance", "人物外觀"), heroStyleControls));
@@ -282,6 +283,11 @@ public partial class Main
         }
         else
         {
+            if (_workshopFight is null)
+            {
+                var lpc = SettingsControl("EnterLpcTrials", WorkshopLpcTitle(), TravelToWorkshopLpcTrials);
+                rows.AddChild(SettingRow(Bilingual("Switch and play LPC characters", "切換操控各種 LPC 角色"), lpc));
+            }
             var town = SettingsControl("OpenTownLaboratory", Bilingual("Open Procedural Town Laboratory", "開啟程序化城鎮實驗室"),
                 OpenWorkshopTownLaboratory);
             rows.AddChild(SettingRow(Bilingual("Town planning", "城鎮規劃"), town));

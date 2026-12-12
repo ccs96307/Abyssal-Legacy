@@ -15,6 +15,7 @@ python3 "$ROOT/art-v3/third-party/lpc-slash/extract.py" --check
 python3 "$ROOT/art-v3/third-party/lpc-slash/pack_weapon_variants.py" --check
 python3 "$ROOT/art-v3/hero-gear/pack_hero_gear.py" --check
 python3 "$ROOT/art-v3/third-party/lpc-slash/build_thrust.py" --check
+python3 "$ROOT/art-v3/third-party/lpc-workshop/pack_workshop_lpc.py" --check
 python3 "$ROOT/art-v3/reference-rolls/pack.py" --check
 python3 "$ROOT/art-v3/creatures/pack_lpc_roll.py" --check
 python3 "$ROOT/godot/Art/tools/create_pixel_gear_icons.py" --check
@@ -54,6 +55,8 @@ install -m 755 "$ROOT/tools/try-sword-reference.sh" "$(dirname "$OUT")/TrySwordR
 cp "$ROOT/godot/Assets/Art/SwordReference/CREDITS.txt" "$NOTICE_DIR/Calciumtrice-Warrior.txt"
 cp "$ROOT/godot/Assets/Art/SwordReference/LPC_CREDITS.txt" "$NOTICE_DIR/LPC-Slash.txt"
 cp "$ROOT/art-v3/third-party/lpc-slash/source/SELECTED_CREDITS.csv" "$NOTICE_DIR/LPC-Slash-Layers.csv"
+cp "$ROOT/godot/Assets/Art/WorkshopLpc/CREDITS.txt" "$NOTICE_DIR/LPC-Workshop.txt"
+cp "$ROOT/art-v3/third-party/lpc-workshop/SELECTED_CREDITS.csv" "$NOTICE_DIR/LPC-Workshop-Layers.csv"
 cp "$ROOT/art-v3/sunlit-camp/KEEPER_ILYRA.md" "$NOTICE_DIR/Keeper-Ilyra.md"
 rm -f "$NOTICE_DIR/LPC-Keeper-Ilyra.md" "$NOTICE_DIR/LPC-Keeper-Ilyra.png"
 mkdir -p "$NOTICE_DIR/LPC-Thrust-Art"

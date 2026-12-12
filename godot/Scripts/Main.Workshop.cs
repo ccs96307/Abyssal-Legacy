@@ -202,6 +202,7 @@ public partial class Main
         BuildWorkshopTownLaboratoryStation();
         BuildWorkshopObjects(_worldRoot, new Rect2(92, 1010 + _workshopHallExtension, 1736, 1254));
         BuildWorkshopProfessionGallery();
+        BuildWorkshopLpcTrials();
     }
 
     private Label MakeWorkshopHeading(Vector2 at, int size)
@@ -237,6 +238,7 @@ public partial class Main
             sign.Text = Bilingual("Interactive exhibits", "互動物件展區");
         if (_worldRoot?.GetNodeOrNull<Label>("WorkshopProfessionHeading") is { } professions)
             professions.Text = Bilingual("NPC profession gallery", "職業角色展區");
+        RefreshWorkshopLpcLanguage();
         foreach (var point in _workshopPoints) point.Sign.Text = point.Title();
     }
 
@@ -252,7 +254,7 @@ public partial class Main
     {
         if (_root.GetNodeOrNull<Control>("TopHud") is { } hud)
             hud.Visible = _workshopFight is not null || _player is { } player && player.Position.Y >= 1000 + _workshopHallExtension
-                && !WorkshopProfessionRoom.HasPoint(player.Position);
+                && !WorkshopProfessionRoom.HasPoint(player.Position) && !WorkshopLpcRoom.HasPoint(player.Position);
         var point = NearbyWorkshopPoint();
         if (NearbyDormantMimic(point?.Visual.GlobalPosition) is not null)
         {
@@ -365,6 +367,7 @@ public partial class Main
         _activeCharacter.Hp = _activeCharacter.EffectiveMaxHp;
         _activeCharacter.Mana = _activeCharacter.MaxMana;
         BuildPlayer(position, campArt: false, OnWorkshopPlayerDied);
+        ApplyWorkshopLpcSelection();
         _playerHealth!.Restore(_playerHealth.MaxHealth, _playerHealth.MaxHealth);
         foreach (var actor in _worldRoot!.GetChildren().OfType<WorkshopProp>()
                      .SelectMany(prop => prop.GetChildren().OfType<HumanNpcVisual>())
@@ -404,6 +407,7 @@ public partial class Main
         {
             _deathHandled = false;
             HideOverlay();
+            _workshopLpcId = null;
             BuildWorkshopLobby();
             _workshopChangingRooms = false;
             ShowMessage(Bilingual("All exhibits and doors are ready again.", "展品與戰鬥門已重置。"));

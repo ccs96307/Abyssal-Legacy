@@ -48,10 +48,10 @@ public partial class RpgMakerCharacterAnimator : Node
     private bool _guardMoving;
     private Vector2 _aim = Vector2.Down;
     private Vector2 _restPosition, _restScale;
-    public AnimatedSprite2D Sprite => _sprite;
+    public AnimatedSprite2D Sprite => ActiveSprite;
     public string FacingDirection { get; private set; } = "down";
     public string CurrentAction { get; private set; } = "idle";
-    public bool UsesHighDetailAppearance => UseLpcWarrior && HeroAppearanceStyle.IsHighDetail(AppearanceStyleId);
+    public bool UsesHighDetailAppearance => _workshopLpcSprite is null && UseLpcWarrior && HeroAppearanceStyle.IsHighDetail(AppearanceStyleId);
     private bool InAction => CurrentAction is "attack" or "dodge";
     public event Action<string>? ActionCompleted;
     public Vector2 StrikePlaneOffset => _restPosition;
@@ -60,7 +60,7 @@ public partial class RpgMakerCharacterAnimator : Node
     {
         "dagger" => .60f, "staff" => 1.10f, "greatsword" => 1.16f, _ => 1f,
     };
-    public bool HasWeapon => UseLpcWarrior ? _lpcHasWeapon : _equipment?.Weapon.Length > 0;
+    public bool HasWeapon => _workshopLpcSprite is not null || (UseLpcWarrior ? _lpcHasWeapon : _equipment?.Weapon.Length > 0);
 
     public override void _Ready()
     {
@@ -295,8 +295,9 @@ public partial class RpgMakerCharacterAnimator : Node
         _drivenByCombat = false;
         _elapsed = 0;
         string pose = UseLpcWarrior && action == "attack" && !HasWeapon ? "unarmed" : action;
-        _sprite.Animation = $"{pose}_{FacingDirection}";
-        _sprite.Pause();
+        var sprite = ActiveSprite;
+        sprite.Animation = $"{pose}_{FacingDirection}";
+        sprite.Pause();
         RenderPose();
         return true;
     }
@@ -496,8 +497,10 @@ public partial class RpgMakerCharacterAnimator : Node
     {
         CurrentAction = _moving ? "walk" : "idle";
         string name = $"{CurrentAction}_{FacingDirection}";
-        _sprite.SpeedScale = _moving && _controller?.IsSprinting == true ? PlayerCombatController.SprintMultiplier : 1f;
-        if (UseLpcWarrior && HeroAppearanceStyle.IsHighDetail(AppearanceStyleId) && _guardProgress > .001f)
+        var sprite = ActiveSprite;
+        sprite.SpeedScale = _moving && _controller?.IsSprinting == true ? PlayerCombatController.SprintMultiplier : 1f;
+        if (TryPlayWorkshopLpcGuard()) return;
+        if (UsesHighDetailAppearance && _guardProgress > .001f)
         {
             bool guardWalking = _guardProgress >= .999f && _moving && _guardMoving;
             string guardName = $"{(guardWalking ? "guardwalk" : "guard")}_{FacingDirection}";
@@ -519,7 +522,7 @@ public partial class RpgMakerCharacterAnimator : Node
             }
             return;
         }
-        if (UseCampRhythm && !_moving)
+        if (UseCampRhythm && _workshopLpcSprite is null && !_moving)
         {
             if (_sprite.Animation != name) _sprite.Animation = name;
             if (_sprite.IsPlaying()) _sprite.Pause();
@@ -527,7 +530,7 @@ public partial class RpgMakerCharacterAnimator : Node
             _sprite.SetFrameAndProgress(CampVisualBeat.FrameAt(CampVisualBeat.Read(_campAtmosphere), 2), 0);
             return;
         }
-        if (_sprite.Animation != name || !_sprite.IsPlaying()) _sprite.Play(name);
+        if (sprite.Animation != name || !sprite.IsPlaying()) sprite.Play(name);
     }
 
     public override void _Process(double delta)
@@ -541,7 +544,8 @@ public partial class RpgMakerCharacterAnimator : Node
             else
             {
                 _elapsed += (float)delta;
-                float attackDuration = UseLpcWarrior ? LpcWarriorStroke.Duration : HeroSwordStroke.Duration;
+                float attackDuration = _workshopLpcSprite is not null
+                    ? WorkshopLpcAttackDuration : UseLpcWarrior ? LpcWarriorStroke.Duration : HeroSwordStroke.Duration;
                 float duration = CurrentAction == "attack" ? attackDuration : HeroSwordStroke.RollDuration;
                 if (_elapsed >= duration) FinishCombatAction();
             }
@@ -648,7 +652,7 @@ public partial class RpgMakerCharacterAnimator : Node
         _sprite.Scale = _restScale / density;
         _sprite.Offset = _lpcNativeOffset * density;
         RefreshWardrobeScale();
-        Locomotion();
+        if (_workshopLpcSprite is null) Locomotion();
     }
 
     private static int GetPackedFrameCount(string styleId, string resource, string animation)
@@ -672,6 +676,11 @@ public partial class RpgMakerCharacterAnimator : Node
 
     private void RenderPose()
     {
+        if (_workshopLpcSprite is not null)
+        {
+            RenderWorkshopLpcPose();
+            return;
+        }
         if (UseLpcWarrior)
         {
             RenderLpcPose();
