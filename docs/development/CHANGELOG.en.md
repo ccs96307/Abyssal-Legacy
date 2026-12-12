@@ -982,3 +982,9 @@ Continued using the same inventory in the camp, dungeon and surface world. Off-s
 Rebuilt the character display around an arched LPC portrait with a dedicated combat stat column, six wearable slots, and a separate main-hand and off-hand row. Item wells use graduated fills for common, rare and legendary equipment. Rare and legendary items also receive distinct corner marks, with a separate bright edge for hover or selection. Backpack, equipment and comparison icons share optically centered pixel sprites, and empty slots use matching monochrome symbols.
 
 The hover inspector places names, rarity, damage and affixes in the same order on both sides. It separates gains and tradeoffs into signed, colored groups and shows an occupied off-hand requirement where relevant. Native mouse playtests verified hover, drag and drop, equipment restrictions, and the inventory roundtrip. Localization and affixed-loot tests also passed.
+
+## 2026-12-13 — Illustrated inventory icon family
+
+Replaced the mixed backpack artwork with two original 4 × 4 pixel sprite atlases for gear and supplies. The new art shares a raised viewpoint, upper-left lighting, dark silhouette edges and restrained leather, steel and copper ramps. Inventory, item comparison, drag previews, merchant, Workshop Armory, item catalog, and the potion shortcut use the matching illustrations. Empty gear sockets derive from the same silhouettes. Commands and stats use a coordinated bronze and ivory glyph set.
+
+Reviewed the sprite sheets and the 1280 × 720 game capture, including the smaller icons on the item comparison card. The inventory localization, drag and drop, capacity, two-hand restrictions, Workshop Armory and potion shortcut checks passed.

@@ -5,86 +5,120 @@ namespace AbyssalLegacy;
 
 internal static class InventoryArt
 {
-    private const int PackedSize = 128;
-    private const int OpticalSize = 104;
-    private static readonly Dictionary<string, Texture2D> PackedCache = new();
-    private static readonly Dictionary<string, Texture2D> GlyphCache = new();
+    private const string AtlasDirectory = "res://Assets/Art/Interface/Gear/Unified/";
+    private const int AtlasColumns = 4;
+    private const int CanvasSize = 128;
+    private const int ArtSize = 106;
+
+    private static readonly string[] EquipmentCells =
+    [
+        "Sword", "DeepstoneGreatsword", "RatfangDagger", "WayfarerStaff",
+        "Fang", "Shield", "LarkspurCap", "Hood",
+        "Mail", "Mantle", "Gloves", "Boots",
+        "BoneGreaves", "PilgrimShoes", "Ring", "SilverAmulet",
+    ];
+    private static readonly string[] SupplyCells =
+    [
+        "Potion", "Timber", "Stone", "Ash",
+        "Scroll", "Fungus", "Relic", "Coins",
+        "WayfarerMail", "EmberBand", "Pendant", "WayfarerGloves",
+        "TrailBoots", "Herbs", "LarkspurTrade", "SupplyCrate",
+    ];
+    private static readonly Dictionary<string, Texture2D> PackedIcons = new();
+    private static readonly Dictionary<string, Texture2D> SlotGlyphs = new();
 
     private static Texture2D Load(string name) => GD.Load<Texture2D>($"res://Assets/Art/Interface/Gear/Pixel/{name}.png");
 
-    /// <summary>Returns an inventory-only, optically centered version of an item sprite.</summary>
+    /// <summary>Uses the same illustrated icon library for the bag, equipment and item details.</summary>
     public static Texture2D? PackIcon(string item)
     {
-        var source = Icon(item);
-        return source == null ? null : Pack(source, PackedCache, false);
+        if (string.IsNullOrEmpty(item)) return null;
+        string name = item switch
+        {
+            "Wayfarer Mail" => "WayfarerMail",
+            "Bone Greaves" => "BoneGreaves",
+            "Gold Coins" or "gold_coins" => "Coins",
+            "Ashen Herb" => "Herbs",
+            "Larkspur Trader" => "LarkspurTrade",
+            "Goblin Token" => "Pendant",
+            "Supply Crate" => "SupplyCrate",
+            _ => ItemName(item),
+        };
+        EnsureAtlases();
+        return PackedIcons.GetValueOrDefault(name, PackedIcons["Relic"]);
     }
 
-    /// <summary>Returns a consistent monochrome silhouette for an equipment slot.</summary>
-    public static Texture2D SlotGlyph(string slot) => Pack(Slot(slot), GlyphCache, true);
-
-    private static Texture2D Pack(Texture2D source, Dictionary<string, Texture2D> cache, bool silhouette)
+    /// <summary>Empty slots retain the same silhouettes as the matching equipped item art.</summary>
+    public static Texture2D SlotGlyph(string slot)
     {
-        var key = source.ResourcePath + (silhouette ? "#glyph" : "#packed");
-        if (cache.TryGetValue(key, out var cached)) return cached;
-
-        // Import textures stay untouched; conversion happens once per source and is cached.
-        using var src = source.GetImage();
-        var bounds = src.GetUsedRect();
-        if (bounds.Size.X <= 0 || bounds.Size.Y <= 0)
+        string name = SlotName(slot);
+        if (SlotGlyphs.TryGetValue(name, out var glyph)) return glyph;
+        EnsureAtlases();
+        using var image = PackedIcons[name].GetImage();
+        for (int y = 0; y < CanvasSize; y++)
+        for (int x = 0; x < CanvasSize; x++)
         {
-            cache[key] = source;
-            return source;
+            Color source = image.GetPixel(x, y);
+            if (source.A <= 0) continue;
+            float light = Mathf.Floor(Mathf.Clamp(source.Luminance, 0, 1) * 5f) / 5f;
+            image.SetPixel(x, y, new Color(.38f + light * .45f, .28f + light * .44f, .24f + light * .35f, source.A));
         }
-
-        using var cropped = src.GetRegion(bounds);
-        var factor = Mathf.Min(1f, OpticalSize / (float)Mathf.Max(bounds.Size.X, bounds.Size.Y));
-        var w = Mathf.Max(1, Mathf.RoundToInt(bounds.Size.X * factor));
-        var h = Mathf.Max(1, Mathf.RoundToInt(bounds.Size.Y * factor));
-        if (w != cropped.GetWidth() || h != cropped.GetHeight()) cropped.Resize(w, h, Image.Interpolation.Nearest);
-
-        using var canvas = Image.CreateEmpty(PackedSize, PackedSize, false, Image.Format.Rgba8);
-        canvas.Fill(Colors.Transparent);
-        var ox = (PackedSize - w) / 2;
-        var oy = (PackedSize - h) / 2;
-        // A one-pixel deep umber edge gives varied original sprites a shared readable contour.
-        for (var y = 0; y < h; y++)
-        for (var x = 0; x < w; x++)
-        {
-            var color = cropped.GetPixel(x, y);
-            if (color.A <= 0) continue;
-            if (silhouette)
-                color = new Color(.81f, .70f, .57f, color.A);
-            else
-            {
-                // Warm the shadows and lift the midtones without multiplying the sprite by its rarity color.
-                float light = color.Luminance;
-                Color grade = color.Lerp(new Color(light * 1.04f, light, light * .93f, color.A), .13f);
-                color = new Color(Mathf.Min(1f, grade.R * 1.14f), Mathf.Min(1f, grade.G * 1.12f), Mathf.Min(1f, grade.B * 1.10f), color.A);
-            }
-            canvas.SetPixel(ox + x, oy + y, color);
-        }
-
-        var edge = new Color(0.12f, 0.09f, 0.08f, 0.94f);
-        for (var y = 0; y < h; y++)
-        for (var x = 0; x < w; x++)
-        {
-            if (cropped.GetPixel(x, y).A <= 0) continue;
-            for (var dy = -1; dy <= 1; dy++)
-            for (var dx = -1; dx <= 1; dx++)
-            {
-                if (dx == 0 && dy == 0) continue;
-                var nx = x + dx; var ny = y + dy;
-                if (nx >= 0 && ny >= 0 && nx < w && ny < h && cropped.GetPixel(nx, ny).A <= 0 && canvas.GetPixel(ox + nx, oy + ny).A <= 0)
-                    canvas.SetPixel(ox + nx, oy + ny, edge);
-            }
-        }
-
-        var packed = ImageTexture.CreateFromImage(canvas);
-        cache[key] = packed;
-        return packed;
+        return SlotGlyphs[name] = ImageTexture.CreateFromImage(image);
     }
 
-    public static Texture2D? Icon(string item) => string.IsNullOrEmpty(item) ? null : Load(item switch
+    private static void EnsureAtlases()
+    {
+        if (PackedIcons.Count > 0) return;
+        ReadAtlas("Equipment.png", EquipmentCells);
+        ReadAtlas("Supplies.png", SupplyCells);
+    }
+
+    private static void ReadAtlas(string fileName, string[] names)
+    {
+        using var atlas = GD.Load<Texture2D>(AtlasDirectory + fileName).GetImage();
+        var size = atlas.GetSize();
+        for (int i = 0; i < names.Length; i++)
+        {
+            int column = i % AtlasColumns;
+            int row = i / AtlasColumns;
+            var start = new Vector2I(column * size.X / AtlasColumns, row * size.Y / AtlasColumns);
+            var end = new Vector2I((column + 1) * size.X / AtlasColumns, (row + 1) * size.Y / AtlasColumns);
+            using var cell = atlas.GetRegion(new Rect2I(start, end - start));
+            using var art = cell.GetRegion(IconBounds(cell));
+            float scale = ArtSize / (float)Mathf.Max(art.GetWidth(), art.GetHeight());
+            int w = Mathf.Max(1, Mathf.RoundToInt(art.GetWidth() * scale));
+            int h = Mathf.Max(1, Mathf.RoundToInt(art.GetHeight() * scale));
+            art.Resize(w, h, Image.Interpolation.Nearest);
+            using var sprite = Image.CreateEmpty(CanvasSize, CanvasSize, false, Image.Format.Rgba8);
+            sprite.BlitRect(art, new Rect2I(0, 0, w, h), new Vector2I((CanvasSize - w) / 2, (CanvasSize - h) / 2));
+            PackedIcons.Add(names[i], ImageTexture.CreateFromImage(sprite));
+        }
+    }
+
+    private static Rect2I IconBounds(Image cell)
+    {
+        var size = cell.GetSize();
+        var first = size;
+        var last = Vector2I.Zero;
+        for (int y = 0; y < size.Y; y++)
+        for (int x = 0; x < size.X; x++)
+        {
+            // The generated sheets have faint alpha outside cutouts. Measure the visible art
+            // while retaining the alpha edge in the two-pixel margin around each sprite.
+            if (cell.GetPixel(x, y).A < .5f) continue;
+            first.X = Mathf.Min(x, first.X);
+            first.Y = Mathf.Min(y, first.Y);
+            last.X = Mathf.Max(x, last.X);
+            last.Y = Mathf.Max(y, last.Y);
+        }
+        return first.X <= last.X
+            ? new Rect2I(first, last - first + Vector2I.One).Grow(2).Intersection(new Rect2I(Vector2I.Zero, size))
+            : new Rect2I(Vector2I.Zero, size);
+    }
+
+    public static Texture2D? Icon(string item) => string.IsNullOrEmpty(item) ? null : Load(ItemName(item));
+
+    private static string ItemName(string item) => item switch
     {
         "Rustbound Sword" => "Sword", "Echo Fang" or "Rat Fang" => "Fang",
         "Goblin Hood" => "Hood", "Wayfarer Mail" => "Mantle", "Chitin Mail" => "Mail",
@@ -107,12 +141,14 @@ internal static class InventoryArt
         _ when item.Contains("shield", System.StringComparison.OrdinalIgnoreCase) || item.Contains("buckler", System.StringComparison.OrdinalIgnoreCase) => "Shield",
         _ when item.Contains("dagger", System.StringComparison.OrdinalIgnoreCase) => "RatfangDagger",
         _ when item.Contains("blade", System.StringComparison.OrdinalIgnoreCase) || item.Contains("sword", System.StringComparison.OrdinalIgnoreCase) || item.Contains("fang", System.StringComparison.OrdinalIgnoreCase) => "Sword",
-        _ => "Relic"
-    });
+        _ => "Relic",
+    };
 
-    public static Texture2D Slot(string slot) => Load(slot switch
+    public static Texture2D Slot(string slot) => Load(SlotName(slot));
+
+    private static string SlotName(string slot) => slot switch
     {
         "weapon" => "Sword", "offhand" => "Shield", "head" => "Hood", "chest" => "Mail", "life" => "Potion",
-        "hands" => "Gloves", "feet" => "Boots", "ring" => "Ring", "amulet" => "SilverAmulet", _ => "Ring"
-    });
+        "hands" => "Gloves", "feet" => "Boots", "ring" => "Ring", "amulet" => "SilverAmulet", _ => "Ring",
+    };
 }

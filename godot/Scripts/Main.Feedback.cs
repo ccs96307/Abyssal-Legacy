@@ -119,7 +119,7 @@ public partial class Main
         var row = new HBoxContainer();
         margin.AddChild(row);
         _potionBelt.AddChild(margin);
-        _beltPotionArt = IconArt.Lookup("potion") ?? InventoryArt.Icon("Healing Draught");
+        _beltPotionArt = InventoryArt.PackIcon("Healing Draught");
         _potionSlot = new Button
         {
             Name = "PotionSlotQ", CustomMinimumSize = new Vector2(78, 34),

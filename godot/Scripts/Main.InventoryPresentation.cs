@@ -63,13 +63,15 @@ public partial class Main
         var heading = InventoryLabel("CHARACTER", 20, InventorySandstone);
         heading.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         header.AddChild(heading);
-        _inventoryBackpackTab = new Button { Name = "ShowBackpack", Text = "BACKPACK", TooltipText = "B", FocusMode = Control.FocusModeEnum.None };
+        _inventoryBackpackTab = new Button { Name = "ShowBackpack", Text = "BACKPACK", TooltipText = "B", FocusMode = Control.FocusModeEnum.None, Icon = InventoryGlyphs.Get("backpack"), IconAlignment = HorizontalAlignment.Left };
         _inventoryBackpackTab.Pressed += () => SetInventoryView(true);
         header.AddChild(_inventoryBackpackTab);
-        _inventoryAttributesTab = new Button { Name = "ShowAttributes", Text = "ATTRIBUTES", TooltipText = "I", FocusMode = Control.FocusModeEnum.None };
+        _inventoryAttributesTab = new Button { Name = "ShowAttributes", Text = "ATTRIBUTES", TooltipText = "I", FocusMode = Control.FocusModeEnum.None, Icon = InventoryGlyphs.Get("attributes"), IconAlignment = HorizontalAlignment.Left };
         _inventoryAttributesTab.Pressed += () => SetInventoryView(false);
         header.AddChild(_inventoryAttributesTab);
-        header.AddChild(PixelClose("CloseInventory", CloseInventory));
+        var close = PixelClose("CloseInventory", CloseInventory);
+        close.Icon = InventoryGlyphs.Get("close");
+        header.AddChild(close);
         column.AddChild(header);
 
         _inventoryEquipmentView = new VBoxContainer { Name = "EquipmentColumn" };
@@ -111,8 +113,8 @@ public partial class Main
         _inventorySummary = InventoryLabel("", 12, InventorySandstone);
         _inventorySummary.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         list.AddChild(_inventorySummary);
-        _inventoryAttack = AddInventoryStat(list, "ATTACK", "weapon");
-        _inventoryDefense = AddInventoryStat(list, "DAMAGE REDUCTION", "offhand");
+        _inventoryAttack = AddInventoryStat(list, "ATTACK", "attack");
+        _inventoryDefense = AddInventoryStat(list, "DAMAGE REDUCTION", "armor");
         _inventoryLife = AddInventoryStat(list, "Health", "life");
         _inventoryAttributes = InventoryLabel("", 9, new Color("#c1aba0"));
         list.AddChild(_inventoryAttributes);
@@ -126,7 +128,7 @@ public partial class Main
         list.AddChild(row);
         row.AddChild(new TextureRect
         {
-            Texture = InventoryArt.SlotGlyph(icon), CustomMinimumSize = new Vector2(19, 19),
+            Texture = InventoryGlyphs.Get(icon), CustomMinimumSize = new Vector2(19, 19),
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, Modulate = new Color("#ddba83"),
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -140,6 +142,16 @@ public partial class Main
         stat.AddChild(value);
         return value;
     }
+
+    private static TextureRect GlyphStamp(string name, float size) => new()
+    {
+        Texture = InventoryGlyphs.Get(name), CustomMinimumSize = new Vector2(size, size),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
 
     private Control BuildInventoryPaperdoll()
     {
@@ -205,9 +217,9 @@ public partial class Main
         var title = InventoryLabel("INVENTORY", 15, InventorySandstone);
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         heading.AddChild(title);
-        AddBackpackFilter(heading, BackpackFilter.All, "ALL ITEMS");
-        AddBackpackFilter(heading, BackpackFilter.Gear, "EQUIPMENT");
-        AddBackpackFilter(heading, BackpackFilter.Supplies, "SUPPLIES");
+        AddBackpackFilter(heading, BackpackFilter.All, "ALL ITEMS", "all");
+        AddBackpackFilter(heading, BackpackFilter.Gear, "EQUIPMENT", "gear");
+        AddBackpackFilter(heading, BackpackFilter.Supplies, "SUPPLIES", "supplies");
         bag.AddChild(heading);
 
         var board = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -234,14 +246,17 @@ public partial class Main
         footer.AddThemeConstantOverride("separation", 12);
         _inventoryGold = InventoryLabel("", 12, InventorySandstone);
         _inventoryGold.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        footer.AddChild(GlyphStamp("currency", 15));
         footer.AddChild(_inventoryGold);
         _inventoryCapacityLabel = InventoryLabel("0 / 40", 10, InventorySandstone);
         _inventoryCapacityLabel.TooltipText = T("BAG CAPACITY");
+        footer.AddChild(GlyphStamp("capacity", 13));
         footer.AddChild(_inventoryCapacityLabel);
         _inventoryDiscard = new Button
         {
             Name = "DiscardItem", Text = "DISCARD", FocusMode = Control.FocusModeEnum.None,
             TooltipText = T("DISCARD SELECTED"), CustomMinimumSize = new Vector2(76, 23),
+            Icon = InventoryGlyphs.Get("discard"), IconAlignment = HorizontalAlignment.Left,
         };
         StyleButton(_inventoryDiscard, new Color("#493333"));
         _inventoryDiscard.AddThemeFontSizeOverride("font_size", 10);
@@ -265,12 +280,13 @@ public partial class Main
         return label;
     }
 
-    private void AddBackpackFilter(HBoxContainer heading, BackpackFilter category, string text)
+    private void AddBackpackFilter(HBoxContainer heading, BackpackFilter category, string text, string glyph)
     {
         var button = new Button
         {
             Name = "BackpackFilter" + category, Text = text, FocusMode = Control.FocusModeEnum.None,
             CustomMinimumSize = new Vector2(71, 22),
+            Icon = InventoryGlyphs.Get(glyph), IconAlignment = HorizontalAlignment.Left,
         };
         _backpackFilterTabs.Add(category, button);
         StyleInventoryTab(button, category == _backpackFilter);
@@ -308,7 +324,7 @@ public partial class Main
     private void StyleInventoryTab(Button button, bool active)
     {
         button.Text = T(button.Text);
-        button.AddThemeFontSizeOverride("font_size", 11);
+        button.AddThemeFontSizeOverride("font_size", 10);
         button.AddThemeColorOverride("font_color", active ? InventorySandstone : new Color("#c7b1a9"));
         StyleInventorySocket(button, active ? new Color("#52372d") : InventoryWell, active ? InventoryPatina : new Color("#615049"));
     }

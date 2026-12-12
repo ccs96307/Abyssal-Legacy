@@ -90,7 +90,7 @@ public partial class Main
     private void AddMerchantItemButton(string text, string item, Action action)
     {
         var button = new Button { Text = text, CustomMinimumSize = new Vector2(500, 34), ClipText = true,
-            Icon = InventoryArt.Icon(item), IconAlignment = HorizontalAlignment.Left };
+            Icon = InventoryArt.PackIcon(item), IconAlignment = HorizontalAlignment.Left };
         button.AddThemeConstantOverride("icon_max_width", 24);
         StyleButton(button, new Color("#35454a"));
         button.AddThemeFontSizeOverride("font_size", 11);

@@ -1642,3 +1642,16 @@ The .NET build, localized pickup/equip and attribute checks passed. The private 
 The reference was Blizzard's [Loot Reborn itemization article](https://news.blizzard.com/en-us/article/24077223/galvanize-your-legend-in-season-4-loot-reborn). The project uses its existing rarity rules and original pixel visuals. Existing icon textures are preserved on disk and the inventory caches the presentation variants.
 
 Private Xvfb captures used a real mouse move over a legendary two-handed weapon to compare it with a rare equipped weapon. The capture shows signed gains, losses, both rarity markers and the shield requirement. Native mouse tests passed the camp/dungeon roundtrip and the capacity and two-hand checks. Headless tests passed localization, compact layout, attributes and affixed-loot persistence. Captures and logs are under `release/reviews/20261213-inventory-refinement/`.
+
+## 2026-12-13 · Illustrated inventory icon family
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/inventory_controls_icons | GPT-6 Luna | Built a unified bronze and ivory pixel glyph family for tabs, filters, actions, currency and combat statistics. |
+| /root/inventory_icon_connections | GPT-6 Luna | Routed the merchant, armory, catalog and Q potion belt to the inventory sprites. |
+| /root/inventory_icon_audit | GPT-6 Luna | Audited all inventory icon paths, inspected both 4 × 4 sheets against their prompts and reviewed the final game-size inventory and comparison captures. |
+| /root | Primary session | Generated both transparent atlases with built-in ImageGen, mapped the sprite cells, calibrated visible bounds, integrated the glyphs and verified the native build. |
+
+The PNG sheets and exact generation prompts are recorded in `godot/Assets/Art/Interface/Gear/Unified/` and `art-v3/interface/inventory/PROMPTS.md`. The sprite pipeline measures visible bounds in each cell, preserving the original images and using the same cropped illustration throughout the item UI. Existing world pickups still use their persistent sprite paths. The reviewer noted colored edge pixels on the source sheets, which were imperceptible in the normal-size native captures.
+
+Private Xvfb renders captured the live inventory and hover comparison at 1280 × 720. Native capacity and camp roundtrip checks passed, including real mouse drag, discard and reload. Headless localization, potion belt and armory tests passed. Captures and test evidence are under `release/reviews/20261213-inventory-icons/`.

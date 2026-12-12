@@ -68,11 +68,14 @@ public partial class Main
             margin.AddChild(content);
             var heading = new HBoxContainer();
             content.AddChild(heading);
-            Texture2D? rune = IconArt.Lookup(entry.Id);
-            if (rune is not null || entry.Icon is not null)
+            Texture2D? itemIcon = entry.Icon is { } item ? InventoryArt.PackIcon(item) : null;
+            Texture2D? icon = _catalogCategory is 0 or 3
+                ? itemIcon
+                : IconArt.Lookup(entry.Id) ?? itemIcon;
+            if (icon is not null)
                 heading.AddChild(new TextureRect
                 {
-                    Texture = rune ?? InventoryArt.Icon(entry.Icon!), CustomMinimumSize = new Vector2(25, 25), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    Texture = icon, CustomMinimumSize = new Vector2(25, 25), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
                 });
             var title = Txt(entry.Title, 14, new Color("#f0d29a"));
@@ -261,7 +264,7 @@ public partial class Main
             ("Abyssal Shard", "abyssal_shard", "Floor 5 treasure chest keepsake.", "第五層寶箱的收藏品。"),
             ("Abyssal Core", "abyssal_core", "Relic of the Floor 5 Guardian.", "第五層守衛者的遺物。"),
         }) yield return new(T(name), id, Bilingual(english, chinese), name);
-        yield return new(T("Gold Coins"), "gold_coins", Bilingual("Drops from enemies. Walk over a pile to collect it.", "由魔物掉落。走過金幣堆就會自動拾取。"));
+        yield return new(T("Gold Coins"), "gold_coins", Bilingual("Drops from enemies. Walk over a pile to collect it.", "由魔物掉落。走過金幣堆就會自動拾取。"), "Gold Coins");
     }
 
     private IEnumerable<CatalogEntry> CatalogDeathMessages()

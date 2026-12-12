@@ -130,7 +130,7 @@ public partial class Main
                 RefreshWorkshopArmory();
                 _armoryScroll.ScrollVertical = 0;
             });
-            tab.Icon = InventoryArt.Slot(slot);
+            tab.Icon = InventoryArt.SlotGlyph(slot);
             tab.AddThemeConstantOverride("icon_max_width", 24);
             tabs.AddChild(tab);
             _armoryTabs.Add(slot, tab);
@@ -183,7 +183,7 @@ public partial class Main
             var choice = SettingsControl($"Armory_{item.Replace(" ", "")}", equipped
                 ? T(item) + Bilingual("  ·  Equipped", "  ·  已裝備") : T(item), () => EquipWorkshopArmoryItem(item));
             if (equipped) StyleButton(choice, new Color("#315247"));
-            choice.Icon = InventoryArt.Icon(item);
+            choice.Icon = InventoryArt.PackIcon(item);
             if (WeaponAffixes.GetWeaponBase(item)?.Hands == 2)
                 choice.TooltipText = Bilingual("Two-handed · frees the off-hand slot", "雙手武器 · 裝備時會卸下副手");
             choice.Alignment = HorizontalAlignment.Left;
