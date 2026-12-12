@@ -98,6 +98,7 @@ public static class GameLanguage
         ["LARKSPUR CAMP · MERCHANT"] = "飛燕草營地 · 商人", ["BUY GOODS"] = "購買物品",
         ["SELL PACK ITEMS"] = "出售背包物品", ["LEAVE MERCHANT"] = "離開商人",
         ["TRAVELER'S PACK"] = "旅人裝備", ["CHARACTER"] = "角色", ["INVENTORY"] = "背包", ["EQUIPMENT"] = "裝備",
+        ["ALL ITEMS"] = "全部", ["SUPPLIES"] = "物資", ["BAG CAPACITY"] = "背包容量",
         ["WEAPON"] = "武器", ["HEAD"] = "頭部", ["CHEST"] = "胸甲", ["HANDS"] = "手部", ["FEET"] = "足部", ["ACCESSORY"] = "飾品", ["OFF HAND"] = "副手",
         ["RING"] = "指環", ["AMULET"] = "護符", ["DISCARD"] = "丟棄", ["DISCARD SELECTED"] = "丟棄選取物品",
         ["EQUIP"] = "裝備", ["UNEQUIP"] = "卸下", ["No item selected"] = "未選擇物品", ["Select an item in your pack, then choose a matching slot."] = "先選擇背包物品，再點選對應裝備欄位。",

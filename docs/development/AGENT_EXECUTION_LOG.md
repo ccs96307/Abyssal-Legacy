@@ -1616,3 +1616,16 @@ A private Xvfb display rendered the workshop comparisons and the input-driven co
 The source guide is the [Universal LPC generator contribution guide](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/blob/master/CONTRIBUTING.md). The rendered layers are original updates fitted to the project's previously credited LPC assets. The credit file records their attribution and license. Two stationary guard phases and nine guarded stride cels are available per facing and style.
 
 The deterministic packer verified 143 generated resources. Tests checked both shield planes against the body frame, forward shield silhouettes in both profiles, armory equipment and two-handed rules, four-facing original motion, actual shield-block damage, LPC trial roles and surface streaming. The private Xvfb run printed a pass after all four guard captures. An earlier conditional error on Workshop return referenced a disposed surface bell sprite. The final run passed with the lifetime check in place. The packaged resources match the editor imports, and the Linux executable started from an isolated data directory. Review and logs are under `release/reviews/20261213-lpc-gear/`.
+
+## 2026-12-13 · Character and backpack interface
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/inventory_layout_qa | GPT-6 Luna | Audited the existing backpack interactions and proposed keeping drag targets, multi-cell occupancy and comparison in a single passive layout. |
+| /root/inventory_item_card | GPT-6 Luna | Restyled the hover inspector, split the comparison columns, and fitted the inspector beside the backpack. |
+| /root/inventory_qa | GPT-6 Luna | Independently reviewed the native capture and extended the roundtrip regression for categories, the centered portrait and compact layout. |
+| /root | Primary session | Built the right-docked LPC equipment and backpack presentation, integrated in-place filtering, reconciled the two-hand warning with the equip rules, and verified localized UI, drag, persistence and export. |
+
+Blizzard's [Diablo IV comparison notes](https://news.blizzard.com/en-us/article/24162193/the-2-1-ptr-what-you-need-to-know) informed the inventory workflow. The layout uses the project's own pixel interface, item icons and LPC composition. The comparison capture uses an inventory fixture with a two-handed sword, a one-handed sword and an equipped shield to make the differences and off-hand requirement visible.
+
+The .NET build, localized pickup/equip and attribute checks passed. The private Xvfb runs exercised real mouse input on the camp/dungeon inventory roundtrip and verified capacity, comparison, two-hand rejection and legacy overflow. An initial Linux export omitted the previously unused portrait-well texture. The Linux export preset now includes it. Captures and logs are under `release/reviews/20261213-inventory/`.

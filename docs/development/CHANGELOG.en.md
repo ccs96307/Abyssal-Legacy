@@ -970,3 +970,9 @@ Retooled the hero's two headpieces, two chest pieces, leather gloves, three foot
 The buckler follows the left hand and uses separate front and rear layers. New shield-ready body poses reconstruct the bent arm and carry the shield into the threat direction in all four views, including guarded steps. Original, Ranger, and Knight use the same attachment rules. The fitting mirror renders the layers in the same order as the world sprite. The equipment is available in the Workshop Armory.
 
 The 143 generated wardrobe and guard resources passed pixel rebuild and package checks. Off-screen Workshop tests verified four-direction shield placement, guarded walking, weapons, and equipment changes. The campaign shield-block, LPC role, and streamed surface tests passed. A freed bell sprite could raise an exception when returning from the Workshop, so its view update now checks that the sprite is still active.
+
+## 2026-12-13 — Character and backpack interface
+
+Rebuilt the right-side character workspace with the live LPC portrait, labeled equipment sockets, character stats, and an etched pixel frame. The pack has all-item, equipment, and supplies filters, with dimmed items still marking occupied cells. Currency, capacity and discard are grouped below the 10 × 4 board. Hovering a candidate item opens a side-by-side equipment comparison with stat changes and off-hand requirements.
+
+Continued using the same inventory in the camp, dungeon and surface world. Off-screen tests exercised the compact layout, category switching, native mouse drags, ground drops, equipped item swaps, legacy overflow, and inventory persistence after returning from the dungeon.

@@ -293,8 +293,8 @@ public partial class Main
 
     private void BuildWeaponCard(Panel inventory)
     {
-        _weaponCard = Panel("WeaponAffixes", new Vector2(-534, 144), new Vector2(520, 0),
-            new Color("#171914"), new Color("#ad9156"));
+        _weaponCard = Panel("WeaponAffixes", new Vector2(-434, 144), new Vector2(420, 0),
+            new Color("#182426"), new Color("#bd9c68"));
         _weaponCard.Theme = PixelTheme();
         _weaponCard.Visible = false;
         _weaponCard.MinimumSizeChanged += () =>
@@ -304,17 +304,27 @@ public partial class Main
         inventory.Resized += () => { if (_weaponCard.Visible) CallDeferred(MethodName.FitWeaponCard); };
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{edge}", 9);
+            margin.AddThemeConstantOverride($"margin_{edge}", 8);
+        var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 6);
+        var title = Txt(Bilingual("ITEM DETAILS", "物品詳情"), 9, new Color("#bd9c68"), true);
+        title.Name = "GearTooltipHeading";
+        title.MouseFilter = Control.MouseFilterEnum.Ignore;
+        body.AddChild(title);
+        var rule = new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore };
+        rule.AddThemeColorOverride("separator_color", new Color("#526461"));
+        body.AddChild(rule);
         var scroll = new ScrollContainer
         {
             Name = "GearTooltipScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto, MouseFilter = Control.MouseFilterEnum.Ignore,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0, 72),
+            CustomMinimumSize = new Vector2(0, 64),
         };
         _weaponCardLines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(_weaponCardLines);
-        margin.AddChild(scroll);
+        body.AddChild(scroll);
+        margin.AddChild(body);
         _weaponCard.AddChild(margin);
         inventory.AddChild(_weaponCard);
     }
@@ -334,21 +344,32 @@ public partial class Main
             child.QueueFree();
         }
 
-        Container comparison = TooltipCardWidth() < 360
+        Container comparison = TooltipCardWidth() < 344
             ? new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }
             : new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
         _weaponCardLines.AddChild(comparison);
         string? slot = EquipmentSlotFor(item);
         string? equipped = slot is null ? null : _activeCharacter?.Equipment.GetValueOrDefault(slot);
-        AddGearTooltipColumn(comparison, item, Bilingual("BACKPACK ITEM", "背包物品"));
+        AddGearTooltipColumn(comparison, item, equipped == item
+            ? Bilingual("EQUIPPED NOW", "目前裝備") : Bilingual("BACKPACK ITEM", "背包物品"));
         if (!string.IsNullOrEmpty(equipped) && equipped != item)
+        {
+            if (comparison is HBoxContainer)
+            {
+                var separator = new VSeparator { MouseFilter = Control.MouseFilterEnum.Ignore };
+                separator.AddThemeColorOverride("separator_color", new Color("#526461"));
+                comparison.AddChild(separator);
+            }
             AddGearTooltipColumn(comparison, equipped, Bilingual("EQUIPPED NOW", "目前裝備"));
+        }
         if (!string.IsNullOrEmpty(equipped) && equipped != item)
             AddGearComparisonDeltas((VBoxContainer)comparison.GetChild(0), item, equipped);
-        if (EquipmentSlotFor(item) == "weapon" && WeaponAffixes.GetWeaponBase(BaseItemName(item))?.Hands == 2
-            && _activeCharacter?.Equipment.ContainsKey("offhand") == true)
+        if (slot == "weapon" && equipped != item
+            && WeaponAffixes.GetWeaponBase(BaseItemName(item))?.Hands == 2
+            && _activeCharacter?.Equipment.TryGetValue("offhand", out var offhand) == true)
         {
-            var warning = Txt(Bilingual("Requires an empty off-hand slot.", "需要空出的副手欄位。"), 9, new Color("#e89c9e"));
+            string warningText = Bilingual($"Unequip {ItemLabel(offhand)} first.", $"請先卸下副手的{ItemLabel(offhand)}。");
+            var warning = Txt(warningText, 9, new Color("#e89c9e"));
             ((VBoxContainer)comparison.GetChild(0)).AddChild(warning);
         }
         _weaponCard.Show();
@@ -360,12 +381,13 @@ public partial class Main
         if (!_weaponCard.Visible || _inventoryPanel is null) return;
         Vector2 viewport = GetViewportRect().Size;
         float width = TooltipCardWidth();
-        float maxHeight = Math.Max(160, viewport.Y - 168);
-        float contentHeight = _weaponCardLines.GetCombinedMinimumSize().Y + 30;
+        float maxHeight = Math.Max(88, viewport.Y - 24);
+        float contentHeight = _weaponCardLines.GetCombinedMinimumSize().Y + 58;
         float height = Math.Min(maxHeight, Math.Max(104, contentHeight));
         _weaponCard.Size = new Vector2(width, height);
         float left = Math.Clamp(_inventoryPanel.GlobalPosition.X - width - 12, 12, Math.Max(12, viewport.X - width - 12));
-        _weaponCard.Position = new Vector2(left - _inventoryPanel.GlobalPosition.X, 144);
+        float top = Math.Clamp(144, 12, Math.Max(12, viewport.Y - height - 12));
+        _weaponCard.Position = new Vector2(left - _inventoryPanel.GlobalPosition.X, top - _inventoryPanel.GlobalPosition.Y);
     }
 
     private void AddGearTooltipColumn(Container row, string item, string heading)
@@ -374,7 +396,9 @@ public partial class Main
         float width = row is VBoxContainer ? cardWidth - 20 : (cardWidth - 32) * 0.5f;
         var column = new VBoxContainer { CustomMinimumSize = new Vector2(Math.Max(120, width), 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddChild(column);
-        column.AddChild(Txt(heading, 9, new Color("#a89b7b")));
+        var sectionHeading = Txt(heading, 9, new Color("#6fb8ad"), true);
+        sectionHeading.AutowrapMode = TextServer.AutowrapMode.Off;
+        column.AddChild(sectionHeading);
         var identity = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         identity.AddThemeConstantOverride("separation", 7);
         if (ItemIcon(item) is { } icon)
@@ -524,7 +548,8 @@ public partial class Main
         if (_inventoryPanel is null) return 520;
         Vector2 viewport = GetViewportRect().Size;
         float leftOfBag = _inventoryPanel.GlobalPosition.X - 24;
-        return Math.Min(520, Math.Max(200, Math.Min(viewport.X - 24, leftOfBag)));
+        float available = Math.Max(144, viewport.X - 24);
+        return Math.Min(420, Math.Max(Math.Min(144, available), Math.Min(available, leftOfBag)));
     }
 
     private Godot.Collections.Dictionary CaptureWeaponRolls()

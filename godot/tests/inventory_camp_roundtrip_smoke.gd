@@ -74,13 +74,78 @@ func _check_layout(main: Node, phase: String) -> bool:
 		_fail("Backpack geometry or combined equipment/grid view changed " + phase)
 		return false
 	var hero_preview := bag.find_child("HeroPaperdoll", true, false) as Control
-	var expected_portrait_x := paperdoll.get_global_rect().position.x + paperdoll.size.x * 0.36
+	var expected_portrait_x := paperdoll.get_global_rect().get_center().x
 	if hero_preview == null or abs(hero_preview.get_global_rect().get_center().x - expected_portrait_x) > 2.0 \
 			or abs(hero_preview.get_global_rect().get_center().y - paperdoll.get_global_rect().get_center().y) > 2.0:
 		_fail("LPC paperdoll preview is not centered in the equipment tray " + phase)
 		return false
 	if selection.size.x < bag.size.x * 0.8 or selection.get_global_rect().end.y > rect.end.y - 1.0:
 		_fail("Inventory hint/footer is clipped outside the panel " + phase)
+		return false
+	var filters := ["BackpackFilterAll", "BackpackFilterGear", "BackpackFilterSupplies"]
+	for filter_name in filters:
+		if bag.find_child(filter_name, true, false) is not Button:
+			_fail("Backpack category control is missing: " + filter_name + " " + phase)
+			return false
+	return true
+
+func _check_category_filters(main: Node, bag: Control) -> bool:
+	var grid: Control = bag.find_child("InventoryGrid", true, false)
+	var mail: Control
+	var timber: Control
+	for child in grid.get_children():
+		if child is Button:
+			if child.tooltip_text.begins_with("Wayfarer Mail") or child.tooltip_text.begins_with("行旅鎖甲"):
+				mail = child
+			elif child.tooltip_text.begins_with("Timber") or child.tooltip_text.begins_with("木材"):
+				timber = child
+	if mail == null or timber == null:
+		_fail("Category fixture gear or supply item is missing")
+		return false
+	var mail_position := mail.position
+	var timber_position := timber.position
+	var expected := _pack_state(main.CaptureSnapshot())
+	(bag.find_child("BackpackFilterGear", true, false) as Button).emit_signal("pressed")
+	await process_frame
+	if mail.modulate.a < 0.99 or timber.modulate.a > 0.3 or timber.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		_fail("Equipment filter should emphasize gear and leave filtered supplies as occupied ghost cells")
+		return false
+	(bag.find_child("BackpackFilterSupplies", true, false) as Button).emit_signal("pressed")
+	await process_frame
+	if mail.modulate.a > 0.3 or timber.modulate.a < 0.99 or mail.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		_fail("Supplies filter should emphasize supplies and leave filtered gear as occupied ghost cells")
+		return false
+	if mail.position != mail_position or timber.position != timber_position or _pack_state(main.CaptureSnapshot()) != expected:
+		_fail("Changing backpack categories moved items or changed saved inventory state")
+		return false
+	(bag.find_child("BackpackFilterAll", true, false) as Button).emit_signal("pressed")
+	await process_frame
+	if mail.modulate.a < 0.99 or timber.modulate.a < 0.99:
+		_fail("All Items filter did not restore every item")
+		return false
+	return true
+
+func _check_compact_viewport(main: Node, bag: Control) -> bool:
+	var window := root.get_window()
+	var original_size := window.size
+	window.size = Vector2i(960, 540)
+	await process_frame
+	await process_frame
+	var ui: Control = main.get_node("GameUI/UIRoot")
+	var paperdoll: Control = bag.find_child("Paperdoll", true, false)
+	var scroll: Control = bag.find_child("InventoryScroll", true, false)
+	var selection: Control = bag.find_child("SelectionInfo", true, false)
+	var rect := bag.get_global_rect()
+	var scroll_rect := scroll.get_global_rect() if scroll != null else Rect2()
+	var selection_rect := selection.get_global_rect() if selection != null else Rect2()
+	var valid: bool = paperdoll != null and paperdoll.size.y < 210.0 and rect.position.y >= 0.0 \
+		and rect.end.y <= ui.size.y and scroll != null and scroll.size.y > 0.0 \
+		and scroll_rect.position.y >= rect.position.y and scroll_rect.end.y <= rect.end.y \
+		and selection != null and selection_rect.end.y <= rect.end.y
+	window.size = original_size
+	await process_frame
+	if not valid:
+		_fail("Reduced-height viewport did not keep the compact paperdoll and backpack inside the panel")
 		return false
 	return true
 
@@ -206,6 +271,8 @@ func _run() -> void:
 	Input.parse_input_event(backpack_key)
 	await process_frame
 	if not _check_layout(main, "at the real camp"): return
+	if not await _check_category_filters(main, bag): return
+	if not await _check_compact_viewport(main, bag): return
 	await _capture(main, "floor0-inventory.png")
 	var close_floor0_bag := InputEventKey.new()
 	close_floor0_bag.keycode = KEY_ESCAPE
