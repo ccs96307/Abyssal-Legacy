@@ -43,6 +43,8 @@ export XDG_DATA_HOME="$TEST_XDG"
 for TEST in combat_scene_smoke.gd combat_mechanics_smoke.gd dungeon_enemy_variety_smoke.gd combat_feedback_smoke.gd creature_animation_smoke.gd hero_cleric_animation_smoke.gd rpgmaker_charset_smoke.gd hero_equipment_visual_smoke.gd hero_loadout_live_smoke.gd dungeon_generation_stress.gd dungeon_growth_smoke.gd dungeon_growth_scene_smoke.gd dungeon_recall_smoke.gd dungeon_reentry_smoke.gd dungeon_topology_minimap_smoke.gd environment_backplate_smoke.gd camp_atmosphere_smoke.gd camp_visit_smoke.gd game_loop_smoke.gd pickup_inventory_localization_smoke.gd inventory_camp_roundtrip_smoke.gd qa_five_floor_progression.gd qa_live_melee_playthrough.gd base_raid_resurrection_smoke.gd death_save_restore_smoke.gd persistence_runtime_smoke.gd persistence_bridge_process_smoke.gd; do
   "$GODOT" --headless --path "$ROOT/godot" --script "res://tests/$TEST"
 done
+mkdir -p "$TEST_XDG/hero-legacy-style"
+XDG_DATA_HOME="$TEST_XDG/hero-legacy-style" "$GODOT" --headless --path "$ROOT/godot" --script res://tests/hero_legacy_style_settings_smoke.gd
 # These probes compare movement and contact at individual 60 Hz frames.
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/human_cast_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/enemy_redraw_smoke.gd

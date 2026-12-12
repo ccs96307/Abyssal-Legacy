@@ -32,26 +32,26 @@ func report_scale(label: String, foe: Node, hero: Node) -> bool:
 	var image := frame.get_image()
 	var used := image.get_used_rect()
 	var density: float = animator.TexturePixelsPerUnit
+	var hero_frame := hero_animator.Sprite.sprite_frames.get_frame_texture("idle_down", 0) as AtlasTexture
+	var hero_sprite := hero_animator.Sprite as AnimatedSprite2D
+	var hero_size := Vector2(hero_frame.get_image().get_used_rect().size) * hero_sprite.global_scale.abs()
 	var logical_opaque_origin := (frame.margin.position + Vector2(used.position)) / density
 	var logical_opaque_size := Vector2(used.size) / density
 	var logical_bounds := Rect2(logical_opaque_origin, logical_opaque_size)
-	var rendered := Vector2(used.size) * sprite.scale
-	var rendered_foot_offset := sprite.offset.y * sprite.scale.y
-	var hero_scale: float = hero_animator.NativeScale
-	print("GOBLIN_SCALE ", label, " source_cell=", animator.CellSize,
-		" density=", density, " logical_cell=", Vector2(animator.CellSize) / density,
-		" atlas_region=", frame.region, " virtual_margin=", frame.margin,
-		" idle_opaque_rect=", logical_bounds, " idle_rendered_bbox=", rendered,
-		" sprite_foot_offset=", rendered_foot_offset,
-		" hero_native_scale=", hero_scale, " scale_ratio=", sprite.scale.x * density / hero_scale)
+	var rendered := Vector2(used.size) * sprite.global_scale.abs()
+	var foot: float = frame.margin.position.y + used.end.y - animator.CellSize.y * .5 + sprite.offset.y
+	var foot_world_y := sprite.to_global(Vector2(0, foot)).y
+	var ratio := rendered / hero_size
+	print("GOBLIN_SCALE ", label, " hero=", hero_size, " goblin=", rendered, " ratio=", ratio,
+		" foot_delta=", foot_world_y - foe.global_position.y, " density=", density)
 	return require(density > 1.0 and (Vector2(animator.CellSize) / density).is_equal_approx(Vector2(128, 128))
-		and (sprite.scale * density).is_equal_approx(Vector2.ONE * hero_scale)
 		and logical_bounds.position.x >= 0 and logical_bounds.position.y >= 0
 		and logical_bounds.end.x <= 128 and logical_bounds.end.y <= 128
-		and absf(rendered.x) <= 128 and absf(rendered.y) <= 128
-		and is_equal_approx(rendered_foot_offset, -48.0)
+		and ratio.y >= .96 and ratio.y <= 1.06
+		and ratio.x >= 1.08 and ratio.x <= 1.45 # Overall silhouette includes the creature's weapon and ears.
+		and absf(foot_world_y - foe.global_position.y) < .25
 		and sprite.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS,
-		label + " idle frame lost its source density, foot line or measured world scale")
+		label + " idle silhouette does not line up with the LPC hero's size or the actor's foot line")
 
 func enter_door(id: String) -> Node2D:
 	var door: Node2D = hall.get_node("WorkshopDoor_" + id)

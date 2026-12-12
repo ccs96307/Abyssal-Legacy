@@ -948,3 +948,11 @@ Matched the Goblin Archer, Captain, and charging Captain to the original adventu
 All 176 cels keep their source resolution, transparency, anchors, and timing. The atlas rebuild and exact Godot import checks passed, along with the creature animation, enemy combat, and streamed surface campaign tests.
 
 Reviewed both goblins alongside the original adventurer and six professions in the native Workshop. Also checked the bow release and moving charge with the live enemy fixtures. The updated standalone Linux campaign started successfully.
+
+## 2026-12-12 — Human-sized goblins and the Original LPC adventurer
+
+Matched the goblin fighters to the Original LPC adventurer's standing height. The archer has a wider frame and stands taller. The captain has broader shoulders, with its helmet included in the height fit. Shared atlas proportions apply in the dungeon, surface, Workshop and art preview. Feet remain planted and the arrow's visual origin follows the scaled bow grip. Both atlases retain their source pixels and all four directions.
+
+The Original LPC adventurer is the default. The game migrates the former high-detail base appearance to Original, and the Linux export omits the retired variant. Ranger, Knight and the Workshop's LPC roles remain available.
+
+The Workshop combat check measured 70.5 world pixels for the LPC adventurer, 71.2 for the archer and 71.5 for the captain. Animation, bow impact, charging contact, surface streaming, LPC loadouts and legacy appearance migration checks passed. The standalone Linux build started with the migrated LPC preference.

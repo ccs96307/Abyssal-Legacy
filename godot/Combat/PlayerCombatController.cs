@@ -198,7 +198,7 @@ public partial class PlayerCombatController : CharacterBody2D
         IsGuarding = CanUseShield && !IsAttacking && !IsDodging && _stamina > 0
             && Input.IsMouseButtonPressed(MouseButton.Right);
         _guardVisual.Step(dt, IsGuarding, _facing, _animator?.NativeScale ?? 1,
-            _animator?.UsesHighDetailAppearance == true, showShield: workshop is null);
+            showShield: workshop is null);
         _animator?.SetShieldRaised(_guardVisual.Visible);
         _animator?.SetGuardPose(_guardVisual.RaisedProgress, move.LengthSquared() > .01f);
         if (IsGuarding)

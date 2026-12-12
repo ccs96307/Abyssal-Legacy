@@ -26,7 +26,7 @@ public partial class CreatureAnimationComponent : Node
     private bool _combatFacingLocked;
     private bool _windingUp;
     private bool _holdingCharge;
-    private float _appliedTextureDensity = 1f;
+    private Vector2 _appliedAtlasScale = Vector2.One;
     private int _impactFrame;
     private float _windupDuration;
     private float _windupElapsed;
@@ -103,12 +103,11 @@ public partial class CreatureAnimationComponent : Node
             CallDeferred(nameof(AttachSprite), host, _sprite);
         }
         PixelArtFactory.ApplyPixelRules(_sprite);
-        // High-resolution authored cels use more source pixels for the same world-space
-        // character. Apply the density ratio to the caller-provided scale, rather than
-        // replacing it, so equipment/actor scale remains authoritative and Configure is
-        // safe to call repeatedly.
-        _sprite.Scale *= _appliedTextureDensity / TexturePixelsPerUnit;
-        _appliedTextureDensity = TexturePixelsPerUnit;
+        // Fit the character on its registered foot plane while keeping the atlas at its source resolution.
+        // Remove the previous atlas scale before applying a new definition to the same sprite.
+        var atlasScale = ReadDisplayScale(definition) / TexturePixelsPerUnit;
+        _sprite.Scale = _sprite.Scale / _appliedAtlasScale * atlasScale;
+        _appliedAtlasScale = atlasScale;
         if (TexturePixelsPerUnit > 1f)
             _sprite.TextureFilter = CanvasItem.TextureFilterEnum.NearestWithMipmaps;
         _sprite.SpriteFrames = BuildSpriteFrames(texture, definition);
@@ -404,6 +403,18 @@ public partial class CreatureAnimationComponent : Node
         var values = definition["cell_px"].AsGodotArray();
         if (values.Count < 2) throw new InvalidOperationException("Creature asset cell_px must contain width and height.");
         return new Vector2I(values[0].AsInt32(), values[1].AsInt32());
+    }
+
+    private static Vector2 ReadDisplayScale(Godot.Collections.Dictionary definition)
+    {
+        if (!definition.TryGetValue("display_scale", out var value)) return Vector2.One;
+        var axes = value.AsGodotArray();
+        if (axes.Count == 2)
+        {
+            var scale = new Vector2(axes[0].AsSingle(), axes[1].AsSingle());
+            if (scale.IsFinite() && scale.X > 0 && scale.Y > 0) return scale;
+        }
+        throw new InvalidOperationException("Creature display_scale must contain two positive, finite scale factors.");
     }
 
     private static List<string> ReadStringArray(Godot.Collections.Dictionary dictionary, string key)

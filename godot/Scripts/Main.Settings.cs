@@ -23,7 +23,7 @@ public partial class Main
     private string _catalogQuery = "";
     private float _masterVolume = 1f;
     private bool _fullScreen;
-    private string _heroAppearanceStyle = HeroAppearanceStyle.CustomBase;
+    private string _heroAppearanceStyle = HeroAppearanceStyle.Original;
     private VBoxContainer _catalogEntries = null!;
 
     private string Bilingual(string english, string chinese) => _traditionalChinese ? chinese : english;
@@ -38,7 +38,13 @@ public partial class Main
         _cameraZoomScale = Mathf.Clamp(_preferences.GetValue("video", "camera_zoom", 1f).AsSingle(),
             MinimumCameraZoomScale, MaximumCameraZoomScale);
         _runMode = _preferences.GetValue("game", "run_mode", false).AsBool();
-        _heroAppearanceStyle = HeroAppearanceStyle.Normalize(_preferences.GetValue("game", "hero_style", HeroAppearanceStyle.CustomBase).AsString());
+        string storedHeroStyle = _preferences.GetValue("game", "hero_style", HeroAppearanceStyle.Original).AsString();
+        _heroAppearanceStyle = HeroAppearanceStyle.Normalize(storedHeroStyle);
+        if (storedHeroStyle != _heroAppearanceStyle)
+        {
+            _preferences.SetValue("game", "hero_style", _heroAppearanceStyle);
+            SaveSettings();
+        }
         ApplyMasterVolume();
         if (_fullScreen && DisplayServer.GetName() != "headless")
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -209,10 +215,10 @@ public partial class Main
             Name = "HeroAppearanceStyle", FocusMode = Control.FocusModeEnum.None,
             CustomMinimumSize = new Vector2(210, 32), TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
         };
-        var styleIds = new[] { HeroAppearanceStyle.CustomBase, HeroAppearanceStyle.Original, HeroAppearanceStyle.Ranger, HeroAppearanceStyle.Knight };
+        var styleIds = new[] { HeroAppearanceStyle.Original, HeroAppearanceStyle.Ranger, HeroAppearanceStyle.Knight };
         var styleNames = _traditionalChinese
-            ? new[] { "光頭底模 · 高細節", "原版旅人", "林境遊俠", "餘燼騎士" }
-            : new[] { "High-detail base avatar", "Original", "Frontier Ranger", "Ember Knight" };
+            ? new[] { "原版旅人", "林境遊俠", "餘燼騎士" }
+            : new[] { "Original", "Frontier Ranger", "Ember Knight" };
         for (int i = 0; i < styleIds.Length; i++)
         {
             heroStyle.AddItem(styleNames[i]);

@@ -1576,3 +1576,16 @@ The exported Linux launcher successfully started from an isolated save directory
 Each 88-cel atlas retains its original dimensions, alpha bytes, frame rectangles, source density, foot origin, and combat anchors. The captain and its charging variant share a single atlas. The exact-import test confirmed both PNGs match Godot's base texture RGBA data and that every bow release point intersects the painted sprite. The C# build, creature animation, enemy combat, and streamed overworld checks passed. The art direction study, same-scale comparisons, and test records are in `release/reviews/20261212-goblin-lpc/`.
 
 Native OpenGL Workshop captures show both goblins at the in-game sprite scale. Bow release, flight and impact passed, as did the captain's held charge pose and traveling contact. The staged Linux pack contains exact copies of the current creature registry and both compiled textures. Its native executable and the installed campaign launcher each started with isolated saves.
+
+## 2026-12-12 · Human goblin proportions and original LPC appearance
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/goblin_proportion_audit | GPT-6 Luna | Measured the supplied comparison and the source frames, distinguished weapon width from body width, and traced the scale and bow-release transforms through the game's visual entry points. |
+| /root/retire_hero | GPT-6 Luna | Retired the high-detail appearance path, migrated legacy preferences, excluded the art from the Linux pack, and authored the settings migration fixture. |
+| /root/npc_cast_qa | GPT-6 Luna | Prepared the native Workshop comparison with the original adventurer and both goblins under one camera. |
+| /root | Primary session | Calibrated the two atlas proportions, preserved their authored footing and bow anchors, adjusted overhead feedback, corrected the equipment guard test for LPC, and integrated the native build and game checks. |
+
+The archer previously stood at 61.39 world pixels against the original LPC adventurer's 70.5. The adjusted archer stands at 71.22, and the helmeted captain at 71.52. Both idle feet resolve to the actor position. The atlas files match the previous revision byte for byte. The display scale is applied once per configuration and respects dungeon, Workshop and surface actor transforms. The archer launched a physical arrow on frame 2 and the captain held its moving charge pose through contact.
+
+The C# build, creature atlas, enemy combat, surface, hero equipment, legacy setting and LPC workshop checks passed. The OpenGL combat replay repeated the attack contact checks, and a same-camera Workshop image captured the three characters on one foot line. The Linux pack includes the LPC idle atlas and excludes the retired custom base atlas. The staged build migrated an isolated old preference to `original` and loaded the corresponding sprite. Review captures and logs are in `release/reviews/20261212-goblin-human-scale/`.

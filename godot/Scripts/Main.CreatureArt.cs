@@ -12,8 +12,8 @@ public partial class Main
         bool boss = assetId == "jade_colossus";
         bool mimic = assetId == "mimic";
         bool goblin = assetId is "goblin_archer" or "goblin_captain";
-        // Surface enemies inherit WorldUnit through the actor transform. Match
-        // the hero's source-pixel pitch after that transform in both worlds.
+        // Surface enemies inherit WorldUnit through the actor transform. Use the
+        // same hero-relative reference scale for the goblin proportions in both worlds.
         if (goblin && host is EnemyCombatant enemy && _playerCreatureAnimator is { } hero)
             pixelScale = hero.NativeScale / Mathf.Max(.001f, enemy.WorldUnit);
         var sprite = new AnimatedSprite2D
@@ -41,7 +41,8 @@ public partial class Main
                 "goblin_archer" => 73, "goblin_captain" => 81,
                 "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
                 "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, "giant_burrower" => 82, _ => 85 };
-            feedback.HealthBarOffset = Vector2.Up * (goblin ? clearance * pixelScale / 1.5f : clearance);
+            feedback.HealthBarOffset = Vector2.Up * (goblin
+                ? clearance * sprite.Scale.Y * animator.TexturePixelsPerUnit / 1.5f : clearance);
             if (mimic)
             {
                 feedback.Hide();

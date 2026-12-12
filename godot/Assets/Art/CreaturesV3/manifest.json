@@ -11,6 +11,10 @@
       "id": "goblin_archer",
       "name": "Goblin Archer",
       "role": "ranged skirmisher",
+      "display_scale": [
+        1.45,
+        1.16
+      ],
       "file": "goblin_archer_actions.png",
       "cell_px": [
         1792,
@@ -182,6 +186,10 @@
     {
       "id": "goblin_captain",
       "name": "Goblin Captain",
+      "display_scale": [
+        1.1,
+        0.96
+      ],
       "role": "elite commander",
       "file": "goblin_captain_actions.png",
       "cell_px": [

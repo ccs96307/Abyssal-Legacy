@@ -45,6 +45,12 @@ func _run() -> void:
 		push_error("High-detail goblins are not using nearest texture filtering with mipmaps")
 		quit(1)
 		return
+	var fit := goblin_sprite.scale
+	goblin.ConfigureFromManifest(goblin.AssetId, goblin.TexturePath, goblin.ManifestPath)
+	if not goblin_sprite.scale.is_equal_approx(fit) or not (fit * goblin_density).is_equal_approx(Vector2(1.45, 1.16)):
+		push_error("Goblin fitting accumulated across atlas reconfiguration or lost the authored proportions")
+		quit(1)
+		return
 	goblin.PlayAction("walk", Vector2.LEFT)
 	goblin_sprite.set_frame_and_progress(2, .6)
 	goblin.Face(Vector2.DOWN)
