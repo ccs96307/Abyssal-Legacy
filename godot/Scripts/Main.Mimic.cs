@@ -47,7 +47,8 @@ public partial class Main
         AddCreatureVisual(mimic, "mimic");
         var health = mimic.GetNode<HealthComponent>("Health");
         health.MaxHealth = health.CurrentHealth = BaseMimicHealth(_floor);
-        health.Died += killer => OnEnemyDied(id, mimic, killer, treasureReward: true);
+        health.Died += killer => OnEnemyDied(id, mimic, killer, treasureReward: true,
+            countsTowardFloorObjective: !UsesDungeonEcology || _floor != 2);
         _worldRoot.AddChild(mimic);
         RegisterMonster(mimic, id, "mimic", _floor, _floorSeed);
         _mimicEncounter = mimic;

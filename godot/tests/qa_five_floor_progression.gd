@@ -50,6 +50,8 @@ func _run() -> void:
 	var defeated := 0
 	for child in main.get_node("World").get_children():
 		if str(child.name).begins_with("enemy-2-"):
+			var creature := child.get_node_or_null("CreatureAnimator")
+			if creature == null or not str(creature.AssetId).begins_with("goblin_"): continue
 			var health = child.get_node("Health")
 			health.Restore(0.0, health.MaxHealth)
 			health.emit_signal("Died", null)

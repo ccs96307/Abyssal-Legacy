@@ -1655,3 +1655,18 @@ Private Xvfb captures used a real mouse move over a legendary two-handed weapon 
 The PNG sheets and exact generation prompts are recorded in `godot/Assets/Art/Interface/Gear/Unified/` and `art-v3/interface/inventory/PROMPTS.md`. The sprite pipeline measures visible bounds in each cell, preserving the original images and using the same cropped illustration throughout the item UI. Existing world pickups still use their persistent sprite paths. The reviewer noted colored edge pixels on the source sheets, which were imperceptible in the normal-size native captures.
 
 Private Xvfb renders captured the live inventory and hover comparison at 1280 × 720. Native capacity and camp roundtrip checks passed, including real mouse drag, discard and reload. Headless localization, potion belt and armory tests passed. Captures and test evidence are under `release/reviews/20261213-inventory-icons/`.
+
+## 2026-12-13 · Dungeon habitat ecology
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/dungeon_habitats | GPT-6 Luna | Implemented seeded habitat selection and connected graph patches. |
+| /root/dungeon_ecology_scenery | GPT-6 Luna | Built room dressing with existing dungeon props, pixel webs, quartz chips and collision-free salvage. |
+| /root/dungeon_ecology_qa | GPT-6 Luna | Audited compatibility, implemented the focused ecology regression, and independently reviewed four native captures. |
+| /root | Primary session | Integrated room-aware populations and events, kept entrance and exit approaches clear, persisted ecology through the snapshot adapter, and corrected the cramped habitat header found in visual review. |
+
+Room assignment uses graph depth and chamber features. Each ordinary encounter keeps a stable numbered slot and a tested walkable spawn point. The scheme version is retained by the world persistence adapter. The same-visit load keeps defeated slots cleared, while settled re-entry uses the original bounded repopulation mechanism. Fifth-floor guardian flow and the legacy roster path remain supported.
+
+The scenario test covers two fixed seeds, habitat-compatible species, in-room spawning, the single entrance encounter, the reserved exit and same-floor roundtrip. Regular combat, floor regeneration, five-floor objectives and guardian defeat, and settled repopulation through disk save and Continue passed. The off-screen captures and logs are under `release/reviews/20261213-dungeon-ecology/`.
+
+A separate headless matrix exercised 16 floor and seed combinations. Each sample had one threshold encounter, no ordinary exit-room spawn, multiple occupied habitats, and a population within the floor budget.

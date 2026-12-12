@@ -988,3 +988,11 @@ The hover inspector places names, rarity, damage and affixes in the same order o
 Replaced the mixed backpack artwork with two original 4 × 4 pixel sprite atlases for gear and supplies. The new art shares a raised viewpoint, upper-left lighting, dark silhouette edges and restrained leather, steel and copper ramps. Inventory, item comparison, drag previews, merchant, Workshop Armory, item catalog, and the potion shortcut use the matching illustrations. Empty gear sockets derive from the same silhouettes. Commands and stats use a coordinated bronze and ivory glyph set.
 
 Reviewed the sprite sheets and the 1280 × 720 game capture, including the smaller icons on the item comparison card. The inventory localization, drag and drop, capacity, two-hand restrictions, Workshop Armory and potion shortcut checks passed.
+
+## 2026-12-13 — Dungeon habitats and creature populations
+
+Fresh dungeon layouts assign habitats across connected rooms using the floor seed, chamber size, connectivity and distance from the entrance. Rat warrens, goblin dens, webbed caverns, fungal grottoes, ossuaries and crystal vaults have distinct rosters and population limits. Ordinary packs have seeded locations clear of stairs and fixtures. The opening keeps one encounter, and the fifth floor keeps its guardian encounter. Habitat names follow the player in the HUD, with nonblocking floor traces and props.
+
+Fungal and reliquary objectives favor fitting habitats. The second floor's objective counts player defeats of goblin defenders. Special encounters retain unique slots and favor their habitats. The ecology version is saved with the floor, so restored visits reuse the same placement and cleared populations. Existing mapped floors retain their legacy encounter layout until regeneration.
+
+The deterministic ecology, dungeon combat, room regeneration, settled repopulation and disk-restore checks passed. The five-floor progression check reached and defeated the guardian. Private game captures cover the first four floors.

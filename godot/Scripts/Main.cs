@@ -479,6 +479,7 @@ public partial class Main : Node2D
         if (_deathHandled && _overlay.Visible) RenderDeathOverlay();
         _refreshPrompt = true;
         UpdateHud(); UpdateNearestMarker();
+        if (UsesDungeonEcology) RefreshDungeonHabitatHudText();
         if (_inventoryPanel.Visible) RefreshInventoryPanel();
         RefreshCampMerchantLanguage();
         if (InWorkshop) RefreshWorkshopLanguage();
@@ -1203,6 +1204,7 @@ public partial class Main : Node2D
             InitialGenerationScheme = generationScheme,
         };
         _worldRoot.AddChild(_dungeon);
+        PrepareDungeonEcology();
         Vector2 playerStart = _dungeon.GetSpawnPosition();
         if (relocateSurfaceRecords && OnSurface) RelocateSurfaceRecords(playerStart);
         if (restoredPosition is { } savedPosition && !OnSurface)
@@ -1301,6 +1303,7 @@ public partial class Main : Node2D
         }
         SpawnPersistentMarkers();
         SpawnExpeditionShrines();
+        if (UsesDungeonEcology) DressDungeonHabitats(_dungeonHabitats);
         if (_floor == 5 && !_collectedItemIds.Contains("abyssal-core") && _floorProgress.TryGetValue(5, out var done) && done.BossDefeated)
             SpawnMarker("abyssal-core", "relic", "Abyssal Core", "A warm fragment of the guardian's heart.", _dungeon.GetExitPosition() + new Vector2(0, 34), RelicIcon);
         if (preserveFloorRecord && !_floorProgress.ContainsKey(_floor)) _floorProgress[_floor] = new FloorProgress();
@@ -1405,6 +1408,7 @@ public partial class Main : Node2D
         ResetSurfaceProjection();
         _worldRoot = null; _dungeon = null; _player = null; _playerHealth = null; _combat = null; _nearestMarker = null;
         _mimicEncounter = null;
+        _dungeonHabitats = [];
         _playerAnimator = null; _playerCreatureAnimator = null; _enemyAnimators.Clear(); _creatureAnimators.Clear(); _bossSprite = null; _raidTarget = null; _raidTargetHealth = null;
     }
 
@@ -1521,6 +1525,16 @@ public partial class Main : Node2D
     {
         if (!_floorProgress.TryGetValue(_floor, out var progress)) _floorProgress[_floor] = progress = new FloorProgress();
         var enemyScene = GD.Load<PackedScene>("res://Scenes/CombatEnemy.tscn"); if (enemyScene is null) return;
+        if (UsesDungeonEcology)
+        {
+            SpawnDungeonEvents();
+            int ecologicalBudget = Math.Clamp(_dungeon!.GetRoomCount() * 3 + 8, 38, MaxNormalFloorEnemies);
+            var ecologicalSites = SpawnEcologicalDungeonEnemies(enemyScene, progress, ecologicalBudget);
+            if (createdChest) KeepTreasureChestClearOfEnemies();
+            SpawnDungeonMimic(enemyScene, progress, ecologicalSites);
+            SpawnDungeonSideEncounters(enemyScene, progress, ecologicalSites);
+            return;
+        }
         // A quiet spawn room gives the player a few seconds to read the layer. The first foe is
         // then placed in that room itself, making the first combat immediate and easy to find.
         bool grownLayout = progress.GenerationScheme >= 3;
@@ -1577,52 +1591,64 @@ public partial class Main : Node2D
                 asset = _floor == 1 && i == 0 ? "giant_rat" : roster[placementRng.Next(roster.Length)];
             }
             // Every slot consumes the same placement and species rolls, even while vacant.
-            if (_deadEnemyIds.Contains(id)) continue;
-            if (_monsterMemory.TryGetValue(id, out var survivor)) asset = survivor.Species;
-            var enemy = enemyScene.Instantiate<CharacterBody2D>(); enemy.Name = id; enemy.Position = position;
-            bool isTombGuardian = asset == "tomb_guardian";
-            AddCreatureVisual(enemy, asset);
-            var health = enemy.GetNodeOrNull<HealthComponent>("Health");
-            if (health is not null)
-            {
-                health.MaxHealth = health.CurrentHealth = DungeonEnemyBaseHealth(_floor);
-                health.Died += killer => OnEnemyDied(id, enemy, killer);
-            }
-            if (enemy is EnemyCombatant ai)
-            {
-                ai.MoveSpeed = 58 + _floor * 4; ai.AttackDamage = 8 + _floor * 2.5f; ai.NoticeRange = EnemyNoticeRange(_floor);
-                ai.TelegraphDuration = Math.Max(0.32f, 0.54f - _floor * 0.035f);
-                ai.Cooldown = Math.Max(0.18f, 0.30f - _floor * 0.018f);
-            }
-            _worldRoot!.AddChild(enemy);
-            // Give each layer a third readable combat behavior while keeping the familiar
-            // creature roster and its matching action sheets. Configure after entering the
-            // tree because EnemyCombatant selects its asset's default archetype in _Ready().
-            if (enemy is EnemyCombatant variant)
-            {
-                bool heavyBite = (_floor is 1 or 3) && asset == "giant_rat" && i < MaxNormalFloorEnemies && i % 5 == 2;
-                bool goblinRush = _floor == 2 && asset == "goblin_captain" && i % 4 == 2;
-                bool chargingSkeleton = _floor == 4 && asset == "skeleton_warrior" && i % 5 == 3;
-                string style = isTombGuardian ? "crypt_sweep" : heavyBite ? "rat_sweep" :
-                    goblinRush ? "goblin_rush" : chargingSkeleton ? "skeleton_charge" : "";
-                ConfigureEnemyVariant(variant, health, style);
-            }
-            // Keep the immediate opening encounter readable; the remaining foes use a
-            // stable-ID elite roll after all floor-specific combat tuning has been applied.
-            if (enemy is EnemyCombatant fighter)
-            {
-                string identity = survivor?.Identity ?? id;
-                if (i is > 0 and < MaxNormalFloorEnemies)
-                    ApplyEliteRoll(fighter, id, _floor, identity);
-                RegisterMonster(fighter, id, asset, _floor, _floorSeed);
-                if (asset != "giant_rat" && i % 5 == 3)
-                    fighter.ConfigureContactDamage(fighter.AttackDamage * .52f, 0.9f);
-            }
+            SpawnRegularDungeonEnemy(enemyScene, id, i, asset, position);
         }
         if (createdChest) KeepTreasureChestClearOfEnemies();
         SpawnDungeonEvents();
         SpawnDungeonMimic(enemyScene, progress, placed);
         SpawnDungeonSideEncounters(enemyScene, progress, placed);
+    }
+
+    private void SpawnRegularDungeonEnemy(PackedScene enemyScene, string id, int i, string asset, Vector2 position, int habitatRoom = -1)
+    {
+        if (_deadEnemyIds.Contains(id)) return;
+        if (_monsterMemory.TryGetValue(id, out var survivor)) asset = survivor.Species;
+        var enemy = enemyScene.Instantiate<CharacterBody2D>(); enemy.Name = id; enemy.Position = position;
+        if (habitatRoom >= 0)
+        {
+            enemy.SetMeta("habitat_room", habitatRoom);
+            enemy.SetMeta("habitat_spawn", position);
+            enemy.SetMeta("dungeon_habitat", GetDungeonRoomHabitat(habitatRoom));
+        }
+        bool isTombGuardian = asset == "tomb_guardian";
+        AddCreatureVisual(enemy, asset);
+        var health = enemy.GetNodeOrNull<HealthComponent>("Health");
+        if (health is not null)
+        {
+            health.MaxHealth = health.CurrentHealth = DungeonEnemyBaseHealth(_floor);
+            bool objectiveDefender = habitatRoom < 0 || _floor != 2 || asset.StartsWith("goblin_", StringComparison.Ordinal);
+            health.Died += killer => OnEnemyDied(id, enemy, killer, countsTowardFloorObjective: objectiveDefender);
+        }
+        if (enemy is EnemyCombatant ai)
+        {
+            ai.MoveSpeed = 58 + _floor * 4; ai.AttackDamage = 8 + _floor * 2.5f; ai.NoticeRange = EnemyNoticeRange(_floor);
+            ai.TelegraphDuration = Math.Max(0.32f, 0.54f - _floor * 0.035f);
+            ai.Cooldown = Math.Max(0.18f, 0.30f - _floor * 0.018f);
+        }
+        _worldRoot!.AddChild(enemy);
+        // Give each layer a third readable combat behavior while keeping the familiar
+        // creature roster and its matching action sheets. Configure after entering the
+        // tree because EnemyCombatant selects its asset's default archetype in _Ready().
+        if (enemy is EnemyCombatant variant)
+        {
+            bool heavyBite = (_floor is 1 or 3) && asset == "giant_rat" && i < MaxNormalFloorEnemies && i % 5 == 2;
+            bool goblinRush = _floor == 2 && asset == "goblin_captain" && i % 4 == 2;
+            bool chargingSkeleton = _floor == 4 && asset == "skeleton_warrior" && i % 5 == 3;
+            string style = isTombGuardian ? "crypt_sweep" : heavyBite ? "rat_sweep" :
+                goblinRush ? "goblin_rush" : chargingSkeleton ? "skeleton_charge" : "";
+            ConfigureEnemyVariant(variant, health, style);
+        }
+        // Keep the immediate opening encounter readable; the remaining foes use a
+        // stable-ID elite roll after all floor-specific combat tuning has been applied.
+        if (enemy is EnemyCombatant fighter)
+        {
+            string identity = survivor?.Identity ?? id;
+            if (i is > 0 and < MaxNormalFloorEnemies)
+                ApplyEliteRoll(fighter, id, _floor, identity);
+            RegisterMonster(fighter, id, asset, _floor, _floorSeed);
+            if (asset != "giant_rat" && i % 5 == 3)
+                fighter.ConfigureContactDamage(fighter.AttackDamage * .52f, 0.9f);
+        }
     }
 
     private void SpawnGuardian()
@@ -1652,13 +1678,24 @@ public partial class Main : Node2D
         int count = _floor switch { 1 => 3, 3 => 3, 4 => 3, _ => 0 };
         var placementRng = new Random(ResolvePlacementSeed(8219, 0x8219));
         var placed = new List<Vector2>();
+        DungeonHabitat? objectiveHabitat = _floor switch
+        {
+            3 => DungeonHabitat.FungalGrotto,
+            4 => DungeonHabitat.Ossuary,
+            _ => null,
+        };
+        int[] objectiveRooms = objectiveHabitat is null || !UsesDungeonEcology ? [] :
+            Enumerable.Range(0, _dungeonHabitats.Length).Where(room => _dungeonHabitats[room] == objectiveHabitat)
+                .OrderBy(_ => placementRng.Next()).ToArray();
         for (int i = 0; i < count; i++)
         {
             string id = $"objective-{_floor}-{_floorProgress[_floor].GenerationIndex}-{i}";
             string kind = _floor switch { 1 => "cache", 3 => "fungus", _ => "altar" };
             string name = _floor switch { 1 => $"Survey Cache {i + 1}", 3 => "Luminous Mycena", _ => $"Reliquary {i + 1}" };
             string detail = _floor switch { 1 => "A room cache holds a rubbing of the old floor plan.", 3 => "Gather a living blue fungus for the cave survey.", _ => "Purify this cracked shrine. The dead are restless nearby." };
-            Vector2 position = FindWalkablePoint(placementRng, 300, 150, placed);
+            Vector2 position = objectiveRooms.Length > 0
+                ? FindWalkablePointInRoom(placementRng, objectiveRooms[i % objectiveRooms.Length], 300, placed)
+                : FindWalkablePoint(placementRng, 300, 150, placed);
             placed.Add(position);
             var objective = SpawnMarker(id, kind, name, detail, position, _floor == 4 ? GraveIcon : RelicIcon);
             if (_collectedItemIds.Contains(id) || (_floor == 4 && p.CleansedAltars.Contains(i)))
@@ -1735,7 +1772,7 @@ public partial class Main : Node2D
             _chronicle.Add(new ChronicleEntry(_chronicle.Count, "RaidEnemyDefeated", "A raider fell; supplies were recovered.")); RequestSnapshot(); return;
         }
         _activeCharacter.LastFloor = _floor;
-        if (_floor == 2 && countsTowardFloorObjective)
+        if (_floor == 2 && countsTowardFloorObjective && (!UsesDungeonEcology || playerCredit))
         {
             var progress = _floorProgress[_floor];
             progress.ObjectiveCount++;
@@ -1960,6 +1997,7 @@ public partial class Main : Node2D
         progress.CleansedAltars.Clear();
         progress.SeedScheme = 2;
         progress.GenerationScheme = 4;
+        progress.EcologyScheme = 1;
         CarryTrainedMonsters(floor, oldGeneration, progress.GenerationIndex);
         ResetGeneratedFloorState(floor, oldGeneration);
         ClearEncounterLoot(floor);
@@ -2316,7 +2354,7 @@ public partial class Main : Node2D
         else
         {
             var progress = _floorProgress.GetValueOrDefault(_floor) ?? new FloorProgress();
-            _floorLabel.Text = T($"FLOOR {_floor:00}  ·  {FloorTheme.For(_floor).Name.ToUpperInvariant()}");
+            _floorLabel.Text = DungeonHabitatHudText() ?? T($"FLOOR {_floor:00}  ·  {FloorTheme.For(_floor).Name.ToUpperInvariant()}");
             string objective = T(_floor == 5
                 ? (progress.BossDefeated ? "✦ GUARDIAN DEFEATED · THE FLOOR IS STABLE" : "OBJECTIVE · Defeat the Abyssal Guardian")
                 : $"OBJECTIVE · {ObjectiveText(_floor, progress)}");
@@ -2493,7 +2531,7 @@ public partial class Main : Node2D
         foreach (var g in _graves) graves.Add(new Godot.Collections.Dictionary { ["id"] = g.Id, ["character_id"] = g.CharacterId, ["name"] = g.CharacterName, ["floor"] = g.Floor, ["position"] = g.Position, ["cause"] = g.DeathCause, ["recovered"] = g.Recovered, ["consumed"] = g.Consumed, ["loot_transferred"] = g.LootTransferred, ["loot"] = new Godot.Collections.Array<string>(g.Loot) });
         var history = new Godot.Collections.Array<string>(_chronicle.Select(x => x.Text));
         var floors = new Godot.Collections.Dictionary();
-        foreach (var x in _floorProgress) floors[x.Key.ToString()] = new Godot.Collections.Dictionary { ["objective"] = x.Value.ObjectiveCount, ["stable"] = x.Value.Stable, ["generation"] = x.Value.GenerationIndex, ["population_visit"] = x.Value.PopulationVisit, ["seed_scheme"] = x.Value.SeedScheme, ["generation_scheme"] = x.Value.GenerationScheme, ["boss_defeated"] = x.Value.BossDefeated, ["altars"] = new Godot.Collections.Array<int>(x.Value.CleansedAltars), ["explored"] = new Godot.Collections.Array<Vector2I>(x.Value.ExploredCells) };
+        foreach (var x in _floorProgress) floors[x.Key.ToString()] = new Godot.Collections.Dictionary { ["objective"] = x.Value.ObjectiveCount, ["stable"] = x.Value.Stable, ["generation"] = x.Value.GenerationIndex, ["population_visit"] = x.Value.PopulationVisit, ["seed_scheme"] = x.Value.SeedScheme, ["generation_scheme"] = x.Value.GenerationScheme, ["ecology_scheme"] = x.Value.EcologyScheme, ["boss_defeated"] = x.Value.BossDefeated, ["altars"] = new Godot.Collections.Array<int>(x.Value.CleansedAltars), ["explored"] = new Godot.Collections.Array<Vector2I>(x.Value.ExploredCells) };
         var markers = new Godot.Collections.Array<Variant>();
         foreach (var m in _persistentMarkers) markers.Add(new Godot.Collections.Dictionary { ["id"] = m.Id, ["floor"] = m.Floor, ["kind"] = m.Kind, ["name"] = m.Name, ["detail"] = m.Detail, ["position"] = m.Position, ["icon"] = m.IconPath, ["used"] = m.Used, ["amount"] = m.Amount });
         var bases = new Godot.Collections.Array<Variant>();
@@ -2621,7 +2659,7 @@ public partial class Main : Node2D
             {
                 var floors = (Godot.Collections.Dictionary)snapshot["floors"]; var d = (Godot.Collections.Dictionary)floors[key];
                 if (!int.TryParse((string)key, out int index) || index < 0 || index > MaxFloor) continue;
-                var p = new FloorProgress { ObjectiveCount = Mathf.Max(0, (int)ReadValue(d, "objective", 0)), Stable = (bool)ReadValue(d, "stable", false), GenerationIndex = Mathf.Max(0, ReadValue(d, "generation", 0)), PopulationVisit = Mathf.Max(0, ReadValue(d, "population_visit", 0)), SeedScheme = Mathf.Clamp((int)ReadValue(d, "seed_scheme", 1), 1, 2), GenerationScheme = Mathf.Clamp((int)ReadValue(d, "generation_scheme", 1), 1, 4), BossDefeated = (bool)ReadValue(d, "boss_defeated", false) };
+                var p = new FloorProgress { ObjectiveCount = Mathf.Max(0, (int)ReadValue(d, "objective", 0)), Stable = (bool)ReadValue(d, "stable", false), GenerationIndex = Mathf.Max(0, ReadValue(d, "generation", 0)), PopulationVisit = Mathf.Max(0, ReadValue(d, "population_visit", 0)), SeedScheme = Mathf.Clamp((int)ReadValue(d, "seed_scheme", 1), 1, 2), GenerationScheme = Mathf.Clamp((int)ReadValue(d, "generation_scheme", 1), 1, 4), EcologyScheme = Mathf.Clamp(ReadValue(d, "ecology_scheme", 0), 0, 1), BossDefeated = (bool)ReadValue(d, "boss_defeated", false) };
                 if (d.ContainsKey("altars")) foreach (Variant altar in (Godot.Collections.Array)d["altars"]) p.CleansedAltars.Add((int)altar);
                 if (d.ContainsKey("explored")) foreach (Variant cell in (Godot.Collections.Array)d["explored"]) p.ExploredCells.Add((Vector2I)cell);
                 // Older saves only froze a floor when it was left. Preserve that
@@ -2632,7 +2670,7 @@ public partial class Main : Node2D
         // Snapshots predating floor records used the original fixed-grid geometry for their
         // current underground layer. Keep that map version when rehydrating the old instance.
         if (!_floorProgress.ContainsKey(_floor))
-            _floorProgress[_floor] = new FloorProgress { GenerationScheme = _floor == 0 ? 3 : 4 };
+            _floorProgress[_floor] = new FloorProgress { GenerationScheme = _floor == 0 ? 3 : 4, EcologyScheme = 0 };
         if (snapshot.ContainsKey("dead_enemy_ids")) foreach (Variant id in (Godot.Collections.Array)snapshot["dead_enemy_ids"]) _deadEnemyIds.Add((string)id);
         if (snapshot.ContainsKey("collected_item_ids")) foreach (Variant id in (Godot.Collections.Array)snapshot["collected_item_ids"]) _collectedItemIds.Add((string)id);
         if (snapshot.ContainsKey("persistent_markers"))
@@ -2747,7 +2785,7 @@ public partial class Main : Node2D
         public Dictionary<string, string> Equipment = new(StringComparer.Ordinal) { ["weapon"] = "Rustbound Sword" };
         public Dictionary<string, Vector2I> InventoryPlacements = new(StringComparer.Ordinal);
     }
-    private sealed class FloorProgress { public int ObjectiveCount; public int GenerationIndex; public int PopulationVisit; public int SeedScheme = 2; public int GenerationScheme = 4; public bool Stable; public bool BossDefeated; public HashSet<int> CleansedAltars = new(); public Godot.Collections.Array<Vector2I> ExploredCells = new(); }
+    private sealed class FloorProgress { public int ObjectiveCount; public int GenerationIndex; public int PopulationVisit; public int SeedScheme = 2; public int GenerationScheme = 4; public int EcologyScheme = 1; public bool Stable; public bool BossDefeated; public HashSet<int> CleansedAltars = new(); public Godot.Collections.Array<Vector2I> ExploredCells = new(); }
     private sealed class GraveRecord
     {
         public string Id; public string CharacterId; public string CharacterName; public int Floor; public Vector2 Position; public string DeathCause; public List<string> Loot; public bool Recovered; public bool Consumed; public bool LootTransferred;

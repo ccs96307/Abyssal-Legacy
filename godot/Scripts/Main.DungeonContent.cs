@@ -12,7 +12,8 @@ public partial class Main
 {
     private readonly record struct DungeonEventScene(string Key, string Name, string Detail, string Icon);
 
-    private Vector2? FindDungeonEncounterSite(Random rng, IReadOnlyList<Vector2> enemySites, Vector2? reservedSite = null)
+    private Vector2? FindDungeonEncounterSite(Random rng, IReadOnlyList<Vector2> enemySites, Vector2? reservedSite = null,
+        DungeonHabitat? habitat = null)
     {
         if (_dungeon is not { } dungeon) return null;
         var fixtures = _persistentMarkers.Where(m => m.Floor == _floor && m.Kind is "chest" or "dungeon_event")
@@ -22,7 +23,8 @@ public partial class Main
         int reservedRoom = reservedSite is { } site ? dungeon.GetRoomIdAt(DungeonWorld.WorldToCell(site)) : -1;
         var rooms = Enumerable.Range(0, dungeon.GetRoomCount())
             .Where(r => r != dungeon.GetSpawnRoomId() && r != dungeon.GetExitRoomId() && r != reservedRoom)
-            .OrderBy(_ => rng.Next());
+            .OrderByDescending(r => UsesDungeonEcology && _dungeonHabitats[r] == habitat)
+            .ThenBy(_ => rng.Next());
         foreach (int room in rooms)
         {
             Rect2I bounds = dungeon.GetRoomBounds(room);
@@ -72,8 +74,16 @@ public partial class Main
         IReadOnlyList<Vector2> enemySites, string species, int siteSalt, Vector2? reservedSite = null,
         bool countsTowardFloorObjective = true)
     {
-        if (_worldRoot is null
-            || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites, reservedSite) is not { } position) return null;
+        DungeonHabitat habitat = species switch
+        {
+            "cave_troll" => DungeonHabitat.RatWarren,
+            "basilisk" => DungeonHabitat.Ossuary,
+            "giant_burrower" => DungeonHabitat.RatWarren,
+            "amber_slime" or "will_o_wisp" => DungeonHabitat.FungalGrotto,
+            _ => DungeonHabitat.CrystalVault,
+        };
+        if (_worldRoot is null || FindDungeonEncounterSite(new Random(_floorSeed ^ siteSalt), enemySites,
+            reservedSite, habitat) is not { } position) return null;
         string id = FloorEnemyPrefix(_floor, progress) + species;
         // Reserve the encounter's original site even after it is defeated.
         if (_deadEnemyIds.Contains(id)) return position;
@@ -84,7 +94,7 @@ public partial class Main
         AddCreatureVisual(enemy, species);
         var health = enemy.GetNode<HealthComponent>("Health");
         health.MaxHealth = health.CurrentHealth = DungeonEnemyBaseHealth(_floor);
-        health.Died += killer => OnEnemyDied(id, enemy, killer, countsTowardFloorObjective: countsTowardFloorObjective);
+        health.Died += killer => OnEnemyDied(id, enemy, killer, countsTowardFloorObjective: countsTowardFloorObjective && (!UsesDungeonEcology || _floor != 2));
         _worldRoot.AddChild(enemy);
         RegisterMonster(enemy, id, species, _floor, _floorSeed);
         return position;
@@ -125,10 +135,19 @@ public partial class Main
         if (chest is not null) placed.Add(chest.Position);
         for (int i = 0; i < count; i++)
         {
-            int roomId = available[i];
+            var scene = scenes[sceneOrder[i]];
+            DungeonHabitat preferred = scene.Key switch
+            {
+                "ambush" => _floor == 4 ? DungeonHabitat.Ossuary : DungeonHabitat.GoblinDen,
+                "spores" or "spring" => DungeonHabitat.FungalGrotto,
+                _ => DungeonHabitat.GoblinDen,
+            };
+            int roomId = UsesDungeonEcology
+                ? available.FirstOrDefault(room => _dungeonHabitats[room] == preferred, available[0])
+                : available[0];
+            available.Remove(roomId);
             Vector2 position = FindWalkablePointInRoom(rng, roomId, 210, placed);
             placed.Add(position);
-            var scene = scenes[sceneOrder[i]];
             string id = prefix + i + "-" + scene.Key;
             _persistentMarkers.Add(new MarkerRecord(id, _floor, "dungeon_event", scene.Name, scene.Detail, position, scene.Icon, false));
         }

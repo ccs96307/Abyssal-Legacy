@@ -228,6 +228,7 @@ public static class MainSnapshotAdapter
                     seedScheme,
                     generationScheme = Math.Clamp(GetInt(p, "generation_scheme", 1), 1, 4),
                     populationVisit = Math.Max(0, GetInt(p, "population_visit", 0)),
+                    ecologyScheme = Math.Clamp(GetInt(p, "ecology_scheme", 0), 0, 1),
                 }, JsonOptions);
                 var explored = Vector2IArray(p, "explored").SelectMany(cell => new[] { cell.X, cell.Y }).ToArray();
                 record.RuntimeState[$"main.floor.{index}.explored"] = JsonSerializer.Serialize(explored, JsonOptions);
@@ -238,7 +239,7 @@ public static class MainSnapshotAdapter
         {
             var undiscovered = GetFloor(record, i);
             if (undiscovered.StateJson is not null) continue;
-            undiscovered.StateJson = "{\"seedScheme\":2,\"generationScheme\":4}";
+            undiscovered.StateJson = "{\"seedScheme\":2,\"generationScheme\":4,\"ecologyScheme\":1}";
             undiscovered.GenerationSeed = FloorGenerationSeed.Resolve((int)record.Seed, i, undiscovered.GenerationIndex, 2);
         }
 
@@ -363,6 +364,9 @@ public static class MainSnapshotAdapter
             int seedScheme = f.FloorIndex > record.CurrentFloor && string.IsNullOrWhiteSpace(f.StateJson) ? 2 : 1;
             int generationScheme = 1;
             int populationVisit = 0;
+            // Earlier saves materialized empty records for unexplored floors.
+            int ecologyScheme = f.FloorIndex != record.CurrentFloor && f.ObjectiveId is null
+                && f.GenerationIndex == 0 && f.ObjectiveProgress == 0 && !f.IsStable ? 1 : 0;
             var cleansed = new List<int>();
             if (!string.IsNullOrWhiteSpace(f.StateJson))
             {
@@ -373,6 +377,8 @@ public static class MainSnapshotAdapter
                         seedScheme = Math.Clamp(scheme, 1, 2);
                     if (state.RootElement.TryGetProperty("generationScheme", out var gen) && gen.TryGetInt32(out int generation))
                         generationScheme = Math.Clamp(generation, 1, 4);
+                    if (state.RootElement.TryGetProperty("ecologyScheme", out var habitat) && habitat.TryGetInt32(out int ecology))
+                        ecologyScheme = Math.Clamp(ecology, 0, 1);
                     if (state.RootElement.TryGetProperty("populationVisit", out var population) && population.TryGetInt32(out int visit))
                         populationVisit = Math.Max(0, visit);
                     if (state.RootElement.TryGetProperty("bossDefeated", out var boss)) bossDefeated = boss.GetBoolean();
@@ -385,7 +391,7 @@ public static class MainSnapshotAdapter
             {
                 ["objective"] = f.ObjectiveProgress, ["stable"] = f.IsStable, ["generation"] = f.GenerationIndex,
                 ["boss_defeated"] = bossDefeated, ["altars"] = VariantArray(cleansed.Select(x => (Variant)x)), ["seed_scheme"] = seedScheme,
-                ["generation_scheme"] = generationScheme, ["population_visit"] = populationVisit,
+                ["generation_scheme"] = generationScheme, ["population_visit"] = populationVisit, ["ecology_scheme"] = ecologyScheme,
             };
             var exploredCells = new Godot.Collections.Array<Vector2I>();
             try
