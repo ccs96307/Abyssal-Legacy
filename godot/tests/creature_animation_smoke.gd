@@ -12,8 +12,9 @@ func _run() -> void:
 	goblin.SpritePath = NodePath("../CreatureSprite")
 	goblin_host.add_child(goblin)
 	await process_frame
-	if goblin.CellSize != Vector2i(128, 128):
-		push_error("Goblin sheet did not read its manifest cell size")
+	var goblin_density: float = goblin.TexturePixelsPerUnit
+	if goblin_density <= 1.0 or not (Vector2(goblin.CellSize) / goblin_density).is_equal_approx(Vector2(128, 128)):
+		push_error("Goblin sheet did not preserve its high-density logical cell")
 		quit(1)
 		return
 	var goblin_sprite: AnimatedSprite2D = goblin.Sprite
@@ -25,8 +26,8 @@ func _run() -> void:
 	var goblin_data := CreatureAnimationComponent.FindAssetDefinition(goblin.ManifestPath, goblin.AssetId)
 	var release_region := CreatureAnimationComponent.GetFrameRect(goblin_data, "attack", "east", 2)
 	if goblin_frame == null or goblin_frame.region != release_region \
-		or goblin_frame.get_size() != Vector2(128, 128) or goblin_sprite.offset.y != -32 \
-		or goblin.TexturePixelsPerUnit != 1.0 or not goblin_frame.filter_clip:
+		or not (goblin_frame.get_size() / goblin_density).is_equal_approx(Vector2(128, 128)) \
+		or not is_equal_approx(goblin_sprite.offset.y / goblin_density, -32.0) or not goblin_frame.filter_clip:
 		push_error("Goblin attack release or foot line uses incorrect imported metadata")
 		quit(1)
 		return
@@ -40,8 +41,8 @@ func _run() -> void:
 		push_error("Locked attack did not preserve action while changing facing")
 		quit(1)
 		return
-	if goblin_sprite.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
-		push_error("Creature sprites are not using nearest texture filtering")
+	if goblin_sprite.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS:
+		push_error("High-detail goblins are not using nearest texture filtering with mipmaps")
 		quit(1)
 		return
 	goblin.PlayAction("walk", Vector2.LEFT)

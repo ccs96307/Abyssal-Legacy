@@ -932,3 +932,11 @@ Redrew the Goblin Archer and Captain on the original adventurer's pixel grid. Th
 Goblin source pixels match the hero's pitch in both the dungeon and surface scenes. The new atlases restore their original footing from transparent margins and use the authored bow release points. The campaign, test workshop, and standalone art preview share these sheets.
 
 At the original pixel pitch, the archer's standing height changed from 56 to 43 px and the captain's from 61 to 48 px. Native Workshop checks verified bow and rush contact. The surface campaign check verified goblin scale across streamed camps. Both imported textures matched the source pixels and the updated Linux launcher started successfully.
+
+## 2026-12-12 — High-detail Goblin Archer and Captain
+
+Repainted both goblins from high-resolution four-facing artwork. The archer has a stitched hood, layered leather, and an engraved wooden bow. The captain has riveted steel armor, a burgundy scarf, and a broad falchion. Authored draw, release, windup, strike, rush, and fallen poses use the same materials as the standing characters. The archer aims along the correct axis on its front and rear keys.
+
+The atlases retain the full painted texture data, at 14 and 9 source pixels per logical unit, and use the original 128-unit cell and foot origin. The new artwork appears in the dungeon, surface encounters, and Workshop. The animation, combat and overworld checks passed. Godot's imported base texture pixels matched the atlas PNGs.
+
+The updated Linux campaign launcher passed a clean start. Both new goblins were reviewed next to the original adventurer at normal in-game zoom.

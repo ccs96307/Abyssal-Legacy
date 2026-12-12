@@ -1546,3 +1546,20 @@ The final standing heights are 43 and 48 native pixels. Both roles pass the plan
 The primary session reviewed the current normal-size native captures alongside the original LPC adventurer, fixed the west-facing archer's profile, attached the bow to its forearm, and painted the captain's final fall without scaling the standing figure. OpenGL Workshop verification exercised the bow release, flight and damage, and the rushing captain's held contact pose and body impact. The animation and combat feedback checks passed. The overworld suite passed with both goblin types matching the surface hero's pixel pitch at bandit camps. Its Reedhaven fixture now expects the fisher outfit introduced in the NPC cast update.
 
 The staged Linux build and default campaign launcher both started from isolated save locations. Both imported goblin textures and the current registry match their bytes inside the released pack. Review images and verification logs are under `release/reviews/20261212-goblin-family/`.
+
+## 2026-12-12 · High-detail goblin repaint
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/goblin_hd_archer | GPT-6 Luna | Registered the original high-resolution archer keys and made the planted walk, draw, release, recovery, and fall sequence. |
+| /root/goblin_hd_captain | GPT-6 Luna | Registered the captain's standing, stride, strike, charge, and fallen paintings with a measured 9-pixel source density. |
+| /root/npc_cast_qa | GPT-6 Luna | Prepared matched workshop captures and a high-density smoke fixture for the real bow and rush contact behavior. |
+| /root | Primary session | Generated the two original Goblin designs with built-in ImageGen, authored the extra axial and material-matched pose banks, integrated the whole painting pipeline, and registered the four release points from the painted grips. |
+
+The source prompt set is `art-v3/creatures/goblin-hd/PROMPTS.md`. Eight production painting banks are retained with the generator. The two role turnarounds referenced the game's original Skeleton Warrior for art density and camera. The combat banks used their respective character's own art as identity reference. The archer's north-facing bow riser was reconnected with pixels from the painted bow, and the contact cels have an open draw hand after the arrow leaves.
+
+The 176 registered cels rebuild deterministically. The new 4088 × 1742 and 3972 × 1284 atlases preserve the source paintings, and Godot decoded their base levels to the same RGBA bytes. The logical 128-unit atlas cells and Y=96 foot line keep both creatures planted. The 41-unit archer and approximately 50-unit armored captain match the prior gameplay scale. Both density-normalized rivals align with the LPC hero in the actual surface camp fixture. Headless creature-animation, combat, and overworld tests passed, including bow release and physical impact and the captain's charging contact.
+
+An independent normal-zoom Workshop run used the original LPC adventurer in the same view. It confirmed the archer's live arrow launch at frame 2, physical flight and impact, and the captain's charge silhouette held through the moving contact. The archer has a deliberately slender 41-unit standing silhouette. The captain's armor brings it to about 50 units including the helmet. The native captures, same-scale art comparison, action plate, import assertions and build logs are under `release/reviews/20261212-goblin-hd/`.
+
+The exported Linux launcher successfully started from an isolated save directory. Verified that both compiled goblin textures and their registry match the final imported resources byte for byte inside the packaged PCK.

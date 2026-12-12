@@ -2,9 +2,9 @@
 
 ## Goblin Archer and Captain
 
-The campaign, surface encounters, Art Preview, and Workshop share the native Goblin Archer and Captain atlases. The Captain's rush variant uses the charge cels. Their pixels share the original adventurer's pitch. Each occupied rectangle retains its position inside a 128 × 128 logical cell with the sole line at Y=96. The archer's release points and both roles' attack cels are registered in the [runtime manifest](../../godot/Assets/Art/CreaturesV3/manifest.json).
+The campaign, surface encounters, Art Preview, and Workshop share the native Goblin Archer and Captain atlases. The Captain's rush variant uses the charge cels. The original [high-resolution goblin paintings](goblin-hd/PROMPTS.md) are kept in this directory. Each logical world unit uses several source pixels. The imported rectangles retain their position inside a 128 × 128 logical cell and keep the sole line at Y=96. The archer's release points and both roles' attack cels are registered in the [runtime manifest](../../godot/Assets/Art/CreaturesV3/manifest.json).
 
-From the project root, run `python3 art-v3/creatures/rebuild_goblins.py` to rebuild both atlases. Add `--check` to verify the PNGs and runtime manifest. The packer stores occupied pixels and restores transparent margins through Godot's atlas regions.
+From the project root, run `python3 art-v3/creatures/rebuild_goblins.py` to rebuild both atlases. Add `--check` to verify the PNGs and runtime manifest. The packer stores occupied pixels at their painted resolution and restores transparent margins through Godot's atlas regions. The renderer normalizes source density separately from gameplay scale.
 
 ## Earlier concepts and sheets
 

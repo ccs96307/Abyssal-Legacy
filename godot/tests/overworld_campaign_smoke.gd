@@ -160,9 +160,11 @@ func validate_bandit_roster(main: Node, site: Dictionary) -> bool:
 			roles[animator.AssetId] = true
 			if animator.AssetId in ["goblin_archer", "goblin_captain"]:
 				var body: AnimatedSprite2D = animator.Sprite
-				if not check(body != null and animator.CellSize == Vector2i(128, 128)
-					and body.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
-					and body.global_scale.is_equal_approx(Vector2.ONE * hero_anim.NativeScale),
+				var density: float = animator.TexturePixelsPerUnit
+				if not check(body != null and density > 1.0
+					and (Vector2(animator.CellSize) / density).is_equal_approx(Vector2(128, 128))
+					and body.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+					and (body.global_scale * density).is_equal_approx(Vector2.ONE * hero_anim.NativeScale),
 					"Streamed goblin pixel pitch diverged from the surface hero in the %s camp" % site["scale"]): return false
 		if not check(active_chunk.call("IsWalkable", enemy.global_position),
 			"Bandit spawn landed outside a walkable tile at " + str(site["scale"])): return false

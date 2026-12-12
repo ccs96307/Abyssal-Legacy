@@ -6,33 +6,32 @@ from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
-from goblin_archer_native import RELEASE_POINTS, render_frame as archer_frame
-from goblin_captain_native import render_frame as captain_frame
+from goblin_archer_hd import build_art as archer_art
+from goblin_captain_hd import build_art as captain_art
+from goblin_hd_common import CELL, FOOT
 from skeleton_family_art import record_asset
 from skeleton_warrior_art import pack_cels
 
 DESTINATION = Path(__file__).resolve().parents[2] / "godot/Assets/Art/CreaturesV3"
-CELL = 128
-FOOT = 96
-SOURCES = {
-    "goblin_archer": (archer_frame, RELEASE_POINTS),
-    "goblin_captain": (captain_frame, None),
-}
+SOURCE_DIR = Path(__file__).resolve().with_name("goblin-hd")
+SOURCES = {"goblin_archer": archer_art, "goblin_captain": captain_art}
 
 
-def render_cels(asset, directions, render_frame):
+def render_cels(asset, directions, art):
+    cell = CELL * art.density
+    foot = FOOT * art.density
     for action in asset["action_order"]:
         for direction in directions:
             for frame in range(asset["actions"][action]["frames"]):
                 label = f"{asset['id']}/{action}/{direction}/{frame}"
-                cel = render_frame(direction, action, frame)
-                if cel.mode != "RGBA" or cel.size != (CELL, CELL):
-                    raise ValueError(f"{label}: expected a {CELL} px RGBA cel")
+                cel = art.render_frame(direction, action, frame)
+                if cel.mode != "RGBA" or cel.size != (cell, cell):
+                    raise ValueError(f"{label}: expected a {cell} px RGBA cel")
                 box = cel.getbbox()
-                if not box or min(box[0], box[1], CELL - box[2], CELL - box[3]) < 2:
+                if not box or min(box[0], box[1], cell - box[2], cell - box[3]) < 2:
                     raise ValueError(f"{label}: empty artwork or insufficient space at cell edge")
-                if action in ("idle", "walk") and box[3] != FOOT:
-                    raise ValueError(f"{label}: foot contact leaves the {FOOT} px line")
+                if action in ("idle", "walk") and box[3] != foot:
+                    raise ValueError(f"{label}: foot contact leaves the {foot} px line")
                 yield cel
 
 
@@ -42,12 +41,13 @@ def rebuild(destination):
     for asset in registry["assets"]:
         if asset["id"] not in SOURCES:
             continue
-        render_frame, release = SOURCES[asset["id"]]
+        art = SOURCES[asset["id"]](SOURCE_DIR)
         atlas = destination / asset["file"]
-        rects = pack_cels(atlas, render_cels(asset, registry["direction_order"], render_frame),
-                          atlas_width=576, padding=2)
+        rects = pack_cels(atlas, render_cels(asset, registry["direction_order"], art),
+                          atlas_width=4096, padding=12)
+        release = art.release_points if asset["id"] == "goblin_archer" else None
         record_asset(manifest, asset["id"], atlas, rects, CELL, FOOT,
-                     "art-v3/creatures/rebuild_goblins.py", release, density=1)
+                     "art-v3/creatures/rebuild_goblins.py", release, density=art.density)
 
 
 def verify(destination):

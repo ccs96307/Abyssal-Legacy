@@ -31,21 +31,27 @@ func report_scale(label: String, foe: Node, hero: Node) -> bool:
 	if not require(frame != null, label + " has no idle frame for scale inspection"): return false
 	var image := frame.get_image()
 	var used := image.get_used_rect()
-	var logical_opaque_origin := frame.margin.position + Vector2(used.position)
-	var logical_opaque_size := Vector2(used.size)
+	var density: float = animator.TexturePixelsPerUnit
+	var logical_opaque_origin := (frame.margin.position + Vector2(used.position)) / density
+	var logical_opaque_size := Vector2(used.size) / density
 	var logical_bounds := Rect2(logical_opaque_origin, logical_opaque_size)
-	var rendered := logical_opaque_size * sprite.scale
+	var rendered := Vector2(used.size) * sprite.scale
+	var rendered_foot_offset := sprite.offset.y * sprite.scale.y
 	var hero_scale: float = hero_animator.NativeScale
-	print("GOBLIN_BASELINE ", label, " source_cell=", animator.CellSize,
-		" native_scale=", sprite.scale, " logical_cell=", Vector2(animator.CellSize) * sprite.scale,
+	print("GOBLIN_SCALE ", label, " source_cell=", animator.CellSize,
+		" density=", density, " logical_cell=", Vector2(animator.CellSize) / density,
 		" atlas_region=", frame.region, " virtual_margin=", frame.margin,
 		" idle_opaque_rect=", logical_bounds, " idle_rendered_bbox=", rendered,
-		" hero_native_scale=", hero_scale, " scale_ratio=", sprite.scale.x / hero_scale)
-	return require(logical_bounds.position.x >= 0 and logical_bounds.position.y >= 0
-		and logical_bounds.end.x <= animator.CellSize.x and logical_bounds.end.y <= animator.CellSize.y
+		" sprite_foot_offset=", rendered_foot_offset,
+		" hero_native_scale=", hero_scale, " scale_ratio=", sprite.scale.x * density / hero_scale)
+	return require(density > 1.0 and (Vector2(animator.CellSize) / density).is_equal_approx(Vector2(128, 128))
+		and (sprite.scale * density).is_equal_approx(Vector2.ONE * hero_scale)
+		and logical_bounds.position.x >= 0 and logical_bounds.position.y >= 0
+		and logical_bounds.end.x <= 128 and logical_bounds.end.y <= 128
 		and absf(rendered.x) <= 128 and absf(rendered.y) <= 128
-		and sprite.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
-		label + " idle frame is outside the measured native-scale bounds")
+		and is_equal_approx(rendered_foot_offset, -48.0)
+		and sprite.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS,
+		label + " idle frame lost its source density, foot line or measured world scale")
 
 func enter_door(id: String) -> Node2D:
 	var door: Node2D = hall.get_node("WorkshopDoor_" + id)
