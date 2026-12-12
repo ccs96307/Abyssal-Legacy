@@ -98,6 +98,7 @@ public static class GameLanguage
         ["LARKSPUR CAMP · MERCHANT"] = "飛燕草營地 · 商人", ["BUY GOODS"] = "購買物品",
         ["SELL PACK ITEMS"] = "出售背包物品", ["LEAVE MERCHANT"] = "離開商人",
         ["TRAVELER'S PACK"] = "旅人裝備", ["CHARACTER"] = "角色", ["INVENTORY"] = "背包", ["EQUIPMENT"] = "裝備",
+        ["ATTACK"] = "攻擊力", ["DAMAGE REDUCTION"] = "傷害減免",
         ["ALL ITEMS"] = "全部", ["SUPPLIES"] = "物資", ["BAG CAPACITY"] = "背包容量",
         ["WEAPON"] = "武器", ["HEAD"] = "頭部", ["CHEST"] = "胸甲", ["HANDS"] = "手部", ["FEET"] = "足部", ["ACCESSORY"] = "飾品", ["OFF HAND"] = "副手",
         ["RING"] = "指環", ["AMULET"] = "護符", ["DISCARD"] = "丟棄", ["DISCARD SELECTED"] = "丟棄選取物品",

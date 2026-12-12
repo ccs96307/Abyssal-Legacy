@@ -976,3 +976,9 @@ The 143 generated wardrobe and guard resources passed pixel rebuild and package 
 Rebuilt the right-side character workspace with the live LPC portrait, labeled equipment sockets, character stats, and an etched pixel frame. The pack has all-item, equipment, and supplies filters, with dimmed items still marking occupied cells. Currency, capacity and discard are grouped below the 10 × 4 board. Hovering a candidate item opens a side-by-side equipment comparison with stat changes and off-hand requirements.
 
 Continued using the same inventory in the camp, dungeon and surface world. Off-screen tests exercised the compact layout, category switching, native mouse drags, ground drops, equipped item swaps, legacy overflow, and inventory persistence after returning from the dungeon.
+
+## 2026-12-13 — Armory display and item comparison
+
+Rebuilt the character display around an arched LPC portrait with a dedicated combat stat column, six wearable slots, and a separate main-hand and off-hand row. Item wells use graduated fills for common, rare and legendary equipment. Rare and legendary items also receive distinct corner marks, with a separate bright edge for hover or selection. Backpack, equipment and comparison icons share optically centered pixel sprites, and empty slots use matching monochrome symbols.
+
+The hover inspector places names, rarity, damage and affixes in the same order on both sides. It separates gains and tradeoffs into signed, colored groups and shows an occupied off-hand requirement where relevant. Native mouse playtests verified hover, drag and drop, equipment restrictions, and the inventory roundtrip. Localization and affixed-loot tests also passed.

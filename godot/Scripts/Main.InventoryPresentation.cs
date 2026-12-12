@@ -7,9 +7,9 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
-    private static readonly Color InventorySandstone = new("#e6c690");
-    private static readonly Color InventoryPatina = new("#85b8a7");
-    private static readonly Color InventoryWell = new("#121d22");
+    private static readonly Color InventorySandstone = InventoryVisuals.Ivory;
+    private static readonly Color InventoryPatina = new("#c49c6d");
+    private static readonly Color InventoryWell = InventoryVisuals.Recess;
 
     private enum BackpackFilter { All, Gear, Supplies }
 
@@ -18,9 +18,13 @@ public partial class Main
     private readonly Dictionary<string, InventoryDragButton> _backpackItemButtons = new(StringComparer.Ordinal);
     private Label _inventoryGold = null!;
     private Button _inventoryDiscard = null!;
-    private readonly Dictionary<string, Label> _socketCaptions = new(StringComparer.Ordinal);
-    private static readonly string[] LeftSockets = ["head", "chest", "hands", "weapon"];
-    private static readonly string[] RightSockets = ["amulet", "ring", "feet", "offhand"];
+    private Control _equipmentShowcase = null!;
+    private Control _portraitStage = null!;
+    private Label _inventoryAttack = null!;
+    private Label _inventoryDefense = null!;
+    private Label _inventoryLife = null!;
+    private static readonly string[] LeftSockets = ["head", "chest", "hands"];
+    private static readonly string[] RightSockets = ["amulet", "ring", "feet"];
 
     private Panel BuildInventoryTopLevel()
     {
@@ -30,13 +34,13 @@ public partial class Main
             OffsetLeft = -538, OffsetTop = 10, OffsetRight = -18, OffsetBottom = -10,
             MouseFilter = Control.MouseFilterEnum.Stop, Theme = PixelTheme(),
         };
-        panel.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#1a282c"), new Color("#ad9061"), 5));
+        panel.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#251f28"), InventoryVisuals.Brass, 5));
         panel.AddChild(new NinePatchRect
         {
             Name = "InventoryOrnament", Texture = GD.Load<Texture2D>("res://Assets/Art/Interface/InventoryFramePixel.png"),
             AnchorRight = 1, AnchorBottom = 1, PatchMarginLeft = 14, PatchMarginTop = 14,
             PatchMarginRight = 14, PatchMarginBottom = 14, TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-            MouseFilter = Control.MouseFilterEnum.Ignore, SelfModulate = new Color(1, 1, 1, .39f),
+            MouseFilter = Control.MouseFilterEnum.Ignore, SelfModulate = new Color(1, .88f, .75f, .7f),
         });
         return panel;
     }
@@ -46,8 +50,8 @@ public partial class Main
         var panel = BuildInventoryTopLevel();
         var margin = new MarginContainer
         {
-            Name = "InventoryMargin", AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 17, OffsetTop = 10,
-            OffsetRight = -17, OffsetBottom = -10, MouseFilter = Control.MouseFilterEnum.Stop,
+            Name = "InventoryMargin", AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 16, OffsetTop = 10,
+            OffsetRight = -16, OffsetBottom = -10, MouseFilter = Control.MouseFilterEnum.Stop,
         };
         panel.AddChild(margin);
         var column = new VBoxContainer();
@@ -68,15 +72,6 @@ public partial class Main
         header.AddChild(PixelClose("CloseInventory", CloseInventory));
         column.AddChild(header);
 
-        var identity = new HBoxContainer { CustomMinimumSize = new Vector2(0, 24) };
-        _inventorySummary = InventoryLabel("", 13, new Color("#f3ead6"));
-        _inventorySummary.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        _inventorySummary.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        identity.AddChild(_inventorySummary);
-        _inventoryAttributes = InventoryLabel("", 10, InventoryPatina);
-        identity.AddChild(_inventoryAttributes);
-        column.AddChild(identity);
-
         _inventoryEquipmentView = new VBoxContainer { Name = "EquipmentColumn" };
         _attributePanel = new VBoxContainer { Name = "AttributePanel" };
         _attributePointsLabel = InventoryLabel("", 12, InventorySandstone);
@@ -88,7 +83,12 @@ public partial class Main
         AddAttributeRow("vitality", "VITALITY", "Maximum health · Stamina", "#c98675");
         AddAttributeRow("energy", "ENERGY", "Maximum mana · Ember Pulse", "#82b8d3");
         _inventoryEquipmentView.AddChild(_attributePanel);
-        _inventoryEquipmentView.AddChild(BuildInventoryPaperdoll());
+        var showcase = new HBoxContainer { Name = "EquipmentShowcase" };
+        showcase.AddThemeConstantOverride("separation", 5);
+        showcase.AddChild(BuildInventoryStatRail());
+        showcase.AddChild(BuildInventoryPaperdoll());
+        _equipmentShowcase = showcase;
+        _inventoryEquipmentView.AddChild(showcase);
         column.AddChild(_inventoryEquipmentView);
         column.AddChild(BuildBackpackView());
 
@@ -97,51 +97,79 @@ public partial class Main
         return panel;
     }
 
-    private Control BuildInventoryPaperdoll()
+    private Control BuildInventoryStatRail()
     {
-        _paperdoll = new Control { Name = "Paperdoll", CustomMinimumSize = new Vector2(0, 146) };
-        var equipmentCanvas = new Panel
+        var panel = new PanelContainer
         {
-            Name = "EquipmentCanvas", AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        equipmentCanvas.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#202d30"), new Color("#657669")));
-        _paperdoll.AddChild(equipmentCanvas);
-        var portraitWell = new Panel
-        {
-            Name = "DollSilhouette", AnchorLeft = .5f, AnchorRight = .5f, AnchorBottom = 1,
-            OffsetLeft = -73, OffsetRight = 73, OffsetTop = 6, OffsetBottom = -6, MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        portraitWell.AddThemeStyleboxOverride("panel", PixelUi.Frame(InventoryWell, new Color("#657466")));
-        portraitWell.ClipContents = true;
-        var portraitStone = new TextureRect
-        {
-            Texture = GD.Load<Texture2D>("res://Assets/Art/Interface/InventoryStone.png"),
-            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 2, OffsetRight = -2, OffsetTop = 2, OffsetBottom = -2,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-            Modulate = new Color(.61f, .77f, .71f, .44f), MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        portraitWell.AddChild(portraitStone);
-        var baseRule = new ColorRect
-        {
-            Color = InventoryPatina.Darkened(.56f), AnchorLeft = .12f, AnchorRight = .88f,
-            AnchorTop = 1, AnchorBottom = 1, OffsetTop = -14, OffsetBottom = -13,
+            Name = "EquipmentStatsRail", CustomMinimumSize = new Vector2(119, 0),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        portraitWell.AddChild(baseRule);
-        _paperdoll.AddChild(portraitWell);
+        panel.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#27212a"), InventoryVisuals.Brass.Darkened(.34f), 6));
+        var list = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        list.AddThemeConstantOverride("separation", 4);
+        panel.AddChild(list);
+        _inventorySummary = InventoryLabel("", 12, InventorySandstone);
+        _inventorySummary.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        list.AddChild(_inventorySummary);
+        _inventoryAttack = AddInventoryStat(list, "ATTACK", "weapon");
+        _inventoryDefense = AddInventoryStat(list, "DAMAGE REDUCTION", "offhand");
+        _inventoryLife = AddInventoryStat(list, "Health", "life");
+        _inventoryAttributes = InventoryLabel("", 9, new Color("#c1aba0"));
+        list.AddChild(_inventoryAttributes);
+        return panel;
+    }
 
-        var lpcIdle = GD.Load<Texture2D>("res://Assets/Art/SwordReference/lpc_idle.png");
+    private Label AddInventoryStat(VBoxContainer list, string caption, string icon)
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 38) };
+        row.AddThemeConstantOverride("separation", 5);
+        list.AddChild(row);
+        row.AddChild(new TextureRect
+        {
+            Texture = InventoryArt.SlotGlyph(icon), CustomMinimumSize = new Vector2(19, 19),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, Modulate = new Color("#ddba83"),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        var stat = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        stat.AddThemeConstantOverride("separation", 0);
+        row.AddChild(stat);
+        var label = Txt(caption, 9, new Color("#d0aaa1"));
+        stat.AddChild(label);
+        var value = InventoryLabel("", 15, new Color("#f6ecd8"));
+        stat.AddChild(value);
+        return value;
+    }
+
+    private Control BuildInventoryPaperdoll()
+    {
+        _paperdoll = new Control { Name = "Paperdoll", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _paperdoll.AddChild(new TextureRect
         {
+            Name = "ArmoryBackdrop", Texture = InventoryVisuals.Armory(),
+            AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        _portraitStage = new Control
+        {
+            Name = "PortraitStage", AnchorLeft = .5f, AnchorRight = .5f, AnchorBottom = 1,
+            OffsetLeft = -81, OffsetRight = 81, OffsetTop = 3, OffsetBottom = -48,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _paperdoll.AddChild(_portraitStage);
+        var lpcIdle = GD.Load<Texture2D>("res://Assets/Art/SwordReference/lpc_idle.png");
+        _portraitStage.AddChild(new TextureRect
+        {
             Name = "HeroPaperdoll", Texture = new AtlasTexture { Atlas = lpcIdle, Region = new Rect2(49, 47, 30, 47), FilterClip = true },
-            AnchorLeft = .5f, AnchorRight = .5f, AnchorBottom = 1,
-            OffsetLeft = -64, OffsetRight = 64, OffsetTop = 8, OffsetBottom = -8,
+            AnchorRight = 1, AnchorBottom = 1,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest, MouseFilter = Control.MouseFilterEnum.Ignore,
         });
 
         foreach (string slot in LeftSockets) AddPaperdollSocket(slot);
         foreach (string slot in RightSockets) AddPaperdollSocket(slot);
+        AddPaperdollSocket("weapon");
+        AddPaperdollSocket("offhand");
         LayoutPaperdoll(compact: true);
         return _paperdoll;
     }
@@ -150,12 +178,12 @@ public partial class Main
     {
         var socket = new InventoryDragButton
         {
-            Name = "Slot_" + slot, ClipText = true, Icon = InventoryArt.Slot(slot), ExpandIcon = true,
+            Name = "Slot_" + slot, ClipText = true, Icon = InventoryArt.SlotGlyph(slot), ExpandIcon = true,
             IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Center,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest, TooltipText = SlotTitle(slot),
             FocusMode = Control.FocusModeEnum.None,
         };
-        StyleInventorySocket(socket, InventoryWell, InventoryPatina.Darkened(.48f));
+        StyleInventoryItem(socket, Colors.Transparent);
         socket.Pressed += () => ClickEquipmentSlot(slot);
         socket.AcceptsDrop = data => data.VariantType == Variant.Type.String && EquipmentSlotFor((string)data) == slot;
         socket.Dropped = data => EquipDraggedItem((string)data, slot);
@@ -164,9 +192,7 @@ public partial class Main
         WatchInventoryHover(socket, () => _activeCharacter?.Equipment.GetValueOrDefault(slot));
         _equipmentButtons.Add(slot, socket);
         _paperdoll.AddChild(socket);
-        var caption = InventoryLabel(SlotTitle(slot), 11, new Color("#d1d8c8"));
-        _socketCaptions.Add(slot, caption);
-        _paperdoll.AddChild(caption);
+
     }
 
     private Control BuildBackpackView()
@@ -176,7 +202,7 @@ public partial class Main
         _inventoryBackpackView = bag;
         var heading = new HBoxContainer();
         heading.AddThemeConstantOverride("separation", 4);
-        var title = InventoryLabel("INVENTORY", 13, InventorySandstone);
+        var title = InventoryLabel("INVENTORY", 15, InventorySandstone);
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         heading.AddChild(title);
         AddBackpackFilter(heading, BackpackFilter.All, "ALL ITEMS");
@@ -185,7 +211,7 @@ public partial class Main
         bag.AddChild(heading);
 
         var board = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        board.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#162227"), new Color("#657669"), 4));
+        board.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#140f16"), InventoryVisuals.Brass.Darkened(.25f), 4));
         var scroll = new ScrollContainer
         {
             Name = "InventoryScroll", CustomMinimumSize = new Vector2(446, 174),
@@ -206,7 +232,7 @@ public partial class Main
 
         var footer = new HBoxContainer { CustomMinimumSize = new Vector2(0, 24) };
         footer.AddThemeConstantOverride("separation", 12);
-        _inventoryGold = InventoryLabel("", 11, InventorySandstone);
+        _inventoryGold = InventoryLabel("", 12, InventorySandstone);
         _inventoryGold.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         footer.AddChild(_inventoryGold);
         _inventoryCapacityLabel = InventoryLabel("0 / 40", 10, InventorySandstone);
@@ -270,8 +296,8 @@ public partial class Main
         foreach (var (item, button) in _backpackItemButtons)
         {
             bool matches = MatchesBackpackFilter(item);
-            Color rarity = RarityColorForItem(item);
-            StyleInventorySocket(button, InventoryWell.Lerp(rarity, .18f), item == _selectedPackItem ? InventorySandstone : rarity);
+            StyleInventoryItem(button, RarityColorForItem(item), item == _selectedPackItem);
+            button.TooltipText = $"{ItemLabel(item)} ×{CountItem(item)} · {ItemRarityLabel(item)}";
             // Leave a ghost of filtered items so reserved cells still read as occupied.
             button.Modulate = matches ? Colors.White : new Color(1, 1, 1, .24f);
             button.MouseFilter = matches ? Control.MouseFilterEnum.Pass : Control.MouseFilterEnum.Ignore;
@@ -282,42 +308,65 @@ public partial class Main
     private void StyleInventoryTab(Button button, bool active)
     {
         button.Text = T(button.Text);
-        button.AddThemeFontSizeOverride("font_size", 10);
-        button.AddThemeColorOverride("font_color", active ? new Color("#dbefdd") : new Color("#b4c3bb"));
-        StyleInventorySocket(button, active ? new Color("#304b48") : InventoryWell, active ? InventoryPatina : new Color("#53625a"));
+        button.AddThemeFontSizeOverride("font_size", 11);
+        button.AddThemeColorOverride("font_color", active ? InventorySandstone : new Color("#c7b1a9"));
+        StyleInventorySocket(button, active ? new Color("#52372d") : InventoryWell, active ? InventoryPatina : new Color("#615049"));
+    }
+
+    private void SetInventoryRarityMark(Button button, string item)
+    {
+        int rank = ItemRarityRank(item);
+        var marks = button.GetNodeOrNull<HBoxContainer>("RarityMarks");
+        if (marks is not null) { button.RemoveChild(marks); marks.QueueFree(); }
+        if (rank == 0) return;
+        marks = new HBoxContainer
+        {
+            Name = "RarityMarks", Position = new Vector2(5, 4),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        marks.AddThemeConstantOverride("separation", 2);
+        for (int mark = 0; mark < rank; mark++)
+            marks.AddChild(new ColorRect
+            {
+                Color = RarityColorForItem(item), CustomMinimumSize = new Vector2(3, 5),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+        button.AddChild(marks);
+    }
+
+    private static void StyleInventoryItem(Button button, Color rarity, bool selected = false)
+    {
+        button.AddThemeStyleboxOverride("normal", InventoryVisuals.Well(rarity, selected));
+        button.AddThemeStyleboxOverride("hover", InventoryVisuals.Well(rarity, emphasized: true));
+        button.AddThemeStyleboxOverride("pressed", InventoryVisuals.Well(rarity, emphasized: true));
+        button.AddThemeStyleboxOverride("hover_pressed", InventoryVisuals.Well(rarity, emphasized: true));
     }
 
     private void LayoutPaperdoll(bool compact)
     {
-        int stride = compact ? 40 : 48;
-        int socketHeight = compact ? 36 : 42;
-        int socketWidth = compact ? 48 : 54;
-        int top = compact ? 7 : 10;
-        _paperdoll.CustomMinimumSize = new Vector2(0, top * 2 + stride * 3 + socketHeight);
+        int height = compact ? 198 : 234;
+        int side = compact ? 43 : 49;
+        int stride = side + 4;
+        _paperdoll.CustomMinimumSize = new Vector2(0, height);
+        _portraitStage.OffsetBottom = -side - 8;
         for (int row = 0; row < LeftSockets.Length; row++)
         {
-            PlaceSocket(LeftSockets[row], .28f, true, top + row * stride, socketWidth, socketHeight);
-            PlaceSocket(RightSockets[row], .72f, false, top + row * stride, socketWidth, socketHeight);
+            PlaceSocket(LeftSockets[row], .15f, 0, 9 + row * stride, side);
+            PlaceSocket(RightSockets[row], .85f, 0, 9 + row * stride, side);
         }
+        PlaceSocket("weapon", .5f, -side / 2f - 3, height - side - 5, side);
+        PlaceSocket("offhand", .5f, side / 2f + 3, height - side - 5, side);
     }
 
-    private void PlaceSocket(string slot, float anchor, bool left, int y, int width, int height)
+    private void PlaceSocket(string slot, float anchor, float x, int y, int side)
     {
         var button = _equipmentButtons[slot];
         button.AnchorLeft = anchor;
         button.AnchorRight = anchor;
-        button.OffsetLeft = -width / 2f;
-        button.OffsetRight = width / 2f;
+        button.OffsetLeft = x - side / 2f;
+        button.OffsetRight = x + side / 2f;
         button.OffsetTop = y;
-        button.OffsetBottom = y + height;
-        var caption = _socketCaptions[slot];
-        caption.AnchorLeft = left ? 0 : anchor;
-        caption.AnchorRight = left ? anchor : 1;
-        caption.OffsetLeft = left ? 8 : width / 2f + 8;
-        caption.OffsetRight = left ? -width / 2f - 8 : -8;
-        caption.OffsetTop = y;
-        caption.OffsetBottom = y + height;
-        caption.HorizontalAlignment = left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        button.OffsetBottom = y + side;
     }
 
     private void ResizeInventoryPanel()

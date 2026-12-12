@@ -1,5 +1,6 @@
 using Godot;
 using AbyssalLegacy.Application;
+using AbyssalLegacy.Art;
 using AbyssalLegacy.Combat;
 using System;
 using System.Collections.Generic;
@@ -22,6 +23,7 @@ public partial class Main
     private GearBonuses _equippedGearBonuses = new();
     private PanelContainer _weaponCard = null!;
     private VBoxContainer _weaponCardLines = null!;
+    private Label _weaponCardHeading = null!;
 
     private static uint StableHash(string text)
     {
@@ -60,12 +62,26 @@ public partial class Main
     public string AffixTitleForHud(string id) => WeaponAffixes.AffixIds.Contains(id, StringComparer.Ordinal)
         ? WeaponAffixes.Name(id, _traditionalChinese) : GearAffixes.Name(id, _traditionalChinese);
 
-    public Color RarityColorForItem(string item)
+    private int ItemRarityRank(string item)
     {
-        int count = _rolledWeapons.TryGetValue(item, out var w) ? w.Affixes.Length
-            : _rolledGear.TryGetValue(item, out var g) ? g.Affixes.Length : 0;
-        return count >= 3 ? new Color("#e6c34f") : count > 0 ? new Color("#70a9ff") : new Color("#d7d6cf");
+        int count = _rolledWeapons.TryGetValue(item, out var weapon) ? weapon.Affixes.Length
+            : _rolledGear.TryGetValue(item, out var gear) ? gear.Affixes.Length : 0;
+        return count >= 3 ? 2 : count > 0 ? 1 : 0;
     }
+
+    public Color RarityColorForItem(string item) => ItemRarityRank(item) switch
+    {
+        2 => new Color("#e6c34f"),
+        1 => new Color("#70a9ff"),
+        _ => new Color("#d7d6cf"),
+    };
+
+    public string ItemRarityLabel(string item) => ItemRarityRank(item) switch
+    {
+        2 => Bilingual("LEGENDARY", "傳奇"),
+        1 => Bilingual("RARE", "稀有"),
+        _ => Bilingual("COMMON", "普通"),
+    };
 
     public Color ItemAccentColor(string item)
     {
@@ -294,7 +310,7 @@ public partial class Main
     private void BuildWeaponCard(Panel inventory)
     {
         _weaponCard = Panel("WeaponAffixes", new Vector2(-434, 144), new Vector2(420, 0),
-            new Color("#182426"), new Color("#bd9c68"));
+            new Color("#241d26"), InventoryVisuals.Brass);
         _weaponCard.Theme = PixelTheme();
         _weaponCard.Visible = false;
         _weaponCard.MinimumSizeChanged += () =>
@@ -307,12 +323,12 @@ public partial class Main
             margin.AddThemeConstantOverride($"margin_{edge}", 8);
         var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 6);
-        var title = Txt(Bilingual("ITEM DETAILS", "物品詳情"), 9, new Color("#bd9c68"), true);
-        title.Name = "GearTooltipHeading";
-        title.MouseFilter = Control.MouseFilterEnum.Ignore;
-        body.AddChild(title);
+        _weaponCardHeading = Txt(Bilingual("ITEM DETAILS", "物品詳情"), 12, InventoryVisuals.Ivory, true);
+        _weaponCardHeading.Name = "GearTooltipHeading";
+        _weaponCardHeading.AutowrapMode = TextServer.AutowrapMode.Off;
+        body.AddChild(_weaponCardHeading);
         var rule = new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore };
-        rule.AddThemeColorOverride("separator_color", new Color("#526461"));
+        rule.AddThemeColorOverride("separator_color", new Color("#756050"));
         body.AddChild(rule);
         var scroll = new ScrollContainer
         {
@@ -344,33 +360,31 @@ public partial class Main
             child.QueueFree();
         }
 
-        Container comparison = TooltipCardWidth() < 344
-            ? new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }
-            : new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
-        _weaponCardLines.AddChild(comparison);
         string? slot = EquipmentSlotFor(item);
         string? equipped = slot is null ? null : _activeCharacter?.Equipment.GetValueOrDefault(slot);
+        bool comparing = !string.IsNullOrEmpty(equipped) && equipped != item;
+        _weaponCardHeading.Text = comparing ? Bilingual("EQUIPMENT COMPARISON", "裝備比較") : Bilingual("ITEM DETAILS", "物品詳情");
+        Container comparison = TooltipCardWidth() >= 350 && comparing
+            ? new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }
+            : new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        comparison.AddThemeConstantOverride("separation", 8);
+        _weaponCardLines.AddChild(comparison);
         AddGearTooltipColumn(comparison, item, equipped == item
-            ? Bilingual("EQUIPPED NOW", "目前裝備") : Bilingual("BACKPACK ITEM", "背包物品"));
-        if (!string.IsNullOrEmpty(equipped) && equipped != item)
+            ? Bilingual("EQUIPPED", "已裝備") : Bilingual("BACKPACK", "背包物品"));
+        if (comparing)
         {
-            if (comparison is HBoxContainer)
-            {
-                var separator = new VSeparator { MouseFilter = Control.MouseFilterEnum.Ignore };
-                separator.AddThemeColorOverride("separator_color", new Color("#526461"));
-                comparison.AddChild(separator);
-            }
-            AddGearTooltipColumn(comparison, equipped, Bilingual("EQUIPPED NOW", "目前裝備"));
+            comparison.AddChild(comparison is HBoxContainer
+                ? new VSeparator { MouseFilter = Control.MouseFilterEnum.Ignore }
+                : new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore });
+            AddGearTooltipColumn(comparison, equipped!, Bilingual("EQUIPPED", "已裝備"));
+            AddGearComparisonDeltas(_weaponCardLines, item, equipped!);
         }
-        if (!string.IsNullOrEmpty(equipped) && equipped != item)
-            AddGearComparisonDeltas((VBoxContainer)comparison.GetChild(0), item, equipped);
         if (slot == "weapon" && equipped != item
             && WeaponAffixes.GetWeaponBase(BaseItemName(item))?.Hands == 2
             && _activeCharacter?.Equipment.TryGetValue("offhand", out var offhand) == true)
         {
             string warningText = Bilingual($"Unequip {ItemLabel(offhand)} first.", $"請先卸下副手的{ItemLabel(offhand)}。");
-            var warning = Txt(warningText, 9, new Color("#e89c9e"));
-            ((VBoxContainer)comparison.GetChild(0)).AddChild(warning);
+            _weaponCardLines.AddChild(Txt(warningText, 10, new Color("#eeb0a8")));
         }
         _weaponCard.Show();
         CallDeferred(MethodName.FitWeaponCard);
@@ -396,15 +410,15 @@ public partial class Main
         float width = row is VBoxContainer ? cardWidth - 20 : (cardWidth - 32) * 0.5f;
         var column = new VBoxContainer { CustomMinimumSize = new Vector2(Math.Max(120, width), 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddChild(column);
-        var sectionHeading = Txt(heading, 9, new Color("#6fb8ad"), true);
+        var sectionHeading = Txt(heading, 10, new Color("#d4b48e"), true);
         sectionHeading.AutowrapMode = TextServer.AutowrapMode.Off;
         column.AddChild(sectionHeading);
         var identity = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         identity.AddThemeConstantOverride("separation", 7);
-        if (ItemIcon(item) is { } icon)
+        if (BackpackIcon(item) is { } icon)
             identity.AddChild(new TextureRect
             {
-                Texture = icon, CustomMinimumSize = new Vector2(32, 32), SelfModulate = ItemAccentColor(item),
+                Texture = icon, CustomMinimumSize = new Vector2(36, 36),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest, MouseFilter = Control.MouseFilterEnum.Ignore,
             });
@@ -412,6 +426,11 @@ public partial class Main
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         identity.AddChild(name);
         column.AddChild(identity);
+        var rarityLine = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        rarityLine.AddThemeConstantOverride("separation", 6);
+        rarityLine.AddChild(new ColorRect { Color = RarityColorForItem(item), CustomMinimumSize = new Vector2(20, 3), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
+        rarityLine.AddChild(InventoryLabel(ItemRarityLabel(item), 10, RarityColorForItem(item)));
+        column.AddChild(rarityLine);
         string? slot = EquipmentSlotFor(item);
         if (_rolledWeapons.TryGetValue(item, out var weapon))
         {
@@ -421,7 +440,7 @@ public partial class Main
             if (characterBase <= 0) characterBase = WeaponDamage(BaseItemName(item), _activeCharacter?.Level ?? 1);
             float baseDamage = HeroStats.AttackDamage(characterBase, _activeCharacter?.Strength ?? HeroStats.StartingAttribute);
             float modified = GearWeaponDamage(item);
-            column.AddChild(Txt(_traditionalChinese ? $"武器傷害 {modified:0.#}（基礎 {baseDamage:0.#}）" : $"Weapon damage {modified:0.#} (base {baseDamage:0.#})", 10, new Color("#ddc291")));
+            column.AddChild(Txt(_traditionalChinese ? $"武器傷害 {modified:0.#}（基礎 {baseDamage:0.#}）" : $"Weapon damage {modified:0.#} (base {baseDamage:0.#})", 12, new Color("#f0d69b"), true));
             var weaponType = WeaponAffixes.GetWeaponBase(weapon.BaseName);
             if (weaponType is { } weaponInfo)
             {
@@ -432,7 +451,7 @@ public partial class Main
             for (int i = 0; i < weapon.Affixes.Length; i++)
             {
                 string id = weapon.Affixes[i];
-                column.AddChild(Txt($"{i + 1}. {WeaponAffixes.Name(id, _traditionalChinese)}\n{WeaponAffixes.DescribeAt(weapon, i, _traditionalChinese)}", 9,
+                column.AddChild(Txt($"{WeaponAffixes.Name(id, _traditionalChinese)} · {WeaponAffixes.DescribeAt(weapon, i, _traditionalChinese)}", 9,
                     WeaponAffixes.IsCurse(id) ? new Color("#e89c9e") : new Color("#c2d3b0")));
             }
         }
@@ -440,7 +459,7 @@ public partial class Main
         {
             int level = _activeCharacter?.Level ?? 1;
             float baseDamage = HeroStats.AttackDamage(WeaponDamage(item, level), _activeCharacter?.Strength ?? HeroStats.StartingAttribute);
-            column.AddChild(Txt(_traditionalChinese ? $"武器傷害 {GearWeaponDamage(item):0.#}（基礎 {baseDamage:0.#}）" : $"Weapon damage {GearWeaponDamage(item):0.#} (base {baseDamage:0.#})", 10, new Color("#ddc291")));
+            column.AddChild(Txt(_traditionalChinese ? $"武器傷害 {GearWeaponDamage(item):0.#}（基礎 {baseDamage:0.#}）" : $"Weapon damage {GearWeaponDamage(item):0.#} (base {baseDamage:0.#})", 12, new Color("#f0d69b"), true));
         }
         else if (slot is not null)
         {
@@ -448,7 +467,7 @@ public partial class Main
             if (baseBonus.DamageReduction != 0 || baseBonus.MaxLife != 0 || baseBonus.MaxMana != 0 || baseBonus.AttackDamage != 0)
                 column.AddChild(Txt(FormatGearBonus(baseBonus), 10, new Color("#c2d3b0")));
             if (_rolledGear.TryGetValue(item, out var rolled))
-                foreach (string id in rolled.Affixes) column.AddChild(Txt($"{GearAffixes.Name(id, _traditionalChinese)}\n{GearAffixes.Describe(id, _traditionalChinese)}", 9, new Color("#c2d3b0")));
+                foreach (string id in rolled.Affixes) column.AddChild(Txt($"{GearAffixes.Name(id, _traditionalChinese)} · {GearAffixes.Describe(id, _traditionalChinese)}", 9, new Color("#c2d3b0")));
             float baseArmor = GearArmorValue(item, slot);
             string stat = baseArmor > 0 ? Bilingual($"Damage reduction +{baseArmor:0}%", $"傷害減免 +{baseArmor:0}%") : slot switch
             {
@@ -456,7 +475,7 @@ public partial class Main
                 "accessory" => _traditionalChinese ? "戒指" : "Ring",
                 _ => _traditionalChinese ? "裝備效果：佔用此裝備欄位" : "Equipment effect: occupies this slot",
             };
-            column.AddChild(Txt(stat, 10, new Color("#c2d3b0")));
+            column.AddChild(Txt(stat, 11, new Color("#f0d69b"), true));
         }
         else
             column.AddChild(Txt(_traditionalChinese ? "可堆疊的背包物品" : "Stackable pack item", 10, new Color("#c2d3b0")));
@@ -479,43 +498,79 @@ public partial class Main
 
     private void AddGearComparisonDeltas(VBoxContainer column, string item, string equipped)
     {
+        var deltas = new List<(string Text, float Value)>();
         string? slot = EquipmentSlotFor(item);
         if (slot == "weapon")
         {
             var candidate = GearWeaponBonuses(item);
             var current = GearWeaponBonuses(equipped);
-            AddDelta(_traditionalChinese ? "攻擊傷害" : "Attack damage", GearWeaponDamage(item) - GearWeaponDamage(equipped), "0.#", column);
-            AddDelta(_traditionalChinese ? "暴擊率" : "Critical chance", (candidate.CriticalChance - current.CriticalChance) * 100, "0.#", column, " 個百分點", " pp");
-            AddDelta(_traditionalChinese ? "受到傷害減免" : "Damage reduction", ((1 - candidate.DamageTakenMultiplier) - (1 - current.DamageTakenMultiplier)) * 100, "0.#", column, "%", "%");
-            AddDelta(_traditionalChinese ? "命中恢復生命" : "Life on hit", candidate.LifeOnHit - current.LifeOnHit, "0.#", column);
-            AddDelta(_traditionalChinese ? "命中恢復體力" : "Stamina on hit", candidate.StaminaOnHit - current.StaminaOnHit, "0.#", column);
-            AddDelta(_traditionalChinese ? "命中恢復法力" : "Mana on hit", candidate.ManaOnHit - current.ManaOnHit, "0.#", column);
-            AddDelta(_traditionalChinese ? "火焰脈衝傷害" : "Ember Pulse damage", candidate.EmberDamage - current.EmberDamage, "0.#", column);
-            AddDelta(_traditionalChinese ? "閃避消耗減免" : "Dodge cost reduction", (current.DodgeCostMultiplier - candidate.DodgeCostMultiplier) * 100, "0.#", column, "%", "%");
-            AddDelta(_traditionalChinese ? "體力恢復" : "Stamina recovery", (candidate.StaminaRecoveryMultiplier - current.StaminaRecoveryMultiplier) * 100, "0.#", column, "%", "%");
+            AddDelta(_traditionalChinese ? "攻擊傷害" : "Attack damage", GearWeaponDamage(item) - GearWeaponDamage(equipped), "0.#", deltas);
+            AddDelta(_traditionalChinese ? "暴擊率" : "Critical chance", (candidate.CriticalChance - current.CriticalChance) * 100, "0.#", deltas, " 個百分點", " pp");
+            AddDelta(_traditionalChinese ? "受到傷害減免" : "Damage reduction", ((1 - candidate.DamageTakenMultiplier) - (1 - current.DamageTakenMultiplier)) * 100, "0.#", deltas, "%", "%");
+            AddDelta(_traditionalChinese ? "命中恢復生命" : "Life on hit", candidate.LifeOnHit - current.LifeOnHit, "0.#", deltas);
+            AddDelta(_traditionalChinese ? "命中恢復體力" : "Stamina on hit", candidate.StaminaOnHit - current.StaminaOnHit, "0.#", deltas);
+            AddDelta(_traditionalChinese ? "命中恢復法力" : "Mana on hit", candidate.ManaOnHit - current.ManaOnHit, "0.#", deltas);
+            AddDelta(_traditionalChinese ? "火焰脈衝傷害" : "Ember Pulse damage", candidate.EmberDamage - current.EmberDamage, "0.#", deltas);
+            AddDelta(_traditionalChinese ? "閃避消耗減免" : "Dodge cost reduction", (current.DodgeCostMultiplier - candidate.DodgeCostMultiplier) * 100, "0.#", deltas, "%", "%");
+            AddDelta(_traditionalChinese ? "體力恢復" : "Stamina recovery", (candidate.StaminaRecoveryMultiplier - current.StaminaRecoveryMultiplier) * 100, "0.#", deltas, "%", "%");
+            RenderComparisonDeltas(column, deltas);
             return;
         }
         GearBonuses candidateGear = AddGearBonuses(BaseGearBonuses(BaseItemName(item)), _rolledGear.GetValueOrDefault(item) is { } candidateRoll ? GearAffixes.Evaluate(candidateRoll) : new GearBonuses());
         GearBonuses currentGear = AddGearBonuses(BaseGearBonuses(BaseItemName(equipped)), _rolledGear.GetValueOrDefault(equipped) is { } currentRoll ? GearAffixes.Evaluate(currentRoll) : new GearBonuses());
         float difference = GearArmorValue(item, slot) + candidateGear.DamageReduction * 100 - GearArmorValue(equipped, slot) - currentGear.DamageReduction * 100;
-        AddDelta(_traditionalChinese ? "傷害減免" : "Damage reduction", difference, "0.#", column, "%", "%");
-        AddDelta(_traditionalChinese ? "攻擊傷害" : "Attack damage", candidateGear.AttackDamage - currentGear.AttackDamage, "0.#", column);
-        AddDelta(_traditionalChinese ? "最大生命" : "Maximum life", candidateGear.MaxLife - currentGear.MaxLife, "0.#", column);
-        AddDelta(_traditionalChinese ? "最大法力" : "Maximum mana", candidateGear.MaxMana - currentGear.MaxMana, "0.#", column);
-        AddDelta(_traditionalChinese ? "暴擊率" : "Critical chance", (candidateGear.CriticalChance - currentGear.CriticalChance) * 100, "0.#", column, " 個百分點", " pp");
-        AddDelta(_traditionalChinese ? "體力恢復" : "Stamina recovery", (candidateGear.StaminaRecovery - currentGear.StaminaRecovery) * 100, "0.#", column, "%", "%");
-        AddDelta(_traditionalChinese ? "閃避消耗減免" : "Dodge cost reduction", (currentGear.DodgeCostMultiplier - candidateGear.DodgeCostMultiplier) * 100, "0.#", column, "%", "%");
+        AddDelta(_traditionalChinese ? "傷害減免" : "Damage reduction", difference, "0.#", deltas, "%", "%");
+        AddDelta(_traditionalChinese ? "攻擊傷害" : "Attack damage", candidateGear.AttackDamage - currentGear.AttackDamage, "0.#", deltas);
+        AddDelta(_traditionalChinese ? "最大生命" : "Maximum life", candidateGear.MaxLife - currentGear.MaxLife, "0.#", deltas);
+        AddDelta(_traditionalChinese ? "最大法力" : "Maximum mana", candidateGear.MaxMana - currentGear.MaxMana, "0.#", deltas);
+        AddDelta(_traditionalChinese ? "暴擊率" : "Critical chance", (candidateGear.CriticalChance - currentGear.CriticalChance) * 100, "0.#", deltas, " 個百分點", " pp");
+        AddDelta(_traditionalChinese ? "體力恢復" : "Stamina recovery", (candidateGear.StaminaRecovery - currentGear.StaminaRecovery) * 100, "0.#", deltas, "%", "%");
+        AddDelta(_traditionalChinese ? "閃避消耗減免" : "Dodge cost reduction", (currentGear.DodgeCostMultiplier - candidateGear.DodgeCostMultiplier) * 100, "0.#", deltas, "%", "%");
+        RenderComparisonDeltas(column, deltas);
     }
 
-    private void AddDelta(string stat, float value, string format, VBoxContainer column, string? zhSuffix = null, string? enSuffix = null)
+    private void AddDelta(string stat, float value, string format, List<(string Text, float Value)> deltas, string? zhSuffix = null, string? enSuffix = null)
     {
         if (Math.Abs(value) < 0.005f) return;
         string suffix = _traditionalChinese ? zhSuffix ?? "" : enSuffix ?? "";
         string formatted = value.ToString("+" + format + ";-" + format + ";0", System.Globalization.CultureInfo.InvariantCulture);
-        string text = _traditionalChinese
-            ? $"相較目前：{stat} {formatted}{suffix}"
-            : $"Compared: {stat} {formatted}{suffix}";
-        column.AddChild(Txt(text, 9, DeltaColor(value)));
+        deltas.Add(($"{stat} {formatted}{suffix}", value));
+    }
+
+    private void RenderComparisonDeltas(VBoxContainer column, List<(string Text, float Value)> deltas)
+    {
+        column.AddChild(new HSeparator { MouseFilter = Control.MouseFilterEnum.Ignore });
+        if (deltas.Count == 0)
+        {
+            column.AddChild(Txt(Bilingual("NO MEASURED STAT CHANGE", "數值持平"), 10, new Color("#d1b8a9")));
+            return;
+        }
+        Container groups = TooltipCardWidth() >= 350
+            ? new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }
+            : new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        groups.AddThemeConstantOverride("separation", 8);
+        column.AddChild(groups);
+        AddDeltaGroup(groups, deltas.Where(delta => delta.Value > 0).Select(delta => delta.Text),
+            Bilingual("GAINS", "提升"), new Color("#b4dea2"), new Color("#25332c"));
+        AddDeltaGroup(groups, deltas.Where(delta => delta.Value < 0).Select(delta => delta.Text),
+            Bilingual("TRADEOFFS", "代價"), new Color("#f3aea9"), new Color("#3a252e"));
+    }
+
+    private void AddDeltaGroup(Container groups, IEnumerable<string> rows, string heading, Color color, Color fill)
+    {
+        var entries = rows.ToArray();
+        if (entries.Length == 0) return;
+        var panel = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        panel.AddThemeStyleboxOverride("panel", PixelUi.Frame(fill, color.Darkened(.48f), 5));
+        groups.AddChild(panel);
+        var labels = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        panel.AddChild(labels);
+        labels.AddChild(InventoryLabel(heading, 10, color));
+        foreach (string row in entries) labels.AddChild(Txt(row, 10, color));
     }
 
     private static Color DeltaColor(float value) => value > 0 ? new Color("#a9d39c") : value < 0 ? new Color("#e89c9e") : new Color("#d7c395");

@@ -505,6 +505,8 @@ public partial class Main : Node2D
 
     private Texture2D? ItemIcon(string item) => InventoryArt.Icon(BaseItemName(item));
 
+    private Texture2D? BackpackIcon(string item) => InventoryArt.PackIcon(BaseItemName(item));
+
     /// <summary>Recover a nearby grave without also consuming the attack input.</summary>
     public bool TryPickupItemAtWorldPosition(Vector2 worldPoint)
     {
@@ -540,18 +542,17 @@ public partial class Main : Node2D
         {
             string item = _activeCharacter.Equipment.GetValueOrDefault(slot, string.Empty);
             bool equipped = item.Length > 0;
-            button.Icon = equipped ? ItemIcon(item) : InventoryArt.Slot(slot);
+            button.Icon = equipped ? BackpackIcon(item) : InventoryArt.SlotGlyph(slot);
             button.TooltipText = equipped ? $"{SlotTitle(slot)} · {ItemLabel(item)}" : SlotTitle(slot);
-            Color edge = equipped ? RarityColorForItem(item) : InventoryPatina.Darkened(.48f);
-            StyleInventorySocket(button, equipped ? InventoryWell.Lerp(edge, .18f) : InventoryWell, edge);
-            button.AddThemeColorOverride("icon_normal_color",
-                equipped ? ItemAccentColor(item) : new Color(1, 1, 1, .34f));
+            StyleInventoryItem(button, equipped ? RarityColorForItem(item) : Colors.Transparent);
+            button.AddThemeColorOverride("icon_normal_color", equipped ? Colors.White : new Color(1, 1, 1, .56f));
+            SetInventoryRarityMark(button, item);
         }
         var occupied = new HashSet<Vector2I>(); int maxRow = 0;
         for (int row = 0; row < BackpackBaseRows; row++) for (int col = 0; col < BackpackColumns; col++)
         {
             var socket = new Panel { Name = $"BagSocket_{col}_{row}", Position = new Vector2(col, row) * BackpackCellPitch, Size = Vector2.One * BackpackCellSize, MouseFilter = Control.MouseFilterEnum.Ignore };
-            socket.AddThemeStyleboxOverride("panel", PixelUi.Frame(InventoryWell, new Color("#354749")));
+            socket.AddThemeStyleboxOverride("panel", InventoryVisuals.Well(Colors.Transparent));
             _inventoryGrid.AddChild(socket);
         }
         var itemGroups = _activeCharacter.Inventory.GroupBy(x => x, StringComparer.Ordinal)
@@ -593,7 +594,7 @@ public partial class Main : Node2D
             var cell = new InventoryDragButton
             {
                 CustomMinimumSize = size, Size = size, Position = new Vector2(col, row) * BackpackCellPitch,
-                TooltipText = $"{ItemLabel(item)} ×{count}", ClipText = true, Icon = ItemIcon(item),
+                TooltipText = $"{ItemLabel(item)} ×{count}", ClipText = true, Icon = BackpackIcon(item),
                 IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Center,
                 ExpandIcon = true, FocusMode = Control.FocusModeEnum.None, MouseFilter = Control.MouseFilterEnum.Pass,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
@@ -606,8 +607,8 @@ public partial class Main : Node2D
                 quantity.AddThemeFontSizeOverride("font_size", 9); quantity.AddThemeColorOverride("font_color", new Color("#f2d995")); quantity.AddThemeColorOverride("font_outline_color", new Color("#15130e")); quantity.AddThemeConstantOverride("outline_size", 3); cell.AddChild(quantity);
             }
             cell.AddThemeFontSizeOverride("font_size", 8);
-            cell.AddThemeColorOverride("icon_normal_color", ItemAccentColor(item));
             cell.Pressed += () => { _selectedPackItem = item; RefreshInventoryPanel(); };
+            SetInventoryRarityMark(cell, item);
             WatchInventoryHover(cell, () => item);
             _inventoryGrid.AddChild(cell);
             _backpackItemButtons[item] = cell;
@@ -645,10 +646,13 @@ public partial class Main : Node2D
     {
         if (_inventoryAttributes is null || _activeCharacter is not { } hero) return;
         float hp = _playerHealth?.CurrentHealth ?? hero.Hp;
-        _inventoryAttributes.AddThemeFontSizeOverride("font_size", 9);
-        _inventoryAttributes.Text = T($"ATK {hero.Damage:0}") + $"     {T("Health")} {hp:0}/{hero.EffectiveMaxHp:0}     XP {hero.Xp}/{hero.XpNext}";
+        _inventoryAttack.Text = $"{hero.Damage:0.#}";
+        _inventoryDefense.Text = $"{(_playerHealth?.DamageReduction ?? 0f) * 100:0.#}%";
+        _inventoryLife.Text = $"{hp:0}/{hero.EffectiveMaxHp:0}";
+        _inventoryAttributes.Text = $"XP  {hero.Xp} / {hero.XpNext}";
         if (_attributePanel is null) return;
         _attributePanel.Visible = !_backpackView;
+        if (_equipmentShowcase is not null) _equipmentShowcase.Visible = _backpackView;
         if (_paperdoll is not null) _paperdoll.Visible = _backpackView;
         _attributePointsLabel.Text = $"{T("POINTS")}  {hero.AttributePoints}";
         float mana = hero.Mana;

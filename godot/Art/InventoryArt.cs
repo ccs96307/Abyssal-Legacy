@@ -1,10 +1,88 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace AbyssalLegacy;
 
 internal static class InventoryArt
 {
+    private const int PackedSize = 128;
+    private const int OpticalSize = 104;
+    private static readonly Dictionary<string, Texture2D> PackedCache = new();
+    private static readonly Dictionary<string, Texture2D> GlyphCache = new();
+
     private static Texture2D Load(string name) => GD.Load<Texture2D>($"res://Assets/Art/Interface/Gear/Pixel/{name}.png");
+
+    /// <summary>Returns an inventory-only, optically centered version of an item sprite.</summary>
+    public static Texture2D? PackIcon(string item)
+    {
+        var source = Icon(item);
+        return source == null ? null : Pack(source, PackedCache, false);
+    }
+
+    /// <summary>Returns a consistent monochrome silhouette for an equipment slot.</summary>
+    public static Texture2D SlotGlyph(string slot) => Pack(Slot(slot), GlyphCache, true);
+
+    private static Texture2D Pack(Texture2D source, Dictionary<string, Texture2D> cache, bool silhouette)
+    {
+        var key = source.ResourcePath + (silhouette ? "#glyph" : "#packed");
+        if (cache.TryGetValue(key, out var cached)) return cached;
+
+        // Import textures stay untouched; conversion happens once per source and is cached.
+        using var src = source.GetImage();
+        var bounds = src.GetUsedRect();
+        if (bounds.Size.X <= 0 || bounds.Size.Y <= 0)
+        {
+            cache[key] = source;
+            return source;
+        }
+
+        using var cropped = src.GetRegion(bounds);
+        var factor = Mathf.Min(1f, OpticalSize / (float)Mathf.Max(bounds.Size.X, bounds.Size.Y));
+        var w = Mathf.Max(1, Mathf.RoundToInt(bounds.Size.X * factor));
+        var h = Mathf.Max(1, Mathf.RoundToInt(bounds.Size.Y * factor));
+        if (w != cropped.GetWidth() || h != cropped.GetHeight()) cropped.Resize(w, h, Image.Interpolation.Nearest);
+
+        using var canvas = Image.CreateEmpty(PackedSize, PackedSize, false, Image.Format.Rgba8);
+        canvas.Fill(Colors.Transparent);
+        var ox = (PackedSize - w) / 2;
+        var oy = (PackedSize - h) / 2;
+        // A one-pixel deep umber edge gives varied original sprites a shared readable contour.
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var color = cropped.GetPixel(x, y);
+            if (color.A <= 0) continue;
+            if (silhouette)
+                color = new Color(.81f, .70f, .57f, color.A);
+            else
+            {
+                // Warm the shadows and lift the midtones without multiplying the sprite by its rarity color.
+                float light = color.Luminance;
+                Color grade = color.Lerp(new Color(light * 1.04f, light, light * .93f, color.A), .13f);
+                color = new Color(Mathf.Min(1f, grade.R * 1.14f), Mathf.Min(1f, grade.G * 1.12f), Mathf.Min(1f, grade.B * 1.10f), color.A);
+            }
+            canvas.SetPixel(ox + x, oy + y, color);
+        }
+
+        var edge = new Color(0.12f, 0.09f, 0.08f, 0.94f);
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            if (cropped.GetPixel(x, y).A <= 0) continue;
+            for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                var nx = x + dx; var ny = y + dy;
+                if (nx >= 0 && ny >= 0 && nx < w && ny < h && cropped.GetPixel(nx, ny).A <= 0 && canvas.GetPixel(ox + nx, oy + ny).A <= 0)
+                    canvas.SetPixel(ox + nx, oy + ny, edge);
+            }
+        }
+
+        var packed = ImageTexture.CreateFromImage(canvas);
+        cache[key] = packed;
+        return packed;
+    }
 
     public static Texture2D? Icon(string item) => string.IsNullOrEmpty(item) ? null : Load(item switch
     {
@@ -34,7 +112,7 @@ internal static class InventoryArt
 
     public static Texture2D Slot(string slot) => Load(slot switch
     {
-        "weapon" => "Sword", "offhand" => "Shield", "head" => "Hood", "chest" => "Mail",
+        "weapon" => "Sword", "offhand" => "Shield", "head" => "Hood", "chest" => "Mail", "life" => "Potion",
         "hands" => "Gloves", "feet" => "Boots", "ring" => "Ring", "amulet" => "SilverAmulet", _ => "Ring"
     });
 }

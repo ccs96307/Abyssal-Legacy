@@ -74,10 +74,16 @@ func _check_layout(main: Node, phase: String) -> bool:
 		_fail("Backpack geometry or combined equipment/grid view changed " + phase)
 		return false
 	var hero_preview := bag.find_child("HeroPaperdoll", true, false) as Control
-	var expected_portrait_x := paperdoll.get_global_rect().get_center().x
-	if hero_preview == null or abs(hero_preview.get_global_rect().get_center().x - expected_portrait_x) > 2.0 \
-			or abs(hero_preview.get_global_rect().get_center().y - paperdoll.get_global_rect().get_center().y) > 2.0:
-		_fail("LPC paperdoll preview is not centered in the equipment tray " + phase)
+	var stage: Control = paperdoll.find_child("PortraitStage", true, false)
+	var stats: Control = bag.find_child("EquipmentStatsRail", true, false)
+	var weapon: Control = paperdoll.get_node("Slot_weapon")
+	var shield: Control = paperdoll.get_node("Slot_offhand")
+	if hero_preview == null or stage == null or stats == null \
+			or hero_preview.get_global_rect().get_center().distance_to(stage.get_global_rect().get_center()) > 2.0 \
+			or stats.get_global_rect().end.x > paperdoll.get_global_rect().position.x \
+			or weapon.get_global_rect().position.y < stage.get_global_rect().end.y \
+			or shield.get_global_rect().position.y < stage.get_global_rect().end.y:
+		_fail("Equipment showcase lost its stat rail, centered portrait, or separate weapon row " + phase)
 		return false
 	if selection.size.x < bag.size.x * 0.8 or selection.get_global_rect().end.y > rect.end.y - 1.0:
 		_fail("Inventory hint/footer is clipped outside the panel " + phase)

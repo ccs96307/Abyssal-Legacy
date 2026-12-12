@@ -1629,3 +1629,16 @@ The deterministic packer verified 143 generated resources. Tests checked both sh
 Blizzard's [Diablo IV comparison notes](https://news.blizzard.com/en-us/article/24162193/the-2-1-ptr-what-you-need-to-know) informed the inventory workflow. The layout uses the project's own pixel interface, item icons and LPC composition. The comparison capture uses an inventory fixture with a two-handed sword, a one-handed sword and an equipped shield to make the differences and off-hand requirement visible.
 
 The .NET build, localized pickup/equip and attribute checks passed. The private Xvfb runs exercised real mouse input on the camp/dungeon inventory roundtrip and verified capacity, comparison, two-hand rejection and legacy overflow. An initial Linux export omitted the previously unused portrait-well texture. The Linux export preset now includes it. Captures and logs are under `release/reviews/20261213-inventory/`.
+
+## 2026-12-13 · Armory display and item comparison
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/inventory_hover_refinement | GPT-6 Luna | Reworked item rarity headings, stat hierarchy, compact affix rows and signed comparison deltas. |
+| /root/inventory_icon_family | GPT-6 Luna | Added cached inventory icon preparation and matching equipment-slot silhouettes. |
+| /root/inventory_recheck | GPT-6 Luna | Compared the previous capture to Blizzard's itemization reference and independently inspected the final screenshots. |
+| /root | Primary session | Built the stat rail, original armory background, separate weapon row and rarity wells. Integrated the icon family, corrected the rarity label layout, and regrouped tradeoffs beneath both items. |
+
+The reference was Blizzard's [Loot Reborn itemization article](https://news.blizzard.com/en-us/article/24077223/galvanize-your-legend-in-season-4-loot-reborn). The project uses its existing rarity rules and original pixel visuals. Existing icon textures are preserved on disk and the inventory caches the presentation variants.
+
+Private Xvfb captures used a real mouse move over a legendary two-handed weapon to compare it with a rare equipped weapon. The capture shows signed gains, losses, both rarity markers and the shield requirement. Native mouse tests passed the camp/dungeon roundtrip and the capacity and two-hand checks. Headless tests passed localization, compact layout, attributes and affixed-loot persistence. Captures and logs are under `release/reviews/20261213-inventory-refinement/`.
