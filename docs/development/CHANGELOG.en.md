@@ -956,3 +956,9 @@ Matched the goblin fighters to the Original LPC adventurer's standing height. Th
 The Original LPC adventurer is the default. The game migrates the former high-detail base appearance to Original, and the Linux export omits the retired variant. Ranger, Knight and the Workshop's LPC roles remain available.
 
 The Workshop combat check measured 70.5 world pixels for the LPC adventurer, 71.2 for the archer and 71.5 for the captain. Animation, bow impact, charging contact, surface streaming, LPC loadouts and legacy appearance migration checks passed. The standalone Linux build started with the migrated LPC preference.
+
+## 2026-12-13 — Goblin artwork matches the raised LPC camera
+
+Repainted both goblins from the Original LPC adventurer's raised viewing angle. The crowns and shoulder tops show more clearly, the belt sits under a foreshortened torso, and the boots show their upper planes. Seven source sheets cover standing, striding, aiming, releasing, striking, charging, and falling from the four cardinal directions.
+
+Both characters retain the human-sized silhouette and the planted foot anchor. The archer releases on frame 2 and the captain holds the charge contact pose. Godot's imported atlas pixels matched the generated PNGs. In an off-screen Workshop run, all four views were compared with the Original LPC adventurer and bow and charge contact passed. The revised Linux build started successfully.

@@ -1589,3 +1589,16 @@ Native OpenGL Workshop captures show both goblins at the in-game sprite scale. B
 The archer previously stood at 61.39 world pixels against the original LPC adventurer's 70.5. The adjusted archer stands at 71.22, and the helmeted captain at 71.52. Both idle feet resolve to the actor position. The atlas files match the previous revision byte for byte. The display scale is applied once per configuration and respects dungeon, Workshop and surface actor transforms. The archer launched a physical arrow on frame 2 and the captain held its moving charge pose through contact.
 
 The C# build, creature atlas, enemy combat, surface, hero equipment, legacy setting and LPC workshop checks passed. The OpenGL combat replay repeated the attack contact checks, and a same-camera Workshop image captured the three characters on one foot line. The Linux pack includes the LPC idle atlas and excludes the retired custom base atlas. The staged build migrated an isolated old preference to `original` and loaded the corresponding sprite. Review captures and logs are in `release/reviews/20261212-goblin-human-scale/`.
+
+## 2026-12-13 · Raised camera repaint for the goblin family
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/goblin_camera_archer | GPT-6 Luna | Authored the matching draw, release, and fall sheets and registered the archer poses and cardinal release coordinates. |
+| /root/goblin_camera_captain | GPT-6 Luna | Authored the matching strike, charge, wind-up, follow-through, and fall sheets and registered all 88 action cels. |
+| /root/goblin_proportion_audit | GPT-6 Luna | Compared the new action montage and four-facing LPC reference. Confirmed the raised shoulder and boot planes and noted that the goblins' hood and helmet show more crown than the unarmored hero. |
+| /root | Primary session | Generated both standing and stride sheets with built-in ImageGen. Cleaned isolated alpha specks in the packer, recalibrated standing stature, corrected the north-facing arrow origin for the hood occlusion, and rebuilt the shared runtime atlases. |
+
+The source sheets and prompt notes are in `art-v3/creatures/goblin-hd/`. The 176 runtime cels rebuild deterministically and use the source artwork dimensions. At the default game scale the Original LPC adventurer stands at 70.5 world pixels, the archer at 71.22, and the captain at 71.49. Both creature silhouettes keep their foot anchor. All four release anchors intersect their painted contact cels.
+
+A private Xvfb display rendered the workshop comparisons and the input-driven combat checks outside the user's desktop. The four standing comparisons, bow and charge contact, creature animation, surface streaming, exact texture import, and Linux pack and startup verification passed. Captures and logs are under `release/reviews/20261213-goblin-camera/`.

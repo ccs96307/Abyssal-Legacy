@@ -38,11 +38,11 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 122, "giant_rat" => 49, "cave_spider" => 71,
-                "goblin_archer" => 73, "goblin_captain" => 81,
+                "goblin_archer" or "goblin_captain" => 83,
                 "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
                 "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, "giant_burrower" => 82, _ => 85 };
             feedback.HealthBarOffset = Vector2.Up * (goblin
-                ? clearance * sprite.Scale.Y * animator.TexturePixelsPerUnit / 1.5f : clearance);
+                ? clearance * pixelScale / 1.5f : clearance);
             if (mimic)
             {
                 feedback.Hide();

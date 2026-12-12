@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 CELL = 128
 FOOT = 96
@@ -24,14 +24,14 @@ def _cuts(projection, count):
     return cuts
 
 
-def read_bank(path: Path, rows: int, facings=FACINGS):
+def read_bank(path: Path, rows: int, facings=FACINGS, *, isolate_subject=False):
     """Extract separated sprite panels. The returned paintings are unresized RGBA."""
     with Image.open(path) as source:
         bank = source.convert("RGBA")
     for row_bank in bank_rows(bank, rows):
         columns = _cuts(row_bank.getchannel("A").point(lambda a: 255 if a >= 64 else 0).getprojection()[0], len(facings))
         yield {
-            direction: trim_rgba(row_bank.crop((left, 0, right, row_bank.height)))
+            direction: trim_rgba(row_bank.crop((left, 0, right, row_bank.height)), isolate_subject)
             for direction, left, right in zip(facings, columns, columns[1:])
         }
 
@@ -43,13 +43,32 @@ def bank_rows(bank, rows):
         yield bank.crop((0, top, bank.width, bottom))
 
 
-def trim_rgba(paint):
+def trim_rgba(paint, isolate_subject=False):
     """Keep the painted pixels and alpha while taking the bounding rectangle."""
-    bounds = paint.getchannel("A").point(lambda a: 255 if a >= 16 else 0).getbbox()
+    alpha = paint.getchannel("A")
+    cutoff = 64 if isolate_subject else 16
+    alpha = alpha.point(lambda a: 0 if a < cutoff else a)
+    if isolate_subject:
+        # Generated plates sometimes contain transparent extraction specks between figures.
+        # Join diagonal edge pixels for the search, then retain source alpha inside the outline.
+        remaining = alpha.point(lambda a: 255 if a else 0).filter(ImageFilter.MaxFilter(3))
+        largest = None
+        largest_area = 0
+        while bounds := remaining.getbbox():
+            row = remaining.crop((bounds[0], bounds[1], bounds[2], bounds[1] + 1)).getbbox()
+            ImageDraw.floodfill(remaining, (bounds[0] + row[0], bounds[1]), 128)
+            island = remaining.point(lambda a: 255 if a == 128 else 0)
+            area = island.histogram()[255]
+            if area > largest_area:
+                largest, largest_area = island, area
+            remaining.paste(0, mask=island)
+        if largest is not None:
+            alpha = Image.composite(alpha, Image.new("L", alpha.size), largest)
+    bounds = alpha.getbbox()
     if bounds is None:
         raise ValueError("Empty painting in goblin source bank.")
     trimmed = paint.crop(bounds)
-    trimmed.putalpha(trimmed.getchannel("A").point(lambda a: 0 if a < 16 else a))
+    trimmed.putalpha(alpha.crop(bounds))
     return trimmed
 
 

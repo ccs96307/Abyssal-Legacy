@@ -109,8 +109,8 @@ class CaptainArt:
 
 def build_art(source_dir: str | Path) -> CaptainArt:
     root = Path(source_dir)
-    idle, walk = read_bank(root / "captain-rest-walk.png", 2)
-    strike, charge = read_bank(root / "captain-combat.png", 2)
-    windup, follow_through = read_bank(root / "captain-strike-transitions.png", 2)
-    fall, = read_bank(root / "captain-fall.png", 1)
+    idle, walk = read_bank(root / "captain-lpc-rest-walk.png", 2, isolate_subject=True)
+    strike, charge = read_bank(root / "captain-lpc-combat.png", 2, isolate_subject=True)
+    windup, follow_through = read_bank(root / "captain-lpc-strike-transitions.png", 2, isolate_subject=True)
+    fall, = read_bank(root / "captain-lpc-fall.png", 1, isolate_subject=True)
     return CaptainArt(DENSITY, idle, walk, strike, charge, windup, follow_through, fall)

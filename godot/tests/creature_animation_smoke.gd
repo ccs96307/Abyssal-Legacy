@@ -46,8 +46,10 @@ func _run() -> void:
 		quit(1)
 		return
 	var fit := goblin_sprite.scale
+	var proportions: Array = goblin_data["display_scale"]
 	goblin.ConfigureFromManifest(goblin.AssetId, goblin.TexturePath, goblin.ManifestPath)
-	if not goblin_sprite.scale.is_equal_approx(fit) or not (fit * goblin_density).is_equal_approx(Vector2(1.45, 1.16)):
+	if not goblin_sprite.scale.is_equal_approx(fit) \
+			or not (fit * goblin_density).is_equal_approx(Vector2(proportions[0], proportions[1])):
 		push_error("Goblin fitting accumulated across atlas reconfiguration or lost the authored proportions")
 		quit(1)
 		return
