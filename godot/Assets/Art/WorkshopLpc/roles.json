@@ -1,0 +1,319 @@
+{
+  "roles": [
+    {
+      "id": "skeleton_guard",
+      "name_en": "Skeleton Swordsman",
+      "name_zh": "骷髏劍盾兵",
+      "action_en": "Sword slash / shield guard",
+      "action_zh": "揮劍／舉盾",
+      "behavior": "SwordShield",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/skeleton"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/skeleton/adult"
+        },
+        {
+          "z": 20,
+          "directory": "legs/pants/male"
+        },
+        {
+          "z": 25,
+          "directory": "feet/boots/basic/male"
+        },
+        {
+          "z": 2,
+          "directory": "shield/crusader/bg",
+          "variant": "crusader",
+          "has_idle": false
+        },
+        {
+          "z": 110,
+          "directory": "shield/crusader/fg/male",
+          "variant": "crusader",
+          "has_idle": false
+        }
+      ]
+    },
+    {
+      "id": "skeleton_archer",
+      "name_en": "Skeleton Archer",
+      "name_zh": "骷髏弓手",
+      "action_en": "Bow shot",
+      "action_zh": "射箭",
+      "behavior": "Bow",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/skeleton"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/skeleton/adult"
+        },
+        {
+          "z": 5,
+          "directory": "cape/tattered/bg"
+        },
+        {
+          "z": 8,
+          "directory": "quiver",
+          "variant": "quiver",
+          "has_idle": false
+        },
+        {
+          "z": 85,
+          "directory": "cape/tattered/fg"
+        }
+      ]
+    },
+    {
+      "id": "heavy_knight",
+      "name_en": "Heavy Knight",
+      "name_zh": "重甲騎士",
+      "action_en": "Sword slash / shield guard",
+      "action_zh": "揮劍／舉盾",
+      "behavior": "SwordShield",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/male"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/human/male"
+        },
+        {
+          "z": 20,
+          "directory": "legs/armour/plate/male"
+        },
+        {
+          "z": 25,
+          "directory": "feet/boots/basic/male"
+        },
+        {
+          "z": 27,
+          "directory": "feet/accessory/plate_toe/male"
+        },
+        {
+          "z": 50,
+          "directory": "torso/chainmail/male"
+        },
+        {
+          "z": 60,
+          "directory": "torso/armour/plate/male"
+        },
+        {
+          "z": 61,
+          "directory": "arms/armour/plate/male"
+        },
+        {
+          "z": 62,
+          "directory": "shoulders/pauldrons/male"
+        },
+        {
+          "z": 130,
+          "directory": "hat/helmet/armet/adult"
+        },
+        {
+          "z": 140,
+          "directory": "hat/accessory/crest/adult"
+        },
+        {
+          "z": 2,
+          "directory": "shield/crusader/bg",
+          "variant": "crusader",
+          "has_idle": false
+        },
+        {
+          "z": 110,
+          "directory": "shield/crusader/fg/male",
+          "variant": "crusader",
+          "has_idle": false
+        }
+      ]
+    },
+    {
+      "id": "blacksmith",
+      "name_en": "Blacksmith",
+      "name_zh": "鐵匠",
+      "action_en": "Hammer strike",
+      "action_zh": "揮鎚",
+      "behavior": "Hammer",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/male"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/human/male"
+        },
+        {
+          "z": 20,
+          "directory": "legs/pants/male"
+        },
+        {
+          "z": 25,
+          "directory": "feet/boots/basic/male"
+        },
+        {
+          "z": 35,
+          "directory": "torso/clothes/longsleeve/longsleeve/male"
+        },
+        {
+          "z": 40,
+          "directory": "torso/aprons/apron/male",
+          "variant": "leather",
+          "has_idle": false
+        },
+        {
+          "z": 110,
+          "directory": "beards/beard/trimmed"
+        },
+        {
+          "z": 120,
+          "directory": "hair/curly_short/adult"
+        }
+      ]
+    },
+    {
+      "id": "miner",
+      "name_en": "Miner",
+      "name_zh": "礦工",
+      "action_en": "Pickaxe swing",
+      "action_zh": "揮鎬",
+      "behavior": "Pickaxe",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/male"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/human/male"
+        },
+        {
+          "z": 20,
+          "directory": "legs/pants/male"
+        },
+        {
+          "z": 25,
+          "directory": "feet/boots/basic/male"
+        },
+        {
+          "z": 35,
+          "directory": "torso/clothes/longsleeve/longsleeve/male"
+        },
+        {
+          "z": 38,
+          "directory": "torso/aprons/overalls/male",
+          "variant": "bluegray"
+        },
+        {
+          "z": 120,
+          "directory": "hat/cloth/bandana/adult"
+        }
+      ]
+    },
+    {
+      "id": "farmer",
+      "name_en": "Farmer",
+      "name_zh": "農夫",
+      "action_en": "Hoe swing",
+      "action_zh": "揮鋤",
+      "behavior": "Hoe",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/female"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/human/female"
+        },
+        {
+          "z": 20,
+          "directory": "legs/pants/thin"
+        },
+        {
+          "z": 25,
+          "directory": "feet/boots/basic/thin"
+        },
+        {
+          "z": 35,
+          "directory": "torso/clothes/longsleeve/longsleeve/female"
+        },
+        {
+          "z": 38,
+          "directory": "torso/aprons/overalls/female",
+          "variant": "forest"
+        },
+        {
+          "z": 9,
+          "directory": "hair/high_ponytail/adult/bg"
+        },
+        {
+          "z": 120,
+          "directory": "hair/high_ponytail/adult/fg"
+        }
+      ]
+    },
+    {
+      "id": "fisher",
+      "name_en": "Fisher",
+      "name_zh": "漁夫",
+      "action_en": "Fishing rod cast",
+      "action_zh": "拋竿",
+      "behavior": "FishingRod",
+      "outfit": [
+        {
+          "z": 10,
+          "directory": "body/bodies/male"
+        },
+        {
+          "z": 100,
+          "directory": "head/heads/human/male"
+        },
+        {
+          "z": 20,
+          "directory": "legs/pants/male"
+        },
+        {
+          "z": 25,
+          "directory": "feet/boots/basic/male"
+        },
+        {
+          "z": 35,
+          "directory": "torso/clothes/longsleeve/longsleeve/male"
+        },
+        {
+          "z": 130,
+          "directory": "hat/cloth/leather_cap/adult",
+          "variant": "navy"
+        },
+        {
+          "z": 5,
+          "directory": "backpack/basket/bg",
+          "variant": "round",
+          "has_idle": false
+        },
+        {
+          "z": 110,
+          "directory": "backpack/straps/male",
+          "variant": "leather",
+          "has_idle": false
+        },
+        {
+          "z": 140,
+          "directory": "backpack/basket/fg",
+          "variant": "round",
+          "has_idle": false
+        }
+      ]
+    }
+  ]
+}

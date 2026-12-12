@@ -161,6 +161,11 @@ public partial class Main : Node2D
         BuildInterface();
         if (InWorkshop) { StartWorkshop(); return; }
         ShowTitle();
+        if (launchArgs.Contains("--lpc-trials"))
+        {
+            Callable.From(OpenWorkshopLpcTrials).CallDeferred();
+            return;
+        }
         if (launchArgs.Contains("--camp"))
         {
             StartCampVisit();
@@ -1203,6 +1208,11 @@ public partial class Main : Node2D
         StyleButton(creative, new Color("#44634c"));
         creative.Pressed += () => Callable.From(OpenCreativeTown).CallDeferred();
         stack.AddChild(creative);
+        var lpc = SettingsControl("TitleLpcTrials", WorkshopLpcTitle(),
+            () => Callable.From(OpenWorkshopLpcTrials).CallDeferred());
+        lpc.FocusMode = Control.FocusModeEnum.All;
+        StyleButton(lpc, new Color("#3e514e"));
+        stack.AddChild(lpc);
         var controls = Txt("WASD  Move     R  Run     LMB  Strike     RMB  Guard     SPACE  Dodge\nE  Interact     Q  Potion     C  Camp     I  Attributes     B  Backpack     TAB  Map", 10, new Color("#afbeb8")); controls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(controls);
         ConfigureTitleActions();
         return dim;
@@ -1521,9 +1531,10 @@ public partial class Main : Node2D
             _combat.GuardImpact += () => _audio.Sound("ShieldBlock");
             _combat.AttackReleased += () =>
             {
-                if (heroArt.WorkshopLpcId is { } trial)
+                if (heroArt.WorkshopLpcId is not null)
                 {
-                    _audio.Attack(thrust: trial is "skeleton_archer" or "farmer" or "fisher");
+                    _audio.Attack(thrust: heroArt.CurrentWorkshopLpcBehavior is WorkshopLpcBehavior.Bow
+                        or WorkshopLpcBehavior.Hoe or WorkshopLpcBehavior.FishingRod);
                     return;
                 }
                 string? weapon = _activeCharacter?.Equipment.GetValueOrDefault("weapon");

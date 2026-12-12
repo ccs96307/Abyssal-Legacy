@@ -1,15 +1,22 @@
 """Pack licensed LPC source layers into native-density four-facing workshop atlases."""
 
 import argparse
+import csv
+import hashlib
+import json
+import re
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
 from PIL import Image
+from workshop_lpc_credits import sync_credits
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "source"
 DEST = ROOT.parents[2] / "godot/Assets/Art/WorkshopLpc"
+ROLE_MANIFEST = DEST / "roles.json"
+SELECTED_CREDITS = ROOT / "SELECTED_CREDITS.csv"
 CELL = 192
 ROWS = (2, 1, 3, 0)  # Up, Left, Down, Right to the game's Down, Left, Right, Up.
 IDLE_GRIP = (0, 0)
@@ -65,93 +72,42 @@ class Garment:
         return layer(self.z, self.directory, motion, frames, variant=self.variant)
 
 
-def male(*costume):
-    return (
-        Garment(10, "body/bodies/male"),
-        Garment(100, "head/heads/human/male"),
-        *costume,
-    )
+def load_roles():
+    data = json.loads(ROLE_MANIFEST.read_text(encoding="utf-8"))
+    roles = data.get("roles") if isinstance(data, dict) else None
+    if not isinstance(roles, list) or not roles:
+        raise ValueError(f"{ROLE_MANIFEST} must contain a non-empty roles array")
+    seen = set()
+    labels = ("name_en", "name_zh", "action_en", "action_zh")
+    for role in roles:
+        if not isinstance(role, dict):
+            raise ValueError(f"Expected a role object: {role!r}")
+        role_id = role.get("id")
+        if not isinstance(role_id, str) or not re.fullmatch(r"[a-z0-9_]+", role_id) or role_id == "original":
+            raise ValueError(f"Invalid role id: {role_id!r}")
+        if role_id in seen:
+            raise ValueError(f"Duplicate role id: {role_id}")
+        seen.add(role_id)
+        for field in labels:
+            if not isinstance(role.get(field), str) or not role[field].strip():
+                raise ValueError(f"Role {role_id} needs a non-empty {field}")
+        behavior = role.get("behavior")
+        if not isinstance(behavior, str) or behavior not in ACTIONS_BY_BEHAVIOR:
+            raise ValueError(f"Unsupported behavior {behavior!r} for role {role_id}")
+        outfit = role.get("outfit")
+        if not isinstance(outfit, list) or not outfit:
+            raise ValueError(f"Role {role_id} must have at least one outfit layer")
+        for piece in outfit:
+            if not isinstance(piece, dict) or not isinstance(piece.get("z"), int) or not isinstance(piece.get("directory"), str):
+                raise ValueError(f"Invalid outfit layer in role {role_id}: {piece!r}")
+        if behavior == "SwordShield" and not any(piece["directory"].startswith("shield/crusader/fg/") for piece in outfit):
+            raise ValueError(f"Role {role_id} needs the foreground Crusader shield layer for its guard poses")
+    return roles
 
 
-def female(*costume):
-    return (
-        Garment(10, "body/bodies/female"),
-        Garment(100, "head/heads/human/female"),
-        *costume,
-    )
-
-
-def skeleton(*costume):
-    return (
-        Garment(10, "body/bodies/skeleton"),
-        Garment(100, "head/heads/skeleton/adult"),
-        *costume,
-    )
-
-
-def shield():
-    return (
-        Garment(2, "shield/crusader/bg", "crusader", has_idle=False),
-        Garment(110, "shield/crusader/fg/male", "crusader", has_idle=False),
-    )
-
-
-OUTFITS = {
-    "skeleton_guard": skeleton(
-        Garment(20, "legs/pants/male"),
-        Garment(25, "feet/boots/basic/male"),
-        *shield(),
-    ),
-    "skeleton_archer": skeleton(
-        Garment(5, "cape/tattered/bg"),
-        Garment(8, "quiver", "quiver", has_idle=False),
-        Garment(85, "cape/tattered/fg"),
-    ),
-    "heavy_knight": male(
-        Garment(20, "legs/armour/plate/male"),
-        Garment(25, "feet/boots/basic/male"),
-        Garment(27, "feet/accessory/plate_toe/male"),
-        Garment(50, "torso/chainmail/male"),
-        Garment(60, "torso/armour/plate/male"),
-        Garment(61, "arms/armour/plate/male"),
-        Garment(62, "shoulders/pauldrons/male"),
-        Garment(130, "hat/helmet/armet/adult"),
-        Garment(140, "hat/accessory/crest/adult"),
-        *shield(),
-    ),
-    "blacksmith": male(
-        Garment(20, "legs/pants/male"),
-        Garment(25, "feet/boots/basic/male"),
-        Garment(35, "torso/clothes/longsleeve/longsleeve/male"),
-        Garment(40, "torso/aprons/apron/male", "leather", has_idle=False),
-        Garment(110, "beards/beard/trimmed"),
-        Garment(120, "hair/curly_short/adult"),
-    ),
-    "miner": male(
-        Garment(20, "legs/pants/male"),
-        Garment(25, "feet/boots/basic/male"),
-        Garment(35, "torso/clothes/longsleeve/longsleeve/male"),
-        Garment(38, "torso/aprons/overalls/male", "bluegray"),
-        Garment(120, "hat/cloth/bandana/adult"),
-    ),
-    "farmer": female(
-        Garment(20, "legs/pants/thin"),
-        Garment(25, "feet/boots/basic/thin"),
-        Garment(35, "torso/clothes/longsleeve/longsleeve/female"),
-        Garment(38, "torso/aprons/overalls/female", "forest"),
-        Garment(9, "hair/high_ponytail/adult/bg"),
-        Garment(120, "hair/high_ponytail/adult/fg"),
-    ),
-    "fisher": male(
-        Garment(20, "legs/pants/male"),
-        Garment(25, "feet/boots/basic/male"),
-        Garment(35, "torso/clothes/longsleeve/longsleeve/male"),
-        Garment(130, "hat/cloth/leather_cap/adult", "navy"),
-        Garment(5, "backpack/basket/bg", "round", has_idle=False),
-        Garment(110, "backpack/straps/male", "leather", has_idle=False),
-        Garment(140, "backpack/basket/fg", "round", has_idle=False),
-    ),
-}
+def outfit_layers(role):
+    return tuple(Garment(piece["z"], piece["directory"], piece.get("variant"), piece.get("has_idle", True))
+                 for piece in role["outfit"])
 
 
 def longsword(motion, frames):
@@ -207,30 +163,34 @@ def fishing_rod(motion, frames):
     return ()
 
 
-# Source cel order follows the upstream customAnimations definitions.
-ACTIONS = {
-    "skeleton_guard": ("slash", range(6), longsword),
-    "skeleton_archer": ("shoot", range(13), recurve),
-    "heavy_knight": ("slash", range(6), longsword),
-    "blacksmith": ("slash", (5, 5, 4, 4, 1, 0, 0, 0, 0),
-                   lambda motion, frames: swinging_tool("hammer", motion, frames)),
-    "miner": ("slash", (5, 5, 4, 4, 3, 1, 0, 0, 0, 0),
-              lambda motion, frames: swinging_tool("pickaxe", motion, frames)),
-    "farmer": ("thrust", range(8), hoe),
-    "fisher": ("thrust", (0, 1, 2, 3, 4, 5, 4, 4, 4, 5, 4, 2, 3), fishing_rod),
+# Source cel order follows the upstream customAnimations definitions. These are
+# animation recipes, while each role's editable visual layers live in roles.json.
+ACTIONS_BY_BEHAVIOR = {
+    "SwordShield": ("slash", range(6), longsword),
+    "Bow": ("shoot", range(13), recurve),
+    "Hammer": ("slash", (5, 5, 4, 4, 1, 0, 0, 0, 0),
+               lambda motion, frames: swinging_tool("hammer", motion, frames)),
+    "Pickaxe": ("slash", (5, 5, 4, 4, 3, 1, 0, 0, 0, 0),
+                lambda motion, frames: swinging_tool("pickaxe", motion, frames)),
+    "Hoe": ("thrust", range(8), hoe),
+    "FishingRod": ("thrust", (0, 1, 2, 3, 4, 5, 4, 4, 4, 5, 4, 2, 3), fishing_rod),
 }
 
 
-def recipe():
-    for role, outfit in OUTFITS.items():
-        action, action_frames, equipment = ACTIONS[role]
+def recipe(roles, selected_role=None):
+    for role in roles:
+        role_id = role["id"]
+        if selected_role and role_id != selected_role:
+            continue
+        outfit = outfit_layers(role)
+        action, action_frames, equipment = ACTIONS_BY_BEHAVIOR[role["behavior"]]
         for motion, frames, sheet in (("idle", range(2), "idle"),
                                       ("walk", range(9), "walk"),
                                       (action, action_frames, "action")):
             layers = [piece.pose(motion, frames) for piece in outfit]
             layers.extend(equipment(motion, frames))
-            yield role, sheet, len(frames), sorted(layers, key=lambda piece: piece.z)
-        if role in ("skeleton_guard", "heavy_knight"):
+            yield role_id, sheet, len(frames), sorted(layers, key=lambda piece: piece.z)
+        if role["behavior"] == "SwordShield":
             for motion, input_frames, output_frames, progress, label in (
                 ("idle", range(2), (0, 1, 1), (0, .5, 1), "guard"),
                 ("walk", range(9), tuple(range(9)), (1,) * 9, "guard_walk"),
@@ -238,7 +198,56 @@ def recipe():
                 layers = [piece.pose(motion, input_frames) for piece in outfit]
                 layers.extend(equipment(motion, input_frames))
                 raised = [make_guard_layer(piece, output_frames, progress) for piece in layers]
-                yield role, label, len(output_frames), sorted(raised, key=lambda piece: piece.z)
+                yield role_id, label, len(output_frames), sorted(raised, key=lambda piece: piece.z)
+
+
+def role_dependencies(roles):
+    dependencies = {role["id"]: set() for role in roles}
+    for role_id, _sheet, _count, layers in recipe(roles):
+        dependencies[role_id].update(piece.filename for piece in layers)
+    return {role_id: sorted(paths) for role_id, paths in dependencies.items()}
+
+
+def load_credit_ledger(dependencies, *, check):
+    with SELECTED_CREDITS.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    ledger = {}
+    for row in rows:
+        path = row["source_png"]
+        if path in ledger:
+            raise ValueError(f"Duplicate source attribution row: {path}")
+        ledger[path] = row
+    roles_by_path = {}
+    for role_id, paths in dependencies.items():
+        for path in paths:
+            roles_by_path.setdefault(path, set()).add(role_id)
+    for path in roles_by_path:
+        row = ledger.get(path)
+        if row is None:
+            raise ValueError(f"No attribution/license record for source layer: {path}")
+        for field in ("authors", "selected_license", "original_urls", "sha256"):
+            if not row[field].strip():
+                raise ValueError(f"Missing {field} attribution data for {path}")
+        actual_hash = hashlib.sha256((SOURCE / path).read_bytes()).hexdigest()
+        if row["sha256"] != actual_hash:
+            raise ValueError(f"Source hash differs from attribution ledger: {path}")
+    mapping_changed = False
+    for path, row in ledger.items():
+        role_ids = roles_by_path.get(path, set())
+        credited_roles = {name.strip() for name in row["workshop_roles"].split(",") if name.strip()}
+        if credited_roles != role_ids:
+            if check:
+                raise ValueError(f"Attribution role mapping differs for {path}; rebuild the pack to refresh it")
+            row["workshop_roles"] = ",".join(sorted(role_ids))
+            mapping_changed = True
+    return ledger, mapping_changed
+
+
+def save_credit_ledger(ledger):
+    with SELECTED_CREDITS.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(next(iter(ledger.values()))), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(ledger.values())
 
 
 def make_guard_layer(piece, output_frames, progress):
@@ -291,21 +300,52 @@ def compose(count, layers):
     return out
 
 
+def validate_cels(image, count, path):
+    alpha = image.getchannel("A")
+    for row in range(len(ROWS)):
+        for frame in range(count):
+            x, y = frame * CELL, row * CELL
+            if alpha.crop((x, y, x + CELL, y + CELL)).getbbox() is None:
+                raise ValueError(f"Empty LPC direction {row + 1}, frame {frame + 1} in {path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Verify that the checked-in atlases match the original layers.")
+    parser.add_argument("--check", action="store_true", help="Verify atlases, source attributions and generated credits without writing.")
+    parser.add_argument("--role", help="Pack or check one manifest role by id.")
+    parser.add_argument("--list", action="store_true", help="List roles and their in-game action metadata.")
     args = parser.parse_args()
-    for role, sheet, count, layers in recipe():
+    roles = load_roles()
+    known_ids = {role["id"] for role in roles}
+    if args.role and args.role not in known_ids:
+        parser.error(f"unknown role id {args.role!r}; use --list to see available roles")
+    if args.list:
+        for role in roles:
+            print(f'{role["id"]}\t{role["name_en"]} / {role["name_zh"]}\t{role["action_en"]} / {role["action_zh"]}\t{role["behavior"]}')
+        return
+
+    dependencies = role_dependencies(roles)
+    ledger, mapping_changed = load_credit_ledger(dependencies, check=args.check)
+    rendered_sheets = []
+    for role, sheet, count, layers in recipe(roles, args.role):
         path = DEST / role / f"{sheet}.png"
         rendered = compose(count, layers)
+        validate_cels(rendered, count, path)
         if args.check:
             with Image.open(path) as packed:
                 if packed.size != rendered.size or packed.convert("RGBA").tobytes() != rendered.tobytes():
                     raise SystemExit(f"LPC workshop atlas differs from sources: {path}")
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        rendered.save(path, optimize=True)
-    print("Verified native LPC workshop cels" if args.check else "Packed native LPC workshop cels")
+        rendered_sheets.append((path, rendered))
+    if not args.check:
+        for path, rendered in rendered_sheets:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            rendered.save(path, optimize=True)
+        if mapping_changed:
+            save_credit_ledger(ledger)
+    sync_credits(roles, dependencies, ledger, check=args.check)
+    operation = "Verified" if args.check else "Packed"
+    scope = f" {args.role}" if args.role else ""
+    print(f"{operation}{scope}: native LPC workshop cels and role credits")
 
 
 if __name__ == "__main__":

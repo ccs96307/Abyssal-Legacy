@@ -1,6 +1,6 @@
 extends SceneTree
 
-const ROLES := ["skeleton_guard", "heavy_knight", "blacksmith", "miner", "farmer", "fisher", "skeleton_archer"]
+const ROLES := ["skeleton_guard", "skeleton_archer", "heavy_knight", "blacksmith", "miner", "farmer", "fisher"]
 const DIRECTIONS := ["down", "left", "right", "up"]
 const AIM := [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2.UP]
 const LPC_ASSETS := "res://Assets/Art/WorkshopLpc/"
@@ -43,6 +43,15 @@ func use_settings(main: Node, control_name: String) -> bool:
 		return false
 	control.pressed.emit()
 	await tick(6)
+	return true
+
+
+func press_visible_button(main: Node, control_name: String, wait_frames: int = 8) -> bool:
+	var control := main.find_child(control_name, true, false) as Button
+	if not check(control != null and control.is_visible_in_tree(), "Missing visible button " + control_name):
+		return false
+	control.pressed.emit()
+	await tick(wait_frames)
 	return true
 
 
@@ -123,6 +132,20 @@ func check_role_atlas(sprite: AnimatedSprite2D, role: String, native_scale: floa
 	return true
 
 
+func check_role_manifest() -> bool:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(LPC_ASSETS + "roles.json"))
+	if not check(parsed is Dictionary and parsed.has("roles"), "LPC role manifest is missing or malformed"):
+		return false
+	var manifest_ids: Array[String] = []
+	for role in parsed.roles:
+		if not check(role is Dictionary and role.has("id") and role.has("behavior"),
+			"LPC role manifest entry is missing its id or behavior"):
+			return false
+		manifest_ids.append(str(role.id))
+	return check(manifest_ids == ROLES,
+		"LPC trial room roster and QA role roster differ: %s vs %s" % [manifest_ids, ROLES])
+
+
 func exercise_role(player: Node2D, sprite: AnimatedSprite2D, role: String) -> bool:
 	player.position = ROOM.get_center()
 	(player.get_node("Camera2D") as Camera2D).force_update_scroll()
@@ -198,6 +221,8 @@ func check_arena(workshop: Node) -> bool:
 
 
 func run() -> void:
+	if not check_role_manifest():
+		return
 	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
 	main.WorldSeed = 5904289
 	var persistence := main.get_node("PersistenceBridge")
@@ -207,13 +232,46 @@ func run() -> void:
 	persistence.SetSavePathOverride(save_path)
 	root.add_child(main)
 	await tick()
+	# Direct title access should open the role room without starting a campaign
+	# or requiring the player to find the test workshop and its LPC gate.
+	if not await press_visible_button(main, "TitleLpcTrials", 16):
+		return
+	var titleWorkshop := main.get_node_or_null("WorkshopSession")
+	if not check(titleWorkshop != null and ROOM.has_point((titleWorkshop.get_node("World/Player") as Node2D).position),
+		"The title-screen LPC button did not open the trial room directly"):
+		return
+	if not await use_station(titleWorkshop, "WorkshopLpc_skeleton_guard"):
+		return
+	if not await use_settings(titleWorkshop, "LeaveWorkshop"):
+		return
+	if not check(main.get_node_or_null("WorkshopSession") == null and main.get_node_or_null("World") == null
+		and main.find_child("TitleScreen", true, false) != null,
+		"Leaving title-screen LPC trials started or damaged the campaign/title state"):
+		return
+	await tick(3)
 	main.StartNewWorld("LPC Trials QA")
 	await tick(8)
 	var original: Dictionary = main.CaptureSnapshot().characters[0].equipment.duplicate()
 	var campaign_player := main.get_node("World/Player")
+	var campaign_position: Vector2 = (campaign_player as Node2D).global_position
 	if not check(persistence.SaveSnapshot(main.CaptureSnapshot()), "Could not write campaign save fixture"):
 		return
 	var saved_hash := FileAccess.get_sha256(save_path)
+	# Direct access from the live campaign should park and restore the same world
+	# while leaving its serialized save byte-for-byte unchanged.
+	if not await use_settings(main, "EnterLpcTrials"):
+		return
+	var directWorkshop := main.get_node_or_null("WorkshopSession")
+	if not check(directWorkshop != null and ROOM.has_point((directWorkshop.get_node("World/Player") as Node2D).position),
+		"The campaign Settings LPC button did not open the trial room directly"):
+		return
+	if not await use_settings(directWorkshop, "LeaveWorkshop"):
+		return
+	if not check(main.get_node_or_null("WorkshopSession") == null and main.get_node("World/Player") == campaign_player
+		and (campaign_player as Node2D).global_position.is_equal_approx(campaign_position)
+		and FileAccess.get_sha256(save_path) == saved_hash,
+		"Direct campaign LPC access did not restore the same world position and save"):
+		return
 	if not await use_settings(main, "EnterWorkshop"):
 		return
 	var workshop := main.get_node("WorkshopSession")
@@ -262,7 +320,7 @@ func run() -> void:
 		and main.CaptureSnapshot().characters[0].equipment == original and FileAccess.get_sha256(save_path) == saved_hash,
 		"The trial changed the campaign player, equipment or saved data"):
 		return
-	print("PASS: seven LPC roles, original pixels and hero scale, four-facing inputs, guard, ranged arena hit, isolated campaign")
+	print("PASS: title and campaign direct entry, seven LPC roles, original pixels and hero scale, four-facing inputs, guard, ranged arena hit, isolated campaign")
 	main.queue_free()
 	await tick()
 	quit(0)

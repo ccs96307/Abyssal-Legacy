@@ -3,39 +3,55 @@ using Godot;
 
 namespace AbyssalLegacy.Art;
 
+/// <summary>Action set declared by a workshop role recipe, independent of its art bundle ID.</summary>
+public enum WorkshopLpcBehavior
+{
+    SwordShield,
+    Bow,
+    Hammer,
+    Pickaxe,
+    Hoe,
+    FishingRod,
+}
+
 public partial class RpgMakerCharacterAnimator
 {
     private AnimatedSprite2D? _workshopLpcSprite;
     private Texture2D? _workshopLpcPortrait;
     private AnimatedSprite2D ActiveSprite => _workshopLpcSprite ?? _sprite;
     public string? WorkshopLpcId { get; private set; }
-    public bool WorkshopLpcUsesBow => WorkshopLpcId == "skeleton_archer";
-    internal bool WorkshopLpcHasShield => WorkshopLpcId is "skeleton_guard" or "heavy_knight";
-    internal bool WorkshopLpcUsesFishingRod => WorkshopLpcId == "fisher";
+    public WorkshopLpcBehavior CurrentWorkshopLpcBehavior { get; private set; } = WorkshopLpcBehavior.SwordShield;
+    public bool WorkshopLpcUsesBow => WorkshopLpcId is not null && CurrentWorkshopLpcBehavior == WorkshopLpcBehavior.Bow;
+    internal bool WorkshopLpcHasShield => WorkshopLpcId is not null && CurrentWorkshopLpcBehavior == WorkshopLpcBehavior.SwordShield;
+    internal bool WorkshopLpcUsesFishingRod => WorkshopLpcId is not null && CurrentWorkshopLpcBehavior == WorkshopLpcBehavior.FishingRod;
     internal float WorkshopLpcAttackDuration => AttackFrameCount * WorkshopLpcVisuals.ActionCelSeconds;
-    internal float WorkshopLpcContactStart => WorkshopLpcId switch
+    internal float WorkshopLpcContactStart => CurrentWorkshopLpcBehavior switch
     {
-        "blacksmith" or "miner" => 5 * WorkshopLpcVisuals.ActionCelSeconds,
-        "farmer" => 4 * WorkshopLpcVisuals.ActionCelSeconds,
+        WorkshopLpcBehavior.Hammer or WorkshopLpcBehavior.Pickaxe => 5 * WorkshopLpcVisuals.ActionCelSeconds,
+        WorkshopLpcBehavior.Hoe => 4 * WorkshopLpcVisuals.ActionCelSeconds,
         _ => LpcWarriorStroke.ContactStart,
     };
     internal float WorkshopLpcReleaseTime => WorkshopLpcUsesBow
         ? 9 * WorkshopLpcVisuals.ActionCelSeconds : WorkshopLpcContactStart;
-    internal float WorkshopLpcReachScale => WorkshopLpcId switch
+    internal float WorkshopLpcReachScale => CurrentWorkshopLpcBehavior switch
     {
-        "blacksmith" => .72f, "miner" => .85f, "farmer" => .92f, _ => 1f,
+        WorkshopLpcBehavior.Hammer => .72f,
+        WorkshopLpcBehavior.Pickaxe => .85f,
+        WorkshopLpcBehavior.Hoe => .92f,
+        _ => 1f,
     };
     private int AttackFrameCount => ActiveSprite.SpriteFrames.GetFrameCount($"attack_{FacingDirection}");
 
     /// <summary>Selects an isolated workshop actor. Passing null resumes the equipped hero.</summary>
-    public void SetWorkshopLpc(string? id)
+    public void SetWorkshopLpc(string? id, WorkshopLpcBehavior behavior = WorkshopLpcBehavior.SwordShield)
     {
-        if (id == WorkshopLpcId) return;
+        if (id == WorkshopLpcId && behavior == CurrentWorkshopLpcBehavior) return;
         SpriteFrames? frames = id is null ? null : WorkshopLpcVisuals.LoadFrames(id);
         _controller?.ResetWorkshopLpcCombat();
         _guardProgress = 0;
         _guardMoving = false;
         WorkshopLpcId = id;
+        CurrentWorkshopLpcBehavior = behavior;
         if (frames is null)
         {
             _workshopLpcPortrait = null;

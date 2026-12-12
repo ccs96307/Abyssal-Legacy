@@ -157,6 +157,13 @@ public partial class Main
         scroll.AddChild(rows);
         _settingsContent.AddChild(scroll);
 
+        if (_workshopFight is null)
+        {
+            var lpc = SettingsControl("EnterLpcTrials", WorkshopLpcTitle(),
+                () => Callable.From(OpenWorkshopLpcTrials).CallDeferred());
+            rows.AddChild(SettingRow(Bilingual("Playable character library", "可操控角色素材"), lpc));
+        }
+
         var language = SettingsControl("LanguageToggle", Bilingual("English", "繁體中文"), ToggleLanguage);
         rows.AddChild(SettingRow(Bilingual("Game language", "遊戲語言"), language));
 
@@ -283,11 +290,6 @@ public partial class Main
         }
         else
         {
-            if (_workshopFight is null)
-            {
-                var lpc = SettingsControl("EnterLpcTrials", WorkshopLpcTitle(), TravelToWorkshopLpcTrials);
-                rows.AddChild(SettingRow(Bilingual("Switch and play LPC characters", "切換操控各種 LPC 角色"), lpc));
-            }
             var town = SettingsControl("OpenTownLaboratory", Bilingual("Open Procedural Town Laboratory", "開啟程序化城鎮實驗室"),
                 OpenWorkshopTownLaboratory);
             rows.AddChild(SettingRow(Bilingual("Town planning", "城鎮規劃"), town));

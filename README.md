@@ -47,6 +47,7 @@ Continue rerolls the surface in the existing autosave and retains the character,
 | 暫停與營地日夜 / Pause and camp lighting | Esc, N |
 
 - **測試工坊 / Test Workshop** 從齒輪設定進入，試打敵人、測試場景互動、比較裝備和職業 NPC。Open it from Settings to test encounters, props, gear, and the NPC gallery.
+- **LPC 角色試玩室 / LPC Character Trials** 從標題畫面或遊戲設定第一列直達。靠近模特兒按 **E** 切換操控角色。Open from the title or the first row in Settings, then press **E** at a display. [角色配方與素材流程 / Character recipes and art workflow](art-v3/third-party/lpc-workshop/README.md)
 - **營地散步 / Camp Preview** 匯出後執行 `./release/linux/VisitCamp.sh`，可用暫時角色探索營地與地表。The preview uses a temporary character and preserves your campaign save.
 
 ## 專案與開發紀錄 · Project and development

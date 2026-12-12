@@ -407,7 +407,7 @@ public partial class Main
         {
             _deathHandled = false;
             HideOverlay();
-            _workshopLpcId = null;
+            _workshopLpcTrial = null;
             BuildWorkshopLobby();
             _workshopChangingRooms = false;
             ShowMessage(Bilingual("All exhibits and doors are ready again.", "展品與戰鬥門已重置。"));

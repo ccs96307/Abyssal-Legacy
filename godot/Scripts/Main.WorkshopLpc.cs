@@ -1,5 +1,7 @@
 using AbyssalLegacy.Art;
 using Godot;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AbyssalLegacy;
 
@@ -7,27 +9,45 @@ public partial class Main
 {
     private const string WorkshopLpcArt = "res://Assets/Art/WorkshopLpc/";
     private const string WorkshopLpcOriginal = "original";
-    private static readonly Rect2 WorkshopLpcRoom = new(2112, 1536, 960, 576);
+    private const int WorkshopLpcColumns = 4;
     private static readonly Vector2 WorkshopLpcGate = new(960, 322);
-    private string? _workshopLpcId;
+    private int _workshopLpcExtraHeight;
+    private Rect2 WorkshopLpcRoom => new(2112, 1536, 960, 576 + _workshopLpcExtraHeight);
+    private LpcTrial? _workshopLpcTrial;
     private AcceptDialog? _workshopLpcCredits;
 
-    private sealed record LpcTrial(string Id, string En, string Zh, string ActionEn, string ActionZh);
+    private sealed record LpcTrial(string Id, string NameEn, string NameZh, string ActionEn, string ActionZh, WorkshopLpcBehavior Behavior);
+    private sealed record LpcRoster(LpcTrial[] Roles);
 
-    private static readonly LpcTrial[] WorkshopLpcTrials =
-    [
-        new(WorkshopLpcOriginal, "Original wanderer", "原版旅人", "original controls and loadout", "原版操作與裝備"),
-        new("skeleton_guard", "Skeleton swordsman", "骷髏劍盾兵", "sword / shield", "揮劍／舉盾"),
-        new("skeleton_archer", "Skeleton archer", "骷髏弓手", "shoot bow", "射箭"),
-        new("heavy_knight", "Heavy knight", "重甲騎士", "sword / shield", "揮劍／舉盾"),
-        new("blacksmith", "Blacksmith", "鐵匠", "swing hammer", "揮鐵鎚"),
-        new("miner", "Miner", "礦工", "swing pickaxe", "揮礦鎬"),
-        new("farmer", "Farmer", "農夫", "swing hoe", "揮鋤頭"),
-        new("fisher", "Fisher", "漁夫", "cast fishing rod", "拋釣竿"),
-    ];
+    private static readonly LpcTrial OriginalLpcTrial = new(WorkshopLpcOriginal,
+        "Original wanderer", "原版旅人", "original controls and loadout", "原版操作與裝備", default);
+
+    private static readonly JsonSerializerOptions WorkshopLpcJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Converters = { new JsonStringEnumConverter<WorkshopLpcBehavior>(allowIntegerValues: false) },
+    };
+
+    private static LpcTrial[] LoadWorkshopLpcTrials()
+    {
+        const string path = WorkshopLpcArt + "roles.json";
+        try
+        {
+            var roster = JsonSerializer.Deserialize<LpcRoster>(FileAccess.GetFileAsString(path), WorkshopLpcJsonOptions);
+            return [OriginalLpcTrial, .. (roster?.Roles ?? [])];
+        }
+        catch (JsonException error)
+        {
+            GD.PushError($"Unable to read LPC workshop roles from {path}: {error.Message}");
+            return [OriginalLpcTrial];
+        }
+    }
 
     private void BuildWorkshopLpcTrials()
     {
+        var trials = LoadWorkshopLpcTrials();
+        int rows = (trials.Length + WorkshopLpcColumns - 1) / WorkshopLpcColumns;
+        _workshopLpcExtraHeight = System.Math.Max(0, rows - 2) * 144;
         var world = _worldRoot!;
         WorkshopRoomArt.Build(world, WorkshopLpcRoom, arena: false, name: "WorkshopLpcRoom");
 
@@ -42,10 +62,11 @@ public partial class Main
         instructions.Name = "WorkshopLpcInstructions";
 
         var rug = GD.Load<Texture2D>("res://Assets/Art/CreativeTown/Furniture/rug.png");
-        for (int index = 0; index < WorkshopLpcTrials.Length; index++)
+        for (int index = 0; index < trials.Length; index++)
         {
-            var trial = WorkshopLpcTrials[index];
-            var spot = WorkshopLpcRoom.Position + new Vector2(159 + index % 4 * 214, 238 + index / 4 * 134);
+            var trial = trials[index];
+            var spot = WorkshopLpcRoom.Position + new Vector2(159 + index % WorkshopLpcColumns * 214,
+                238 + index / WorkshopLpcColumns * 134);
             var preview = trial.Id == WorkshopLpcOriginal
                 ? HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("legacy")!, _playerCreatureAnimator!)
                 : HumanNpcVisual.CreateWorkshopLpc($"{WorkshopLpcArt}{trial.Id}/", _playerCreatureAnimator!);
@@ -58,27 +79,27 @@ public partial class Main
                 Texture = rug,
                 Position = spot + Vector2.Down * 4,
                 Scale = new Vector2(2.2f, 1.5f),
-                Modulate = index < 4 ? new Color("#bba889") : new Color("#a9bcb4"),
+                Modulate = index / WorkshopLpcColumns % 2 == 0 ? new Color("#bba889") : new Color("#a9bcb4"),
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
                 ZIndex = -4,
             });
-            RegisterWorkshopPoint(preview, () => Bilingual(trial.En, trial.Zh), () => SelectWorkshopLpc(trial), 67f);
+            RegisterWorkshopPoint(preview, () => Bilingual(trial.NameEn, trial.NameZh), () => SelectWorkshopLpc(trial), 67f);
         }
 
-        var exit = WorkshopProp.Create("waystone", WorkshopLpcRoom.Position + new Vector2(480, 503));
+        var exit = WorkshopProp.Create("waystone", WorkshopLpcRoom.Position + new Vector2(480, 503 + _workshopLpcExtraHeight));
         exit.Name = "WorkshopLpcExit";
         world.AddChild(exit);
         RegisterWorkshopPoint(exit, () => Bilingual("Return to the test hall", "返回測試大廳"),
             () => TravelWithinWorkshop(WorkshopArrival, WorkshopHall), 62f);
 
-        var credits = WorkshopProp.Create("sign", WorkshopLpcRoom.Position + new Vector2(754, 503));
+        var credits = WorkshopProp.Create("sign", WorkshopLpcRoom.Position + new Vector2(754, 503 + _workshopLpcExtraHeight));
         credits.Name = "WorkshopLpcCredits";
         world.AddChild(credits);
         RegisterWorkshopPoint(credits, () => Bilingual("Art credits and licenses", "素材作者與授權"), ShowWorkshopLpcCredits, 67f);
         RefreshWorkshopLpcLanguage();
     }
 
-    private string WorkshopLpcTitle() => Bilingual("LPC character trials", "LPC 角色試玩室");
+    private string WorkshopLpcTitle() => T("LPC character trials");
 
     private void RefreshWorkshopLpcLanguage()
     {
@@ -93,22 +114,34 @@ public partial class Main
     {
         if (!InWorkshop || _workshopChangingRooms || _workshopFight is not null) return;
         if (_settingsOverlay.Visible) CloseSettings();
-        _workshopLpcId ??= WorkshopLpcOriginal;
-        TravelWithinWorkshop(WorkshopLpcRoom.Position + new Vector2(480, 445), WorkshopLpcRoom);
+        _workshopLpcTrial ??= OriginalLpcTrial;
+        TravelWithinWorkshop(WorkshopLpcRoom.Position + new Vector2(480, 445 + _workshopLpcExtraHeight), WorkshopLpcRoom);
+    }
+
+    private void OpenWorkshopLpcTrials()
+    {
+        if (InWorkshop)
+        {
+            TravelToWorkshopLpcTrials();
+            return;
+        }
+
+        EnterWorkshop();
+        _workshopSession?.TravelToWorkshopLpcTrials();
     }
 
     private void SelectWorkshopLpc(LpcTrial trial)
     {
-        _workshopLpcId = trial.Id;
+        _workshopLpcTrial = trial;
         ApplyWorkshopLpcSelection();
-        ShowMessage(Bilingual($"{trial.En} · {trial.ActionEn}", $"{trial.Zh} · {trial.ActionZh}"));
+        ShowMessage(Bilingual($"{trial.NameEn} · {trial.ActionEn}", $"{trial.NameZh} · {trial.ActionZh}"));
     }
 
     private void ApplyWorkshopLpcSelection()
     {
-        if (_workshopLpcId is null || _playerCreatureAnimator is not { } animator) return;
-        bool original = _workshopLpcId == WorkshopLpcOriginal;
-        animator.SetWorkshopLpc(original ? null : _workshopLpcId);
+        if (_workshopLpcTrial is not { } trial || _playerCreatureAnimator is not { } animator) return;
+        bool original = trial.Id == WorkshopLpcOriginal;
+        animator.SetWorkshopLpc(original ? null : trial.Id, trial.Behavior);
         if (original) animator.SetAppearanceStyle(HeroAppearanceStyle.Original);
         _combat?.SuppressAttackUntilRelease();
         RefreshHeroPortrait();

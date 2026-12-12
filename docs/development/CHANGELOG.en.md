@@ -908,3 +908,11 @@ Added a trial room in the test workshop. Press E at a display to control the ori
 The four-facing LPC art uses lossless textures at the original hero's world scale and foot origin. The native source layers and reproducible atlas packer are included. The room's credits board lists the artists and licenses, with per-layer records alongside the assets and in the Linux notices.
 
 Verified all seven roles with movement and attack input in four directions, both guarded gaits, a ranged hit in the arena, original-pixel texture imports, and campaign save isolation. Reviewed the roster and action poses at normal game zoom. Exported and launched the Linux build.
+
+## 2026-12-12 — LPC recipe workflow and direct entry
+
+The title and the first row in Settings open the LPC trial room directly. The workshop door remains available. The desktop build can also start in the room with `-- --lpc-trials`.
+
+The atlas packer and gallery share an editable list of role recipes. Each recipe selects original-pixel outfit layers and a reusable action set. Rebuild one role or the entire roster, then review the new display in the workshop. Builds verify the four directions, source hashes, and generated attribution. All 25 existing atlases match their prior pixels.
+
+An isolated ninth display made from a modified archer recipe verified automatic gallery expansion, live role selection, the bow action set and the generated attribution. Direct entry from the title and a live campaign passed the workshop smoke test, including save and position restoration.

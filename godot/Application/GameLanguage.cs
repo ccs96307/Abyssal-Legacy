@@ -10,6 +10,7 @@ public static class GameLanguage
     private static readonly Dictionary<string, string> Chinese = new(StringComparer.Ordinal)
     {
         ["CREATIVE TOWN"] = "創造城鎮",
+        ["LPC character trials"] = "LPC 角色試玩室",
         ["Larkspur Camp"] = "飛燕草營地", ["East stair · E       World map · M"] = "東側階梯 · E　　世界地圖 · M",
         ["East trail · D     World map · M"] = "東側小徑 · D　世界地圖 · M", ["East trail →"] = "東側小徑 →",
         ["Eastern Stair"] = "東側階梯", ["VISIT THE CAMP"] = "營地散步", ["Return to the title screen."] = "回到標題畫面。",

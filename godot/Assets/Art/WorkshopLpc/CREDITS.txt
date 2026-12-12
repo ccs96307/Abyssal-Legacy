@@ -1,23 +1,23 @@
 LPC 試玩角色素材署名 / Workshop character art credits
 
 Artwork from the Liberated Pixel Cup and its contributor community.
-Upstream source and revision
+Base source and revision
 https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/tree/86a3719ee4a7e2e9fb27c7c152e29a741d3e930a
 https://opengameart.org/content/lpc-collection
 
 Abyssal Legacy derivative assembly
-We layered and padded the native pixel cels into 192 × 192 cells, preserving opacity and proportions in all four original directions. We follow the original tool pose sequences and use published ULPC swatches for selected colors. Idle weapons and accessories can follow the neutral walk pose. The two raised shields use integer shifts of the original shield cels.
+We layer and pad the native pixel cels into 192 × 192 cells, preserving their proportions in all four directions. The recipes follow the original tool pose sequences and use published LPC swatches for selected colors. Idle weapons and accessories can follow the neutral walk pose. Raised shields use integer shifts of the original shield cels.
 
 Source permissions
 OGA-BY 3.0 · https://static.opengameart.org/OGA-BY-3.0.txt
 CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/
 CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
 
-Original author names and chosen permissions are also recorded per PNG in SELECTED_CREDITS.csv. The runtime archer, farmer and fisher composites are available under CC BY-SA 3.0, retaining notices for the underlying layers. Other runtime composites are available under OGA-BY 3.0.
+The source-layer ledger SELECTED_CREDITS.csv records exact authors, permissions and original links for each PNG. The Linux distribution includes it as Licenses/LPC-Workshop-Layers.csv.
 
-骷髏劍盾兵 / Skeleton swordsman
+骷髏劍盾兵 / Skeleton Swordsman
 bluecarrot16, ElizaWy, JaidynReiman, Johannes Sjölund (wulax), Matthew Krohn (makrohn), Napsio, Nila122, Sander Frenken (castelonia), Stephen Challener (Redshrike)
-OGA-BY 3.0
+Composite: OGA-BY 3.0. Source layers: OGA-BY 3.0.
 https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
 https://opengameart.org/content/lpc-character-bases
 https://opengameart.org/content/lpc-clothes-and-hair
@@ -28,9 +28,9 @@ https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
 https://opengameart.org/content/lpc-shields
 https://opengameart.org/content/lpc-skeleton
 
-骷髏弓手 / Skeleton archer
+骷髏弓手 / Skeleton Archer
 bluecarrot16, Daniel Eddeland (daneeklu), gr3yh47, JaidynReiman, Johannes Sjölund (wulax), Napsio, Nila122, Pierre Vigier (pvigier), Stephen Challener (Redshrike)
-CC BY-SA 3.0, OGA-BY 3.0
+Composite: CC BY-SA 3.0. Source layers: CC BY-SA 3.0, OGA-BY 3.0.
 https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
 https://opengameart.org/content/lpc-character-bases
 https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more
@@ -40,9 +40,9 @@ https://opengameart.org/content/lpc-skeleton
 https://opengameart.org/content/lpc-walk-animations-for-bows
 https://opengameart.org/content/lpc-weapons-two-bows-a-spear-and-a-trident
 
-重甲騎士 / Heavy knight
+重甲騎士 / Heavy Knight
 Benjamin K. Smith (BenCreating), bluecarrot16, Durrani, Eliza Wyatt (ElizaWy), Evert, JaidynReiman, Johannes Sjölund (wulax), Matthew Krohn (makrohn), Michael Whitlock (bigbeargames), MuffinElZangano, Napsio (Vitruvian Studio), Nila122, Sander Frenken (castelonia), Stephen Challener (Redshrike), TheraHedwig
-OGA-BY 3.0
+Composite: OGA-BY 3.0. Source layers: OGA-BY 3.0.
 http://opengameart.org/content/lpc-clothing-updates
 https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
 https://opengameart.org/content/lpc-be-seated
@@ -64,7 +64,7 @@ https://opengameart.org/content/lpc-shields
 
 鐵匠 / Blacksmith
 Benjamin K. Smith (BenCreating), bluecarrot16, Durrani, Eliza Wyatt (ElizaWy), ElizaWy, Evert, JaidynReiman, Johannes Sjölund (wulax), Matthew Krohn (makrohn), MuffinElZangano, Nila122, Pierre Vigier (pvigier), Stephen Challener (Redshrike), TheraHedwig, Tuomo Untinen (reemax)
-OGA-BY 3.0
+Composite: OGA-BY 3.0. Source layers: OGA-BY 3.0.
 http://opengameart.org/content/lpc-clothing-updates
 https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
 https://github.com/ElizaWy/LPC/tree/main/Characters/Hair
@@ -88,7 +88,7 @@ https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-char
 
 礦工 / Miner
 Benjamin K. Smith (BenCreating), bluecarrot16, Durrani, Eliza Wyatt (ElizaWy), ElizaWy, Evert, JaidynReiman, Johannes Sjölund (wulax), Marcel van de Steeg (MadMarcel), Matthew Krohn (makrohn), MuffinElZangano, Nila122, Pierre Vigier (pvigier), Stephen Challener (Redshrike), TheraHedwig, Tuomo Untinen (reemax)
-OGA-BY 3.0
+Composite: OGA-BY 3.0. Source layers: OGA-BY 3.0.
 http://opengameart.org/content/lpc-clothing-updates
 https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
 https://github.com/makrohn/Universal-LPC-spritesheet/commit/f50007cb47c235d8896cafae7a613f0b6a9a09a8?short_path=02b86d4#diff-02b86d45789a3e3e8e79519c7d17d15c9e6ecc9b4ddecb1bcd8dfbbaef430b75
@@ -112,7 +112,7 @@ https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-char
 
 農夫 / Farmer
 Benjamin K. Smith (BenCreating), bluecarrot16, Durrani, ElizaWy, Evert, Inboxninja, JaidynReiman, Joe White, Johannes Sjölund (wulax), Matthew Krohn (makrohn), MuffinElZangano, Nila122, Pierre Vigier (pvigier), Stephen Challener (Redshrike), TheraHedwig
-CC BY-SA 3.0, OGA-BY 3.0
+Composite: CC BY-SA 3.0. Source layers: CC BY-SA 3.0, OGA-BY 3.0.
 http://opengameart.org/content/lpc-clothing-updates
 https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
 https://gitlab.com/vagabondgame/lpc-characters
@@ -138,7 +138,7 @@ https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle
 
 漁夫 / Fisher
 Benjamin K. Smith (BenCreating), bluecarrot16, Durrani, Eliza Wyatt (ElizaWy), ElizaWy, Evert, JaidynReiman, Johannes Sjölund (wulax), macmanmatty, Matthew Krohn (Makrohn), Matthew Krohn (makrohn), MuffinElZangano, Nila122, Stephen Challener (Redshrike), TheraHedwig
-CC BY-SA 3.0, CC0 1.0, OGA-BY 3.0
+Composite: CC BY-SA 3.0. Source layers: CC BY-SA 3.0, CC0 1.0, OGA-BY 3.0.
 http://opengameart.org/content/lpc-clothing-updates
 https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
 https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
