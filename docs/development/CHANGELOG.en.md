@@ -924,3 +924,11 @@ Rebuilt Ilyra, Mara, the survivor and the camp merchant, along with six professi
 The procedural town trader now wears the profession of the nearby shop. The civic resident draws on the settlement's local trade or terrain. Both use the shared human renderer, while camp residents retain the hero's idle timing. Street idles run on local phases and walks start from their own cadence. Conversation cues keep the feet planted, and labels sit above headwear. The Linux build includes per-layer source, author and license records.
 
 The cast, Workshop, LPC trials, and Creative Town residency checks passed. Firford and Reedhaven retained both residents' professions and placement after revisiting and restoring the campaign. All 22 imported textures matched the source PNG pixels and dimensions. Reviewed the cast at normal in-game zoom and verified the updated Linux launcher.
+
+## 2026-12-12 — Native Goblin Archer and Captain
+
+Redrew the Goblin Archer and Captain on the original adventurer's pixel grid. The smaller archer carries a fitted hood, quiver, and longbow. The captain has a low helmet, reinforced leather and iron plates, and a separate shoulder-first rush pose. Animation cels cover all four directions from rest and walking through attack, recoil, recovery, and falls.
+
+Goblin source pixels match the hero's pitch in both the dungeon and surface scenes. The new atlases restore their original footing from transparent margins and use the authored bow release points. The campaign, test workshop, and standalone art preview share these sheets.
+
+At the original pixel pitch, the archer's standing height changed from 56 to 43 px and the captain's from 61 to 48 px. Native Workshop checks verified bow and rush contact. The surface campaign check verified goblin scale across streamed camps. Both imported textures matched the source pixels and the updated Linux launcher started successfully.

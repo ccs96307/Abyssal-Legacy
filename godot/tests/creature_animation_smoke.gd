@@ -22,7 +22,11 @@ func _run() -> void:
 		quit(1)
 		return
 	var goblin_frame: AtlasTexture = goblin_sprite.sprite_frames.get_frame_texture("attack_east", 2) as AtlasTexture
-	if goblin_frame == null or goblin_frame.region != Rect2(256, 1280, 128, 128) or goblin_sprite.offset.y != -32:
+	var goblin_data := CreatureAnimationComponent.FindAssetDefinition(goblin.ManifestPath, goblin.AssetId)
+	var release_region := CreatureAnimationComponent.GetFrameRect(goblin_data, "attack", "east", 2)
+	if goblin_frame == null or goblin_frame.region != release_region \
+		or goblin_frame.get_size() != Vector2(128, 128) or goblin_sprite.offset.y != -32 \
+		or goblin.TexturePixelsPerUnit != 1.0 or not goblin_frame.filter_clip:
 		push_error("Goblin attack release or foot line uses incorrect imported metadata")
 		quit(1)
 		return

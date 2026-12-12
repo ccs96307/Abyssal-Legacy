@@ -1529,3 +1529,20 @@ The deterministic packers checked all 440 populated direction/action cels across
 Reviewed the four-facing comparisons and the normal-zoom OpenGL captures in the camp, dungeon, profession gallery, residential workshop, and town. The final profile pass keeps an ivory veil edge visible around Mara's auburn fringe. All 22 runtime textures decoded to the same size and exact RGBA bytes as the source files, including the closed-eye portraits. Reedhaven tested the reused waterfront fisher and kept both residents through campaign restore.
 
 The default Linux launcher was tested against the final pack in an isolated user-data directory. Godot initially produced an empty project configuration when the host's temporary directory reached its quota. Moving two completed test fixtures into the review directory freed space to build and launch a verified staging pack before updating the standard launcher. Captures, the before-and-after lineup, and logs are under `release/reviews/20261212-npc-lpc-cast/`.
+
+## 2026-12-12 · Native Goblin family redraw
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/goblin_archer_art | GPT-6 Luna | Authored native archer cels, hood, leather clothing, bow, quiver and direction-specific release positions. |
+| /root/goblin_captain_art | GPT-6 Luna | Authored native captain cels, iron armor, blade control, leading-shoulder charge and fallen poses. |
+| /root/npc_cast_qa | GPT-6 Luna | Captured a matched baseline against the original LPC adventurer and checked the live archer, captain and rush fixtures. |
+| /root | Primary session | Traced the size and pixel defects to the offline 1.2× transform and the preceding ornament resize. Registered native cels with transparent-margin trimming and shared import checks. Connected both roles to Art Preview and fitted the overhead feedback marks to the new silhouettes. |
+
+At the same sprite scale, the old idle bounds reached 56 source pixels on the archer and 61 on the captain, versus 47 on the original south-facing adventurer. The rebuild retains the original source pixel pitch and the virtual 128 × 128 cel's Y=96 anchor in all gameplay scenes.
+
+The final standing heights are 43 and 48 native pixels. Both roles pass the planted-foot check in every idle and walk frame. The packer reproduced all 176 cels and its registry byte for byte. Both textures decoded to the source PNG's exact RGBA data. All four archer release coordinates land on painted pixels in the contact cel.
+
+The primary session reviewed the current normal-size native captures alongside the original LPC adventurer, fixed the west-facing archer's profile, attached the bow to its forearm, and painted the captain's final fall without scaling the standing figure. OpenGL Workshop verification exercised the bow release, flight and damage, and the rushing captain's held contact pose and body impact. The animation and combat feedback checks passed. The overworld suite passed with both goblin types matching the surface hero's pixel pitch at bandit camps. Its Reedhaven fixture now expects the fisher outfit introduced in the NPC cast update.
+
+The staged Linux build and default campaign launcher both started from isolated save locations. Both imported goblin textures and the current registry match their bytes inside the released pack. Review images and verification logs are under `release/reviews/20261212-goblin-family/`.

@@ -30,6 +30,7 @@ python3 "$ROOT/art-v3/creative-town/pack_profession_furniture.py" --check
 python3 "$ROOT/art-v3/creative-town/pack_outdoor.py" --check
 python3 "$ROOT/art-v3/overworld/pack_world_map.py" --check
 python3 "$ROOT/art-v3/overworld/pack_region_art.py" --check
+python3 "$ROOT/art-v3/creatures/rebuild_goblins.py" --check
 export DOTNET_ROOT="$ROOT/tools/dotnet"
 export PATH="$DOTNET_ROOT:$PATH"
 export XDG_DATA_HOME="$ROOT/tools/godot-user-data"

@@ -488,7 +488,7 @@ def draw_fall(source, facing, frame, canvas, foot_y):
     canvas.alpha_composite(fall, (x, foot_y - fall.height))
 
 
-def pack_cels(output, cels):
+def pack_cels(output, cels, *, atlas_width=ATLAS_WIDTH, padding=PADDING):
     """Store each distinct cel once, preserving its offset on the shared logical grid."""
     unique = {}
     ordered = []
@@ -507,15 +507,15 @@ def pack_cels(output, cels):
     located = {}
     height = 0
     for key, piece in sorted(unique.items(), key=lambda item: (-item[1].height, -item[1].width)):
-        width, tall = piece.width + 2 * PADDING, piece.height + 2 * PADDING
-        open_shelves = [shelf for shelf in shelves if shelf[0] + width <= ATLAS_WIDTH and tall <= shelf[2]]
+        width, tall = piece.width + 2 * padding, piece.height + 2 * padding
+        open_shelves = [shelf for shelf in shelves if shelf[0] + width <= atlas_width and tall <= shelf[2]]
         if open_shelves:
             shelf = max(open_shelves, key=lambda row: row[0])
         else:
             shelf = [0, height, tall]
             shelves.append(shelf)
             height += tall
-        located[key] = (shelf[0] + PADDING, shelf[1] + PADDING, piece.width, piece.height)
+        located[key] = (shelf[0] + padding, shelf[1] + padding, piece.width, piece.height)
         shelf[0] += width
     width = max(shelf[0] for shelf in shelves)
     if max(width, height) > 8192:

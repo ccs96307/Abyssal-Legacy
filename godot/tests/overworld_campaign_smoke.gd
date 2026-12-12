@@ -153,9 +153,17 @@ func validate_bandit_roster(main: Node, site: Dictionary) -> bool:
 		"%s bandit site spawned %d enemies instead of %d" % [site["scale"], enemies.size(), expected]): return false
 	var roles := {}
 	var active_chunk := chunk(main)
+	var hero_anim := main.get_node("World/Player/RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
 	for enemy in enemies:
-		var animator: Node = enemy.get_node_or_null("CreatureAnimator")
-		if animator != null: roles[str(animator.AssetId)] = true
+		var animator := enemy.get_node_or_null("CreatureAnimator") as CreatureAnimationComponent
+		if animator != null:
+			roles[animator.AssetId] = true
+			if animator.AssetId in ["goblin_archer", "goblin_captain"]:
+				var body: AnimatedSprite2D = animator.Sprite
+				if not check(body != null and animator.CellSize == Vector2i(128, 128)
+					and body.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
+					and body.global_scale.is_equal_approx(Vector2.ONE * hero_anim.NativeScale),
+					"Streamed goblin pixel pitch diverged from the surface hero in the %s camp" % site["scale"]): return false
 		if not check(active_chunk.call("IsWalkable", enemy.global_position),
 			"Bandit spawn landed outside a walkable tile at " + str(site["scale"])): return false
 	return check(roles.size() >= 3, "%s camp did not mix melee, ranged, and heavy roles" % site["scale"])
@@ -374,10 +382,10 @@ func _run() -> void:
 	if not check(resident != null, "No resident in the streamed settlement"): return
 	var npc_body := resident.get_node("Body") as Sprite2D
 	var surface_hero := main.get_node("World/Player") as Node2D
-	var hero_body := surface_hero.get_node("RpgMakerSprite") as AnimatedSprite2D
-	if not check(npc_body.texture.resource_path.ends_with("/survivor_lpc_idle.png")
-		and npc_body.scale.is_equal_approx(hero_body.scale),
-		"Surface resident is not using the male scout costume and the active hero scale"): return
+	var hero_anim := surface_hero.get_node("RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
+	if not check(npc_body.texture.resource_path.ends_with("/fisher/idle.png")
+		and npc_body.scale.is_equal_approx(Vector2.ONE * hero_anim.NativeScale),
+		"Reedhaven's fisher does not share the surface hero's native pixel pitch"): return
 	surface_hero.global_position = resident.global_position + Vector2(64, 5)
 	var camera := surface_hero.get_node("Camera2D") as Camera2D
 	camera.reset_smoothing()

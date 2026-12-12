@@ -11,6 +11,11 @@ public partial class Main
         host.GetNodeOrNull<Sprite2D>("Sprite2D")?.QueueFree();
         bool boss = assetId == "jade_colossus";
         bool mimic = assetId == "mimic";
+        bool goblin = assetId is "goblin_archer" or "goblin_captain";
+        // Surface enemies inherit WorldUnit through the actor transform. Match
+        // the hero's source-pixel pitch after that transform in both worlds.
+        if (goblin && host is EnemyCombatant enemy && _playerCreatureAnimator is { } hero)
+            pixelScale = hero.NativeScale / Mathf.Max(.001f, enemy.WorldUnit);
         var sprite = new AnimatedSprite2D
         {
             Name = "CreatureSprite",
@@ -33,9 +38,10 @@ public partial class Main
         if (host.GetNodeOrNull<EnemyFeedbackVisuals>("EnemyFeedbackVisuals") is { } feedback)
         {
             int clearance = assetId switch { "jade_colossus" => 122, "giant_rat" => 49, "cave_spider" => 71,
+                "goblin_archer" => 73, "goblin_captain" => 81,
                 "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
                 "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, "giant_burrower" => 82, _ => 85 };
-            feedback.HealthBarOffset = new Vector2(0, -clearance);
+            feedback.HealthBarOffset = Vector2.Up * (goblin ? clearance * pixelScale / 1.5f : clearance);
             if (mimic)
             {
                 feedback.Hide();

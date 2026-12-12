@@ -59,16 +59,32 @@ public partial class ArtPreview : Node2D
     private void BuildCharacterBoard()
     {
         AddLabel("ANIMATED CHARACTERS", new Vector2(628, 48), 12, _brass, 300);
-        AddAnimated("res://Assets/Art/SwordReference/lpc_walk.png", new Vector2I(128, 128), 9, 4, 12, "walk_down", new Vector2(680, 110), 1.5f);
-        AddLabel("ADVENTURER", new Vector2(648, 147), 10, _text, 90);
-        AddAnimated("res://Assets/Art/Creatures/goblin_sheet.png", new Vector2I(32, 36), 4, 4, 7, "walk_down", new Vector2(780, 118), 1.5f);
-        AddLabel("GOBLIN", new Vector2(754, 147), 10, _text, 90);
-        AddAnimated("res://Assets/Art/Creatures/slime_sheet.png", new Vector2I(32, 24), 4, 1, 6, "idle", new Vector2(872, 116), 1.8f);
-        AddLabel("SLIME", new Vector2(850, 147), 10, _text, 90);
+        AddAnimated("res://Assets/Art/SwordReference/lpc_walk.png", new Vector2I(128, 128), 9, 4, 12, "walk_down", new Vector2(667, 93), 1.5f);
+        AddLabel("ADVENTURER", new Vector2(636, 147), 10, _text, 90);
+        AddCreaturePreview("goblin_archer", new Vector2(754, 138));
+        AddLabel("GOBLIN ARCHER", new Vector2(714, 147), 10, _text, 90);
+        AddCreaturePreview("goblin_captain", new Vector2(837, 138));
+        AddLabel("GOBLIN CAPTAIN", new Vector2(797, 147), 10, _text, 90);
+        AddAnimated("res://Assets/Art/Creatures/slime_sheet.png", new Vector2I(32, 24), 4, 1, 6, "idle", new Vector2(910, 120), 1.8f);
+        AddLabel("SLIME", new Vector2(894, 147), 10, _text, 45);
         AddAnimated("res://Assets/Art/CharactersRpgMaker/mara_lpc_walk.png", new Vector2I(128, 128), 9, 4, 12, "walk_down", new Vector2(716, 216), 1.5f);
         AddLabel("CLERIC", new Vector2(689, 250), 10, _text, 90);
         AddAnimated("res://Assets/Art/Creatures/abyss_guardian_sheet.png", new Vector2I(64, 64), 4, 1, 5, "idle", new Vector2(838, 218), 1.1f);
         AddLabel("ABYSS GUARDIAN · IDLE LOOP", new Vector2(789, 258), 9, _text, 150);
+    }
+
+    private void AddCreaturePreview(string assetId, Vector2 position)
+    {
+        var actor = new Node2D { Position = position };
+        actor.AddChild(new AnimatedSprite2D { Name = "CreatureSprite", Scale = Vector2.One * 1.5f });
+        AddChild(actor);
+        var animator = new CreatureAnimationComponent
+        {
+            AssetId = assetId,
+            TexturePath = $"res://Assets/Art/CreaturesV3/{assetId}_actions.png",
+        };
+        actor.AddChild(animator);
+        animator.SetMotion(Vector2.Down);
     }
 
     private void BuildFxAndItemBoard()

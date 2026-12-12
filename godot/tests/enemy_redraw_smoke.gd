@@ -22,6 +22,31 @@ func shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(capture_dir.path_join(name + ".png"))
 
+func report_scale(label: String, foe: Node, hero: Node) -> bool:
+	var sprite := foe.get_node("CreatureSprite") as AnimatedSprite2D
+	var animator := foe.get_node("CreatureAnimator") as CreatureAnimationComponent
+	var hero_animator := hero.get_node("RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
+	hero_animator.SetAppearanceStyle("original")
+	var frame := sprite.sprite_frames.get_frame_texture("idle_south", 0) as AtlasTexture
+	if not require(frame != null, label + " has no idle frame for scale inspection"): return false
+	var image := frame.get_image()
+	var used := image.get_used_rect()
+	var logical_opaque_origin := frame.margin.position + Vector2(used.position)
+	var logical_opaque_size := Vector2(used.size)
+	var logical_bounds := Rect2(logical_opaque_origin, logical_opaque_size)
+	var rendered := logical_opaque_size * sprite.scale
+	var hero_scale: float = hero_animator.NativeScale
+	print("GOBLIN_BASELINE ", label, " source_cell=", animator.CellSize,
+		" native_scale=", sprite.scale, " logical_cell=", Vector2(animator.CellSize) * sprite.scale,
+		" atlas_region=", frame.region, " virtual_margin=", frame.margin,
+		" idle_opaque_rect=", logical_bounds, " idle_rendered_bbox=", rendered,
+		" hero_native_scale=", hero_scale, " scale_ratio=", sprite.scale.x / hero_scale)
+	return require(logical_bounds.position.x >= 0 and logical_bounds.position.y >= 0
+		and logical_bounds.end.x <= animator.CellSize.x and logical_bounds.end.y <= animator.CellSize.y
+		and absf(rendered.x) <= 128 and absf(rendered.y) <= 128
+		and sprite.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+		label + " idle frame is outside the measured native-scale bounds")
+
 func enter_door(id: String) -> Node2D:
 	var door: Node2D = hall.get_node("WorkshopDoor_" + id)
 	hall.get_node("Player").global_position = door.global_position + Vector2(0, 26)
@@ -55,7 +80,7 @@ func _run() -> void:
 	var bridge := main.get_node("PersistenceBridge")
 	bridge.SaveOnExit = false
 	bridge.RestoreOnReady = false
-	bridge.SetSavePathOverride("/tmp/abyssal-enemy-redraw-%s/world.json" % OS.get_process_id())
+	bridge.SetSavePathOverride(ProjectSettings.globalize_path("user://abyssal-enemy-redraw-%s/world.json" % OS.get_process_id()))
 	root.add_child(main)
 	await process_frame
 	var ui := main.get_node("GameUI/UIRoot")
@@ -105,6 +130,8 @@ func _run() -> void:
 	hero.global_position = archer.global_position + Vector2(90, 0)
 	health_before = hero_health.CurrentHealth
 	var bow := watch_contact(archer, archer.get_node("CreatureSprite"))
+	if not report_scale("goblin_archer", archer, hero): return
+	await shot("baseline-archer-idle-with-hero")
 	if not require(await wait_for_contact(bow) and bow.frame == 2 and bow.kind == "ranged_bolt",
 		"The archer released on the wrong bow cel"): return
 	var arrow := hall.get_node_or_null("EnemyBolt")
@@ -117,6 +144,14 @@ func _run() -> void:
 	if not require(hero_health.CurrentHealth < health_before, "The physical arrow passed through its target"): return
 	await leave_arena()
 
+	var captain := await enter_door("goblin_captain")
+	if not require(captain != null, "Goblin captain workshop door failed"): return
+	hero = hall.get_node("Player")
+	hero.global_position = captain.global_position + Vector2(0, 75)
+	if not report_scale("goblin_captain", captain, hero): return
+	await shot("baseline-captain-idle-with-hero")
+	await leave_arena()
+
 	var rush := await enter_door("goblin_rush")
 	if not require(rush != null, "Goblin rush door failed"): return
 	hero = hall.get_node("Player")
@@ -124,6 +159,8 @@ func _run() -> void:
 	hero.global_position = rush.global_position + Vector2(70, 0)
 	health_before = hero_health.CurrentHealth
 	var before_charge := rush.global_position
+	if not report_scale("goblin_captain-rush", rush, hero): return
+	await shot("baseline-captain-rush-ready-with-hero")
 	var charge := watch_contact(rush, rush.get_node("CreatureSprite"))
 	if not require(await wait_for_contact(charge) and charge.frame == 1 and charge.kind == "charge_line"
 		and hero_health.CurrentHealth == health_before, "The charge dealt damage before its body started moving"): return

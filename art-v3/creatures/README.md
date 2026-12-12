@@ -1,8 +1,14 @@
 # Creature animation pack
 
-Original, deterministic pixel sprites for the Abyssal Legacy enemy roster and arena boss. Runtime art is drawn as explicit Pillow clusters by `../tools/creature_sheets.py`; no third-party sprites or fonts are used.
+## Goblin Archer and Captain
 
-## Preview
+The campaign, surface encounters, Art Preview, and Workshop share the native Goblin Archer and Captain atlases. The Captain's rush variant uses the charge cels. Their pixels share the original adventurer's pitch. Each occupied rectangle retains its position inside a 128 × 128 logical cell with the sole line at Y=96. The archer's release points and both roles' attack cels are registered in the [runtime manifest](../../godot/Assets/Art/CreaturesV3/manifest.json).
+
+From the project root, run `python3 art-v3/creatures/rebuild_goblins.py` to rebuild both atlases. Add `--check` to verify the PNGs and runtime manifest. The packer stores occupied pixels and restores transparent margins through Godot's atlas regions.
+
+## Earlier concepts and sheets
+
+The previews below record the original creature study by `../tools/creature_sheets.py`.
 
 - `preview/creature_action_contact.png` shows the enemy silhouettes and action examples.
 - `preview/guardian_states_3x.png` shows the Guardian's action progression at 3× nearest-neighbor scale.

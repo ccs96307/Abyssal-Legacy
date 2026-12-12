@@ -235,7 +235,7 @@ class SkeletonFamilyArt:
                      "art-v3/creatures/skeleton_family_art.py", None if guardian else self.release)
 
 
-def record_asset(manifest_path, asset_id, atlas, frame_rects, cell, foot, source, release=None):
+def record_asset(manifest_path, asset_id, atlas, frame_rects, cell, foot, source, release=None, *, density=DENSITY):
     # Patch only this record to keep the existing registry and compact row formatting.
     raw = manifest_path.read_text()
     start = raw.index(f'    {{\n      "id": "{asset_id}"')
@@ -243,9 +243,9 @@ def record_asset(manifest_path, asset_id, atlas, frame_rects, cell, foot, source
     asset = json.loads(raw[start:end])
     contents = atlas.read_bytes()
     asset.update(file=atlas.name,
-                 cell_px=[cell * DENSITY, cell * DENSITY],
-                 foot_y=foot * DENSITY,
-                 texture_pixels_per_unit=DENSITY,
+                 cell_px=[cell * density, cell * density],
+                 foot_y=foot * density,
+                 texture_pixels_per_unit=density,
                  layout="Trimmed original-resolution cels in action, north/west/east/south, frame order",
                  frame_rects=frame_rects,
                  source_file=source,
