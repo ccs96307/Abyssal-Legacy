@@ -2,14 +2,14 @@ using Godot;
 
 namespace AbyssalLegacy.Art;
 
-/// <summary>Human residents use the same 128px LPC animation cells and foot plane as the active hero.</summary>
+/// <summary>Plays native four-facing LPC cels at the active hero's source-pixel scale.</summary>
 public partial class HumanNpcVisual : Node2D
 {
     private const string Directory = "res://Assets/Art/CharactersRpgMaker/";
     private const string StandardIdle = "res://Assets/Art/SwordReference/lpc_idle.png";
     private const string StandardWalk = "res://Assets/Art/SwordReference/lpc_walk.png";
     private const int StandardCell = 128;
-    private static readonly string[] DirectionNames = ["down", "left", "right", "up"];
+    private const int DirectionCount = 4;
 
     private Sprite2D _body = null!;
     private Node2D _player = null!;
@@ -20,11 +20,12 @@ public partial class HumanNpcVisual : Node2D
     private Texture2D? _idle;
     private Texture2D? _walk;
     private Node? _campAtmosphere;
-    private float _nativeScale, _time;
+    private float _nativeScale;
+    private double _localIdle, _walkElapsed;
     private Vector2 _bodyOffset, _lastFoot;
     private int _row;
     private float _responseAge;
-    public float NameplateHeight => -52 * _nativeScale;
+    public float NameplateHeight => -63 * _nativeScale - 14f;
 
     public static string? SheetForMarker(string kind) => kind switch
     {
@@ -43,20 +44,25 @@ public partial class HumanNpcVisual : Node2D
         _ => StandardIdle,
     };
 
-    public static HumanNpcVisual Create(string sheet, RpgMakerCharacterAnimator hero) => new()
+    public static string SheetForProfession(string profession) => $"{Directory}job_{profession}_lpc_idle.png";
+
+    public static HumanNpcVisual Create(string sheet, RpgMakerCharacterAnimator hero, bool syncCampIdle = true) =>
+        Create(sheet, hero.GetParent<Node2D>(), hero.NativeScale, syncCampIdle && hero.UseCampRhythm);
+
+    public static HumanNpcVisual Create(string sheet, Node2D player, float nativeScale, bool syncCampIdle = false) => new()
     {
-        Name = "HumanVisual", _sheet = sheet, _player = hero.GetParent<Node2D>(),
-        _camp = hero.UseCampRhythm,
-        _nativeScale = hero.NativeScale,
+        Name = "HumanVisual", _sheet = sheet, _player = player,
+        _camp = syncCampIdle,
+        _nativeScale = nativeScale,
         // The hero's LPC Sprite2D cancels its scene position in Offset, then
         // places the 96px foot line at actor origin. A centered LPC cell has no
         // internal Offset, so give it the same -32px cell correction ourselves.
-        _bodyOffset = Vector2.Up * (32 * hero.NativeScale),
+        _bodyOffset = Vector2.Up * (32 * nativeScale),
     };
 
-    public static HumanNpcVisual CreateWorkshopLpc(string directory, RpgMakerCharacterAnimator hero)
+    public static HumanNpcVisual CreateLpcAtlas(string directory, RpgMakerCharacterAnimator hero)
     {
-        var actor = Create(directory + "idle.png", hero);
+        var actor = Create(directory + "idle.png", hero, syncCampIdle: false);
         actor._walkSheet = directory + "walk.png";
         actor._cell = WorkshopLpcVisuals.Cell;
         actor._bodyOffset = WorkshopLpcVisuals.FootOffset * hero.NativeScale;
@@ -87,7 +93,7 @@ public partial class HumanNpcVisual : Node2D
         _body = new Sprite2D
         {
             Name = "Body", Texture = _idle,
-            Hframes = _idle.GetWidth() / _cell, Vframes = DirectionNames.Length,
+            Hframes = _idle.GetWidth() / _cell, Vframes = DirectionCount,
             Position = _bodyOffset, Scale = Vector2.One * _nativeScale,
             TextureFilter = TextureFilterEnum.Nearest,
             TextureRepeat = TextureRepeatEnum.Disabled,
@@ -108,13 +114,14 @@ public partial class HumanNpcVisual : Node2D
         AddChild(solid);
         _body.FrameCoords = new Vector2I(0, 0);
         _lastFoot = GlobalPosition;
-        _time = Mathf.PosMod(GlobalPosition.X * .07f + GlobalPosition.Y * .11f, Mathf.Tau);
+        _localIdle = Mathf.PosMod(GlobalPosition.X * .07f + GlobalPosition.Y * .11f, (float)CampVisualBeat.IdleCycle);
     }
 
     public override void _Process(double delta)
     {
         var step = GlobalPosition - _lastFoot;
         _lastFoot = GlobalPosition;
+        if (!IsVisibleInTree()) return;
         bool walking = step.LengthSquared() > .0001f;
         if (walking)
             Face(step);
@@ -125,30 +132,33 @@ public partial class HumanNpcVisual : Node2D
             else if (towardPlayer.LengthSquared() >= 3600) _row = 0;
         }
 
-        _time += (float)delta;
-        RenderLpcGait(walking);
+        _localIdle += delta;
+        RenderLpcGait(walking, delta);
         ApplyResponse(delta);
     }
 
-    private void RenderLpcGait(bool walking)
+    private void RenderLpcGait(bool walking, double delta)
     {
         var texture = walking ? _walk! : _idle!;
         if (_body.Texture != texture)
         {
             _body.Texture = texture;
             _body.Hframes = texture.GetWidth() / _cell;
+            _walkElapsed = 0;
         }
 
         if (_camp && GodotObject.IsInstanceValid(_player))
             _campAtmosphere ??= _player.GetParent()?.GetNodeOrNull<Node>("CampAtmosphere");
-        double elapsed = _camp ? CampVisualBeat.Read(_campAtmosphere) : _time;
-        // Like the hero, play the authored cels at native, uniform scale.
-        _body.FrameCoords = new Vector2I(CampVisualBeat.FrameAt(elapsed, _body.Hframes), _row);
+        double elapsed = walking ? _walkElapsed
+            : GodotObject.IsInstanceValid(_campAtmosphere) ? CampVisualBeat.Read(_campAtmosphere) : _localIdle;
+        var frame = new Vector2I(CampVisualBeat.FrameAt(elapsed, _body.Hframes), _row);
+        if (_body.FrameCoords != frame) _body.FrameCoords = frame;
+        if (walking) _walkElapsed += delta;
     }
 
     private void ValidateSheet(Texture2D? texture, string action)
     {
-        if (texture is null || texture.GetHeight() != _cell * DirectionNames.Length || texture.GetWidth() % _cell != 0)
+        if (texture is null || texture.GetHeight() != _cell * DirectionCount || texture.GetWidth() % _cell != 0)
             throw new System.InvalidOperationException($"Invalid {_cell}px four-direction LPC {action} sheet: {_sheet}.");
     }
 
@@ -157,8 +167,7 @@ public partial class HumanNpcVisual : Node2D
         if (_responseAge <= 0) return;
         _responseAge = Mathf.Max(0, _responseAge - (float)delta);
         float strength = Mathf.Sin(_responseAge / .55f * Mathf.Pi);
-        _body.SelfModulate = Colors.White.Lerp(new Color("#ffe1ac"), strength * .44f);
-        _body.Position = _bodyOffset + Vector2.Up * Mathf.Round(strength * 2);
+        _body.SelfModulate = Colors.White.Lerp(new Color("#ffe1ac"), strength * .24f);
     }
 
     private void Face(Vector2 direction)

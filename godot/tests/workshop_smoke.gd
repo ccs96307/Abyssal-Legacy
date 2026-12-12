@@ -82,6 +82,14 @@ func check_profession_gallery(workshop: Node, hall: Node) -> bool:
 			and body.hframes == 2 and body.vframes == 4 and body.scale.is_equal_approx(Vector2.ONE * hero_animator.NativeScale)
 			and absf(body.position.y + 32.0 * body.scale.y) < .05,
 			"Incorrect profession atlas, scale or foot origin: " + id): return false
+		var source := Image.load_from_file(ProjectSettings.globalize_path(body.texture.resource_path))
+		var imported := body.texture.get_image()
+		if not check(source != null and source.get_size() == imported.get_size(),
+			"Profession atlas was resized during import: " + id): return false
+		source.convert(Image.FORMAT_RGBA8)
+		imported.convert(Image.FORMAT_RGBA8)
+		if not check(source.get_data() == imported.get_data(),
+			"Profession source pixels changed during import: " + id): return false
 		var face := body.texture.get_image().get_region(Rect2i(57, 58, 14, 9)).get_data()
 		if not check(not faces.has(face), "Duplicated face in profession gallery: " + id): return false
 		faces.append(face)
@@ -113,7 +121,7 @@ func _run() -> void:
 	var persistence := main.get_node("PersistenceBridge")
 	persistence.RestoreOnReady = false
 	persistence.SaveOnExit = false
-	var save_path := "/tmp/abyssal-workshop-%d/world.json" % OS.get_process_id()
+	var save_path := ProjectSettings.globalize_path("user://abyssal-workshop-%d/world.json" % OS.get_process_id())
 	persistence.SetSavePathOverride(save_path)
 	root.add_child(main)
 	await settle()

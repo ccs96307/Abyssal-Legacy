@@ -26,7 +26,7 @@ public partial class CreativeTownMode
         _townLight = new CanvasModulate { Name = "TownDaylight" };
         AddChild(_townLight);
 
-        _residents = new CreativeTownResidents(_layout, _ground, _actors, _player, Blocked, SetNpcDoorOpen);
+        _residents = new CreativeTownResidents(_layout, _ground, _actors, _animator, Blocked, SetNpcDoorOpen);
         _hud.ResidentRequested += AssignResident;
         _hud.UnlinkResidenceRequested += UnlinkResidence;
         _hud.CloseResidenceRequested += CloseResidence;

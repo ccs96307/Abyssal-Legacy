@@ -916,3 +916,11 @@ The title and the first row in Settings open the LPC trial room directly. The wo
 The atlas packer and gallery share an editable list of role recipes. Each recipe selects original-pixel outfit layers and a reusable action set. Rebuild one role or the entire roster, then review the new display in the workshop. Builds verify the four directions, source hashes, and generated attribution. All 25 existing atlases match their prior pixels.
 
 An isolated ninth display made from a modified archer recipe verified automatic gallery expansion, live role selection, the bow action set and the generated attribution. Direct entry from the title and a live campaign passed the workshop smoke test, including save and position restoration.
+
+## 2026-12-12 — Native LPC NPC cast refresh
+
+Rebuilt Ilyra, Mara, the survivor and the camp merchant, along with six profession looks. The named and job cast use layered native LPC clothing, hair and accessories at the original adventurer's world scale. Two idle cels and nine walk cels retain all four directions and the shared foot plane. Creative Town residents use their own closed-eye bedtime portraits.
+
+The procedural town trader now wears the profession of the nearby shop. The civic resident draws on the settlement's local trade or terrain. Both use the shared human renderer, while camp residents retain the hero's idle timing. Street idles run on local phases and walks start from their own cadence. Conversation cues keep the feet planted, and labels sit above headwear. The Linux build includes per-layer source, author and license records.
+
+The cast, Workshop, LPC trials, and Creative Town residency checks passed. Firford and Reedhaven retained both residents' professions and placement after revisiting and restoring the campaign. All 22 imported textures matched the source PNG pixels and dimensions. Reviewed the cast at normal in-game zoom and verified the updated Linux launcher.

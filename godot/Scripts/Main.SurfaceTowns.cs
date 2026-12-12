@@ -408,6 +408,38 @@ public partial class Main
 
     private const float TownArrivalOffset = 46;
 
+    private string CivicProfession(OverworldTown town) => town.Id switch
+    {
+        "town-reedhaven" or "town-saltreach" => "fisher",
+        "town-stonehearth" => "mason",
+        "town-willowstead" => "farmer",
+        "town-ashcross" => "smith",
+        _ => SurfaceState.CellAt(town.Position)?.Biome switch
+        {
+            OverworldBiome.Marsh => "fisher",
+            OverworldBiome.Highland or OverworldBiome.Snowfield => "mason",
+            OverworldBiome.Meadow => "farmer",
+            _ => "cartographer",
+        },
+    };
+
+    private HumanNpcVisual CreateCivicResident(OverworldTown town, string? marketProfession = null)
+    {
+        string profession = CivicProfession(town);
+        if (profession == marketProfession) profession = "mason";
+        return profession == "fisher"
+            ? HumanNpcVisual.CreateLpcAtlas(WorkshopLpcArt + "fisher/", _playerCreatureAnimator!)
+            : HumanNpcVisual.Create(HumanNpcVisual.SheetForProfession(profession), _playerCreatureAnimator!, syncCampIdle: false);
+    }
+
+    private static string MarketProfession(ShopTrade? trade) => trade switch
+    {
+        ShopTrade.Bakery => "cook",
+        ShopTrade.Chartmaker => "cartographer",
+        ShopTrade.Grocer => "farmer",
+        _ => "apothecary",
+    };
+
     private void PlaceWorldResidents(LiveTown town)
     {
         var model = town.Model;
@@ -461,14 +493,18 @@ public partial class Main
         if (model.IsRuined || _playerCreatureAnimator == null) return;
         notice.DrawRing = false;
         notice.ZIndex = 0;
-        var keeper = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("survivor")!, _playerCreatureAnimator);
+        var shop = plan.Buildings.Where(b => b.Use == ProceduralTownParcels.BuildingUse.Shop)
+            .MinBy(b => (((Vector2)b.Entrance.DoorCell + Vector2.One * .5f) * 32).DistanceSquaredTo(axis.Court));
+        string marketProfession = MarketProfession(shop?.Trade);
+        var keeper = CreateCivicResident(model, marketProfession);
         notice.AddChild(keeper);
         notice.LabelOffsetY = keeper.NameplateHeight;
         foreach (var cell in cells.Skip(1))
         {
             var p = town.World(TownProjection.Ground(cell));
             if (p.DistanceTo(notice.Position) < 100) continue;
-            var merchant = SpawnMarker(model.Id + "-trader", "merchant", "Merchant", "Trade", p, "");
+            var merchant = SpawnMarker(model.Id + "-trader", "merchant", "Merchant", "Trade", p, "",
+                HumanNpcVisual.SheetForProfession(marketProfession), syncCampIdle: false);
             merchant.SetLocalizedText(zh => zh ? ("商人", "買賣物品") : ("Merchant", "Trade"));
             merchant.SetLanguage(_traditionalChinese);
             town.Residents.Add(merchant);

@@ -568,7 +568,7 @@ public partial class Main
                 runtime.OwnedNodes.Add(marker);
                 if (!town.IsRuined && _playerCreatureAnimator is not null)
                 {
-                    var resident = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("survivor")!, _playerCreatureAnimator);
+                    var resident = CreateCivicResident(town);
                     resident.Name = "SurfaceTownResident";
                     resident.Position = SafeSurfacePoint(RegionOrigin(region) + new Vector2(538, 375), chunk);
                     _worldRoot.AddChild(resident);
@@ -591,11 +591,10 @@ public partial class Main
                 marker.SetMeta("settlement_town_id", town.Id);
                 marker.SetMeta("settlement_district", (int)settlement.District);
                 runtime.OwnedNodes.Add(marker);
-                // The trade quarter gets a recognizable human presence using
-                // the same approved merchant sprite sheet as the camp trader.
                 if (!town.IsRuined && settlement.District == SettlementDistrict.Trade && _playerCreatureAnimator is not null)
                 {
-                    var merchant = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("merchant")!, _playerCreatureAnimator);
+                    var merchant = HumanNpcVisual.Create(HumanNpcVisual.SheetForProfession(MarketProfession(null)),
+                        _playerCreatureAnimator, syncCampIdle: false);
                     merchant.Name = "SurfaceMarketKeeper";
                     merchant.Position = SafeSurfacePoint(RegionOrigin(region) + new Vector2(538, 375), chunk);
                     _worldRoot.AddChild(merchant);

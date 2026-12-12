@@ -15,7 +15,16 @@ public partial class WorldMarker : Node2D
     public string Detail { get; private set; } = "";
     public string IconPath { get; private set; } = "";
     public Color NameColor { get; private set; } = new("#f3dda7");
-    public float LabelOffsetY { get; set; } = -45;
+    private float _labelOffsetY = -45;
+    public float LabelOffsetY
+    {
+        get => _labelOffsetY;
+        set
+        {
+            _labelOffsetY = value;
+            if (_label is not null) _label.Position = new Vector2(_label.Position.X, value);
+        }
+    }
     public bool DrawRing { get; set; } = true;
     public bool IsUsed { get; private set; }
 

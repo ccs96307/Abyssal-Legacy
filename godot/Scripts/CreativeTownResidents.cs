@@ -15,6 +15,7 @@ internal sealed class CreativeTownResidents
     private readonly CreativeTownGround _ground;
     private readonly Node2D _actors;
     private readonly Node2D _player;
+    private readonly float _nativeScale;
     private readonly Func<Vector2I, bool> _isBlocked;
     private readonly Action<CreativeTownPlacement, bool> _setDoorOpen;
     private readonly List<Resident> _residents = new();
@@ -28,13 +29,14 @@ internal sealed class CreativeTownResidents
         ("mara", "Sister Mara", "瑪拉修女"),
     ];
 
-    public CreativeTownResidents(CreativeTownLayout layout, CreativeTownGround ground, Node2D actors, Node2D player,
+    public CreativeTownResidents(CreativeTownLayout layout, CreativeTownGround ground, Node2D actors, RpgMakerCharacterAnimator avatar,
         Func<Vector2I, bool> isBlocked, Action<CreativeTownPlacement, bool> setDoorOpen)
     {
         _layout = layout;
         _ground = ground;
         _actors = actors;
-        _player = player;
+        _player = avatar.GetParent<Node2D>();
+        _nativeScale = avatar.NativeScale;
         _isBlocked = isBlocked;
         _setDoorOpen = setDoorOpen;
         AddResident("ilyra", "Keeper Ilyra", "guide", new Vector2I(75, 58), 0);
@@ -90,29 +92,18 @@ internal sealed class CreativeTownResidents
     {
         var spawn = FindNearestWalkable(requestedSpawn);
         var actor = new Node2D { Name = $"TownResident_{seed}", Position = Center(spawn), ZAsRelative = true };
-        actor.AddChild(new AnimatedSprite2D
-        {
-            Name = "RpgMakerSprite", Scale = Vector2.One * .95f, Visible = false,
-            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-        });
-        var animator = new RpgMakerCharacterAnimator { Name = "ResidentAnimator", UseLpcWarrior = true };
-        actor.AddChild(animator);
-        _actors.AddChild(actor);
-        // HumanNpcVisual reads the configured hero scale/foot plane, and its
-        // movement-facing code tracks this actor as its own local player.
-        animator.Sprite.Visible = false;
-        var visual = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker(marker)!, animator);
+        var visual = HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker(marker)!, _player, _nativeScale);
         visual.Name = "ResidentVisual";
-        visual.FollowPlayer(_player);
         actor.AddChild(visual);
+        _actors.AddChild(actor);
         var sleepActor = new Node2D { Name = $"ResidentSleep_{id}", Visible = false };
         var sleepHead = new Sprite2D
         {
             Name = "SleepingHead",
-            Texture = MakeSleepingHead(visual),
+            Texture = GD.Load<Texture2D>($"res://Assets/Art/CharactersRpgMaker/{id}_lpc_sleep.png"),
             Centered = true,
             Position = new Vector2(0, -51),
-            Scale = Vector2.One * visual.GetNode<Sprite2D>("Body").Scale.X,
+            Scale = Vector2.One * _nativeScale,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
             ZIndex = 1,
         };
@@ -131,15 +122,6 @@ internal sealed class CreativeTownResidents
         actor.SetMeta("resident_name", name);
         actor.SetMeta("resident_state", "day_idle");
         _residents.Add(new Resident(id, actor, sleepActor, sleep, spawn));
-    }
-
-    private static Texture2D MakeSleepingHead(HumanNpcVisual visual)
-    {
-        // The first frame faces down. Take the head from the same LPC cel used out of bed.
-        var body = visual.GetNode<Sprite2D>("Body");
-        using var sheet = body.Texture!.GetImage();
-        using var crop = sheet.GetRegion(new Rect2I(48, 45, 32, 24));
-        return ImageTexture.CreateFromImage(crop);
     }
 
     private void Schedule(Resident resident, bool night)

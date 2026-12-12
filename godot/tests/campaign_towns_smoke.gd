@@ -28,13 +28,49 @@ func fail(msg):
 	push_error(msg)
 	quit(1)
 
+func check_generated_human(main: Node, town_id: String, suffix: String) -> String:
+	var world := main.get_node("World")
+	var marker := world.get_node_or_null("Marker_" + (town_id + suffix).replace("-", "_"))
+	if marker == null:
+		fail("Generated town is missing persistent human marker " + town_id + suffix)
+		return ""
+	var body := marker.get_node_or_null("HumanVisual/Body") as Sprite2D
+	if body == null or body.texture == null:
+		fail("Generated town human has no rendered HumanNpcVisual body: " + town_id + suffix)
+		return ""
+	var path: String = body.texture.resource_path
+	var is_job_sheet := path.contains("/job_") and path.ends_with("_lpc_idle.png")
+	var is_fisher_sheet := path.ends_with("/fisher/idle.png")
+	if not (is_job_sheet or is_fisher_sheet) or body.vframes != 4 or body.hframes not in [2, 3] \
+		or body.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST:
+		fail("Generated town human is not using its native four-way idle atlas: " + path)
+		return ""
+	var animator := world.get_node("Player/RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
+	if not body.scale.is_equal_approx(Vector2.ONE * animator.NativeScale) \
+		or absf(body.position.y + 32.0 * body.scale.y) > .05:
+		fail("Generated town human scale/foot origin diverges from the live hero: " + path)
+		return ""
+	var source := Image.load_from_file(ProjectSettings.globalize_path(path))
+	var imported := body.texture.get_image()
+	var cell := 192 if is_fisher_sheet else 128
+	if source == null or imported.get_size() != source.get_size() \
+		or imported.get_width() != cell * body.hframes or imported.get_height() != cell * 4:
+		fail("Generated town human atlas was resized on import: " + path)
+		return ""
+	source.convert(Image.FORMAT_RGBA8)
+	imported.convert(Image.FORMAT_RGBA8)
+	if source.get_data() != imported.get_data():
+		fail("Generated town human atlas pixels changed on import: " + path)
+		return ""
+	return path
+
 func run():
 	var main=load("res://Scenes/Main.tscn").instantiate()
 	main.WorldSeed=int(OS.get_environment("TOWN_SEED")) if OS.has_environment("TOWN_SEED") else 19371
 	var bridge=main.get_node("PersistenceBridge")
 	bridge.RestoreOnReady=false
 	bridge.SaveOnExit=false
-	bridge.SetSavePathOverride("/tmp/town-test-%d/campaign.json"%OS.get_process_id())
+	bridge.SetSavePathOverride(ProjectSettings.globalize_path("user://town-test-%d/campaign.json" % OS.get_process_id()))
 	root.add_child(main)
 	await tick(6)
 	var start=Time.get_ticks_msec()
@@ -61,6 +97,13 @@ func run():
 	var town_id=door.get_meta("town_id")
 	var house_id=door.get_meta("building_id")
 	var town=world.get_node("WorldTown_"+town_id)
+	var civic_sheet := check_generated_human(main, town_id, "")
+	if civic_sheet.is_empty(): return
+	var trader_sheet := check_generated_human(main, town_id, "-trader")
+	if trader_sheet.is_empty(): return
+	if civic_sheet == trader_sheet: return fail("Town civic and assigned-trade residents reused the same job cast")
+	var civic_spawn: Vector2 = world.get_node("Marker_" + town_id.replace("-", "_")).global_position
+	var trader_spawn: Vector2 = world.get_node("Marker_" + (town_id + "-trader").replace("-", "_")).global_position
 	print(town_id," area ",town.get_meta("territory")," buildings ",town.get_meta("buildings"))
 	var camera=player.get_node("Camera2D")
 	if OS.has_environment("TOWN_CAPTURE"):
@@ -119,6 +162,13 @@ func run():
 		await tick(8)
 		if not main.VisitCampaignTown(target): return fail("Compact plan missing on restore")
 		await tick(5)
+		world = main.get_node("World")
+		if check_generated_human(main, town_id, "") != civic_sheet \
+			or check_generated_human(main, town_id, "-trader") != trader_sheet:
+			return fail("Town NPC identities changed after persistent unload/revisit")
+		if not world.get_node("Marker_" + town_id.replace("-", "_")).global_position.is_equal_approx(civic_spawn) \
+			or not world.get_node("Marker_" + (town_id + "-trader").replace("-", "_")).global_position.is_equal_approx(trader_spawn):
+			return fail("Town NPC spawn positions changed after persistent unload/revisit")
 		town=main.get_node("World/WorldTown_"+target)
 		home=town.find_child("SurfaceHome_"+house_id,true,false)
 		if not home.get_node("HomeGateBlocker/GateBlocker").disabled: return fail("Door state lost")

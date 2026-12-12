@@ -69,7 +69,7 @@ public partial class Main
                 238 + index / WorkshopLpcColumns * 134);
             var preview = trial.Id == WorkshopLpcOriginal
                 ? HumanNpcVisual.Create(HumanNpcVisual.SheetForMarker("legacy")!, _playerCreatureAnimator!)
-                : HumanNpcVisual.CreateWorkshopLpc($"{WorkshopLpcArt}{trial.Id}/", _playerCreatureAnimator!);
+                : HumanNpcVisual.CreateLpcAtlas($"{WorkshopLpcArt}{trial.Id}/", _playerCreatureAnimator!);
             preview.Name = $"WorkshopLpc_{trial.Id}";
             preview.Position = spot;
             world.AddChild(preview);

@@ -1514,3 +1514,18 @@ Review images, source-pixel audit, simulation logs, and the live capture are und
 - `/root/lpc_workflow_behavior` used the requested GPT-6 Luna model to link each configured role to a reusable action set, including tool timing, bow shots, guard and audio. The primary session verified the integrated .NET build.
 - `/root/lpc_workflow_qa` used the requested GPT-6 Luna model to extend the smoke test for the title, campaign settings, existing physical door and manifest roster. Verified campaign save and position restoration and the existing four-direction role input.
 - The primary session confirmed that the default Linux PCK predated the room, added direct title and Settings access, configured the gallery to extend to extra rows, and generated credits from the source ledger. An isolated project built a differently dressed archer and verified its ninth display, bow action and generated credits. The original 25 atlases remained unchanged. Re-exported the standard Linux build and confirmed its direct argument loaded all seven roles. The Settings and full workshop smoke tests passed, and the normal-size title capture is under `release/reviews/20261212-lpc-workflow/`.
+
+## 2026-12-12 · Native LPC NPC cast
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/npc_named_cast_art | GPT-6 Luna | Rebuilt Ilyra, Sister Mara, the Wayfinder, and the camp trader from native LPC layers. Drew the named residents' nighttime head sprites and kept a per-layer attribution ledger. |
+| /root/npc_profession_cast_art | GPT-6 Luna | Built the blacksmith, farmer, apothecary, cook, mason, and cartographer outfits and checked all four facings. Attached the apothecary vial and cartographer pouch to the costume in each animation cel. |
+| /root/npc_cast_qa | GPT-6 Luna | Added focused integration coverage for the camp, profession workshop, Creative Town residents, and campaign town roles. Checked procedure-generated shop roles separately from plaza residents. |
+| /root | Primary session | Routed the active scenes through the shared character renderer, reused the approved LPC fisher outfit for waterfront settlements, set renderer cadence and native scale, and integrated the cast packers and license records into the Linux build. |
+
+The deterministic packers checked all 440 populated direction/action cels across the ten redesigned NPCs and the two closed-eye portraits. The .NET build completed with zero warnings and errors. The headless cast, profession workshop, LPC trial room, and Creative Town residency checks passed. In Firford, both live town residents used the mapped profession atlases, and the save, unload and revisit retained their appearances and spawn points. The door, walkable interior and return path passed the same exercise.
+
+Reviewed the four-facing comparisons and the normal-zoom OpenGL captures in the camp, dungeon, profession gallery, residential workshop, and town. The final profile pass keeps an ivory veil edge visible around Mara's auburn fringe. All 22 runtime textures decoded to the same size and exact RGBA bytes as the source files, including the closed-eye portraits. Reedhaven tested the reused waterfront fisher and kept both residents through campaign restore.
+
+The default Linux launcher was tested against the final pack in an isolated user-data directory. Godot initially produced an empty project configuration when the host's temporary directory reached its quota. Moving two completed test fixtures into the review directory freed space to build and launch a verified staging pack before updating the standard launcher. Captures, the before-and-after lineup, and logs are under `release/reviews/20261212-npc-lpc-cast/`.

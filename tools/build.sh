@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+python3 "$ROOT/art-v3/creatures/rpgmaker/cast/pack_lpc_humans.py" --check
+python3 "$ROOT/art-v3/creatures/rpgmaker/cast/pack_lpc_jobs.py" --check
 python3 "$ROOT/art-v3/third-party/lpc-workshop/pack_workshop_lpc.py" --check
 export DOTNET_ROOT="$ROOT/tools/dotnet"
 export PATH="$DOTNET_ROOT:$PATH"

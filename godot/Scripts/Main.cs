@@ -1613,17 +1613,18 @@ public partial class Main : Node2D
         return world;
     }
 
-    private WorldMarker SpawnMarker(string id, string kind, string name, string detail, Vector2 position, string icon)
+    private WorldMarker SpawnMarker(string id, string kind, string name, string detail, Vector2 position, string icon,
+        string? preferredHumanSheet = null, bool syncCampIdle = true)
     {
         var marker = new WorldMarker { Name = $"Marker_{id.Replace('-', '_')}" };
-        string? humanSheet = HumanNpcVisual.SheetForMarker(kind);
+        string? humanSheet = preferredHumanSheet ?? HumanNpcVisual.SheetForMarker(kind);
         marker.Configure(id, kind, name, detail, humanSheet is null ? icon : "");
         marker.Position = position;
         if (IsTouchLoot(kind)) marker.Scale = Vector2.One * ActorUnit;
         marker.DrawRing = _floor != 0 || kind is not ("guide" or "merchant" or "exit");
         if (humanSheet != null)
         {
-            var actor = HumanNpcVisual.Create(humanSheet, _playerCreatureAnimator!);
+            var actor = HumanNpcVisual.Create(humanSheet, _playerCreatureAnimator!, syncCampIdle);
             marker.AddChild(actor);
             marker.LabelOffsetY = actor.NameplateHeight;
         }

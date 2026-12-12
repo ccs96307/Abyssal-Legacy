@@ -57,6 +57,8 @@ cp "$ROOT/godot/Assets/Art/SwordReference/LPC_CREDITS.txt" "$NOTICE_DIR/LPC-Slas
 cp "$ROOT/art-v3/third-party/lpc-slash/source/SELECTED_CREDITS.csv" "$NOTICE_DIR/LPC-Slash-Layers.csv"
 cp "$ROOT/godot/Assets/Art/WorkshopLpc/CREDITS.txt" "$NOTICE_DIR/LPC-Workshop.txt"
 cp "$ROOT/art-v3/third-party/lpc-workshop/SELECTED_CREDITS.csv" "$NOTICE_DIR/LPC-Workshop-Layers.csv"
+cp "$ROOT/art-v3/creatures/rpgmaker/cast/NPC_NAMED_LAYERS.csv" "$NOTICE_DIR/LPC-Named-NPC-Layers.csv"
+cp "$ROOT/art-v3/creatures/rpgmaker/cast/PROFESSION_LPC_LAYERS.csv" "$NOTICE_DIR/LPC-Profession-Layers.csv"
 cp "$ROOT/art-v3/sunlit-camp/KEEPER_ILYRA.md" "$NOTICE_DIR/Keeper-Ilyra.md"
 rm -f "$NOTICE_DIR/LPC-Keeper-Ilyra.md" "$NOTICE_DIR/LPC-Keeper-Ilyra.png"
 mkdir -p "$NOTICE_DIR/LPC-Thrust-Art"

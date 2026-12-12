@@ -44,7 +44,7 @@ public partial class Main
         {
             var profession = WorkshopProfessions[index];
             var spot = WorkshopProfessionRoom.Position + new Vector2(215 + index % 3 * 265, 226 + index / 3 * 152);
-            var actor = HumanNpcVisual.Create($"res://Assets/Art/CharactersRpgMaker/job_{profession.Id}_lpc_idle.png", _playerCreatureAnimator!);
+            var actor = HumanNpcVisual.Create(HumanNpcVisual.SheetForProfession(profession.Id), _playerCreatureAnimator!);
             actor.Name = $"WorkshopProfession_{profession.Id}";
             actor.Position = spot;
             world.AddChild(actor);

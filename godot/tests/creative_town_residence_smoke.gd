@@ -107,6 +107,20 @@ func _run() -> void:
 	var actors := town.get_node("TownActors")
 	var resident := actors.get_node("TownResident_0") as Node2D
 	var other := actors.get_node("TownResident_1") as Node2D
+	for person in [resident, other]:
+		if not check(person.get_node_or_null("ResidentVisual/Body") is Sprite2D
+			and person.get_node_or_null("ResidentAnimator") == null
+			and person.get_node_or_null("RpgMakerSprite") == null,
+			"Creative Town residents must use the shared human renderer without a hidden duplicate hero rig"): return
+	var idle_phases := [{}, {}]
+	var idle_bodies := [resident.get_node("ResidentVisual/Body") as Sprite2D,
+		other.get_node("ResidentVisual/Body") as Sprite2D]
+	for frame in range(90):
+		for index in range(idle_bodies.size()):
+			idle_phases[index][idle_bodies[index].frame_coords.x] = true
+		await process_frame
+	if not check(idle_phases.all(func(phases): return phases.size() > 1),
+		"Creative Town residents are missing their own live idle breathing cycle"): return
 	if not await pick(town, "Walls", "timber_wall"): return
 	for x in range(70, 82):
 		await place(town, Vector2i(x, 48))
@@ -202,10 +216,25 @@ func _run() -> void:
 		if not check(body.texture.resource_path.contains(sheets[i] + "_lpc_")
 			and body.texture.get_height() == 512,
 			"Creative residents are using a shared character or a legacy atlas"): return
+	var sleep_sheet := load("res://Assets/Art/CharactersRpgMaker/ilyra_lpc_sleep.png") as Texture2D
+	if not check(sleep_sheet != null and head.texture == sleep_sheet and sleep_sheet.get_size() == Vector2(44, 34)
+		and head.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+		"Sleeping Ilyra is not using her authored full-resolution closed-eye portrait"): return
 	var idle_sheet := load("res://Assets/Art/CharactersRpgMaker/ilyra_lpc_idle.png") as Texture2D
-	var expected_head := idle_sheet.get_image().get_region(Rect2i(48, 45, 32, 24))
-	if not check(head.texture.get_image().get_data() == expected_head.get_data(),
-		"Sleeping Ilyra is missing the head from her own new sprite"): return
+	var awake_head := idle_sheet.get_image().get_region(Rect2i(48, 45, 32, 24))
+	var sleep_image := sleep_sheet.get_image()
+	var sleep_face := sleep_image.get_region(Rect2i(6, 5, 32, 24))
+	if not check(sleep_image.get_used_rect().has_area()
+		and sleep_face.get_data() != awake_head.get_data(),
+		"Sleeping Ilyra needs a distinct, complete closed-eye head rather than a cropped idle face"): return
+	var sleep_source := Image.load_from_file(ProjectSettings.globalize_path(sleep_sheet.resource_path))
+	var sleep_imported := sleep_sheet.get_image()
+	if not check(sleep_source != null and sleep_source.get_size() == sleep_imported.get_size(),
+		"Sleeping portrait import changed its authored dimensions"): return
+	sleep_source.convert(Image.FORMAT_RGBA8)
+	sleep_imported.convert(Image.FORMAT_RGBA8)
+	if not check(sleep_source.get_data() == sleep_imported.get_data(),
+		"Sleeping portrait import changed its source pixels"): return
 	if not check(mark.visible and str(other.get_meta("resident_state")) != "sleeping",
 		"The wrong resident slept or the bedroom marker was absent"): return
 	await capture(town, "creative-town-resident-sleeping")

@@ -2,10 +2,10 @@
 """Pack six handcrafted occupation looks on the approved LPC human rig."""
 from __future__ import annotations
 import argparse
+import hashlib
 from pathlib import Path
 import sys
-from PIL import Image, ImageChops, ImageDraw
-from lpc_breathing import inhale
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -21,356 +21,224 @@ DISPLAY = {
 }
 FILES = {name: f"job_{name}_lpc" for name in DISPLAY}
 CONTACT = HERE / "lpc_jobs_contact.png"
-SKIN = {(249,213,186),(228,164,124),(204,134,101),(250,236,231),(255,255,255)}
-TUNIC = {(117,80,45),(112,67,37),(75,43,19),(154,111,55)}
-PANTS = {(229,230,199),(196,181,159),(149,128,128)}
+LPC_SOURCE = ROOT / "art-v3/third-party/lpc-workshop/source"
+LPC_CREDIT_SOURCE = ROOT / "art-v3/third-party/lpc-workshop/SELECTED_CREDITS.csv"
+LPC_CREDITS = HERE / "PROFESSION_LPC_LAYERS.csv"
+SOURCE_ROWS = (2, 1, 3, 0)  # Universal LPC Up, Left, Down, Right -> game Down, Left, Right, Up.
+def _layer(z, idle, walk, tone=None):
+    return (z, idle, walk, tone)
 
-# Material ramps in shadow-to-light order.
-PALETTES = {
- "smith": dict(coat=[(48,39,42),(91,53,48),(139,75,59),(185,113,79)], sleeve=[(61,49,47),(105,69,56),(150,94,68),(195,132,91)], pants=[(44,39,41),(69,58,53),(105,82,67)], skin=[(133,91,68),(190,136,99),(228,181,135),(248,215,171)], hair=[(54,38,34),(99,58,42),(153,86,54),(207,137,81)], shoes=[(40,34,34),(82,55,43),(130,83,52)], eye=(100,89,67), accent=(191,125,62)),
- "farmer": dict(coat=[(48,67,45),(70,92,52),(102,123,66),(148,151,83)], sleeve=[(59,75,48),(91,109,60),(130,137,78),(171,163,102)], pants=[(48,54,47),(80,77,59),(121,105,71)], skin=[(123,79,55),(180,120,78),(218,160,105),(244,193,133)], hair=[(45,33,29),(77,49,34),(129,78,45),(178,119,65)], shoes=[(43,35,30),(89,61,39),(134,93,50)], eye=(81,61,42), accent=(204,161,86)),
- "apothecary": dict(coat=[(30,62,57),(43,93,77),(66,125,96),(107,157,119)], sleeve=[(39,69,61),(62,103,81),(89,137,99),(131,169,120)], pants=[(43,57,50),(67,84,66),(105,118,79)], skin=[(142,91,71),(199,139,103),(232,180,135),(250,215,174)], hair=[(57,36,34),(102,53,44),(160,77,50),(203,122,76)], shoes=[(43,39,34),(81,62,43),(127,91,57)], eye=(85,91,64), accent=(194,161,79)),
- "cook": dict(coat=[(52,47,47),(96,76,65),(144,111,83),(190,153,111)], sleeve=[(64,55,48),(111,86,65),(160,124,88),(200,163,118)], pants=[(47,43,44),(78,67,59),(117,92,69)], skin=[(119,77,55),(179,119,79),(219,160,104),(244,193,136)], hair=[(40,30,28),(71,44,35),(111,68,45),(157,104,63)], shoes=[(42,35,33),(83,56,40),(131,86,49)], eye=(72,49,35), accent=(170,72,52)),
- "mason": dict(coat=[(83,73,56),(123,108,78),(164,145,104),(201,181,132)], sleeve=[(87,79,62),(131,116,83),(171,151,109),(211,188,143)], pants=[(53,54,47),(85,82,62),(127,110,76)], skin=[(134,86,65),(190,131,94),(226,174,126),(247,207,164)], hair=[(43,34,31),(75,53,42),(120,82,57),(169,121,76)], shoes=[(44,37,31),(85,62,39),(136,101,57)], eye=(72,59,47), accent=(156,112,72)),
- "cartographer": dict(coat=[(35,43,69),(48,62,94),(73,88,125),(111,126,154)], sleeve=[(43,50,72),(61,76,108),(93,109,139),(132,145,166)], pants=[(40,43,57),(65,66,81),(101,95,103)], skin=[(127,82,59),(183,124,86),(221,166,114),(246,202,151)], hair=[(40,31,30),(69,48,39),(112,77,52),(164,119,77)], shoes=[(41,35,33),(77,56,43),(125,87,54)], eye=(77,70,61), accent=(205,165,96)),
+
+# Native Universal LPC source cels. Every source cel remains 64x64 and is
+# translated by (+32,+32) into the approved 128px body atlas; no resampling.
+JOB_LAYERS = {
+    "smith": [
+        _layer(10,"body/bodies/female/idle.png","body/bodies/female/walk.png"),
+        _layer(20,"legs/pants/thin/idle.png","legs/pants/thin/walk.png"),
+        _layer(25,"feet/boots/basic/thin/idle.png","feet/boots/basic/thin/walk.png"),
+        _layer(35,"torso/clothes/longsleeve/longsleeve/female/idle.png","torso/clothes/longsleeve/longsleeve/female/walk.png"),
+        _layer(40,None,"torso/aprons/apron/male/walk/leather.png"),
+        _layer(100,"head/heads/human/female/idle.png","head/heads/human/female/walk.png"),
+        _layer(5,"hair/high_ponytail/adult/bg/idle.png","hair/high_ponytail/adult/bg/walk.png","chestnut_hair"),
+        _layer(120,"hair/high_ponytail/adult/fg/idle.png","hair/high_ponytail/adult/fg/walk.png","chestnut_hair"),
+        _layer(140,None,"tools/hammer/male/walk.png"),
+    ],
+    "farmer": [
+        _layer(10,"body/bodies/female/idle.png","body/bodies/female/walk.png"),
+        _layer(20,"legs/pants/thin/idle.png","legs/pants/thin/walk.png"),
+        _layer(25,"feet/boots/basic/thin/idle.png","feet/boots/basic/thin/walk.png"),
+        _layer(35,"torso/clothes/longsleeve/longsleeve/female/idle.png","torso/clothes/longsleeve/longsleeve/female/walk.png"),
+        _layer(38,"torso/aprons/overalls/female/idle/forest.png","torso/aprons/overalls/female/walk/forest.png"),
+        _layer(100,"head/heads/human/female/idle.png","head/heads/human/female/walk.png"),
+        _layer(5,"hair/high_ponytail/adult/bg/idle.png","hair/high_ponytail/adult/bg/walk.png","chestnut_hair"),
+        _layer(120,"hair/high_ponytail/adult/fg/idle.png","hair/high_ponytail/adult/fg/walk.png","chestnut_hair"),
+        _layer(140,None,"tools/hoe/bg/walk.png"),
+        _layer(150,None,"tools/hoe/fg/walk.png"),
+    ],
+    "apothecary": [
+        _layer(5,"cape/tattered/bg/idle.png","cape/tattered/bg/walk.png","herbal_cloak"),
+        _layer(10,"body/bodies/female/idle.png","body/bodies/female/walk.png"),
+        _layer(20,"legs/pants/thin/idle.png","legs/pants/thin/walk.png"),
+        _layer(25,"feet/boots/basic/thin/idle.png","feet/boots/basic/thin/walk.png"),
+        _layer(35,"torso/clothes/longsleeve/longsleeve/female/idle.png","torso/clothes/longsleeve/longsleeve/female/walk.png","herbal_shirt"),
+        _layer(100,"head/heads/human/female/idle.png","head/heads/human/female/walk.png"),
+        _layer(5,"hair/high_ponytail/adult/bg/idle.png","hair/high_ponytail/adult/bg/walk.png","brown_hair"),
+        _layer(120,"hair/curly_short/adult/idle.png","hair/curly_short/adult/walk.png","brown_hair"),
+        _layer(85,"cape/tattered/fg/idle.png","cape/tattered/fg/walk.png","herbal_cloak"),
+    ],
+    "cook": [
+        _layer(10,"body/bodies/male/idle.png","body/bodies/male/walk.png"),
+        _layer(20,"legs/pants/male/idle.png","legs/pants/male/walk.png"),
+        _layer(25,"feet/boots/basic/male/idle.png","feet/boots/basic/male/walk.png"),
+        _layer(35,"torso/clothes/longsleeve/longsleeve/male/idle.png","torso/clothes/longsleeve/longsleeve/male/walk.png"),
+        _layer(40,None,"torso/aprons/apron/male/walk/leather.png","linen_apron"),
+        _layer(100,"head/heads/human/male/idle.png","head/heads/human/male/walk.png"),
+        _layer(110,"beards/beard/trimmed/idle.png","beards/beard/trimmed/walk.png","dark_hair"),
+        _layer(120,"hair/curly_short/adult/idle.png","hair/curly_short/adult/walk.png","dark_hair"),
+    ],
+    "mason": [
+        _layer(10,"body/bodies/female/idle.png","body/bodies/female/walk.png"),
+        _layer(20,"legs/pants/thin/idle.png","legs/pants/thin/walk.png"),
+        _layer(25,"feet/boots/basic/thin/idle.png","feet/boots/basic/thin/walk.png"),
+        _layer(35,"torso/clothes/longsleeve/longsleeve/female/idle.png","torso/clothes/longsleeve/longsleeve/female/walk.png"),
+        _layer(38,"torso/aprons/overalls/male/idle/bluegray.png","torso/aprons/overalls/male/walk/bluegray.png","stone_overalls"),
+        _layer(100,"head/heads/human/female/idle.png","head/heads/human/female/walk.png"),
+        _layer(110,"hair/curly_short/adult/idle.png","hair/curly_short/adult/walk.png","chestnut_hair"),
+        _layer(120,"hat/cloth/bandana/adult/idle.png","hat/cloth/bandana/adult/walk.png","mason_bandana"),
+        _layer(140,None,"tools/pickaxe/male/walk.png"),
+    ],
+    "cartographer": [
+        _layer(5,"cape/tattered/bg/idle.png","cape/tattered/bg/walk.png","map_cloak"),
+        _layer(10,"body/bodies/male/idle.png","body/bodies/male/walk.png"),
+        _layer(20,"legs/pants/male/idle.png","legs/pants/male/walk.png"),
+        _layer(25,"feet/boots/basic/male/idle.png","feet/boots/basic/male/walk.png"),
+        _layer(35,"torso/clothes/longsleeve/longsleeve/male/idle.png","torso/clothes/longsleeve/longsleeve/male/walk.png","map_shirt"),
+        _layer(100,"head/heads/human/male/idle.png","head/heads/human/male/walk.png"),
+        _layer(110,"hair/curly_short/adult/idle.png","hair/curly_short/adult/walk.png","chestnut_hair"),
+        _layer(8,"backpack/straps/male/walk/leather.png","backpack/straps/male/walk/leather.png"),
+        _layer(85,"cape/tattered/fg/idle.png","cape/tattered/fg/walk.png","map_cloak"),
+    ],
 }
 
-def shade(rgb, ramp):
-    return ramp[{(75,43,19):0,(112,67,37):1,(117,80,45):2,(154,111,55):3,
-                 (204,134,101):0,(228,164,124):1,(249,213,186):2,(250,236,231):3,(255,255,255):3}[rgb]]
-
-def hair_zone(x,y,row):
-    if row == 3:
-        return 47 <= y <= 67
-    if y <= 54:
-        return True
-    return y <= 63 and ((x < 58) if row == 1 else (x > 69) if row == 2 else False)
-
-def paint_inside(draw, image, mask, color):
-    bounds = mask.getbbox()
-    if bounds is None:
-        return
-    left, top, right, bottom = bounds
-    alpha = image.getchannel("A")
-    for y in range(top, bottom):
-        for x in range(left, right):
-            if mask.getpixel((x, y)) and alpha.getpixel((x, y)):
-                draw.point((x, y), fill=color)
+TONES = {
+    "chestnut_hair": dict(zip(((38,13,20),(106,17,8),(164,38,0),(191,64,0),(229,86,0),(255,138,0)),((32,12,13),(58,19,14),(99,32,11),(129,49,10),(182,85,14),(210,129,2)))),
+    "brown_hair": dict(zip(((38,13,20),(106,17,8),(164,38,0),(191,64,0),(229,86,0),(255,138,0)),((38,26,27),(68,44,42),(103,63,55),(137,86,68),(174,119,86),(210,163,124)))),
+    "dark_hair": dict(zip(((38,13,20),(106,17,8),(164,38,0),(191,64,0),(229,86,0),(255,138,0)),((29,27,30),(48,43,43),(69,59,56),(93,76,68),(127,103,86),(164,139,111)))),
+    "herbal_shirt": {(149,128,128):(20,49,48),(196,181,159):(31,82,67),(229,230,199):(54,123,81),(255,255,255):(111,165,115),(77,74,93):(21,39,40),(40,24,32):(20,30,31)},
+    "map_shirt": {(149,128,128):(26,38,67),(196,181,159):(39,57,94),(229,230,199):(67,91,133),(255,255,255):(136,156,189),(77,74,93):(23,31,53),(40,24,32):(19,25,40)},
+    "herbal_cloak": {(149,128,128):(27,59,52),(196,181,159):(45,104,79),(229,230,199):(91,151,111),(255,255,255):(166,202,147),(77,74,93):(22,43,45),(40,24,32):(20,32,32)},
+    "linen_apron": {(29,15,14):(47,39,34),(49,18,16):(79,57,43),(37,12,1):(79,57,43),(75,43,19):(161,143,112),(112,67,37):(211,196,163),(117,80,45):(235,221,190),(154,111,55):(250,240,218),(120,44,11):(184,161,126),(156,61,19):(250,240,218),(83,30,6):(161,143,112),(82,29,6):(161,143,112)},
+    "stone_overalls": {(17,21,11):(35,35,34),(46,64,58):(60,67,65),(49,91,73):(105,108,101),(85,126,133):(170,160,137),(121,151,157):(215,200,171),(11,43,40):(44,45,43)},
+    "map_cloak": {(149,128,128):(33,46,77),(196,181,159):(48,70,112),(229,230,199):(77,107,151),(255,255,255):(151,178,205),(77,74,93):(24,34,62),(40,24,32):(17,24,43)},
+    "mason_bandana": {(149,128,128):(127,99,60),(196,181,159):(181,147,86),(229,230,199):(217,184,109),(255,255,255):(235,211,147),(77,74,93):(92,70,44),(40,24,32):(45,35,28)},
+}
 
 
-def alpha_line(draw, image, points, color, width=1):
-    mask = Image.new("L", (CELL, CELL))
-    ImageDraw.Draw(mask).line(points, fill=255, width=width)
-    paint_inside(draw, image, mask, color)
-
-
-def masked_poly(draw, image, points, color):
-    mask = Image.new("L", (CELL, CELL))
-    ImageDraw.Draw(mask).polygon(points, fill=255)
-    paint_inside(draw, image, mask, color)
-
-
-def tint(cell, job, row):
-    p=PALETTES[job]
-    out=cell.copy()
-    pix=out.load()
-    warm_jaw = row != 3 and job in ("smith", "apothecary", "mason")
-    for y in range(CELL):
-        for x in range(CELL):
-            r,g,b,a=pix[x,y]
-            if not a:
-                continue
-            rgb=(r,g,b)
-            if warm_jaw and 55 <= x <= 74 and 63 <= y <= 67 and rgb == (153, 66, 60):
-                pix[x, y] = (*p["skin"][1], a)
-                continue
-            if warm_jaw and 58 <= x <= 69 and y == 68 and rgb == (43, 28, 29):
-                pix[x, y] = (*p["skin"][0], a)
-                continue
-            if rgb in ((87,206,228),(86,134,174)):
-                pix[x,y]=(*p['eye'],a)
-                continue
-            if rgb==(42,60,73):
-                pix[x,y]=(36,31,31,a)
-                continue
-            if y<=56 and hair_zone(x,y,row) and rgb in {(39,25,32),(153,66,60)}:
-                pix[x,y]=(*(p['hair'][0 if rgb==(39,25,32) else 2]),a)
-                continue
-            if y<=68 and rgb in SKIN and hair_zone(x,y,row):
-                pix[x,y]=(*shade(rgb,p['hair']),a)
-                continue
-            if 68<=y<=80 and abs(x-64)>=8 and rgb in SKIN:
-                pix[x,y]=(*shade(rgb,p['sleeve']),a)
-                continue
-            if rgb in SKIN:
-                idx={204:0,228:1,249:2,250:3,255:3}.get(r,1)
-                pix[x,y]=(*(p['shoes'][max(0,min(2,idx-1))] if y>=88 else p['skin'][idx]),a)
-                continue
-            if 67<=y<=90 and rgb in TUNIC:
-                pix[x,y]=(*shade(rgb,p['coat']),a)
-                continue
-            if 82<=y<=87 and rgb in PANTS:
-                idx={(229,230,199):2,(196,181,159):1,(149,128,128):0}[rgb]
-                pix[x,y]=(*p['pants'][idx],a)
-    return out
-
-def hair_styling(draw, im, job, row):
-    p=PALETTES[job]
-    h=p['hair']
-    light=h[3]
-    shadec=h[1]
-    # Women receive profession-specific hair silhouettes outside the unchanged body rig.
-    if job in ('smith','apothecary','mason'):
-        if row==0:
-            draw.polygon([(53,54),(54,49),(58,46),(64,45),(70,47),(74,51),(72,54),(68,52),(65,51),(61,53),(58,56)],fill=(*shadec,255))
-            draw.line([(55,52),(58,48),(63,47),(68,49)],fill=(*light,255),width=2)
-            if job=='smith':
-                # Side braid and tied knot read as a dark, strong silhouette.
-                draw.line([(54,54),(54,61),(56,67),(59,72)],fill=(*h[0],255),width=4)
-                draw.line([(55,56),(56,61),(58,66),(60,70)],fill=(*light,255),width=2)
-                draw.ellipse((69,49,74,54),fill=(*h[0],255),outline=(36,30,31,255))
-            elif job=='apothecary':
-                # Loose swept curtain ending in a low braid over one shoulder.
-                draw.line([(54,53),(53,59),(55,65),(58,70),(60,75)],fill=(*h[0],255),width=4)
-                draw.line([(55,54),(55,61),(57,67),(60,72)],fill=(*light,255),width=2)
-                draw.line([(59,70),(62,74),(60,78)],fill=(*h[1],255),width=3)
-            else:
-                # Mason ties a short bandana over a close-cut bob and braid.
-                draw.polygon([(53,51),(57,47),(63,46),(71,49),(73,54),(69,52),(64,53),(58,51)],fill=(167,128,76,255))
-                draw.line([(56,51),(63,50),(70,51)],fill=(218,190,126,255),width=2)
-                draw.line([(71,54),(72,60),(70,66),(67,71)],fill=(*h[0],255),width=3)
-        elif row in (1,2):
-            side=1 if row==1 else -1
-            x=64+side*9
-            draw.line([(x,51),(x+side,57),(x,64),(x+side,70)],fill=(*h[1],255),width=4)
-            draw.line([(x,53),(x,60),(x+side,67)],fill=(*light,255),width=1)
-        else:
-            draw.polygon([(54,54),(58,49),(65,48),(72,52),(74,59),(71,66),(66,69),(59,66)],fill=(*h[1],255))
-            draw.line([(56,54),(60,51),(67,52),(71,56)],fill=(*light,255),width=2)
-            if job=='smith':
-                draw.line([(59,64),(62,69),(65,75),(67,78)],fill=(*h[0],255),width=4)
-            elif job=='apothecary':
-                draw.line([(61,64),(64,69),(63,77)],fill=(*h[0],255),width=3)
-            else:
-                draw.line([(69,62),(69,68),(66,74)],fill=(167,128,76,255),width=3)
-    if job=='cartographer':
-        alpha_line(draw,im,[(56,52),(60,48),(67,48),(72,53)],h[0],2)
-
-def profession(draw, im, job, row):
-    dark=(39,31,31)
-    p=PALETTES[job]
-    accent=p['accent']
-    # Belt and apron work use the original torso space, so the approved figure silhouette remains fixed.
-    if job=='smith':
-        # Heavy split leather apron, stitched bib, hammer and tongs at the hip.
-        masked_poly(draw,im,[(57,69),(70,69),(73,76),(71,88),(56,88),(54,77)],(70,42,37))
-        masked_poly(draw,im,[(59,71),(68,71),(70,78),(68,85),(58,85)],(117,70,49))
-        alpha_line(draw,im,[(58,72),(62,74),(69,71)],(190,127,72),1)
-        alpha_line(draw,im,[(63,75),(63,84)],(158,100,61),1)
-        x=76 if row in (0,1) else 52
-        draw.line([(x,76),(x+1,86)],fill=(72,48,36,255),width=3)
-        draw.polygon([(x-3,75),(x-2,73),(x+3,73),(x+4,76),(x+2,78),(x-3,77)],fill=(66,69,70,255),outline=(32,31,30,255))
-        draw.line([(x+1,80),(x+4,83),(x+2,87)],fill=(172,178,176,255),width=2)
-    elif job=='farmer':
-        # Broad straw hat, rolled sleeves, and a tied grain sack.
-        if row in (0,3):
-            draw.ellipse((51,44,77,54),fill=(89,65,36),outline=dark,width=1)
-            draw.ellipse((55,43,73,51),fill=(202,164,83),outline=(112,82,45),width=1)
-            alpha_line(draw,im,[(57,47),(63,45),(69,46)],(226,194,116),2)
-        elif row in (1,2):
-            draw.ellipse((57,45,75,53),fill=(89,65,36),outline=dark,width=1)
-            draw.ellipse((61,44,73,50),fill=(202,164,83),outline=(112,82,45),width=1)
-        # sack over the far hip, marked with a tied mouth and grain seam.
-        x=73 if row in (0,1) else 53
-        masked_poly(draw,im,[(x,73),(x+6,74),(x+7,83),(x+4,87),(x-1,84)],(128,92,48))
-        alpha_line(draw,im,[(x,75),(x+4,75),(x+5,77)],(204,166,91),2)
-        alpha_line(draw,im,[(x+1,79),(x+4,82),(x+2,84)],(163,121,61),1)
-    elif job=='apothecary':
-        # Long green coat lapels with glass vials at the belt.
-        alpha_line(draw,im,[(56,68),(60,74),(64,79),(69,70)],(31,65,55),3)
-        alpha_line(draw,im,[(58,69),(62,75),(64,78)],(121,168,116),1)
-        x=75 if row in (0,1) else 50
-        draw.rectangle((x,78,x+4,86),fill=(36,43,37,255),outline=(28,31,30,255))
-        draw.rectangle((x+1,80,x+3,85),fill=(98,172,132,255))
-        draw.line([(x+1,81),(x+2,83),(x+3,84)],fill=(197,222,158,255),width=1)
-        draw.rectangle((x+1,76,x+3,78),fill=(186,147,79,255))
-        alpha_line(draw,im,[(60,84),(63,81),(65,83)],(214,195,126),1)
-    elif job=='cook':
-        # White apron and cook's cap; ladle hangs at the waist.
-        if row in (0,3):
-            draw.polygon([(55,52),(55,47),(58,45),(58,42),(61,40),(67,40),(70,42),(71,47),(74,50),(73,53)],fill=(248,244,227,255),outline=(43,42,41,255))
-            draw.polygon([(59,46),(59,42),(62,41),(66,41),(69,43),(69,48)],fill=(229,226,214,255))
-            draw.line([(56,51),(72,51)],fill=(163,160,149,255),width=2)
-        else:
-            draw.polygon([(58,51),(59,45),(62,41),(67,41),(71,44),(73,50)],fill=(247,241,223,255),outline=(43,42,41,255))
-            draw.line([(60,50),(71,50)],fill=(163,160,149,255),width=2)
-        masked_poly(draw,im,[(58,72),(70,72),(72,86),(57,86)],(237,228,204))
-        alpha_line(draw,im,[(59,74),(68,74)],(183,166,137),1)
-        alpha_line(draw,im,[(62,76),(62,84)],(198,182,152),1)
-        x=78 if row in (0,1) else 50
-        draw.line([(x,76),(x,86)],fill=(132,96,56,255),width=2)
-        draw.ellipse((x-2,73,x+2,77),fill=(192,194,183,255),outline=(44,42,39,255))
-        draw.point((x-1,74),fill=(235,235,219,255))
-    elif job=='mason':
-        # Canvas apron, reinforced gloves and chisel/stone pouch.
-        masked_poly(draw,im,[(56,70),(71,70),(73,87),(55,87)],(143,128,93))
-        masked_poly(draw,im,[(59,73),(68,73),(69,85),(58,85)],(184,165,117))
-        alpha_line(draw,im,[(59,74),(68,74)],(215,198,152),1)
-        alpha_line(draw,im,[(62,75),(62,84)],(117,106,81),1)
-        # gloves sit at wrists; work belt carries a chisel and stone chip pouch.
-        for x in (51,74):
-            draw.rectangle((x,77,x+3,81),fill=(97,80,56),outline=dark)
-        x=76 if row in (0,1) else 52
-        draw.line([(x,74),(x,86)],fill=(92,98,94,255),width=3)
-        draw.polygon([(x-3,74),(x-2,72),(x+2,72),(x+3,75),(x+1,77),(x-3,76)],fill=(202,205,190,255),outline=(56,56,52,255))
-        masked_poly(draw,im,[(x+2,81),(x+7,81),(x+6,86),(x+2,87)],(93,72,49))
-    elif job=='cartographer':
-        # Travel cape, map case and a rolled chart crossing the chest.
-        if row==3:
-            masked_poly(draw,im,[(53,54),(58,50),(70,50),(76,56),(73,78),(69,84),(58,82),(54,72)],(39,49,79))
-            alpha_line(draw,im,[(57,56),(58,74),(62,81)],(80,98,137),2)
-            alpha_line(draw,im,[(71,55),(70,72),(67,81)],(27,35,60),2)
-        alpha_line(draw,im,[(56,70),(61,75),(69,82)],(165,111,61),4)
-        alpha_line(draw,im,[(57,70),(62,74),(70,80)],(224,190,127),2)
-        # rolled map case at opposite hip
-        x=73 if row in (0,1) else 53
-        alpha_line(draw,im,[(x,78),(x,86)],(159,119,67),4)
-        alpha_line(draw,im,[(x-1,78),(x+1,78)],(228,208,157),2)
-        if row in (0,3):
-            alpha_line(draw,im,[(59,71),(65,67),(70,71)],(211,184,123),1)
-
-def face_identity(draw, im, job, row):
-    p=PALETTES[job]
-    skin=p['skin']
-    brow=p['hair'][0]
-    eye=p['eye']
-    if row==3:
-        return
-    # Paint over the source cyan eye marks, then give each occupation its own
-    # eye spacing, lid angle, cheek width, and nose shape.
-    base=skin[2]
-    if row==0:
-        for x,y in ((58,61),(61,61),(66,61),(69,61),(60,62),(67,62),(59,63),(60,63),(67,63),(68,63)):
-            draw.point((x,y),fill=(*base,255))
-        if job=='smith':
-            draw.line([(58,59),(60,58),(62,59)],fill=(*brow,255),width=1)
-            draw.line([(66,60),(68,59),(70,60)],fill=(*brow,255),width=1)
-            draw.line([(59,61),(60,61),(61,62)],fill=(*skin[3],255),width=1)
-            draw.point((60,62),fill=(*eye,255))
-            draw.line([(67,62),(68,61),(69,61)],fill=(*skin[3],255),width=1)
-            draw.point((68,62),fill=(*eye,255))
-            draw.point((64,64),fill=(*skin[1],255))
-            draw.line([(63, 66), (65, 66)], fill=(155, 104, 84, 255))
-        elif job=='farmer':
-            draw.line([(57,59),(60,58),(63,59)],fill=(*brow,255),width=2)
-            draw.line([(66,59),(69,58),(72,59)],fill=(*brow,255),width=2)
-            for x in (59,69):
-                draw.line([(x-1,61),(x,61),(x+1,62)],fill=(*skin[3],255),width=1)
-                draw.point((x,62),fill=(*eye,255))
-            draw.line([(62,63),(64,64),(66,63)],fill=(*skin[1],255),width=2)
-            draw.line([(62,67),(64,66),(67,67)],fill=(*p['hair'][1],255),width=1)
-            draw.point((53,63),fill=(*skin[1],255))
-            draw.point((75,63),fill=(*skin[1],255))
-        elif job=='apothecary':
-            draw.line([(58,59),(60,58),(62,59)],fill=(*brow,255),width=1)
-            draw.line([(67,59),(69,58),(71,59)],fill=(*brow,255),width=1)
-            for x in (60,69):
-                draw.line([(x-1,60),(x,60),(x+1,61)],fill=(*skin[3],255),width=1)
-                draw.point((x,61),fill=(*eye,255))
-            draw.line([(63,63),(64,64)],fill=(*skin[1],255),width=1)
-            draw.point((65,64),fill=(*skin[3],255))
-            draw.line([(64, 66), (65, 66)], fill=(168, 105, 88, 255))
-        elif job=='cook':
-            draw.line([(58,60),(60,59),(62,60)],fill=(*brow,255),width=1)
-            draw.line([(66,60),(68,59),(70,60)],fill=(*brow,255),width=1)
-            for x in (60,68):
-                draw.point((x-1,62),fill=(*skin[3],255))
-                draw.point((x,62),fill=(*eye,255))
-            draw.line([(62,63),(64,64),(66,63)],fill=(*skin[1],255),width=1)
-            draw.line([(62,67),(64,68),(66,67)],fill=(*p['hair'][1],255),width=1)
-            draw.point((56,65),fill=(*skin[1],255))
-            draw.point((72,65),fill=(*skin[1],255))
-        elif job=='mason':
-            draw.line([(57,59),(60,58),(62,59)],fill=(*brow,255),width=2)
-            draw.line([(67,60),(69,59),(71,60)],fill=(*brow,255),width=1)
-            draw.line([(59,61),(60,61),(61,62)],fill=(*skin[3],255),width=1)
-            draw.point((60,62),fill=(*eye,255))
-            draw.line([(68,61),(69,61)],fill=(*skin[3],255),width=1)
-            draw.point((69,62),fill=(*eye,255))
-            draw.point((64,64),fill=(*skin[1],255))
-            draw.line([(63, 66), (65, 66)], fill=(152, 101, 77, 255))
-            draw.line([(56,61),(58,60)],fill=(*p['accent'],255),width=1)
-        else:
-            draw.line([(56,60),(59,58),(62,59)],fill=(*brow,255),width=1)
-            draw.line([(67,58),(70,59),(72,60)],fill=(*brow,255),width=1)
-            for x in (58,70):
-                draw.line([(x-1,61),(x,60),(x+1,61)],fill=(*skin[3],255),width=1)
-                draw.point((x,62),fill=(*eye,255))
-            draw.line([(63,62),(65,64),(66,65)],fill=(*skin[1],255),width=2)
-            draw.line([(62,67),(64,66),(67,67)],fill=(*p['hair'][0],255),width=1)
-    else:
-        # Profile row 1 faces left and row 2 faces right.
-        sign=-1 if row==1 else 1
-        ex=64+sign*2
-        nx=64+sign*7
-        originals=((62,61),(63,61),(60,62),(60,63),(61,63)) if row==1 else ((64,61),(65,61),(67,62),(66,63),(67,63))
-        for x,y in originals:
-            draw.point((x,y),fill=(*base,255))
-        shift={'smith':-1,'farmer':1,'apothecary':-2,'cook':1,'mason':0,'cartographer':2}[job]
-        ex+=shift
-        draw.line([(ex-1,59),(ex,58),(ex+2,59)],fill=(*brow,255),width=1 if job in ('apothecary','smith') else 2)
-        draw.point((ex,61),fill=(*skin[3],255))
-        draw.point((ex,62),fill=(*eye,255))
-        if im.getpixel((nx,63))[3]:
-            draw.line([(64+sign*4,62),(nx,63)],fill=(*skin[1],255),width=1)
-        if job in ('farmer','cook'):
-            draw.line([(ex,65),(nx,66)],fill=(*p['hair'][1],255),width=1)
-        elif job=='mason':
-            draw.point((ex+sign*2,60),fill=(*p['accent'],255))
-        elif job=='cartographer':
-            draw.line([(ex+sign*2,58),(ex+sign*3,59)],fill=(*p['hair'][0],255),width=1)
-        else:
-            draw.line([(ex,66),(nx,66)],fill=(*skin[1],255),width=1)
-
-def make_cell(source, job, row):
-    image = tint(source, job, row)
-    draw = ImageDraw.Draw(image)
-    hair_styling(draw, image, job, row)
-    profession(draw, image, job, row)
-    face_identity(draw, image, job, row)
-    return image
-
-
-def dress(source, name):
-    if source.height != CELL * ROWS or source.width % CELL:
-        raise ValueError(f"Unexpected rig size {source.size}")
-
-    result = Image.new("RGBA", source.size)
-    for row in range(ROWS):
-        for column in range(source.width // CELL):
-            x, y = column * CELL, row * CELL
-            original = source.crop((x, y, x + CELL, y + CELL))
-            cel = make_cell(original, name, row)
-            difference = ImageChops.difference(cel.getchannel("A"), original.getchannel("A")).getbbox()
-            # Allow hats, hair and tools to change the silhouette above the unchanged foot poses.
-            if difference:
-                left, top, right, bottom = difference
-                if left < 44 or right > 86 or top < 40 or bottom > 88:
-                    raise ValueError(f"{name}: silhouette drift at row {row}, frame {column} ({difference})")
-            result.alpha_composite(cel, (x, y))
+def used_lpc_layers():
+    result = {}
+    for job, layers in JOB_LAYERS.items():
+        uses = set()
+        for _z, idle, walk, tone in layers:
+            for path in (idle, walk):
+                if path:
+                    uses.add((path, tone or "original"))
+        result[job] = sorted(uses)
     return result
 
 
-def build():
-    idle = Image.open(IDLE).convert("RGBA")
-    walk = Image.open(WALK).convert("RGBA")
+def source_cel(path, row, frame, tone=None):
+    image = Image.open(LPC_SOURCE / path).convert("RGBA")
+    size = image.height // ROWS
+    if size != 64 or image.height != size * ROWS or image.width % size:
+        raise ValueError(f"Expected untouched 64px LPC cells in {path}, got {image.size}")
+    frame = min(frame, image.width // size - 1)
+    y = SOURCE_ROWS[row] * size
+    cel = image.crop((frame * size, y, (frame + 1) * size, y + size))
+    substitutions = TONES.get(tone, {})
+    if substitutions:
+        pixels = bytearray(cel.tobytes())
+        for index in range(0, len(pixels), 4):
+            if pixels[index + 3]:
+                replacement = substitutions.get(tuple(pixels[index:index+3]))
+                if replacement:
+                    pixels[index:index+3] = bytes(replacement)
+        cel = Image.frombytes("RGBA", cel.size, bytes(pixels))
+    return cel
+
+
+def draw_job_accessory(cell, job, row):
+    draw = ImageDraw.Draw(cell)
+    if job == "farmer":
+        if row in (0,3):
+            draw.polygon([(48,54),(51,51),(57,50),(72,50),(79,52),(81,55),(77,57),(52,57)],fill=(121,82,36),outline=(48,38,29))
+            draw.polygon([(55,51),(57,45),(62,42),(68,43),(73,48),(75,52)],fill=(194,151,70),outline=(48,38,29))
+            draw.line([(57,48),(63,45),(69,46),(73,50)],fill=(229,192,105),width=2)
+            draw.line([(52,54),(60,55),(69,54),(78,55)],fill=(226,183,90),width=1)
+        else:
+            draw.polygon([(54,54),(57,51),(64,51),(72,53),(76,56),(72,58),(57,57)],fill=(121,82,36),outline=(48,38,29))
+            draw.polygon([(58,52),(60,46),(65,43),(71,46),(74,52)],fill=(194,151,70),outline=(48,38,29))
+            draw.line([(61,48),(66,46),(71,49)],fill=(229,192,105),width=1)
+    elif job == "cook":
+        if row in (0,3):
+            draw.polygon([(55,53),(55,48),(58,46),(58,42),(62,40),(68,40),(72,43),(73,49),(77,52),(75,55),(56,55)],fill=(239,233,212),outline=(47,40,36))
+            draw.polygon([(59,48),(59,43),(62,42),(67,42),(70,44),(70,49)],fill=(255,251,233))
+            draw.line([(57,52),(74,52)],fill=(156,145,126),width=2)
+        else:
+            draw.polygon([(59,53),(60,47),(63,42),(68,41),(72,44),(74,50),(77,53),(74,55),(59,55)],fill=(239,233,212),outline=(47,40,36))
+            draw.polygon([(63,48),(64,43),(68,42),(71,45),(72,49)],fill=(255,251,233))
+            draw.line([(60,52),(75,52)],fill=(156,145,126),width=2)
+    elif job == "apothecary":
+        # One bottle sits inside a stitched belt holster, sharing pixels with the belt.
+        x = 66
+        draw.rectangle((x-1,76,x+6,86),fill=(71,48,34),outline=(35,31,29))
+        draw.line([(x,77),(x+5,77)],fill=(170,119,63),width=1)
+        draw.rectangle((x+1,77,x+4,85),fill=(45,50,41),outline=(31,33,30))
+        draw.rectangle((x+2,79,x+3,84),fill=(57,144,103))
+        draw.rectangle((x+2,75,x+3,78),fill=(194,151,71))
+        draw.point((x+2,80),fill=(198,231,163))
+    elif job == "cartographer":
+        # Folded field chart and compass are secured to a belt pouch, not floating.
+        x = 65
+        draw.rectangle((x-1,76,x+5,84),fill=(94,65,43),outline=(42,34,30))
+        draw.line([(x,77),(x+4,77)],fill=(180,130,70),width=1)
+        draw.rectangle((x+1,78,x+3,82),fill=(211,190,143),outline=(70,54,38))
+        draw.point((x+2,79),fill=(244,226,179))
+        draw.point((x+2,81),fill=(140,111,73))
+        draw.ellipse((x+4,80,x+6,82),fill=(221,174,65),outline=(69,51,32))
+
+
+def compose_native_lpc(job, motion):
+    count = 2 if motion == "idle" else 9
+    sheet = Image.new("RGBA", (count * CELL, ROWS * CELL))
+    for row in range(ROWS):
+        for frame in range(count):
+            cel = Image.new("RGBA", (CELL, CELL))
+            for _z, idle_path, walk_path, tone in sorted(JOB_LAYERS[job], key=lambda item: item[0]):
+                path = idle_path if motion == "idle" and idle_path else walk_path
+                if path:
+                    source_frame = frame if motion == "walk" or idle_path else 0
+                    cel.alpha_composite(source_cel(path,row,source_frame,tone),(32,32))
+            draw_job_accessory(cel,job,row)
+            sheet.alpha_composite(cel,(frame*CELL,row*CELL))
+    return sheet
+
+
+def write_provenance(check=False):
+    import csv
+    from io import StringIO
+    with LPC_CREDIT_SOURCE.open(encoding="utf-8",newline="") as stream:
+        source_rows={row["source_png"]:row for row in csv.DictReader(stream)}
+    fields=("profession_role","source_png","palette_transform","adaptation","authors","selected_license","upstream_licenses","original_urls","upstream_source_url","upstream_notes","sha256")
+    rows=[]
+    for job,uses in used_lpc_layers().items():
+        for path,tone in uses:
+            record=source_rows.get(path)
+            if record is None:
+                raise ValueError(f"Missing source attribution for LPC layer {path}")
+            actual_hash=hashlib.sha256((LPC_SOURCE/path).read_bytes()).hexdigest()
+            if record["sha256"] != actual_hash:
+                raise ValueError(f"Attribution hash differs from the pinned LPC source for {path}")
+            rows.append({"profession_role":f"job_{job}","source_png":path,"palette_transform":tone,
+                         "adaptation":"Native 64px cel translated +32,+32 into a 128px cell; no resampling.",
+                         **{field:record[field] for field in fields[4:]}})
+    buffer=StringIO(newline="")
+    writer=csv.DictWriter(buffer,fieldnames=fields,lineterminator="\n")
+    writer.writeheader(); writer.writerows(rows)
+    content=buffer.getvalue()
+    if check:
+        if not LPC_CREDITS.exists() or LPC_CREDITS.read_text(encoding="utf-8") != content:
+            raise ValueError(f"{LPC_CREDITS.name} is out of date")
+    else:
+        LPC_CREDITS.write_text(content,encoding="utf-8")
+
+
+def build(*, update_provenance=True):
     result = {}
     for name in FILES:
-        idle_sheet = dress(idle, name)
-        for row in range(ROWS):
-            top = row * CELL
-            idle_sheet.paste(inhale(idle_sheet.crop((0, top, CELL, top + CELL))), (CELL, top))
-        result[name] = idle_sheet, dress(walk, name)
+        idle_sheet = compose_native_lpc(name, "idle")
+        walk_sheet = compose_native_lpc(name, "walk")
+        result[name] = idle_sheet, walk_sheet
+    write_provenance(check=not update_provenance)
     return result
 
 
@@ -394,6 +262,7 @@ def contact(atlases):
     return image
 
 def check(atlases):
+    write_provenance(check=True)
     for name, (idle, walk) in atlases.items():
         if idle.size != (2 * CELL, ROWS * CELL) or walk.size != (9 * CELL, ROWS * CELL):
             raise ValueError(f"{name}: atlas geometry drift")
@@ -402,6 +271,11 @@ def check(atlases):
             actual = Image.open(path).convert("RGBA")
             if actual.size != expected.size or actual.tobytes() != expected.tobytes():
                 raise ValueError(f"{path.name} differs from deterministic rebuild")
+            for row in range(ROWS):
+                for frame in range(expected.width // CELL):
+                    bounds = expected.getchannel("A").crop((frame*CELL,row*CELL,(frame+1)*CELL,(row+1)*CELL)).getbbox()
+                    if bounds is None or not 93 <= bounds[3] <= 96:
+                        raise ValueError(f"{name}: foot plane drift in {suffix} row {row}, frame {frame}: {bounds}")
 
     if Image.open(CONTACT).convert("RGBA").tobytes() != contact(atlases).tobytes():
         raise ValueError(f"{CONTACT.name} is out of date")
@@ -413,7 +287,7 @@ def main():
     parser.add_argument("--check", action="store_true")
     options = parser.parse_args()
     try:
-        atlases = build()
+        atlases = build(update_provenance=not options.check)
         if not options.check:
             RUNTIME.mkdir(parents=True, exist_ok=True)
             for name, (idle, walk) in atlases.items():

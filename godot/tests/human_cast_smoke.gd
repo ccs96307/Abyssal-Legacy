@@ -43,7 +43,7 @@ func _new_main(tag: String) -> Node:
 	var bridge := main.get_node("PersistenceBridge")
 	bridge.RestoreOnReady = false
 	bridge.SaveOnExit = false
-	bridge.SetSavePathOverride("/tmp/abyssal-cast-smoke-%s/%s/world.json" % [_run_id, tag])
+	bridge.SetSavePathOverride(ProjectSettings.globalize_path("user://abyssal-cast-smoke-%s/%s/world.json" % [_run_id, tag]))
 	root.add_child(main)
 	await process_frame
 	return main
@@ -91,11 +91,15 @@ func _floor_fixture(main: Node, floor: int) -> void:
 	await process_frame
 
 func _same_stature(actor: Rect2i, hero: Rect2i) -> bool:
-	# Costumes and profiles may slightly change the silhouette. All cels keep
-	# the adventurer's scale, foot line and nominal body height.
-	return actor.end.y == hero.end.y and absi(actor.position.y - hero.position.y) <= 3 \
-		and absi(actor.size.x - hero.size.x) <= 6 \
-		and absf(actor.get_center().x - hero.get_center().x) <= 3
+	# Headwear, hair, shoulder silhouettes and carried tools may extend the cel.
+	# Keep the foot line exact and bound the body scale without requiring identical
+	# full-cel outlines from distinct professions and named cast members.
+	return actor.end.y == hero.end.y \
+		and actor.size.y >= hero.size.y - 8 \
+		and actor.size.y <= hero.size.y + 20 \
+		and actor.size.x >= hero.size.x - 12 \
+		and actor.size.x <= hero.size.x + 22 \
+		and absf(actor.get_center().x - hero.get_center().x) <= 8
 
 func _distinct_faces() -> bool:
 	# Sample inside the front-facing brow, eyes and cheeks rather than the
@@ -127,6 +131,17 @@ func _actor_body(main: Node, visual_path: NodePath, sheet_path: String) -> Sprit
 	if not _require(body.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
 		"Human NPC sprite is not using nearest-neighbor filtering: " + sheet_path):
 		return null
+	if sheet_path != EXPECTED.legacy:
+		var source := Image.load_from_file(ProjectSettings.globalize_path(sheet_path))
+		var imported := body.texture.get_image()
+		if not _require(source != null and source.get_size() == imported.get_size(),
+			"Named human atlas was resized during import: " + sheet_path):
+			return null
+		source.convert(Image.FORMAT_RGBA8)
+		imported.convert(Image.FORMAT_RGBA8)
+		if not _require(source.get_data() == imported.get_data(),
+			"Named human atlas pixels changed during import: " + sheet_path):
+			return null
 	var player: Node2D = main.get_node("World/Player")
 	var hero_anim = player.get_node("RpgMakerCharacterAnimator")
 	# These NPC sheets were drawn against the original hero's anatomy.
