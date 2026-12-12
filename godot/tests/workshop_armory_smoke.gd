@@ -4,6 +4,8 @@ const OUTFIT := {
 	"head": "LarkspurCap", "chest": "ChitinMail", "hands": "WayfarerGloves",
 	"feet": "TrailBoots", "offhand": "AegisBuckler"
 }
+const DIRECTIONS := [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2.UP]
+const FACING_NAMES := ["down", "left", "right", "up"]
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -47,14 +49,26 @@ func pose_matches(sprite: AnimatedSprite2D, action: String, row: int) -> bool:
 		var attachment := sprite.get_node("Wardrobe_" + slot) as Sprite2D
 		if not attachment.visible or attachment.region_rect.position != Vector2(sprite.frame * 128, row * 128):
 			return false
+	var back := sprite.get_node_or_null("Wardrobe_offhand_back") as Sprite2D
+	if back == null or not back.visible or not back.show_behind_parent \
+			or back.region_rect != (sprite.get_node("Wardrobe_offhand") as Sprite2D).region_rect:
+		return false
 	return true
+
+func shield_covers_facing(sprite: AnimatedSprite2D, row: int) -> bool:
+	if row == 0 or row == 3: return true
+	var layer_name := "Wardrobe_offhand" if row == 1 else "Wardrobe_offhand_back"
+	var layer := sprite.get_node(layer_name) as Sprite2D
+	var footprint := layer.texture.get_image().get_region(Rect2i(layer.region_rect)).get_used_rect()
+	if not footprint.has_area(): return false
+	return footprint.get_center().x < 58 if row == 1 else footprint.get_center().x > 70
 
 func _run() -> void:
 	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
 	var persistence := main.get_node("PersistenceBridge")
 	persistence.RestoreOnReady = false
 	persistence.SaveOnExit = false
-	var path := "/tmp/abyssal-armory-%d/world.json" % OS.get_process_id()
+	var path := ProjectSettings.globalize_path("user://abyssal-armory-%d/world.json" % OS.get_process_id())
 	persistence.SetSavePathOverride(path)
 	root.add_child(main)
 	await tick()
@@ -105,12 +119,28 @@ func _run() -> void:
 	if not await press(test, "TryArmoryLoadout"): return
 	await tick(8)
 	await capture("workshop-fitted-idle")
-	await guard(true)
-	if not check(player.IsGuarding and player.get_node("ShieldGuard").visible and not sprite.get_node("Wardrobe_offhand").visible,
-		"Right-click guard displayed a second shield over the carried shield"): return
-	await capture("workshop-fitted-guard")
-	await guard(false)
-	if not check(sprite.get_node("Wardrobe_offhand").visible, "Carried shield stayed hidden after guard"): return
+	var facing_count := 1 if DisplayServer.get_name() == "headless" else FACING_NAMES.size()
+	for index in facing_count:
+		if facing_count > 1:
+			root.warp_mouse(player.get_global_transform_with_canvas().origin + DIRECTIONS[index] * 80)
+			await tick()
+		await guard(true)
+		var active_facing: String = animator.FacingDirection
+		var row := FACING_NAMES.find(active_facing)
+		var body := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame) as AtlasTexture
+		var shield := sprite.get_node("Wardrobe_offhand") as Sprite2D
+		var detached := player.get_node_or_null("ShieldGuard/GuardShield") as CanvasItem
+		if not check(player.IsGuarding and row >= 0 and (facing_count == 1 or row == index)
+				and pose_matches(sprite, "guard", row) and body != null
+				and body.atlas.resource_path.ends_with("/lpc_guard.png")
+				and shield.texture.resource_path.ends_with("/shield_aegis_guard.png")
+				and shield_covers_facing(sprite, row)
+				and (detached == null or not detached.is_visible_in_tree()),
+			"Raised %s shield lost the body cel, offhand layers, or occlusion" % active_facing): return
+		await capture("workshop-fitted-guard-" + active_facing)
+		await guard(false)
+		if not check(shield.visible and shield.texture.resource_path.ends_with("/shield_aegis_idle.png"),
+			"Lowering the shield did not return to the carried cel"): return
 	Input.action_press("move_right")
 	await tick(6)
 	if not check(pose_matches(sprite, "walk", 2), "Walk gear slipped off its facing or animation frame"): return

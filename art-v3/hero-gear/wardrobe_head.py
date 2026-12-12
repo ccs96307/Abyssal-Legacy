@@ -28,92 +28,89 @@ def mirror(im): return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
 def _front_shell(material, direction):
-    """Front/profile skull shell. Same silhouette and contour for both materials."""
-    dark,mid,light,shine=(IRON_D,IRON,IRON_L,IRON_H) if material=='iron' else (LEATHER_D,LEATHER,LEATHER_L,LEATHER_H)
+    """Draw a compact, direction-specific cap or coif shell."""
     im=blank(); d=ImageDraw.Draw(im)
     if direction=='down':
-        # One domed shell follows the LPC bald head from crown around the ears and jaw.
-        d.polygon([(51,64),(51,57),(52,52),(55,48),(59,45),(64,44),(69,45),(73,48),(76,52),(77,57),(77,64),(74,69),(70,71),(58,71),(54,68)],fill=INK)
-        d.polygon([(53,62),(53,56),(54,52),(57,49),(60,47),(64,46),(68,47),(72,49),(74,53),(75,57),(75,63),(72,67),(69,69),(59,69),(56,67)],fill=mid)
-        d.polygon([(55,55),(57,51),(61,48),(64,47),(68,48),(71,50),(73,54),(69,52),(64,51),(59,52)],fill=light)
-        d.line([(57,51),(61,48),(64,47),(67,48)],fill=shine)
-        # Ear cups and jaw edges use the same facets on metal and leather.
-        d.polygon([(52,57),(55,56),(56,63),(54,66),(52,63)],fill=dark)
-        d.polygon([(73,56),(76,57),(76,63),(74,66),(72,63)],fill=dark)
-        d.line([(53,62),(54,64)],fill=light); d.line([(74,64),(75,62)],fill=light)
-        if material=='iron':
-            # Closed face guard; narrow eye slit, cheek plates, and center ridge.
-            d.polygon([(56,56),(72,56),(73,63),(69,68),(59,68),(55,63)],fill=dark)
-            d.polygon([(57,58),(71,58),(70,63),(68,66),(60,66),(57,63)],fill=IRON_D)
-            d.line([(59,59),(69,59)],fill=INK)
-            d.line([(60,60),(68,60)],fill=IRON_H)
-            d.line([(64,58),(64,66)],fill=IRON)
-            d.polygon([(56,60),(59,61),(60,64),(58,66),(56,64)],fill=IRON)
-            d.polygon([(57,62),(59,62),(59,64),(57,64)],fill=IRON_L)
-            d.polygon([(68,61),(72,60),(71,64),(69,66),(67,64)],fill=IRON_D)
-            d.line([(58,67),(69,67)],fill=INK)
-            d.line([(59,66),(68,66)],fill=IRON)
-            d.point((64,63),fill=GOLD)
-        else:
-            # Coif leaves a tight oval window: eyes and upper cheeks remain visible.
-            d.polygon([(56,56),(72,56),(73,62),(70,67),(67,69),(60,69),(56,66),(54,62)],fill=dark)
-            d.polygon([(58,57),(70,57),(71,61),(69,65),(66,67),(61,67),(58,65),(56,61)],fill=(0,0,0,0))
-            # Draw transparent opening by punching it out from the image mask below.
-            # A warm cloth binding around the opening keeps the face aperture narrow.
-            d.line([(56,60),(58,58),(70,58),(72,60)],fill=light)
-            d.line([(57,64),(60,67),(67,67),(70,64)],fill=LEATHER_L)
-            d.line([(55,54),(60,52),(68,52),(74,55)],fill=LEATHER_H)
-            # Rebuild alpha of the face opening so the original LPC skin/eyes show through.
-            alpha=im.getchannel('A'); cut=ImageDraw.Draw(alpha); cut.polygon([(58,59),(70,59),(70,62),(68,65),(66,66),(61,66),(58,64),(57,61)],fill=0); im.putalpha(alpha)
-    elif direction=='up':
-        d.polygon([(50,63),(51,55),(54,50),(58,46),(64,44),(70,46),(74,50),(77,56),(78,63),(76,68),(71,72),(57,72),(52,68)],fill=INK)
-        d.polygon([(52,62),(53,56),(56,51),(60,48),(64,47),(69,48),(73,52),(75,57),(76,63),(73,67),(69,70),(58,70),(54,67)],fill=mid)
-        d.polygon([(55,56),(57,52),(61,49),(64,48),(69,49),(72,52),(74,57),(70,55),(67,53),(60,53)],fill=light)
-        d.line([(57,52),(61,49),(64,48),(68,49)],fill=shine)
-        # Back seam and neck overlap are integrated into the same outline.
-        d.line([(64,50),(64,68)],fill=GOLD if material=='iron' else LEATHER_D)
-        d.polygon([(53,60),(56,59),(57,66),(54,68),(52,65)],fill=dark)
-        d.polygon([(72,59),(76,60),(76,65),(73,68),(71,66)],fill=dark)
-        d.polygon([(57,66),(60,69),(68,69),(72,66),(70,71),(58,71),(55,69)],fill=dark)
-        if material=='iron':
-            d.polygon([(56,56),(72,56),(73,64),(69,68),(59,68),(55,64)],fill=IRON_D)
-            d.line([(58,58),(70,58)],fill=IRON_L); d.line([(64,57),(64,67)],fill=GOLD)
-            d.polygon([(56,61),(60,60),(62,64),(59,67),(56,65)],fill=IRON)
-            d.polygon([(68,60),(73,61),(72,65),(69,67),(66,64)],fill=IRON_D)
-            d.line([(59,68),(69,68)],fill=INK)
-        else:
-            d.line([(57,58),(61,57),(68,57),(72,59)],fill=LEATHER_L)
-            d.line([(58,65),(61,67),(68,67),(71,65)],fill=LEATHER_H)
-            d.point((58,62),fill=LEATHER_H); d.point((70,62),fill=LEATHER_H)
-    else: # side profiles
-        # Direction is left-facing here; right uses exact mirror.
-        d.polygon([(52,64),(52,57),(53,52),(56,48),(60,45),(66,44),(71,46),(75,50),(77,55),(78,61),(76,66),(72,70),(59,71),(54,68)],fill=INK)
-        d.polygon([(54,62),(54,56),(56,52),(59,48),(63,47),(67,47),(72,50),(74,54),(76,59),(75,63),(72,67),(69,69),(59,69),(56,66)],fill=mid)
-        d.polygon([(56,55),(58,51),(62,48),(66,47),(70,49),(73,52),(74,56),(70,53),(66,51),(61,52)],fill=light)
-        d.line([(58,51),(62,48),(66,47),(69,48)],fill=shine)
-        # Brow/ear guards stop before the eye position, then join the cheek guard.
-        d.polygon([(72,53),(76,54),(78,59),(77,64),(73,67),(70,63)],fill=dark)
-        d.polygon([(53,57),(56,56),(57,63),(55,66),(52,63)],fill=dark)
-        d.line([(54,62),(55,64)],fill=light)
-        if material=='iron':
-            # Closed profile faceplate with a small eye slit at the original LPC eye.
-            d.polygon([(55,56),(70,55),(74,59),(73,64),(69,68),(59,68),(55,64)],fill=dark)
-            d.polygon([(56,58),(68,57),(71,60),(70,64),(67,66),(60,66),(56,63)],fill=IRON_D)
-            d.line([(56,59),(62,58)],fill=INK); d.line([(57,60),(62,59)],fill=IRON_H)
-            d.line([(64,58),(64,65)],fill=IRON)
-            d.polygon([(56,60),(60,60),(61,63),(59,66),(56,64)],fill=IRON)
-            d.line([(57,62),(59,62)],fill=IRON_L)
-            d.polygon([(65,60),(70,59),(69,64),(66,66),(64,63)],fill=IRON_D)
-            d.line([(58,67),(69,67)],fill=INK)
-            d.line([(59,66),(68,66)],fill=IRON)
-        else:
-            d.polygon([(55,56),(70,55),(74,59),(73,64),(69,68),(59,68),(55,64)],fill=dark)
-            d.polygon([(56,58),(67,57),(70,60),(69,63),(66,66),(60,66),(57,63)],fill=(0,0,0,0))
-            d.line([(56,59),(59,57),(68,57),(72,59)],fill=light)
-            d.line([(57,64),(60,67),(66,67),(70,64)],fill=LEATHER_L)
-            d.point((57,62),fill=LEATHER_H); d.point((69,62),fill=LEATHER_H)
-            alpha=im.getchannel('A'); cut=ImageDraw.Draw(alpha); cut.polygon([(57,59),(66,58),(68,60),(68,62),(65,65),(60,65),(57,63)],fill=0); im.putalpha(alpha)
-    return im
+        # Keep the equipment on the scalp. The old shell extended over the
+        # whole face and neck, making the hero read as a floating metal mask.
+        if material == 'iron':
+            d.polygon([(51,59),(51,53),(54,48),(59,45),(64,44),(69,45),(74,49),(77,54),(77,59),(73,58),(70,56),(64,55),(58,56),(55,59)],fill=INK)
+            d.polygon([(53,57),(53,53),(57,49),(60,47),(64,46),(68,47),(72,50),(75,54),(75,57),(71,56),(67,54),(62,54),(57,55)],fill=IRON)
+            d.polygon([(55,53),(59,49),(63,47),(67,48),(71,51),(73,54),(68,52),(63,51),(59,52)],fill=IRON_L)
+            d.line([(58,50),(62,48),(65,48)],fill=IRON_H)
+            # A narrow brow band and a pair of small, independent cheek guards.
+            d.line([(53,57),(59,55),(68,55),(75,57)],fill=INK)
+            d.line([(54,56),(60,54),(68,54),(74,56)],fill=IRON_H)
+            d.polygon([(53,56),(56,56),(57,62),(55,64),(52,61)],fill=INK)
+            d.line([(54,57),(55,61)],fill=IRON_L)
+            d.polygon([(72,56),(76,57),(76,61),(74,64),(72,61)],fill=INK)
+            d.line([(73,57),(74,61)],fill=IRON_L)
+            d.point((64,52),fill=GOLD)
+            return im
+        # A cloth hood has a soft crown and a bound face opening; the opening
+        # leaves the original eyes, nose and cheeks fully visible.
+        d.polygon([(49,62),(50,54),(53,48),(58,44),(64,42),(71,44),(76,49),(79,56),(79,63),(75,68),(70,70),(58,70),(53,67)],fill=INK)
+        d.polygon([(52,61),(52,54),(56,49),(60,46),(64,45),(69,46),(73,50),(76,56),(76,62),(72,66),(68,68),(59,68),(55,65)],fill=LEATHER)
+        d.polygon([(54,54),(58,49),(62,47),(66,47),(70,49),(73,53),(68,51),(63,50),(58,51)],fill=LEATHER_L)
+        d.line([(57,50),(61,48),(65,48)],fill=LEATHER_H)
+        # Face aperture, shaped to the LPC brow and cheek pixels.
+        alpha=im.getchannel('A'); cut=ImageDraw.Draw(alpha)
+        cut.polygon([(56,57),(60,55),(68,55),(72,58),(72,62),(69,66),(65,67),(59,66),(56,63)],fill=0)
+        im.putalpha(alpha)
+        d=ImageDraw.Draw(im)
+        d.line([(55,57),(60,54),(68,54),(73,57)],fill=LEATHER_H)
+        d.line([(56,64),(60,67),(66,68),(70,65)],fill=LEATHER_L)
+        # Short side flaps finish at the jaw rather than covering the neck.
+        d.line([(53,59),(54,63),(56,65)],fill=LEATHER_D)
+        d.line([(75,59),(74,63),(72,65)],fill=LEATHER_D)
+        return im
+    if direction=='up':
+        if material == 'iron':
+            d.polygon([(50,61),(51,53),(55,47),(60,44),(64,43),(69,45),(74,49),(78,56),(78,62),(74,61),(70,57),(64,56),(58,57),(54,61)],fill=INK)
+            d.polygon([(52,59),(53,53),(57,49),(61,46),(64,45),(68,47),(73,51),(76,57),(76,59),(71,57),(66,55),(61,55),(56,57)],fill=IRON)
+            d.polygon([(55,53),(59,49),(63,47),(67,48),(72,52),(73,55),(68,53),(63,52),(59,53)],fill=IRON_L)
+            d.line([(58,50),(62,48),(65,48)],fill=IRON_H)
+            d.line([(53,59),(59,56),(68,56),(75,60)],fill=INK)
+            d.line([(54,58),(60,55),(68,55),(74,59)],fill=IRON_H)
+            d.line([(64,48),(64,54)],fill=GOLD)
+            d.polygon([(52,58),(55,57),(56,64),(53,66),(51,62)],fill=INK)
+            d.polygon([(72,57),(76,59),(77,63),(74,66),(72,63)],fill=INK)
+            d.line([(53,59),(54,63)],fill=IRON_L);d.line([(74,60),(75,63)],fill=IRON_L)
+            return im
+        d.polygon([(49,62),(50,54),(54,48),(59,44),(64,42),(70,44),(76,49),(79,56),(79,64),(75,68),(69,70),(58,69),(53,66)],fill=INK)
+        d.polygon([(52,60),(53,54),(57,49),(61,46),(65,45),(69,47),(74,51),(76,57),(76,63),(72,66),(68,68),(59,67),(55,64)],fill=LEATHER)
+        d.polygon([(55,53),(59,49),(63,47),(67,48),(72,52),(73,55),(68,53),(63,52),(59,53)],fill=LEATHER_L)
+        d.line([(58,50),(62,48),(66,48)],fill=LEATHER_H)
+        d.line([(64,48),(64,65)],fill=LEATHER_D)
+        d.line([(53,61),(56,63),(56,66)],fill=LEATHER_D);d.line([(75,61),(73,64),(72,66)],fill=LEATHER_D)
+        return im
+    if direction in ('left','right'):
+        # A compact side profile: crown, brow band and one ear/cheek flap.
+        # Right-facing cels use the exact mirror of this authored left profile.
+        if material == 'iron':
+            d.polygon([(50,60),(51,53),(55,47),(60,44),(66,43),(72,46),(76,51),(79,57),(78,62),(74,61),(70,57),(64,55),(58,56),(54,60)],fill=INK)
+            d.polygon([(52,58),(53,53),(57,48),(61,46),(66,45),(71,48),(75,53),(77,58),(74,58),(70,55),(64,53),(58,54),(55,58)],fill=IRON)
+            d.polygon([(55,53),(59,49),(63,47),(67,47),(72,50),(74,54),(69,52),(64,50),(60,51)],fill=IRON_L)
+            d.line([(58,50),(62,48),(66,48)],fill=IRON_H)
+            # The brow brim follows the profile eye line. The exposed eye stays clear.
+            d.polygon([(53,56),(59,54),(68,54),(74,57),(76,60),(74,61),(70,58),(64,56),(58,57),(54,59)],fill=INK)
+            d.line([(54,55),(60,53),(68,53),(73,56)],fill=IRON_H)
+            d.polygon([(73,54),(77,56),(79,60),(77,64),(73,66),(71,62)],fill=INK)
+            d.line([(74,57),(77,60),(76,62)],fill=IRON_L)
+            d.point((63,51),fill=GOLD)
+            return im
+        d.polygon([(49,62),(50,54),(54,47),(60,43),(66,42),(72,45),(77,51),(80,58),(79,64),(75,68),(69,70),(58,68),(53,65)],fill=INK)
+        d.polygon([(52,60),(53,54),(57,49),(62,46),(66,45),(71,48),(75,53),(77,59),(76,63),(72,66),(68,68),(59,66),(55,63)],fill=LEATHER)
+        d.polygon([(55,53),(60,48),(64,46),(68,47),(73,51),(75,55),(69,52),(64,50),(59,51)],fill=LEATHER_L)
+        d.line([(59,49),(63,47),(67,47)],fill=LEATHER_H)
+        # Profile opening exposes eye and cheek while a sewn edge frames them.
+        alpha=im.getchannel('A');cut=ImageDraw.Draw(alpha)
+        cut.polygon([(56,57),(60,54),(67,54),(72,57),(73,60),(70,64),(66,66),(60,65),(56,62)],fill=0)
+        im.putalpha(alpha);d=ImageDraw.Draw(im)
+        d.line([(55,57),(60,53),(68,53),(73,56)],fill=LEATHER_H)
+        d.line([(56,63),(60,66),(66,67),(70,64)],fill=LEATHER_L)
+        d.line([(74,56),(77,59),(76,63),(73,65)],fill=LEATHER_D)
+        return im
 
 
 def _shell(name,direction):
@@ -158,6 +155,16 @@ def headwear(name,direction,body_cell,info,action,frame=None):
     local=_shell(name,'up' if rear_tuck else direction)
     source=BASE_HEAD['up'] if rear_tuck else BASE_HEAD[direction]
     target=_head_target(direction,body_cell,info,action,frame)
+    if not rear_tuck:
+        # Skull measured from the original LPC eyes is roughly 18px wide.
+        # Fit the authored cap/coif to that scale instead of the old 26–30px
+        # shell, which read as an oversized mask at native game zoom.
+        bbox=local.getbbox(); fx=.78; fy=.86
+        fitted=local.crop(bbox).resize((max(1,round((bbox[2]-bbox[0])*fx)),
+                                        max(1,round((bbox[3]-bbox[1])*fy))),Image.Resampling.NEAREST)
+        compact=blank(); sx,sy=source
+        compact.alpha_composite(fitted,(round(sx+(bbox[0]-sx)*fx),round(sy+(bbox[1]-sy)*fy)))
+        local=compact
     theta=pi if rear_tuck else 0.0
     if rear_tuck:
         # Rear skull is foreshortened in this inverted pose. Flatten shell
@@ -172,8 +179,20 @@ def headwear(name,direction,body_cell,info,action,frame=None):
         co,si=-1,0
     sx,sy=source; tx,ty=target
     # Inverse nearest-neighbor map rotates the authored skull contour around the anchor.
-    return local.transform((SIZE,SIZE),Image.Transform.AFFINE,
+    fitted = local.transform((SIZE,SIZE),Image.Transform.AFFINE,
         (co,si,sx-co*tx-si*ty,-si,co,sy+si*tx-co*ty),resample=Image.Resampling.NEAREST)
+    # Preserve the original eye pixels exactly. The open helm brow may touch
+    # the eyelid at LPC scale, so punch the pupils through after registration.
+    alpha = fitted.getchannel('A'); ap = alpha.load()
+    for x,y in _eye_pixels(body_cell): ap[x,y] = 0
+    fitted.putalpha(alpha)
+    bbox=fitted.getbbox()
+    if bbox:
+        center=((bbox[0]+bbox[2])/2,(bbox[1]+bbox[3])/2)
+        drift=((center[0]-target[0])**2+(center[1]-target[1])**2)**0.5
+        if drift>8:
+            raise ValueError(f'{name} head fit drifted {drift:.1f}px in {action}/{direction}/{frame}')
+    return fitted
 
 
 def contact_sheet():

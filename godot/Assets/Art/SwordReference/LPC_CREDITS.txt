@@ -69,3 +69,8 @@ The high-detail customizable adventurer uses new body and clothing artwork.
 Its poses and weapons reference the credited LPC animations and sword layers.
 The atlases are offered under OGA-BY 3.0. The turnaround, atlas layout and
 build recipe are in art-v3/creatures/rpgmaker/source/hero_variants/.
+
+The Aegis Buckler, fitted wardrobe modules, and LPC guard and guard-walk cels
+are Abyssal Legacy edits and overlays on the credited adventurer poses. They
+are offered under OGA-BY 3.0 with the inherited source credits above. See
+art-v3/hero-gear/pack_hero_gear.py for the outfit layers and guard body recipes.

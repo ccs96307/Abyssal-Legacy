@@ -962,3 +962,11 @@ The Workshop combat check measured 70.5 world pixels for the LPC adventurer, 71.
 Repainted both goblins from the Original LPC adventurer's raised viewing angle. The crowns and shoulder tops show more clearly, the belt sits under a foreshortened torso, and the boots show their upper planes. Seven source sheets cover standing, striding, aiming, releasing, striking, charging, and falling from the four cardinal directions.
 
 Both characters retain the human-sized silhouette and the planted foot anchor. The archer releases on frame 2 and the captain holds the charge contact pose. Godot's imported atlas pixels matched the generated PNGs. In an off-screen Workshop run, all four views were compared with the Original LPC adventurer and bow and charge contact passed. The revised Linux build started successfully.
+
+## 2026-12-13 — LPC equipment fitting and raised shield poses
+
+Retooled the hero's two headpieces, two chest pieces, leather gloves, three footwear options, and Aegis Buckler. The equipment stays registered to the adventurer's direction and exact cel. Headpiece shapes leave the face visible. Steel plate and quilted brigandine have distinct surface details, and gloves and boots follow the original limb positions through strikes and rolls.
+
+The buckler follows the left hand and uses separate front and rear layers. New shield-ready body poses reconstruct the bent arm and carry the shield into the threat direction in all four views, including guarded steps. Original, Ranger, and Knight use the same attachment rules. The fitting mirror renders the layers in the same order as the world sprite. The equipment is available in the Workshop Armory.
+
+The 143 generated wardrobe and guard resources passed pixel rebuild and package checks. Off-screen Workshop tests verified four-direction shield placement, guarded walking, weapons, and equipment changes. The campaign shield-block, LPC role, and streamed surface tests passed. A freed bell sprite could raise an exception when returning from the Workshop, so its view update now checks that the sprite is still active.

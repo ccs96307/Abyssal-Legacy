@@ -2,7 +2,8 @@
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
+from wardrobe_accessories import guard_landmarks
 
 SOURCE = Path(__file__).resolve().parents[1] / "third-party/lpc-slash/source"
 SOURCE_ROW = {"down": 2, "left": 1, "right": 3, "up": 0}
@@ -20,13 +21,15 @@ SKIN = {
 
 # Material steps retain the source sprites' folds and top-left light.
 MAIL = ("#354458", "#4b6074", "#647c89", "#8fa6a4", "#bbcab8")
-COAT = ("#27363a", "#305253", "#42706c", "#5a8e7c", "#7eaa89")
+# Muted field-green with warm binding: clearly textile beside the cool steel,
+# while staying in the original hero's earthy palette.
+COAT = ("#303338", "#45494a", "#5c6159", "#777765", "#999276")
 BOOTS = {
     "boots_pilgrim": ("#35242a", "#593b38", "#76503d", "#9b694e", "#c58c61"),
     "boots_traveler": ("#27272c", "#3f3e32", "#565647", "#777457", "#a49a6e"),
     "boots_bone": ("#323039", "#55505a", "#878075", "#b7ab92", "#e3caa4"),
 }
-GLOVE = ("#35232c", "#5d403a", "#805845", "#ad805c", "#c99a6f")
+GLOVE = ("#252630", "#34343b", "#49464a", "#66534a", "#8b6e58")
 
 # Visible knuckles on each unarmed slash cel. The coordinates track the skin,
 # including the raised lead arm and the frames where it passes behind the torso.
@@ -117,28 +120,45 @@ def armor(name, direction, body, info, action, frame):
         # The sectional lines start at the shoulder, taper in at the waist,
         # and break at the original belt and its buckle.
         if name == "chest_plate":
-            if v <= 2:
-                ridge = v + abs(u + (1 if direction == "right" else 0)) // 5
-                if ridge in (-3, 0) and tone >= 1:
-                    tone += 1
-                if v in (-2, 2) and u in (-2, -1) and tone >= 2 and direction != "up":
-                    tone = 4
-            elif (v + abs(u) // 7) % 3 == 1 and tone > 0:
-                tone -= 1
-            if abs(u) >= 8:
-                tone = min(tone, 1)
+            # Contoured breastplate: an inset center panel, sloped side plates,
+            # and two broken articulation seams follow the actual torso axis.
+            # The four-pixel source torso is small, so each cluster has a clear
+            # silhouette at native scale without painting outside the LPC body.
+            panel_edge = abs(u) == 6 - max(0, v - 1) // 2
+            if panel_edge:
+                tone = 0
+            elif abs(u) <= 2 and -1 <= v <= 2:
+                tone = min(4, tone + (1 if (u == 0 or v == 0) else 0))
+            elif abs(u) >= 4:
+                tone = max(0, tone - 1)
+            if v == 1 and abs(u) <= 4:
+                tone = max(0, tone - 1)
+            if v == 2 and abs(u) <= 3:
+                tone = min(4, tone + (1 if abs(u) <= 1 else 0))
+            if v >= 3:
+                tone = max(0, tone - 1)
+            # Small rivets sit on the shoulder line and remain legible in all
+            # facings; avoid a centered emblem on the back-facing cels.
+            if abs(u) in (4, 5) and v == -1 and tone >= 2 and direction != "up":
+                tone = 4
         else:
-            # Open-edge seam, stitched collar and small rivets. The weave
-            # bends with the source pose without flattening its cloth shading.
+            # Quilted brigandine: offset, alternating stitch bars make the
+            # textile read as articulated layered cloth instead of recolored
+            # plain tunic. Seams bend with each cel's torso axis.
             opening = -3 if direction == "left" else 3 if direction == "right" else 0
-            seam = (u == opening and v >= -1) or v + abs(u - opening) // 4 == -3
-            if seam:
-                overlay.putpixel((x, y), (179, 152, 103, 255) if v % 3 == 0 else (107, 89, 64, 255))
+            if (u == opening and v >= -1) or v + abs(u - opening) // 4 == -3:
+                overlay.putpixel((x, y), (179, 152, 103, 255) if v % 3 == 0 else (39, 25, 32, 255))
                 continue
-            if tone >= 1 and v >= -2 and (u - (2 if v % 4 < 2 else 0)) % 4 == 0 and v % 2 == 0:
-                tone += 1
-            if direction == "up" and v <= -1 and u == -1:
+            row = v + ((1 if direction in ("left", "up") else 0))
+            if (u + row) % 3 == 0 and v >= -2:
                 tone = min(4, tone + 1)
+            elif (u - row) % 4 == 0 and v >= 0:
+                tone = max(0, tone - 1)
+            # Reinforced shoulder and hem binding breaks the quilt rhythm.
+            if abs(u) >= 6 and v <= 1:
+                tone = max(0, tone - 1)
+            if v >= 3:
+                tone = max(0, tone - 1)
         overlay.putpixel((x, y), rgba_color(material[tone]))
     return overlay
 
@@ -221,3 +241,55 @@ def fitted_clothing(name, direction, body, info, action, frame):
     if name.startswith("boots_"):
         return footwear(name, direction, body, action, frame)
     return gloves(body, info, footwear("boots_pilgrim", direction, body, action, frame), action, direction, frame)
+
+
+def clip_guard_overlay(overlay, keep_mask):
+    """Remove clothing over the original arm after the guard arm is raised.
+
+    The shield packer supplies its per-cel mask: white retains the fitted
+    overlay and black removes the old arm and glove. It is already aligned to
+    the same 128px cell, so this operation preserves the source pose exactly.
+    """
+    alpha = ImageChops.multiply(overlay.getchannel("A"), keep_mask.convert("L"))
+    result = overlay.copy()
+    result.putalpha(alpha)
+    return result
+
+
+def guard_clothing(name, direction, body, info, action, frame, keep_mask, raised):
+    """Fit a guard/guardwalk clothing cel and clip its replaced old arm.
+
+    ``action`` is the source action (``idle`` or ``walk``); ``body`` and
+    ``keep_mask`` are the matching guard cel and per-cel white-keep mask. For
+    a raised pose, the glove is also fitted to the new raised hand after the
+    old glove has been clipped away.
+    """
+    overlay = clip_guard_overlay(
+        fitted_clothing(name, direction, body, info, action, frame), keep_mask)
+    if name != "gloves_leather" or not raised:
+        return overlay
+
+    _, _, wrist, _ = guard_landmarks(info, direction)
+    px = body.load()
+    mask = keep_mask.convert("L").load()
+    ink = ImageDraw.Draw(overlay)
+    cx, cy = round(wrist[0]), round(wrist[1])
+    # Compact articulated glove: dark palm, lighter knuckle pixels and a
+    # one-pixel cuff. Only original skin pixels are recolored.
+    for y in range(max(0, cy - 3), min(body.height, cy + 4)):
+        for x in range(max(0, cx - 3), min(body.width, cx + 4)):
+            rgba = px[x, y]
+            if not mask[x, y] or rgba[3] == 0 or rgba[:3] not in SKIN:
+                continue
+            distance = (x - wrist[0]) ** 2 + (y - wrist[1]) ** 2
+            if distance <= 9:
+                tone = SKIN[rgba[:3]]
+                color = GLOVE[min(3, tone + (1 if x < cx and y < cy else 0))]
+                overlay.putpixel((x, y), rgba_color(color))
+    # A narrow cuff sits just above the palm along the torso axis.
+    cuff = (round(wrist[0] - info.get("spine", (0, 1))[0] * 2),
+            round(wrist[1] - info.get("spine", (0, 1))[1] * 2))
+    for x, y in ((cuff[0], cuff[1]), (cuff[0] + 1, cuff[1]), (cuff[0] - 1, cuff[1])):
+        if 0 <= x < body.width and 0 <= y < body.height and mask[x, y] and px[x, y][3]:
+            ink.point((x, y), fill=rgba_color(GLOVE[0]))
+    return overlay

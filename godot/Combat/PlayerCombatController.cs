@@ -124,7 +124,7 @@ public partial class PlayerCombatController : CharacterBody2D
         }
         IsGuarding = false;
         _guardVisual.Reset();
-        _animator?.SetShieldRaised(false);
+        _animator?.SetGuardPose(0, false);
         SuppressAttackUntilRelease();
     }
 
@@ -157,7 +157,6 @@ public partial class PlayerCombatController : CharacterBody2D
             _dodgeTimer = 0;
             IsGuarding = false;
             _guardVisual.Hide();
-            _animator?.SetShieldRaised(false);
             _animator?.SetGuardPose(0, false);
             Velocity = Vector2.Zero;
             MoveAndSlide();
@@ -198,8 +197,7 @@ public partial class PlayerCombatController : CharacterBody2D
         IsGuarding = CanUseShield && !IsAttacking && !IsDodging && _stamina > 0
             && Input.IsMouseButtonPressed(MouseButton.Right);
         _guardVisual.Step(dt, IsGuarding, _facing, _animator?.NativeScale ?? 1,
-            showShield: workshop is null);
-        _animator?.SetShieldRaised(_guardVisual.Visible);
+            showShield: workshop is null && _animator?.HasLpcShieldWardrobe != true);
         _animator?.SetGuardPose(_guardVisual.RaisedProgress, move.LengthSquared() > .01f);
         if (IsGuarding)
         {

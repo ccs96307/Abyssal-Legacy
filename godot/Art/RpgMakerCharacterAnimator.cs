@@ -260,8 +260,11 @@ public partial class RpgMakerCharacterAnimator : Node
     internal void SetGuardPose(float raisedProgress, bool moving)
     {
         if (!UseLpcWarrior) return;
-        _guardProgress = Mathf.Clamp(raisedProgress, 0, 1);
+        float progress = Mathf.Clamp(raisedProgress, 0, 1);
+        if (Mathf.IsEqualApprox(_guardProgress, progress) && _guardMoving == moving) return;
+        _guardProgress = progress;
         _guardMoving = moving;
+        if (_workshopLpcSprite is null && !InAction && HasLpcShieldWardrobe) Locomotion();
     }
 
     public void Face(Vector2 direction)
@@ -311,6 +314,7 @@ public partial class RpgMakerCharacterAnimator : Node
             }
             _lpcArmor = armor?.Trim() ?? "";
             ApplyLpcArmorPalette();
+            RefreshWardrobePose();
         }
         else
             _equipment?.SetEquipment(weapon, armor);
@@ -476,6 +480,7 @@ public partial class RpgMakerCharacterAnimator : Node
         var sprite = ActiveSprite;
         sprite.SpeedScale = _moving && _controller?.IsSprinting == true ? PlayerCombatController.SprintMultiplier : 1f;
         if (TryPlayWorkshopLpcGuard()) return;
+        if (TryPlayLpcGuard()) return;
         if (UseCampRhythm && _workshopLpcSprite is null && !_moving)
         {
             if (_sprite.Animation != name) _sprite.Animation = name;
@@ -553,7 +558,8 @@ public partial class RpgMakerCharacterAnimator : Node
         {
             ("idle", "lpc_idle.png", true), ("walk", "lpc_walk.png", true),
             ("attack", "slash_attack.png", false), ("unarmed", "lpc_unarmed_attack.png", false),
-            ("dodge", LpcRollAnimation.FileName, false)
+            ("dodge", LpcRollAnimation.FileName, false),
+            ("guard", "lpc_guard.png", false), ("guardwalk", "lpc_guardwalk.png", true)
         };
         foreach (var (action, resource, loop) in actions)
         {
@@ -561,6 +567,10 @@ public partial class RpgMakerCharacterAnimator : Node
             var sheet = GD.Load<Texture2D>(sheetPath);
             if (action == "dodge" && sheet.GetSize() != new Vector2(LpcCell * LpcRollAnimation.FrameCount, LpcCell * Directions.Length))
                 throw new InvalidOperationException("Invalid LPC roll atlas dimensions.");
+            if (action == "guard" && sheet.GetSize() != new Vector2(LpcCell * 2, LpcCell * Directions.Length))
+                throw new InvalidOperationException("Invalid LPC guard atlas dimensions.");
+            if (action == "guardwalk" && sheet.GetSize() != new Vector2(LpcCell * 9, LpcCell * Directions.Length))
+                throw new InvalidOperationException("Invalid LPC guard-walk atlas dimensions.");
             for (int row = 0; row < Directions.Length; row++)
             {
                 string name = $"{action}_{Directions[row]}";

@@ -25,6 +25,10 @@ func _run() -> void:
 	await process_frame
 	main.StartNewWorld("Hero Visual QA")
 	await process_frame
+	var equipped: Dictionary = main.CaptureSnapshot()
+	equipped.characters[0].equipment.offhand = "Aegis Buckler"
+	main.RestoreSnapshot(equipped)
+	await process_frame
 
 	var camp_sprite := main.get_node("World/Player/RpgMakerSprite") as AnimatedSprite2D
 	var camp_idle := _atlas(camp_sprite, "idle_down")
@@ -88,7 +92,7 @@ func _run() -> void:
 	animator.SetEquipment("Rustbound Sword", "")
 	var player := main.get_node("World/Player")
 	player.HasShield = true
-	var shield := player.get_node("ShieldGuard") as Node2D
+	var shield := sprite.get_node("Wardrobe_offhand") as Sprite2D
 	for frame in 40:
 		await physics_frame
 	var guard := InputEventMouseButton.new()
@@ -98,21 +102,25 @@ func _run() -> void:
 	Input.parse_input_event(guard)
 	for frame in 14:
 		await physics_frame
-	if not player.IsGuarding or not shield.visible or not str(sprite.animation).begins_with("idle_"):
+	if not player.IsGuarding or not shield.visible or not str(sprite.animation).begins_with("guard_") \
+			or not shield.texture.resource_path.ends_with("/shield_aegis_guard.png"):
 		_fail("Holding the shield never raised the LPC adventurer's equipped shield.")
 		return
 	Input.action_press("move_right")
 	for frame in 6:
 		await physics_frame
 	Input.action_release("move_right")
-	if not player.IsGuarding or not shield.visible or not str(sprite.animation).begins_with("walk_"):
+	if not player.IsGuarding or not shield.visible or not str(sprite.animation).begins_with("guardwalk_") \
+			or shield.region_rect.position.x != sprite.frame * 128 \
+			or not shield.texture.resource_path.ends_with("/shield_aegis_guardwalk.png"):
 		_fail("The LPC adventurer did not keep its shield raised over the directional walk pose.")
 		return
 	guard.pressed = false
 	Input.parse_input_event(guard)
 	for frame in 16:
 		await physics_frame
-	if player.IsGuarding or shield.visible or not str(sprite.animation).begins_with("idle_"):
+	if player.IsGuarding or not str(sprite.animation).begins_with("idle_") \
+			or not shield.visible or not shield.texture.resource_path.ends_with("/shield_aegis_idle.png"):
 		_fail("Lowering the shield did not restore the regular idle stance.")
 		return
 

@@ -10,17 +10,12 @@ public partial class RpgMakerCharacterAnimator
     private static readonly Dictionary<string, Texture2D> WardrobeTextures = new();
     private readonly Dictionary<string, Sprite2D> _wardrobeLayers = new();
     private readonly Dictionary<string, string> _wardrobePieces = new();
+    private Sprite2D? _offhandBackLayer;
+    private (StringName Animation, int Frame, string Sheet)? _lastWardrobePose;
 
-    private bool _shieldRaised;
     private Texture2D? _wardrobePortrait;
     public Texture2D? WardrobePortrait => _workshopLpcPortrait ?? _wardrobePortrait;
-
-    internal void SetShieldRaised(bool raised)
-    {
-        if (!UseLpcWarrior || raised == _shieldRaised) return;
-        _shieldRaised = raised;
-        RefreshWardrobePose();
-    }
+    internal bool HasLpcShieldWardrobe => UseLpcWarrior && _wardrobePieces.ContainsKey("offhand");
 
     private void ConfigureWardrobe()
     {
@@ -35,6 +30,13 @@ public partial class RpgMakerCharacterAnimator
             _sprite.AddChild(layer);
             _wardrobeLayers.Add(slot, layer);
         }
+        _offhandBackLayer = new Sprite2D
+        {
+            Name = "Wardrobe_offhand_back", TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            RegionEnabled = true, RegionFilterClipEnabled = true, Offset = _lpcNativeOffset,
+            Visible = false, ShowBehindParent = true,
+        };
+        _sprite.AddChild(_offhandBackLayer);
         _sprite.FrameChanged += RefreshWardrobePose;
         _sprite.AnimationChanged += RefreshWardrobePose;
     }
@@ -43,6 +45,7 @@ public partial class RpgMakerCharacterAnimator
     {
         if (!UseLpcWarrior) return;
         _wardrobePieces.Clear();
+        _lastWardrobePose = null;
         foreach (var (slot, item) in gear)
         {
             string? piece = item switch
@@ -81,6 +84,7 @@ public partial class RpgMakerCharacterAnimator
         if (_wardrobePieces.Count == 0)
         {
             foreach (var layer in _wardrobeLayers.Values) layer.Hide();
+            _offhandBackLayer?.Hide();
             return;
         }
 
@@ -91,30 +95,72 @@ public partial class RpgMakerCharacterAnimator
         string facing = animation[(separator + 1)..];
         int row = System.Array.IndexOf(Directions, facing);
         if (row < 0) return;
+
         string actionSheet = action switch
         {
             "attack" => $"attack_{_lpcWeaponKind}",
             "unarmed" => "attack",
-            "guard" => "idle",
-            "guardwalk" => "walk",
             _ => action,
         };
+        int frame = _sprite.Frame;
+        var pose = (_sprite.Animation, frame, actionSheet);
+        if (_lastWardrobePose == pose) return;
+        _lastWardrobePose = pose;
         foreach (var (slot, layer) in _wardrobeLayers)
         {
-            layer.Texture = _wardrobePieces.TryGetValue(slot, out string? piece)
-                ? WardrobeSheet(piece, actionSheet) : null;
-            layer.Visible = layer.Texture is not null && (slot != "offhand" || !_shieldRaised);
-            int frame = action == "guard" ? Mathf.Min(_sprite.Frame, 1) : _sprite.Frame;
-            layer.RegionRect = new Rect2(frame * LpcCell, row * LpcCell, LpcCell, LpcCell);
+            var texture = _wardrobePieces.TryGetValue(slot, out var piece) ? WardrobeSheet(piece, actionSheet) : null;
+            ApplyGearLayer(layer, texture, row, frame);
         }
+
+        if (_offhandBackLayer is { } back)
+        {
+            var texture = _wardrobePieces.TryGetValue("offhand", out var shield)
+                ? WardrobeSheet(shield + "_back", actionSheet) : null;
+            ApplyGearLayer(back, texture, row, frame);
+        }
+    }
+
+    private static void ApplyGearLayer(Sprite2D layer, Texture2D? texture, int row, int frame)
+    {
+        layer.Texture = texture;
+        layer.Visible = texture is not null && (frame + 1) * LpcCell <= texture.GetWidth()
+            && (row + 1) * LpcCell <= texture.GetHeight();
+        if (layer.Visible) layer.RegionRect = new Rect2(frame * LpcCell, row * LpcCell, LpcCell, LpcCell);
+    }
+
+    private bool TryPlayLpcGuard()
+    {
+        if (_workshopLpcSprite is not null || !HasLpcShieldWardrobe || _guardProgress <= .001f)
+            return false;
+
+        if (_guardProgress >= .999f && _moving && _guardMoving)
+        {
+            string walk = $"guardwalk_{FacingDirection}";
+            if (_sprite.Animation != walk || !_sprite.IsPlaying()) _sprite.Play(walk);
+            return true;
+        }
+
+        string guard = $"guard_{FacingDirection}";
+        if (_sprite.Animation != guard) _sprite.Animation = guard;
+        if (_sprite.IsPlaying()) _sprite.Pause();
+        int frame = Mathf.RoundToInt(_guardProgress * (_sprite.SpriteFrames.GetFrameCount(guard) - 1));
+        if (_sprite.Frame != frame) _sprite.SetFrameAndProgress(frame, 0);
+        return true;
     }
 
     private void UpdateWardrobePortrait()
     {
         var idle = (AtlasTexture)_sprite.SpriteFrames.GetFrameTexture("idle_down", 0);
         using var atlas = idle.Atlas.GetImage();
-        using var composition = atlas.GetRegion(new Rect2I(0, 0, LpcCell, LpcCell));
         var cell = new Rect2I(0, 0, LpcCell, LpcCell);
+        using var composition = Image.CreateEmpty(LpcCell, LpcCell, false, Image.Format.Rgba8);
+        if (_wardrobePieces.TryGetValue("offhand", out var offhand)
+            && WardrobeSheet(offhand + "_back", "idle") is { } backSheet)
+        {
+            using var back = backSheet.GetImage();
+            composition.BlendRect(back, cell, Vector2I.Zero);
+        }
+        composition.BlendRect(atlas, cell, Vector2I.Zero);
         foreach (string slot in _wardrobeLayers.Keys)
         {
             if (!_wardrobePieces.TryGetValue(slot, out var piece) || WardrobeSheet(piece, "idle") is not { } sheet) continue;
@@ -131,6 +177,11 @@ public partial class RpgMakerCharacterAnimator
         {
             layer.Scale = Vector2.One;
             layer.Offset = _lpcNativeOffset;
+        }
+        if (_offhandBackLayer is not null)
+        {
+            _offhandBackLayer.Scale = Vector2.One;
+            _offhandBackLayer.Offset = _lpcNativeOffset;
         }
     }
 }

@@ -20,7 +20,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/chest_plate_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/chest_plate_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/chest_plate_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_plate_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_plate_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/chest_plate_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/chest_plate_guardwalk.png"
       }
     },
     "chest_brigandine": {
@@ -29,7 +31,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/chest_brigandine_guardwalk.png"
       }
     },
     "cap_iron": {
@@ -38,7 +42,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/cap_iron_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/cap_iron_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/cap_iron_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/cap_iron_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/cap_iron_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/cap_iron_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/cap_iron_guardwalk.png"
       }
     },
     "hood_leather": {
@@ -47,7 +53,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/hood_leather_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/hood_leather_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/hood_leather_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/hood_leather_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/hood_leather_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/hood_leather_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/hood_leather_guardwalk.png"
       }
     },
     "boots_traveler": {
@@ -56,7 +64,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/boots_traveler_guardwalk.png"
       }
     },
     "boots_pilgrim": {
@@ -65,7 +75,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/boots_pilgrim_guardwalk.png"
       }
     },
     "boots_bone": {
@@ -74,7 +86,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/boots_bone_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/boots_bone_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/boots_bone_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_bone_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_bone_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/boots_bone_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/boots_bone_guardwalk.png"
       }
     },
     "gloves_leather": {
@@ -83,7 +97,9 @@
         "idle": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_idle.png",
         "walk": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_attack.png",
-        "dodge": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_dodge.png"
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/gloves_leather_guardwalk.png"
       }
     },
     "shield_aegis": {
@@ -93,6 +109,12 @@
         "walk": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_walk.png",
         "attack": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_attack.png",
         "dodge": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_dodge.png"
+      },
+      "back_action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_dodge.png"
       }
     }
   },
@@ -108,5 +130,31 @@
     "staff": "staff_attack.png",
     "greatsword": "greatsword_attack.png"
   },
-  "guard_sprite": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_guard.png"
+  "armed_back_action_variants": {
+    "sword": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_attack_sword.png",
+    "dagger": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_attack_dagger.png",
+    "staff": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_attack_staff.png",
+    "greatsword": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_attack_greatsword.png"
+  },
+  "fallback_sprite": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_fallback.png",
+  "guard_sprite": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_guard.png",
+  "guard_back_sprite": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_guard.png",
+  "guardwalk_sprites": {
+    "front": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_guardwalk.png",
+    "back": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_guardwalk.png"
+  },
+  "guard_body_sheets": {
+    "original": {
+      "guard": "godot/Assets/Art/SwordReference/lpc_guard.png",
+      "guardwalk": "godot/Assets/Art/SwordReference/lpc_guardwalk.png"
+    },
+    "ranger": {
+      "guard": "godot/Assets/Art/SwordReference/HeroVariants/ranger/lpc_guard.png",
+      "guardwalk": "godot/Assets/Art/SwordReference/HeroVariants/ranger/lpc_guardwalk.png"
+    },
+    "knight": {
+      "guard": "godot/Assets/Art/SwordReference/HeroVariants/knight/lpc_guard.png",
+      "guardwalk": "godot/Assets/Art/SwordReference/HeroVariants/knight/lpc_guardwalk.png"
+    }
+  }
 }

@@ -17,7 +17,7 @@ internal partial class ShieldGuardVisual : Node2D
         _shield = new Sprite2D
         {
             Name = "GuardShield",
-            Texture = GD.Load<Texture2D>("res://Assets/Art/SwordReference/GearModules/shield_aegis_guard.png"),
+            Texture = GD.Load<Texture2D>("res://Assets/Art/SwordReference/GearModules/shield_aegis_fallback.png"),
         };
         AddChild(_shield);
         Hide();
@@ -35,10 +35,10 @@ internal partial class ShieldGuardVisual : Node2D
         string pose = HeroSwordStroke.Facing(facing);
         (Vector2 hand, Vector2 raised, float tilt) = pose switch
         {
-            "up" => (new Vector2(-13, -22), new Vector2(-8, -27), -.14f),
-            "left" => (new Vector2(-10, -21), new Vector2(-13, -25), -.22f),
-            "right" => (new Vector2(10, -21), new Vector2(13, -25), .22f),
-            _ => (new Vector2(-13, -22), new Vector2(-7, -24), .10f),
+            "up" => (new Vector2(-15, -22), new Vector2(-9, -30), -.14f),
+            "left" => (new Vector2(10, -22), new Vector2(-14, -23), -.22f),
+            "right" => (new Vector2(-10, -22), new Vector2(13, -23), .22f),
+            _ => (new Vector2(14, -23), new Vector2(7, -20), .10f),
         };
         Position = (hand.Lerp(raised, amount) - facing * _impact * 4) * nativeScale;
         ZIndex = pose == "up" ? -1 : 1;

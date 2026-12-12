@@ -1602,3 +1602,17 @@ The C# build, creature atlas, enemy combat, surface, hero equipment, legacy sett
 The source sheets and prompt notes are in `art-v3/creatures/goblin-hd/`. The 176 runtime cels rebuild deterministically and use the source artwork dimensions. At the default game scale the Original LPC adventurer stands at 70.5 world pixels, the archer at 71.22, and the captain at 71.49. Both creature silhouettes keep their foot anchor. All four release anchors intersect their painted contact cels.
 
 A private Xvfb display rendered the workshop comparisons and the input-driven combat checks outside the user's desktop. The four standing comparisons, bow and charge contact, creature animation, surface streaming, exact texture import, and Linux pack and startup verification passed. Captures and logs are under `release/reviews/20261213-goblin-camera/`.
+
+## 2026-12-13 · LPC equipment and directional guard
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/shield_art | GPT-6 Luna | Produced directional buckler planes and the Original, Ranger, and Knight guard body sheets, with per-cel clip masks for displaced clothing. |
+| /root/shield_render | GPT-6 Luna | Integrated the guard and guard-walk body actions and the layered shield rendering in the player animator. |
+| /root/hero_lpc_clothing | GPT-6 Luna | Repainted headwear, chest pieces, gloves and boots against the native sprite cels and added their mask-aware guard sheets. |
+| /root/gear_final_audit | GPT-6 Luna | Independently reviewed the four static native guard facings for offhand placement and visible clipping. |
+| /root | Primary session | Verified the upstream LPC contribution guide, moved profile guard landmarks into the facing direction, removed residual pixels from replaced arms, synchronized overlays with the active body cel, and exercised the actual armory and campaign paths. |
+
+The source guide is the [Universal LPC generator contribution guide](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/blob/master/CONTRIBUTING.md). The rendered layers are original updates fitted to the project's previously credited LPC assets. The credit file records their attribution and license. Two stationary guard phases and nine guarded stride cels are available per facing and style.
+
+The deterministic packer verified 143 generated resources. Tests checked both shield planes against the body frame, forward shield silhouettes in both profiles, armory equipment and two-handed rules, four-facing original motion, actual shield-block damage, LPC trial roles and surface streaming. The private Xvfb run printed a pass after all four guard captures. An earlier conditional error on Workshop return referenced a disposed surface bell sprite. The final run passed with the lifetime check in place. The packaged resources match the editor imports, and the Linux executable started from an isolated data directory. Review and logs are under `release/reviews/20261213-lpc-gear/`.
