@@ -940,3 +940,11 @@ Repainted both goblins from high-resolution four-facing artwork. The archer has 
 The atlases retain the full painted texture data, at 14 and 9 source pixels per logical unit, and use the original 128-unit cell and foot origin. The new artwork appears in the dungeon, surface encounters, and Workshop. The animation, combat and overworld checks passed. Godot's imported base texture pixels matched the atlas PNGs.
 
 The updated Linux campaign launcher passed a clean start. Both new goblins were reviewed next to the original adventurer at normal in-game zoom.
+
+## 2026-12-12 — Goblin shading aligned with the LPC cast
+
+Matched the Goblin Archer, Captain, and charging Captain to the original adventurer and profession sprites. Dark plum outlines and grouped shades distinguish green skin, moss cloth, matte leather, and cool steel. The new palette follows the same materials in every direction and combat pose.
+
+All 176 cels keep their source resolution, transparency, anchors, and timing. The atlas rebuild and exact Godot import checks passed, along with the creature animation, enemy combat, and streamed surface campaign tests.
+
+Reviewed both goblins alongside the original adventurer and six professions in the native Workshop. Also checked the bow release and moving charge with the live enemy fixtures. The updated standalone Linux campaign started successfully.

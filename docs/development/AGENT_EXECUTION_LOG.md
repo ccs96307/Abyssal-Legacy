@@ -1563,3 +1563,16 @@ The 176 registered cels rebuild deterministically. The new 4088 × 1742 and 3972
 An independent normal-zoom Workshop run used the original LPC adventurer in the same view. It confirmed the archer's live arrow launch at frame 2, physical flight and impact, and the captain's charge silhouette held through the moving contact. The archer has a deliberately slender 41-unit standing silhouette. The captain's armor brings it to about 50 units including the helmet. The native captures, same-scale art comparison, action plate, import assertions and build logs are under `release/reviews/20261212-goblin-hd/`.
 
 The exported Linux launcher successfully started from an isolated save directory. Verified that both compiled goblin textures and their registry match the final imported resources byte for byte inside the packaged PCK.
+
+## 2026-12-12 · LPC goblin shading review
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/goblin_lpc_review | GPT-6 Luna | Sampled the adventurer and profession palettes and compared the goblin drafts at gameplay scale. Identified the ochre skin, amber leather, and fine value variation as visible mismatches. |
+| /root/goblin_lpc_palette | GPT-6 Luna | Produced compact material ramps and checked the archer and captain rest and stride banks at their authored resolution. |
+| /root/npc_cast_qa | GPT-6 Luna | Captured the Workshop comparison with the Original adventurer and six LPC professions and reran the input-driven bow and charge fixture. |
+| /root | Primary session | Generated an ImageGen style study with the LPC cast and both current goblins. Sampled the authored skin, leather, cloth, and armor hues, tuned the character ramps across combat cels, and integrated them in the reproducible packer. |
+
+Each 88-cel atlas retains its original dimensions, alpha bytes, frame rectangles, source density, foot origin, and combat anchors. The captain and its charging variant share a single atlas. The exact-import test confirmed both PNGs match Godot's base texture RGBA data and that every bow release point intersects the painted sprite. The C# build, creature animation, enemy combat, and streamed overworld checks passed. The art direction study, same-scale comparisons, and test records are in `release/reviews/20261212-goblin-lpc/`.
+
+Native OpenGL Workshop captures show both goblins at the in-game sprite scale. Bow release, flight and impact passed, as did the captain's held charge pose and traveling contact. The staged Linux pack contains exact copies of the current creature registry and both compiled textures. Its native executable and the installed campaign launcher each started with isolated saves.

@@ -85,8 +85,8 @@
           837
         ]
       },
-      "sha256": "a6c53fc87220b8fdf7fbcd15fd425d890316100ce5b38c9b3766c6840faefe2e",
-      "size_bytes": 4882779,
+      "sha256": "55777fa5279bb71c485b9ea00dd0bc22d9b209aa0cff097ce617e1c3a735096f",
+      "size_bytes": 2080438,
       "texture_pixels_per_unit": 14,
       "frame_rects": [
         [2360, 12, 333, 575, 732, 769],
@@ -239,8 +239,8 @@
       ],
       "foot_y": 864,
       "source_file": "art-v3/creatures/rebuild_goblins.py",
-      "sha256": "b8546e9e85b702fe5d5e9e055b1cc16aea6a0a1a14d425653f3979b53b5e22b5",
-      "size_bytes": 4735331,
+      "sha256": "02c4962f5f0a3c0d3343eda4500de3871c9405e495ab3c27a61152a1841672bc",
+      "size_bytes": 2130454,
       "texture_pixels_per_unit": 9,
       "frame_rects": [
         [396, 12, 326, 448, 412, 416],

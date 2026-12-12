@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from goblin_archer_hd import build_art as archer_art
 from goblin_captain_hd import build_art as captain_art
 from goblin_hd_common import CELL, FOOT
+from goblin_lpc_palette import style_painting
 from skeleton_family_art import record_asset
 from skeleton_warrior_art import pack_cels
 
@@ -20,6 +21,7 @@ SOURCES = {"goblin_archer": archer_art, "goblin_captain": captain_art}
 def render_cels(asset, directions, art):
     cell = CELL * art.density
     foot = FOOT * art.density
+    role = asset["id"].removeprefix("goblin_")
     for action in asset["action_order"]:
         for direction in directions:
             for frame in range(asset["actions"][action]["frames"]):
@@ -32,6 +34,11 @@ def render_cels(asset, directions, art):
                     raise ValueError(f"{label}: empty artwork or insufficient space at cell edge")
                 if action in ("idle", "walk") and box[3] != foot:
                     raise ValueError(f"{label}: foot contact leaves the {foot} px line")
+                crop = cel.crop(box)
+                styled = style_painting(crop, role)
+                if styled.getchannel("A").tobytes() != crop.getchannel("A").tobytes():
+                    raise ValueError(f"{label}: palette treatment changed the silhouette")
+                cel.paste(styled, box[:2])
                 yield cel
 
 
