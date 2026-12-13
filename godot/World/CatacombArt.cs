@@ -1,3 +1,4 @@
+using AbyssalLegacy.Art;
 using Godot;
 
 namespace AbyssalLegacy;
@@ -72,7 +73,8 @@ internal static class CatacombArt
             if (!map.IsWalkable(tile) || foot.DistanceSquaredTo(spawn) < 140 * 140 || foot.DistanceSquaredTo(exit) < 130 * 130)
                 continue;
             bool useColumn = (tile.X + tile.Y) % 3 == 0;
-            var fixture = Place(world, useColumn ? column : barrel, foot, useColumn ? 45 : 38);
+            var fixture = Place(world, useColumn ? column : barrel, foot, useColumn ? 55 : 45);
+            PlaceContactShadow(world, foot, useColumn ? 35 : 39, 13);
             fixture.Name = useColumn ? "SolidTallColumn" : "SolidBarrel";
             // Anchor Y sorting at the feet; the sprite can then pass in front of actors
             // approaching from the north and behind actors approaching from the south.
@@ -108,6 +110,7 @@ internal static class CatacombArt
     private static Sprite2D PlaceSolid(Node2D world, Texture2D texture, Vector2 foot, float width, float solidWidth, float solidDepth, string name)
     {
         var fixture = Place(world, texture, foot, width);
+        PlaceContactShadow(world, foot, solidWidth * 1.2f, 14);
         AddFootprint(world, foot + new Vector2(0, -solidDepth * .5f), solidWidth, solidDepth, name);
         return fixture;
     }
@@ -121,17 +124,17 @@ internal static class CatacombArt
 
     private static Sprite2D Place(Node2D world, Texture2D texture, Vector2 foot, float width)
     {
-        float scale = width / texture.GetWidth();
-        var sprite = new Sprite2D
-        {
-            Texture = texture,
-            Position = foot,
-            Offset = new Vector2(0, -texture.GetHeight() * .5f),
-            Scale = Vector2.One * scale,
-            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-        };
+        var sprite = GroundedPropArt.CreateSprite(texture, foot, width, ChamberArt.DungeonTint(1));
         world.AddChild(sprite);
         return sprite;
+    }
+
+    private static void PlaceContactShadow(Node2D world, Vector2 foot, float width, float depth)
+    {
+        var shadow = GroundedPropArt.CreateShadow(new Vector2(width, depth));
+        shadow.Position += foot;
+        shadow.ZIndex = -5;
+        world.AddChild(shadow);
     }
 
     private static void AddLight(Node2D parent, Texture2D glow, Vector2 position, string color, float radius, float energy)

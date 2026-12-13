@@ -1439,7 +1439,7 @@ public partial class Main : Node2D
     private WorldMarker SpawnMarker(string id, string kind, string name, string detail, Vector2 position, string icon,
         string? preferredHumanSheet = null, bool syncCampIdle = true)
     {
-        var marker = new WorldMarker { Name = $"Marker_{id.Replace('-', '_')}" };
+        var marker = new WorldMarker { Name = $"Marker_{id.Replace('-', '_')}", DungeonFloor = _floor };
         string? humanSheet = preferredHumanSheet ?? HumanNpcVisual.SheetForMarker(kind);
         marker.Configure(id, kind, name, detail, humanSheet is null ? icon : "");
         marker.Position = position;

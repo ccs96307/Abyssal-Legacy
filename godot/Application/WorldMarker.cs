@@ -25,6 +25,7 @@ public partial class WorldMarker : Node2D
             if (_label is not null) _label.Position = new Vector2(_label.Position.X, value);
         }
     }
+    internal int DungeonFloor { get; set; }
     public bool DrawRing { get; set; } = true;
     public bool IsUsed { get; private set; }
 
@@ -56,15 +57,17 @@ public partial class WorldMarker : Node2D
         ZIndex = Kind == "chest" ? 0 : 2;
         if (MakeIcon() is { } icon)
         {
-            _sprite = new Sprite2D { Texture = icon, Centered = true, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
             if (Kind == "chest")
             {
-                _sprite.Hframes = 2;
-                _sprite.Offset = new Vector2(0, -19);
+                float width = DungeonFloor > 0 ? 76f : GroundedPropArt.VisibleWidth(icon, 2);
+                _sprite = GroundedPropArt.CreateSprite(icon, Vector2.Zero, width, ChamberArt.DungeonTint(DungeonFloor), 2);
+                AddChild(GroundedPropArt.CreateShadow(new Vector2(61, 17)));
                 var obstacle = new StaticBody2D { Name = "ChestBody", Position = new Vector2(0, 1), CollisionLayer = 1, CollisionMask = 0 };
                 obstacle.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(52, 16) } });
                 AddChild(obstacle);
             }
+            else
+                _sprite = new Sprite2D { Texture = icon, Centered = true, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
             FitLootIcon(icon);
             AddChild(_sprite);
         }
@@ -88,7 +91,7 @@ public partial class WorldMarker : Node2D
         {
             _label.ClipText = true;
             _label.Size = new Vector2(152, 18);
-            _label.Position = new Vector2(-76, -54);
+            _label.Position = new Vector2(-76, Mathf.Min(-54, PropLabelY(_sprite)));
         }
 
         if (Kind is "waystone" or "waystone_awake" or "grave" or "trail" or "cache" or "fungus" or "altar"
@@ -105,7 +108,16 @@ public partial class WorldMarker : Node2D
                 "building_bed" => "bed",
                 _ => Kind,
             };
-            AttachProp(WorkshopProp.Create(propKind, Vector2.Zero));
+            var prop = WorkshopProp.Create(propKind, Vector2.Zero);
+            if (DungeonFloor > 0)
+            {
+                prop.DungeonFloor = DungeonFloor;
+                prop.PresentationWidth = propKind switch
+                {
+                    "waystone" => 125f, "altar" => 132f, "grave" => 83f, "fungus" => 110f, "crate" => 59f, _ => 0f,
+                };
+            }
+            AttachProp(prop);
         }
     }
 
@@ -161,10 +173,18 @@ public partial class WorldMarker : Node2D
         // The marker itself is a direct child of the Y-sorted world. Put the physical art
         // on the actor's depth plane so the whole prop sorts by its foot anchor.
         ZIndex = 0;
-        if (_label is not null) _label.ZIndex = 2;
+        if (_label is not null)
+        {
+            _label.ZIndex = 2;
+            if (DungeonFloor > 0) LabelOffsetY = Mathf.Min(LabelOffsetY, PropLabelY(prop.GetNodeOrNull<Sprite2D>("PropArt")));
+        }
         if (_sprite is not null) _sprite.Hide();
         if (IsUsed) _prop.SetUsed();
     }
+
+    private static float PropLabelY(Sprite2D? sprite) => sprite is null
+        ? -45f
+        : sprite.Position.Y + sprite.GetRect().Position.Y * sprite.Scale.Y - 16f;
 
     public void SetHighlighted(bool highlighted)
     {
@@ -194,7 +214,6 @@ public partial class WorldMarker : Node2D
         _pulse += (float)delta;
         if (Kind == "chest")
         {
-            _sprite.Scale = Vector2.One * (1f + (IsUsed ? 0f : Mathf.Sin(_pulse * 2.1f) * .018f));
             _usedEffectAge = Mathf.Min(2f, _usedEffectAge + (float)delta);
             QueueRedraw();
             return;

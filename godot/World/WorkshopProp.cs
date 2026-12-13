@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using AbyssalLegacy.Art;
 
 namespace AbyssalLegacy;
 
@@ -15,7 +16,12 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
     private float _responseAge = 2f;
     private Node2D _effects = null!;
     private Color _baseColor = Colors.White;
+    private Vector2 _baseSpriteScale = Vector2.One;
     public string Kind { get; private set; } = "chest";
+    /// <summary>Applies the quieter palette used for props placed in dungeon rooms.</summary>
+    internal int DungeonFloor { get; set; }
+    /// <summary>Optional explicit visible art width in world pixels; zero keeps the workshop size.</summary>
+    internal float PresentationWidth { get; set; }
     public bool IsUsed { get; private set; }
     public Action? BladeCut { get; set; }
     public bool Solid { get; set; }
@@ -32,35 +38,56 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
     public override void _Ready()
     {
         if (BladeCut is not null) AddToGroup("blade_cuttable");
-        var (path, scale, lift) = Kind switch
+        var (path, scale) = Kind switch
         {
-            "brazier" or "hearth" => ("DungeonTiles/Catacomb/BrazierBase.png", .72f, .43f),
-            "door" => ("DungeonTiles/Catacomb/Arch.png", 1f, .48f),
-            "lever" => ("DungeonTiles/Catacomb/BrokenColumn.png", .76f, .4f),
-            "altar" => ("Camp/Altar.png", 1.24f, .42f),
-            "flora" => ("SunlitCamp/Native27/Variants/Flowers_46.png", 2.5f, .42f),
-            "fungus" or "spores" => ("Landmarks/Mycelium.png", .57f, .43f),
-            "workbench" => ("Camp/Workbench.png", 1.27f, .40f),
-            "bed" => ("Camp/Bed.png", 1.27f, .25f),
-            "grave" => ("Landmarks/Sentinel.png", .69f, .44f),
-            "waystone" => ("Landmarks/Reliquary.png", .58f, .47f),
-            "crate" => ("SunlitCamp/Native27/Variants/Crates_54.png", 1.5f, .32f),
-            "loot" => ("Camp/Workbench.png", 1.1f, .38f),
-            "chest" => ("Dungeon/TreasureChest.png", 1.22f, .34f),
-            _ => ("", 1f, 0f)
+            "brazier" or "hearth" => ("DungeonTiles/Catacomb/BrazierBase.png", .72f),
+            "door" => ("DungeonTiles/Catacomb/Arch.png", 1f),
+            "lever" => ("DungeonTiles/Catacomb/BrokenColumn.png", .76f),
+            "altar" when DungeonFloor > 0 => ("Landmarks/Reliquary.png", .64f),
+            "altar" => ("Camp/Altar.png", 1.24f),
+            "flora" => ("SunlitCamp/Native27/Variants/Flowers_46.png", 2.5f),
+            "fungus" or "spores" => ("Landmarks/Mycelium.png", .57f),
+            "workbench" => ("Camp/Workbench.png", 1.27f),
+            "bed" => ("Camp/Bed.png", 1.27f),
+            "grave" => ("Landmarks/Sentinel.png", .69f),
+            "waystone" or "reliquary" => ("Landmarks/Reliquary.png", .58f),
+            "crate" when DungeonFloor > 0 => ("DungeonTiles/Catacomb/Barrel.png", .55f),
+            "crate" => ("SunlitCamp/Native27/Variants/Crates_54.png", 1.5f),
+            "salvage" => ("DungeonTiles/Catacomb/Barrel.png", .46f),
+            "loot" => ("Camp/Workbench.png", 1.1f),
+            "chest" => ("Dungeon/TreasureChest.png", 1.22f),
+            _ => ("", 1f)
         };
         if (path.Length != 0)
         {
             var texture = GD.Load<Texture2D>(Art + path);
-            _sprite = new Sprite2D
+            int frames = Kind == "chest" ? 2 : 1;
+            float width = PresentationWidth > 0
+                ? PresentationWidth
+                : GroundedPropArt.VisibleWidth(texture, frames) * scale;
+            _baseColor = Kind switch
             {
-                Name = "PropArt", Texture = texture, Scale = Vector2.One * scale,
-                Offset = Vector2.Up * texture.GetHeight() * lift,
-                Hframes = Kind == "chest" ? 2 : 1,
+                "grave" => new Color("#8b9db4"), "spores" => new Color("#bdb183"),
+                _ => ChamberArt.DungeonTint(DungeonFloor),
             };
-            _baseColor = Kind switch { "grave" => new Color("#8b9db4"), "spores" => new Color("#bdb183"), _ => Colors.White };
+            _sprite = GroundedPropArt.CreateSprite(texture, Vector2.Zero, width, Colors.White, frames);
+            _sprite.Name = "PropArt";
+            _baseSpriteScale = _sprite.Scale;
             _sprite.SelfModulate = _baseColor;
             AddChild(_sprite);
+            // The shadow describes the contact patch, not the full silhouette (door, tree, etc.).
+            float baseWidth = width * (Kind is "flora" or "fungus" or "spores" ? .38f : .72f);
+            var shadow = GroundedPropArt.CreateShadow(new Vector2(baseWidth, Mathf.Max(4f, baseWidth * .22f)), .38f);
+            shadow.Name = "ContactShadow";
+            shadow.ZIndex = -1;
+            AddChild(shadow);
+        }
+        else if (Kind is "water" or "sign")
+        {
+            var shadow = GroundedPropArt.CreateShadow(Kind == "water" ? new Vector2(DungeonFloor > 0 ? 90 : 72, 16) : new Vector2(40, 9), .38f);
+            shadow.Name = "ContactShadow";
+            shadow.ZIndex = -1;
+            AddChild(shadow);
         }
 
         if (Kind is "brazier" or "hearth")
@@ -68,7 +95,7 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
             _flame = new Sprite2D
             {
                 Name = "Flame", Texture = GD.Load<Texture2D>(Art + "SunlitCamp/Firepit/flame_cels.png"),
-                Hframes = 8, Position = new Vector2(0, -52), Scale = Vector2.One * 1.34f,
+                Hframes = 8, Position = new Vector2(0, _sprite!.GetRect().Position.Y * _sprite.Scale.Y + 9f),
             };
             AddChild(_flame);
         }
@@ -111,6 +138,11 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
             };
             body.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(width, depth) } });
             AddChild(body);
+        }
+        if (Kind == "salvage")
+        {
+            SetProcess(false);
+            return;
         }
         _effects = new WorkshopPropEffects { Name = "PropEffects", ZIndex = 1 };
         AddChild(_effects);
@@ -155,12 +187,12 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
             if (Kind == "spores" && IsUsed) sprite.SelfModulate = _baseColor.Darkened(.35f);
             if (Kind == "fungus" && IsUsed)
             {
-                sprite.Scale = new Vector2(.57f, .27f);
+                sprite.Scale = new Vector2(_baseSpriteScale.X, _baseSpriteScale.Y * .47f);
                 sprite.SelfModulate = new Color("#91a39e");
             }
             if (Kind is "bed" or "workbench" or "crate" && IsUsed)
                 sprite.SelfModulate = new Color("#cdbda0");
-            if (Kind is "waystone" or "altar" or "grave")
+            if (Kind is "waystone" or "reliquary" or "altar" or "grave")
                 sprite.SelfModulate = _baseColor.Lerp(IsUsed ? new Color("#a2cfbd") : new Color("#c5c8bf"),
                     IsUsed ? .50f + .13f * idle : .14f + .10f * idle);
         }
@@ -189,21 +221,19 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
     public override void _Draw()
     {
         float age = IsUsed ? _useAge : _responseAge;
-        Color shadow = new("#0d131bbb");
-        DrawRect(new Rect2(-28, 1, 56, 11), shadow);
-        DrawRect(new Rect2(-22, -1, 44, 15), shadow);
         switch (Kind)
         {
+            case "water" when DungeonFloor > 0: DrawStoneSpring(age); break;
             case "water": DrawBasin(age); break;
             case "sign": DrawSign(); break;
-            case "lever": DrawLever(); break;
+            case "lever" when DungeonFloor == 0: DrawLever(); break;
         }
     }
 
     internal void DrawEffects()
     {
         float age = IsUsed ? _useAge : _responseAge;
-        if (Kind is "waystone" or "altar" or "grave")
+        if (Kind is "waystone" or "reliquary" or "altar" or "grave")
         {
             var color = IsUsed ? new Color("#95dfbf") : new Color("#bda16a");
             int step = (int)(_clock * 5f) % 7;
@@ -212,6 +242,8 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
         }
         if (Kind is "chest" or "crate" or "workbench" or "bed" or "door")
             DrawFixtureDetails();
+        if (Kind == "lever" && DungeonFloor > 0)
+            DrawDungeonLever();
         if (age > 0 && age < .64f)
         {
             Color hue = Kind switch
@@ -244,7 +276,7 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
             case "chest":
                 if (!IsUsed) _effects.DrawRect(new Rect2(-2, -17, 4, 2), brass);
                 break;
-            case "crate":
+            case "crate" when DungeonFloor == 0:
                 _effects.DrawRect(new Rect2(-12, -19, IsUsed ? 24 : 7, 2),
                     IsUsed ? new Color("#392c25") : brass);
                 if (IsUsed) _effects.DrawRect(new Rect2(-11, -23, 24, 4), new Color("#9f7954"));
@@ -262,6 +294,55 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
                 _effects.DrawRect(new Rect2(-2, -56, 4, 3), IsUsed ? new Color("#aeebc4") : brass);
                 break;
         }
+    }
+
+    private void DrawStoneSpring(float age)
+    {
+        var tint = ChamberArt.DungeonTint(DungeonFloor);
+        Vector2[] outer = [new(-45, -21), new(-33, -37), new(33, -37), new(45, -21),
+            new(45, -12), new(32, 0), new(-32, 0), new(-45, -12)];
+        DrawColoredPolygon(outer, new Color("#2a292a") * tint);
+        DrawColoredPolygon([new(-42, -21), new(-32, -34), new(32, -34), new(42, -21),
+            new(30, -10), new(-30, -10)], new Color("#a49e89") * tint);
+        DrawColoredPolygon([new(-43, -21), new(-33, -35), new(32, -35), new(37, -31),
+            new(-31, -31), new(-38, -22)], new Color("#c2b89c") * tint);
+        DrawColoredPolygon([new(-40, -19), new(-30, -10), new(30, -10), new(40, -19),
+            new(40, -13), new(30, -3), new(-30, -3), new(-40, -13)], new Color("#6e695d") * tint);
+        DrawColoredPolygon([new(-34, -22), new(-26, -30), new(26, -30), new(34, -22),
+            new(25, -14), new(-25, -14)], new Color("#333d3f"));
+        DrawColoredPolygon([new(-34, -22), new(-26, -30), new(26, -30), new(30, -27),
+            new(-24, -27), new(-30, -20)], new Color("#243638"));
+        var water = IsUsed && age > .7f ? new Color("#365054") : new Color("#4e8a89");
+        DrawColoredPolygon([new(-31, -22), new(-24, -27), new(24, -27), new(31, -22),
+            new(24, -15), new(-24, -15)], water);
+        for (int x = -25; x <= 25; x += 10)
+        {
+            DrawRect(new Rect2(x, -33, 1, 3), new Color("#827a65") * tint);
+            DrawRect(new Rect2(x + 1, -11, 7, 1), new Color("#c0b398") * tint);
+            DrawRect(new Rect2(x - 2, -10, 2, 6), new Color("#4f4d48") * tint);
+            DrawRect(new Rect2(x, -8, 2 + (x & 3), 2), new Color("#817964") * tint);
+        }
+        if (IsUsed && age > .7f) return;
+        for (int i = 0; i < 3; i++)
+        {
+            float x = -23 + i * 16 + Mathf.Round(Mathf.Sin(_clock * 1.8f + i * 1.7f) * 3f);
+            DrawRect(new Rect2(x, -22 - i % 2 * 3, 9 - i, 1), new Color("#a5caca"));
+        }
+    }
+
+    private void DrawDungeonLever()
+    {
+        // Set the iron plate into the existing stone pedestal, at the same foot as its collision.
+        int tilt = IsUsed ? -10 : 9;
+        var pivot = new Vector2(1, -21);
+        var tip = pivot + new Vector2(tilt, -20);
+        _effects.DrawRect(new Rect2(-8, -25, 19, 11), new Color("#302c2a"));
+        _effects.DrawRect(new Rect2(-6, -24, 15, 8), new Color("#736656"));
+        _effects.DrawLine(pivot, tip, new Color("#261e1b"), 6);
+        _effects.DrawLine(pivot, tip, new Color("#b6a590"), 3);
+        var grip = IsUsed ? new Color("#8baa95") : new Color("#b68256");
+        _effects.DrawRect(new Rect2(tip - new Vector2(4, 4), new Vector2(8, 6)), grip);
+        _effects.DrawRect(new Rect2(tip - new Vector2(3, 3), new Vector2(4, 1)), grip.Lightened(.24f));
     }
 
     private void DrawBasin(float age)

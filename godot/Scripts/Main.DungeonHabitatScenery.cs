@@ -57,30 +57,19 @@ public partial class Main
 
                 Vector2 foot = DungeonWorld.CellCenter(cell);
                 // Existing events, persistent markers, and carved furnishing accents retain priority.
-                if (dungeon.FurnishingSites.Any(site => DungeonWorld.CellCenter(site).DistanceSquaredTo(foot) < 44 * 44)) continue;
-                if (_worldMarkers.Any(marker => marker.GlobalPosition.DistanceSquaredTo(foot) < 62 * 62)) continue;
+                if (dungeon.FurnishingSites.Any(site => DungeonWorld.CellCenter(site).DistanceSquaredTo(foot) < 64 * 64)) continue;
+                if (_worldMarkers.Any(marker => marker.GlobalPosition.DistanceSquaredTo(foot) < 83 * 83)) continue;
 
                 string kind = palette[rng.Next(palette.Length)];
-                if (kind == "crate")
+                var prop = WorkshopProp.Create(kind == "crate" ? "salvage" : kind, foot);
+                prop.DungeonFloor = _floor;
+                prop.PresentationWidth = kind switch
                 {
-                    // WorkshopProp crates intentionally have a footprint; use the small dungeon
-                    // barrel art directly for noninteractive, collision-free salvage instead.
-                    _worldRoot.AddChild(new Sprite2D
-                    {
-                        Name = "HabitatSalvage",
-                        Texture = GD.Load<Texture2D>("res://Assets/Art/DungeonTiles/Catacomb/Barrel.png"),
-                        Position = foot + new Vector2(0, -8), Scale = Vector2.One * 0.38f,
-                        TextureFilter = TextureFilterEnum.Nearest,
-                    });
-                }
-                else
-                {
-                    var prop = WorkshopProp.Create(kind, foot);
-                    prop.Solid = false;
-                    prop.Scale = Vector2.One * (0.88f + (float)rng.NextDouble() * 0.18f);
-                    prop.ZIndex = 0;
-                    _worldRoot.AddChild(prop);
-                }
+                    "fungus" or "spores" => 94f, "grave" => 73f, "lever" => 48f,
+                    "brazier" => 47f, "waystone" => 98f, _ => 45f,
+                };
+                prop.PresentationWidth *= 0.92f + (float)rng.NextDouble() * 0.16f;
+                _worldRoot.AddChild(prop);
 
                 if (habitat == DungeonHabitat.WebbedCavern && cluster == 0)
                     AddHabitatAccent(_dungeonWebTexture ??= MakePixelWeb(), foot + new Vector2(-18, -6), 0.9f);

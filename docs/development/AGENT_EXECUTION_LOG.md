@@ -1683,3 +1683,15 @@ A separate headless matrix exercised 16 floor and seed combinations. Each sample
 References include the [RPG Maker MZ asset standards](https://rpgmakerofficial.com/product/MZ_help-en/01_11_01.html) for 48-pixel wall autotiles and the [Godot terrain guide](https://docs.godotengine.org/en/stable/tutorials/2d/using_tilesets.html) for matching corners and sides. The runtime sprites are original pixel artwork generated at the native grid size by `art-v3/dungeon/walls/pack_wall_atlas.py`.
 
 The packer verified the 255 painted masks, zero-mask transparency, 2,048 feasible two-cell edge neighborhoods and solid one-cell partitions. Game tests passed for 12 seeds, wall collision and rolling, the original portcullis and torches, and ecology. The same-seed screenshots at 1280 × 720 were rendered on a private Xvfb display and checked against the prior dungeon art. Captures and logs are under `release/reviews/20261213-dungeon-walls/`.
+
+## 2026-12-13 · Dungeon prop footing, scale, and materials
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/footing_audit | GPT-6 Luna | Traced the separated rectangular shadows under live fixtures and wrote the headless grounding regression for the chest and habitat fungus. |
+| /root/grounded_sprite_art | GPT-6 Luna | Implemented cached texture alpha measurements and a compact shared contact shadow. |
+| /root/grounded_workshop_props | GPT-6 Luna | Integrated grounded scaling and interaction responses into the reusable workshop and dungeon prop renderer. |
+| /root/surface_shadow_audit | GPT-6 Luna | Reviewed the surface paths and independently compared native same-seed dungeon captures. Confirmed the fungi, shrine, and barrel grounding and flagged an offset lever in the first capture. |
+| /root | Primary session | Preserved foot-based depth sorting and chest frame alignment, integrated the dungeon palette, prop sizing, collision clearance and event scenery, mounted the lever on its pedestal, revised the spring basin, and captured and exported the native game. |
+
+Verified a zero-warning Debug build, the campaign chest and fungal contact anchors, closed and open chest frames, continuous shadow alpha, non-solid habitat dressing, and approach tiles. Growth scene, enemy variety, movement, ecology, workshop, and five-floor progression checks passed. Native 1280 × 720 comparisons use seed 5904289 on Floors 1–4, with extra captures of the spring and lever. The staged standalone Linux export launched in an isolated headless session. Captures and logs are under `release/reviews/20261213-dungeon-prop-grounding/`.

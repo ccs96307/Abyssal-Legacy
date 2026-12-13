@@ -1002,3 +1002,9 @@ The deterministic ecology, dungeon combat, room regeneration, settled repopulati
 Redrew dungeon walls on the 48-pixel grid. Each cell uses the surrounding eight floor positions to join the wall faces, coping and corners. The new atlas covers inner and outer corners, corridor junctions, and single-cell partitions. Walls across floors 1–5 share a readable raised perspective while retaining their floor colors. Door and jail paving uses the visual floor mask, so the wall art surrounds the opening without changing movement or collision.
 
 The atlas builder checked all 255 wall masks and all 2,048 possible shared-edge neighborhoods. The native scene test checked 12 generated seeds. Corridor movement, wall impact, portcullis collision, and ecology regression checks passed. Matched-seed captures show the new joins on four floors.
+
+## 2026-12-13 — Grounded dungeon scenery
+
+Dungeon landmarks and shared workshop fixtures now sit on compact shadows placed at their visible base. The mushroom beds, reliquaries, gates, banners and treasure chests use separate sizes for their roles, with materials and lighting tuned to each floor. Spring basins have recessed water and masonry rims, and the ambush lever mounts directly on its stone pedestal. Terrain clearance checks keep larger fixtures away from doorway cells. Treasure chests keep the same grounded baseline through both frames.
+
+Verified the new campaign grounding regression, live movement and collision, dungeon ecology and encounters, all five floors, and the workshop. Reviewed native comparisons of the same seed and checked a standalone Linux export.
