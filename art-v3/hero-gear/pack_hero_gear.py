@@ -4,9 +4,9 @@ import argparse
 import json
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
-from wardrobe_accessories import carried_shield_layers, guard_body_pose, guard_shield, guard_shield_layers
+from wardrobe_accessories import SLASH_OFFHAND, carried_shield_layers, guard_body_pose, guard_shield, guard_shield_layers
 from wardrobe_clothing import SLASH_HANDS, clip_guard_overlay, fitted_clothing, guard_clothing, slash_grip_mask
 from wardrobe_head import headwear
 from wardrobe_collection_head import collection_head
@@ -26,6 +26,8 @@ WEAPON_SHEETS = {
     "sword": "slash_attack.png", "dagger": "dagger_attack.png",
     "staff": "staff_attack.png", "greatsword": "greatsword_attack.png",
 }
+ONE_HAND_SHEETS = ("slash_attack.png", "slash_blade_mask.png", "dagger_attack.png",
+                   "dagger_blade_mask.png", "lpc_unarmed_attack.png")
 PARTS = {
     "chest_plate": "chest", "chest_brigandine": "chest",
     "cap_iron": "head", "hood_leather": "head",
@@ -142,6 +144,15 @@ def weapon_occlusion(armed, unarmed):
     return ImageChops.invert(occupied)
 
 
+def fit_one_hand_attack(sheet):
+    """Keep the same striking arm through the rear follow-through."""
+    output = sheet.copy()
+    row = DIRECTIONS.index("up")
+    for frame in (4, 5):
+        output.paste(ImageOps.mirror(source_cell(sheet, frame, row)), (frame * 128, row * 128))
+    return output
+
+
 def generate_all():
     sources = {action: load(filename) for action, filename in ACTION_SHEETS.items()}
     weapon_masks = {kind: weapon_occlusion(load(path), sources["attack"]) for kind, path in WEAPON_SHEETS.items()}
@@ -176,7 +187,7 @@ def generate_all():
                 info = pose_measure(body, direction, action)
                 for name, slot in PARTS.items():
                     if slot == "offhand":
-                        back, layer = carried_shield_layers(direction, body, info)
+                        back, layer = carried_shield_layers(direction, body, info, action, frame)
                         generated[OUT / f"{name}_back_{action}.png"].paste(back, (frame * 128, row * 128))
                     else:
                         layer = fitted_piece(name, slot, direction, body, info, action, frame)
@@ -209,7 +220,7 @@ def generate_all():
         body = source_cell(idle, 0, row)
         info = pose_measure(body, direction, "idle")
         for pose, raised in enumerate((False, True)):
-            back, front = guard_shield_layers(direction, body, info, raised)
+            back, front = guard_shield_layers(direction, body, info, "idle", 0, raised)
             guard_back.paste(back, (pose * 128, row * 128))
             guard_front.paste(front, (pose * 128, row * 128))
     generated[OUT / "shield_aegis_guard.png"] = guard_front
@@ -222,7 +233,7 @@ def generate_all():
         for frame in range(walk.width // 128):
             body = source_cell(walk, frame, row)
             info = pose_measure(body, direction, "walk")
-            back, front = guard_shield_layers(direction, body, info, True)
+            back, front = guard_shield_layers(direction, body, info, "walk", frame, True)
             walk_guard_back.paste(back, (frame * 128, row * 128))
             walk_guard_front.paste(front, (frame * 128, row * 128))
     generated[OUT / "shield_aegis_guardwalk.png"] = walk_guard_front
@@ -248,7 +259,7 @@ def generate_all():
             info = pose_measure(reference, direction, "idle")
             for pose, raised in enumerate((False, True)):
                 body = source_cell(style_idle, 0, row)
-                fitted, clip = guard_body_pose(body, reference, info, direction, raised)
+                fitted, clip = guard_body_pose(body, reference, info, direction, "idle", 0, raised)
                 guard_body.paste(fitted, (pose * 128, row * 128))
                 if style == "original":
                     guard_clips.paste(clip, (pose * 128, row * 128))
@@ -256,7 +267,7 @@ def generate_all():
                 reference_walk = source_cell(sources["walk"], frame, row)
                 walk_info = pose_measure(reference_walk, direction, "walk")
                 body_walk = source_cell(style_walk, frame, row)
-                fitted, clip = guard_body_pose(body_walk, reference_walk, walk_info, direction, True)
+                fitted, clip = guard_body_pose(body_walk, reference_walk, walk_info, direction, "walk", frame, True)
                 guardwalk_body.paste(fitted, (frame * 128, row * 128))
                 if style == "original":
                     walk_clips.paste(clip, (frame * 128, row * 128))
@@ -383,6 +394,31 @@ def generate_all():
                 back_layer.putalpha(ImageChops.multiply(back_layer.getchannel("A"), mask))
                 generated[OUT / f"{name}_back_attack_{kind}.png"] = back_layer
 
+    # Keep the archival LPC pose sheets intact. The campaign and armory
+    # share these one-handed runtime sheets, paired with their fitted gear.
+    for style_root in style_roots.values():
+        for filename in ONE_HAND_SHEETS:
+            source = style_root / filename
+            if source.exists():
+                with Image.open(source) as original:
+                    generated[style_root / "Combat" / filename] = fit_one_hand_attack(original.convert("RGBA"))
+
+    for name in (*PARTS, "shield_aegis_back"):
+        for action in ("attack", "attack_sword", "attack_dagger"):
+            path = OUT / f"{name}_{action}.png"
+            generated[path] = fit_one_hand_attack(generated[path])
+
+    for row, direction in enumerate(DIRECTIONS):
+        for frame, (x, y) in enumerate(SLASH_OFFHAND[direction]):
+            if direction == "left":
+                continue  # the torso can cover the far shield
+            x = 127 - x if direction == "up" and frame >= 4 else x
+            for action in ("attack", "attack_sword", "attack_dagger"):
+                shield = source_cell(generated[OUT / f"shield_aegis_{action}.png"], frame, row)
+                wrist = shield.getchannel("A").crop((x - 2, y - 2, x + 3, y + 3))
+                if wrist.histogram()[255] < 5:
+                    raise ValueError(f"Shield lost the off-hand at {direction}/{frame}/{action}")
+
     for name in COLLECTION_PARTS:
         front = source_cell(generated[OUT / f"{name}_idle.png"], 0, 0)
         bounds = front.getbbox()
@@ -435,8 +471,10 @@ def contact_sheet(generated):
     for k, (action, frame) in enumerate(states):
         if action in ("guard", "guardwalk"):
             source = generated[OUT.parent / f"lpc_{action}.png"]
+        elif action == "attack":
+            source = generated[OUT.parent / "Combat" / WEAPON_SHEETS["sword"]]
         else:
-            source = load(WEAPON_SHEETS["sword"] if action == "attack" else ACTION_SHEETS[action])
+            source = load(ACTION_SHEETS[action])
         suffix = "attack_sword" if action == "attack" else action
         for h, (style, pieces) in enumerate(sets):
             for row, direction in enumerate(DIRECTIONS):
@@ -468,6 +506,7 @@ def main():
         OUT.mkdir(parents=True, exist_ok=True)
         COLLECTION_ICONS.mkdir(parents=True, exist_ok=True)
         for path, image in generated.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
             image.save(path, optimize=True)
         manifest_path.write_text(manifest_text)
         PREVIEW.parent.mkdir(parents=True, exist_ok=True)

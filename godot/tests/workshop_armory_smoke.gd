@@ -57,11 +57,15 @@ func pose_matches(sprite: AnimatedSprite2D, action: String, row: int) -> bool:
 
 func shield_covers_facing(sprite: AnimatedSprite2D, row: int) -> bool:
 	if row == 0 or row == 3: return true
-	var layer_name := "Wardrobe_offhand" if row == 1 else "Wardrobe_offhand_back"
+	var layer_name := "Wardrobe_offhand_back" if row == 1 else "Wardrobe_offhand"
 	var layer := sprite.get_node(layer_name) as Sprite2D
 	var footprint := layer.texture.get_image().get_region(Rect2i(layer.region_rect)).get_used_rect()
 	if not footprint.has_area(): return false
 	return footprint.get_center().x < 58 if row == 1 else footprint.get_center().x > 70
+
+func gear_pixel_opaque(layer: Sprite2D, x: int, y: int) -> bool:
+	var image := layer.texture.get_image().get_region(Rect2i(layer.region_rect))
+	return image.get_pixel(x, y).a > 0.5
 
 func _run() -> void:
 	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
@@ -93,6 +97,11 @@ func _run() -> void:
 	var sprite := player.get_node("RpgMakerSprite") as AnimatedSprite2D
 	var animator := player.get_node("RpgMakerCharacterAnimator") as RpgMakerCharacterAnimator
 	if not check(pose_matches(sprite, "idle", 0), "Idle gear is not aligned with the visible hero cel"): return
+	var shield_idle := sprite.get_node("Wardrobe_offhand") as Sprite2D
+	var mirror_shield_pixel := portrait.texture.get_image().get_pixel(52 - 32, 79 - 30)
+	if not check(gear_pixel_opaque(shield_idle, 52, 79)
+			and mirror_shield_pixel.is_equal_approx(shield_idle.texture.get_image().get_pixel(52, 79)),
+		"The fitting mirror covered the shield face with the resting wrist"): return
 	var dressed := portrait.texture.get_image().get_data()
 	for jewelry in [["amulet", "SilverAmulet", "Silver Amulet"], ["ring", "EmberBand", "Ember Band"]]:
 		if not await press(test, "ArmorySlot_" + jewelry[0]): return
@@ -160,7 +169,31 @@ func _run() -> void:
 	if not check(armed_armor.texture.resource_path.ends_with("chest_plate_attack_sword.png"),
 		"Armed poses did not select the wardrobe sheet clipped against the sword"): return
 	await capture("workshop-equipped-attack")
-	await tick(24)
+	# Freeze the hero animator while checking each registered render cel.
+	# Pausing the sprite alone still lets the animator advance its strike.
+	animator.set_process(false)
+	var shield_front := sprite.get_node("Wardrobe_offhand") as Sprite2D
+	var wrists := [
+		[Vector2i(52, 79), Vector2i(53, 78), Vector2i(53, 80),
+		 Vector2i(55, 79), Vector2i(55, 79), Vector2i(55, 79)],
+		[Vector2i(75, 79), Vector2i(74, 75), Vector2i(73, 74),
+		 Vector2i(75, 71), Vector2i(74, 79), Vector2i(74, 79)]
+	]
+	for facing_index in 2:
+		var row := 0 if facing_index == 0 else 3
+		sprite.animation = "attack_" + FACING_NAMES[row]
+		for frame in 6:
+			sprite.set_frame_and_progress(frame, 0)
+			var wrist: Vector2i = wrists[facing_index][frame]
+			var cel := shield_front.texture.get_image().get_region(Rect2i(shield_front.region_rect))
+			var around_wrist := cel.get_region(Rect2i(wrist - Vector2i(2, 2), Vector2i(5, 5)))
+			var sword := Vector2i(83, 69) if row == 0 else Vector2i(38, 66)
+			if not check(pose_matches(sprite, "attack", row) and not shield_front.show_behind_parent
+					and around_wrist.get_used_rect().has_area()
+					and cel.get_pixelv(sword).a == 0,
+				"The shield left the %s off-hand at cel %d" % [FACING_NAMES[row], frame]): return
+	animator.set_process(true)
+	await tick(30)
 	var station := test.get_node("World/WorkshopArmory") as Node2D
 	player.global_position = station.global_position + Vector2(0, 26)
 	await tick()
@@ -185,6 +218,22 @@ func _run() -> void:
 	var arena_player := test.get_node("World/Player") as Node2D
 	if not check(arena_player.global_position.x > 2100 and pose_matches(arena_player.get_node("RpgMakerSprite"), "idle", 0),
 		"The chosen gear was not visible when entering a combat door"): return
+	var rat := test.get_node("World/WorkshopEnemy-giant_rat") as Node2D
+	rat.set_physics_process(false)
+	rat.global_position = arena_player.global_position + Vector2.UP * 36
+	var health := rat.get_node("Health")
+	var initial_hp: float = health.CurrentHealth
+	var strike := InputEventMouseButton.new()
+	strike.button_index = MOUSE_BUTTON_LEFT
+	strike.position = root.get_canvas_transform() * rat.global_position
+	strike.global_position = strike.position
+	strike.pressed = true
+	root.push_input(strike, true)
+	await tick(4)
+	strike.pressed = false
+	root.push_input(strike, true)
+	await tick(30)
+	if not check(health.CurrentHealth < initial_hp, "The fitted north cut missed a target directly ahead"): return
 	var original_title := (test.find_child("ArmoryTitle", true, false) as Label).text
 	if not await press(test, "SettingsGear"): return
 	if not await press(test, "LanguageToggle"): return

@@ -31,11 +31,17 @@ public static class LpcWarriorStroke
         new(new(-10, -2), new(-25, -25)), new(new(10, -7), new(22, -41)), new(new(19, -6), new(41, -31))
     ];
 
-    public static Blade Sample(Vector2 aim, float time, bool armed)
+    // The rear one-handed release crosses the overhead trail before ending
+    // on the same side as the winding arm. Keep the forward point in reach.
+    private static readonly Blade[] UpOneHanded = [
+        Up[0], new(new(-10, -7), new(0, -41)), new(new(-19, -6), new(-41, -31))
+    ];
+
+    public static Blade Sample(Vector2 aim, float time, bool armed, bool oneHanded = false)
     {
         var keys = HeroSwordStroke.Facing(aim) switch
         {
-            "left" => Left, "right" => Right, "up" => Up, _ => Down
+            "left" => Left, "right" => Right, "up" => oneHanded ? UpOneHanded : Up, _ => Down
         };
         float frame = Mathf.Clamp((time - ContactStart) / FrameTime, 0, keys.Length - 1);
         int first = Mathf.Min((int)frame, keys.Length - 2);

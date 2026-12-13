@@ -1028,3 +1028,7 @@ The Cave Bat and Elder Bat now share the dungeon hero's pixel-scale reference. T
 Added Ridgewalker leather, Forgeguard plate and Runekeeper vestments. Each collection has four interchangeable pieces with separate inventory icons, stats and directional layers fitted to the original LPC animations. The Test Armory offers one-click outfitting with existing matching weapons, a four-direction fitting mirror and per-slot mixing. The Larkspur trader sells each piece for campaign use. Verified fitted poses, mirror rotation, mixed equipment, merchant purchase and workshop save isolation.
 
 Returning from the armory also skips town landmark sprites that have already been freed.
+
+## 2026-12-13 — LPC sword and shield grips
+
+The buckler now covers the visible shield arm in the fitting mirror and in play. Fitted wrist keys keep it on the non-striking hand through sword and dagger swings. The rear one-handed follow-through and its contact keys use the same striking arm as the windup. Verified front and rear strike cels, four-direction guard, blade-only recoloring and the standalone Linux build.

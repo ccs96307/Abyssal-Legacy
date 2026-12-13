@@ -1737,3 +1737,15 @@ The test workshop verifies both bat sizes, their live hit and evasion behavior, 
 The packer checked the four-facing source cels, head and eye masks, arm and weapon occlusion, and the roll seams. The equipment trial covered different presets, fitted animation frames, stat changes and mixed pieces. A separate in-game merchant fixture bought Forgeguard Armor for 83 gold. The usual armory and campaign inventory round-trip were checked. Native captures and logs are under `release/reviews/20261213-hero-outfits/`.
 
 The final armory and outfit checks passed without script errors after guarding the HUD's access to freed town landmark sprites on return to the campaign. The standalone Linux export started in an isolated headless camp, and its pack was checked against the imported wardrobe sheets and all 12 wearable icons.
+
+## 2026-12-13 · LPC sword and shield grips
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/shield_pose_review | GPT-6 Luna | Inspected the original LPC south swing cels and independently matched the resting right-hand knuckles and moving sword hand to their respective pixel coordinates. |
+| /root/sword_shield_qa | GPT-6 Luna | Drafted the armory regression for matching the visible attack cel, retaining shield coverage around the off-hand wrist and leaving the sword grip clear. The primary session ran the managed tests with the project-local SDK. |
+| /root | Primary session | Fixed carried and raised shield depth, keyed the non-striking wrist, aligned the rear one-handed release and its contact keys, and captured the in-game fitting mirror and armed poses. Updated the test to sample deterministic front and rear cels and verified blade tint against the new masks. |
+
+The final build passed the armory regressions in headless and offscreen sessions, including the four guard facings in the offscreen session. The new equipment, live hero loadout and gear affix checks passed. The standalone Linux pack contains the corrected shield and combat atlases. Visuals and verification logs are under `release/reviews/20261213-shield-fit/`.
+
+The final input-driven regression also clicks a stationary rat directly north of the hero and verifies damage from the corrected one-handed attack.

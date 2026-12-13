@@ -57,6 +57,7 @@ public partial class RpgMakerCharacterAnimator : Node
     {
         "dagger" => .60f, "staff" => 1.10f, "greatsword" => 1.16f, _ => 1f,
     };
+    internal bool UsesOneHandedSwing => !HasWeapon || _lpcWeaponKind is "sword" or "dagger";
     public bool HasWeapon => _workshopLpcSprite is not null || (UseLpcWarrior ? _lpcHasWeapon : _equipment?.Weapon.Length > 0);
 
     public override void _Ready()
@@ -425,13 +426,14 @@ public partial class RpgMakerCharacterAnimator : Node
     private static Texture2D LpcSlashPalette(string styleId, string kind, Color accent)
     {
         string variantPrefix = kind == "sword" ? "slash" : kind;
-        Texture2D original = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(styleId, variantPrefix + "_attack.png"));
+        string folder = kind is "sword" or "dagger" ? "Combat/" : "";
+        Texture2D original = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(styleId, folder + variantPrefix + "_attack.png"));
         if (accent == Colors.White) return original;
         var key = (Style: HeroAppearanceStyle.Normalize(styleId), Kind: kind, Accent: accent);
         if (LpcBladePalettes.TryGetValue(key, out var cached)) return cached;
 
         using var image = original.GetImage();
-        var maskTexture = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(styleId, variantPrefix + "_blade_mask.png"));
+        var maskTexture = GD.Load<Texture2D>(HeroAppearanceStyle.TexturePath(styleId, folder + variantPrefix + "_blade_mask.png"));
         using var mask = maskTexture.GetImage();
         image.Convert(Image.Format.Rgba8);
         mask.Convert(Image.Format.Rgba8);
@@ -557,7 +559,7 @@ public partial class RpgMakerCharacterAnimator : Node
         var actions = new List<(string Action, string Resource, bool Loop)>
         {
             ("idle", "lpc_idle.png", true), ("walk", "lpc_walk.png", true),
-            ("attack", "slash_attack.png", false), ("unarmed", "lpc_unarmed_attack.png", false),
+            ("attack", "Combat/slash_attack.png", false), ("unarmed", "Combat/lpc_unarmed_attack.png", false),
             ("dodge", LpcRollAnimation.FileName, false),
             ("guard", "lpc_guard.png", false), ("guardwalk", "lpc_guardwalk.png", true)
         };

@@ -48,15 +48,37 @@ def _pose_axes(info: dict) -> tuple[tuple[float, float], tuple[float, float]]:
     return down, outward_axis
 
 
-def _hand_side(direction, hands):
-    # The LPC positive perpendicular points to screen-left.  South-facing
-    # characters therefore hold their off hand on screen-right; north-facing
-    # characters hold it on screen-left.  Profile cels expose the near west
-    # arm and far east arm respectively.
-    desired = -1 if direction in ("down", "left") else 1
-    if desired in hands or not hands:
-        return desired
-    return min(hands, key=lambda side: abs(side - desired))
+# The source one-handed swing starts on the hero's left. The shield is
+# carried on the anatomical right; profile wrists sit behind the facing.
+OFFHAND_SIDE = {"down": 1, "left": -1, "right": 1, "up": -1}
+
+# Actual non-striking knuckles in the original 128px slash cels. The last
+# two north cels are mirrored after the weapon and clothing are composed.
+SLASH_OFFHAND = {
+    "down": ((52, 79), (53, 78), (53, 80), (55, 79), (55, 79), (55, 79)),
+    "left": ((70, 79), (70, 80), (72, 79), (73, 79), (72, 79), (72, 79)),
+    "right": ((57, 79), (57, 80), (55, 79), (54, 79), (55, 79), (55, 79)),
+    "up": ((75, 79), (74, 75), (73, 74), (75, 71), (53, 79), (53, 79)),
+}
+
+# Profile stride 1 exposes a foot where the generic skin locator expects a
+# wrist. These keys keep the shield on the hand throughout the gait.
+PROFILE_WALK_OFFHAND = ((70, 79), (67, 80), (71, 79), (74, 79), (74, 79),
+                        (76, 79), (75, 78), (73, 77), (72, 78))
+
+
+def _old_wrist(direction, info, action, frame):
+    if action == "attack":
+        return SLASH_OFFHAND[direction][frame]
+    if action == "walk" and direction in ("left", "right"):
+        x, y = PROFILE_WALK_OFFHAND[frame]
+        return (x if direction == "left" else SIZE - 1 - x, y)
+    hand = info["hands"].get(OFFHAND_SIDE[direction])
+    if hand is None:
+        return None
+    if action == "dodge" and frame not in (0, 10, 11):
+        return hand
+    return hand[0], hand[1] + 4
 
 
 def _skin_components(body_cell: Image.Image, skin_colors) -> list[set[tuple[int, int]]]:
@@ -103,13 +125,6 @@ def _hand_skin_pixels(body_cell: Image.Image, target: tuple[float, float], skin_
     return min(components, key=lambda item: item[0])[1] if components else set()
 
 
-def _erase_points(layer: Image.Image, points: set[tuple[int, int]]) -> None:
-    alpha = layer.getchannel("A")
-    alpha_pixels = alpha.load()
-    for x, y in points:
-        alpha_pixels[x, y] = 0
-    layer.putalpha(alpha)
-
 
 def _skin_tone(rgb: tuple[int, int, int]) -> bool:
     r, g, b = rgb
@@ -136,56 +151,36 @@ def _draw_basis_polygon(draw: ImageDraw.ImageDraw, point: tuple[float, float],
     draw.polygon(mapped, fill=color)
 
 
-def _shield_anchor(direction: str, body_cell: Image.Image, info: dict):
-    hands = info.get("hands", {})
-    side = _hand_side(direction, hands)
-    hand = hands.get(side)
+def _shield_anchor(direction, info, action, frame):
+    hand = _old_wrist(direction, info, action, frame)
     if hand is None:
-        return (None, (0.0, 1.0), (1.0, 0.0), set())
-
-    down, perp = _pose_axes(info)
+        return None
+    if action == "dodge" and frame not in (0, 10, 11):
+        down, perp = _pose_axes(info)
+    else:
+        down, perp = (0, 1), (-1, 0)
+    side = OFFHAND_SIDE[direction]
+    if action == "attack" and direction == "up" and frame >= 4:
+        side = -side
     outward = (perp[0] * side, perp[1] * side)
-    anchor = (hand[0] + outward[0] * 2.0 - down[0] * 2.0,
-              hand[1] + outward[1] * 2.0 - down[1] * 2.0)
-    return anchor, down, outward, _hand_skin_pixels(body_cell, hand)
+    anchor = (hand[0] + outward[0] - down[0] * 2,
+              hand[1] + outward[1] - down[1] * 2)
+    return anchor, down, outward
 
 
 # Off-hand landmarks relative to the measured torso in the 128px body cel.
 # Profile wrists reach into the threat direction, across the body's front.
 GUARD_LANDMARKS = {
-    "down": ((9, -4), (11, 6), (7, 4), (7, 5)),
+    "down": ((-9, -4), (-11, 6), (-7, 4), (-7, 5)),
     "left": ((5, -4), (4, 5), (-9, 2), (-12, 1)),
     "right": ((-5, -4), (-3, 4), (9, 2), (12, 1)),
-    "up": ((-9, -4), (-12, 1), (-7, -4), (-9, -5)),
+    "up": ((9, -4), (12, 1), (7, -4), (9, -5)),
 }
 
 
 def guard_landmarks(info, direction):
     tx, ty = info["torso"]
     return tuple((tx + x, ty + y) for x, y in GUARD_LANDMARKS[direction])
-
-
-def _shield_back(anchor, outward, down, direction) -> Image.Image:
-    """Wooden reverse and strapped grip, placed on the under-body plane."""
-    layer = _blank()
-    draw = ImageDraw.Draw(layer)
-    if direction in ("left", "right"):
-        _draw_basis_polygon(draw, anchor, outward, down,
-            [(-2, -8), (2, -7), (2, -3), (1, 4), (-1, 7), (-2, 4), (-3, -3)], INK)
-        _draw_basis_polygon(draw, anchor, outward, down,
-            [(-1, -7), (1, -6), (1, 3), (0, 5), (-1, 3), (-2, -3)], WOOD_DARK)
-        _draw_basis_point(draw, anchor, outward, down, 0, -5, STEEL_DARK)
-    else:
-        _draw_basis_polygon(draw, anchor, outward, down,
-            [(-7, -8), (-3, -10), (3, -10), (7, -7), (8, -2), (7, 5), (3, 9), (0, 10), (-4, 8), (-8, 4), (-8, -3)], INK)
-        _draw_basis_polygon(draw, anchor, outward, down,
-            [(-6, -7), (-3, -8), (3, -8), (6, -5), (7, -1), (6, 4), (2, 8), (0, 8), (-4, 6), (-7, 3), (-7, -3)], WOOD)
-        for u, v in [(-5, -4), (-3, -2), (-1, 0), (1, 2), (3, 4), (5, 5)]:
-            _draw_basis_point(draw, anchor, outward, down, u, v, WOOD_DARK)
-        for u, v in [(-4, -5), (-2, -3), (0, -1), (2, 1), (4, 3)]:
-            _draw_basis_point(draw, anchor, outward, down, u, v, LEATHER)
-        _draw_basis_point(draw, anchor, outward, down, 0, -1, STEEL_DARK)
-    return layer
 
 
 def _shield_face(anchor, outward, down, direction) -> Image.Image:
@@ -238,37 +233,30 @@ def _basis_coord(point, outward, down, uv):
 
 
 def _under_body_plane(anchor, outward, down, direction, body_cell):
-    # East/right presents the far off-hand, so its steel edge belongs behind
-    # the silhouette. Other directions show the backplate or grip beneath it.
-    back = (_shield_face(anchor, outward, down, direction) if direction == "right"
-            else _shield_back(anchor, outward, down, direction))
+    back = _shield_face(anchor, outward, down, direction)
     back.putalpha(ImageChops.subtract(back.getchannel("A"), body_cell.getchannel("A")))
     return back
 
 
-def carried_shield_layers(direction: str, body_cell: Image.Image, info: dict) -> tuple[Image.Image, Image.Image]:
-    """Return (under-body reverse, over-body face) for one actual LPC cel."""
-    anchor, down, outward, hand = _shield_anchor(direction, body_cell, info)
-    if anchor is None:
+def carried_shield_layers(direction: str, body_cell: Image.Image, info: dict,
+                          action: str, frame: int) -> tuple[Image.Image, Image.Image]:
+    """Use the front plane for the visible shield face and the far plane in profile."""
+    pose = _shield_anchor(direction, info, action, frame)
+    if pose is None:
         return _blank(), _blank()
-    back = _under_body_plane(anchor, outward, down, direction, body_cell)
-    front = _blank() if direction == "right" else _shield_face(anchor, outward, down, direction)
-    if direction != "right":
-        _erase_points(front, hand)
-    return back, front
+    anchor, down, outward = pose
+    if direction == "left":
+        return _under_body_plane(anchor, outward, down, direction, body_cell), _blank()
+    return _blank(), _shield_face(anchor, outward, down, direction)
 
 
 def guard_body_pose(body_cell: Image.Image, reference_cell: Image.Image, info: dict,
-                    direction: str, raised: bool) -> tuple[Image.Image, Image.Image]:
+                    direction: str, action: str, frame: int, raised: bool) -> tuple[Image.Image, Image.Image]:
     """Replace the old off-hand arm; return the body cel and clothing keep-mask."""
     result = body_cell.copy()
     keep = Image.new("L", body_cell.size, 255)
-    if not raised:
-        return result, keep
-    hands = info.get("hands", {})
-    side = _hand_side(direction, hands)
-    hand = hands.get(side)
-    if hand is None:
+    hand = _old_wrist(direction, info, action, frame)
+    if not raised or hand is None:
         return result, keep
     shoulder, elbow, wrist, _ = guard_landmarks(info, direction)
     torso = info["torso"]
@@ -334,7 +322,7 @@ def guard_body_pose(body_cell: Image.Image, reference_cell: Image.Image, info: d
                   round(wrist[0]) + 1, round(wrist[1]) + 1), fill=skin)
     draw.point((round(wrist[0]) - 1, round(wrist[1]) - 1), fill=skin_hi)
     draw.point((round(wrist[0]) + 1, round(wrist[1]) + 1), fill=skin_lo)
-    if direction in ("right", "up"):
+    if direction in ("left", "up"):
         arm.alpha_composite(result)
         result = arm
     else:
@@ -343,18 +331,16 @@ def guard_body_pose(body_cell: Image.Image, reference_cell: Image.Image, info: d
 
 
 def guard_shield_layers(direction: str, body_cell: Image.Image, info: dict,
-                        raised: bool) -> tuple[Image.Image, Image.Image]:
+                        action: str, frame: int, raised: bool) -> tuple[Image.Image, Image.Image]:
     """Return (under-body reverse, foreground face) for the guard pose."""
     if not raised:
-        return carried_shield_layers(direction, body_cell, info)
+        return carried_shield_layers(direction, body_cell, info, action, frame)
     _, _, _, anchor = guard_landmarks(info, direction)
     # Keep the face upright during guard; the body and weapons share the fixed camera.
     down, outward = (0, 1), (1, 0)
-    back = _under_body_plane(anchor, outward, down, direction, body_cell)
-    if direction in ("right", "up"):
-        return back, _blank()
-    front = _shield_face(anchor, outward, down, direction)
-    return back, front
+    if direction in ("left", "up"):
+        return _under_body_plane(anchor, outward, down, direction, body_cell), _blank()
+    return _blank(), _shield_face(anchor, outward, down, direction)
 
 
 def guard_shield() -> Image.Image:

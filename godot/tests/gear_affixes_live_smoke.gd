@@ -25,8 +25,8 @@ func _blade_colors_are_isolated(player: Node) -> bool:
 	var sprite: AnimatedSprite2D = player.get_node("RpgMakerSprite")
 	var frame := sprite.sprite_frames.get_frame_texture("attack_down", 3) as AtlasTexture
 	var recolored_image := frame.atlas.get_image()
-	var original_image := (load("res://Assets/Art/SwordReference/slash_attack.png") as Texture2D).get_image()
-	var mask_image := (load("res://Assets/Art/SwordReference/slash_blade_mask.png") as Texture2D).get_image()
+	var original_image := (load("res://Assets/Art/SwordReference/Combat/slash_attack.png") as Texture2D).get_image()
+	var mask_image := (load("res://Assets/Art/SwordReference/Combat/slash_blade_mask.png") as Texture2D).get_image()
 	for image: Image in [recolored_image, original_image, mask_image]: image.convert(Image.FORMAT_RGBA8)
 	var recolored := recolored_image.get_data()
 	var original := original_image.get_data()

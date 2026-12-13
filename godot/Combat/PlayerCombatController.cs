@@ -355,7 +355,8 @@ public partial class PlayerCombatController : CharacterBody2D
             if (lpc)
             {
                 float strokeTime = workshop is null ? sample : LpcWarriorStroke.ContactStart + sample - contactStart;
-                blade = LpcWarriorStroke.Sample(_attackDirection, strokeTime, armed);
+                blade = LpcWarriorStroke.Sample(_attackDirection, strokeTime, armed,
+                    oneHanded: workshop is null && _animator?.UsesOneHandedSwing == true);
                 if (armed && _animator is { } animator)
                     blade = blade with { Tip = blade.Hand.Lerp(blade.Tip, workshop?.WorkshopLpcReachScale ?? animator.WeaponReachScale) };
             }
