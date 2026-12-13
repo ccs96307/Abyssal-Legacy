@@ -1715,3 +1715,12 @@ Kept the new encounters in the Test Workshop for this first gameplay pass. The p
 | /root | Primary session | Added a shared CanvasItem material for both bats. Anchored the pixel clusters to each sprite, retained the source alpha and actor tint, and rendered before/after comparisons at two camera zooms. |
 
 The Godot .NET build, bat encounter, workshop and creature animation checks passed. The art bytes and atlas metadata were retained. The exported Linux pack matches the new shader and both unchanged sprite atlases. Captures and logs are under `release/reviews/20261213-bat-pixels/`.
+
+## 2026-12-13 · LPC-aligned bat pixel rendering
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/hero_bat_style_audit | GPT-6 Luna | Compared the intermediate bat poses to the LPC adventurer in actual game captures. Flagged residual painterly wing and fur shading and recommended distinct tonal ramps at nearly the same pixel pitch. |
+| /root | Primary session | Shared the dungeon hero's scale reference, applied separate 18-color palettes and stepped coverage to both bats, and compared the final poses at default and closer zoom. |
+
+The test workshop verifies both bat sizes, their live hit and evasion behavior, wall blocking, and four-facing animation. The native comparisons and Linux export checks are recorded under `release/reviews/20261213-bat-lpc-alignment/`.

@@ -1324,6 +1324,8 @@ public partial class Main : Node2D
         UpdateHud();
     }
 
+    private const float DungeonHeroPixelScale = 1.5f;
+
     private void BuildPlayer(Vector2 spawn, bool campArt, HealthComponent.DiedEventHandler onDeath)
     {
         _player = GD.Load<PackedScene>("res://Actors/Player.tscn")!.Instantiate<Node2D>();
@@ -1346,7 +1348,7 @@ public partial class Main : Node2D
             // output size. The closer camera keeps the dungeon framing at about 20 tiles.
             var body = _player.GetNode<AnimatedSprite2D>("RpgMakerSprite");
             body.Position = new Vector2(0, -32);
-            body.Scale = Vector2.One * 1.5f;
+            body.Scale = Vector2.One * DungeonHeroPixelScale;
             body.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         }
         _worldRoot!.AddChild(_player);

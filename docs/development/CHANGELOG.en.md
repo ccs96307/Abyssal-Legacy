@@ -1018,3 +1018,7 @@ The workshop smoke covers selecting each encounter, visible scale relative to th
 ## 2026-12-13 — Bat pixel shading
 
 Refined the Cave Bat and Elder Bat with slightly more distinct pixel clusters in their fur and wing membranes. A shared bat material groups interior colors and tightens the tonal ramps while retaining the original alpha edge, atlas resolution and animation poses. Compared the same poses in game at normal and closer zoom, verified both solo encounters and the workshop, and checked that the Linux export contains the material and both original atlases.
+
+## 2026-12-13 — Bat pixels aligned with the LPC hero
+
+The Cave Bat and Elder Bat now share the dungeon hero's pixel-scale reference. They render with pixel blocks approximately 95% of the hero's pixel width, each using an 18-color palette and stepped silhouettes. Verified the same poses alongside the hero at two camera zooms, both bat duels, and the updated standalone Linux export.

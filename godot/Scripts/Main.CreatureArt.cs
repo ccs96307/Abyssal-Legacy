@@ -6,7 +6,8 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
-    private static ShaderMaterial? _batPixelMaterial;
+    private static ShaderMaterial? _caveBatPixelMaterial;
+    private static ShaderMaterial? _elderBatPixelMaterial;
 
     private CreatureAnimationComponent AddCreatureVisual(Node2D host, string assetId, float pixelScale = 1.5f)
     {
@@ -28,10 +29,9 @@ public partial class Main
         };
         if (bat)
         {
-            sprite.Material = _batPixelMaterial ??= new ShaderMaterial
-            {
-                Shader = GD.Load<Shader>("res://Art/BatPixelMaterial.gdshader"),
-            };
+            sprite.Material = assetId == "elder_bat"
+                ? _elderBatPixelMaterial ??= CreateBatPixelMaterial(elder: true)
+                : _caveBatPixelMaterial ??= CreateBatPixelMaterial(elder: false);
             var shadowSize = assetId == "elder_bat" ? new Vector2(100, 22) : new Vector2(40, 11);
             host.AddChild(GroundedPropArt.CreateShadow(shadowSize, .36f));
         }
@@ -173,6 +173,14 @@ public partial class Main
                 if (!combatant.IsTelegraphing) animator.PlayAction("phase_shift");
             };
         return animator;
+    }
+
+    private static ShaderMaterial CreateBatPixelMaterial(bool elder)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/BatPixelMaterial.gdshader") };
+        material.SetShaderParameter("elder_bat", elder);
+        material.SetShaderParameter("hero_texel_size", DungeonHeroPixelScale);
+        return material;
     }
 
     private static float EnemyNoticeRange(int floor) => 278f + 20f * floor;
