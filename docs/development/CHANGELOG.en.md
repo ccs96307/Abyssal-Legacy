@@ -1014,3 +1014,7 @@ Verified the new campaign grounding regression, live movement and collision, dun
 Added two solo encounters in the Test Workshop. The Cave Bat circles and dives quickly, while the larger Elder Bat telegraphs a broader landing zone and takes longer to recover. Both commit to the marked landing point and stop when solid terrain blocks the path. Each has original, losslessly packed flight poses aligned in four directions, with a dedicated health bar and a floor shadow. The Elder Bat stays readable alongside the adventurer during impact.
 
 The workshop smoke covers selecting each encounter, visible scale relative to the hero, all four-facing animations, an actual hit, a sideways evade, and a solid wall interrupting the Elder Bat's dive. The campaign and existing workshop encounters also passed their regression checks.
+
+## 2026-12-13 — Bat pixel shading
+
+Refined the Cave Bat and Elder Bat with slightly more distinct pixel clusters in their fur and wing membranes. A shared bat material groups interior colors and tightens the tonal ramps while retaining the original alpha edge, atlas resolution and animation poses. Compared the same poses in game at normal and closer zoom, verified both solo encounters and the workshop, and checked that the Linux export contains the material and both original atlases.

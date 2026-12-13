@@ -6,6 +6,8 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
+    private static ShaderMaterial? _batPixelMaterial;
+
     private CreatureAnimationComponent AddCreatureVisual(Node2D host, string assetId, float pixelScale = 1.5f)
     {
         host.GetNodeOrNull<Sprite2D>("Sprite2D")?.QueueFree();
@@ -26,6 +28,10 @@ public partial class Main
         };
         if (bat)
         {
+            sprite.Material = _batPixelMaterial ??= new ShaderMaterial
+            {
+                Shader = GD.Load<Shader>("res://Art/BatPixelMaterial.gdshader"),
+            };
             var shadowSize = assetId == "elder_bat" ? new Vector2(100, 22) : new Vector2(40, 11);
             host.AddChild(GroundedPropArt.CreateShadow(shadowSize, .36f));
         }

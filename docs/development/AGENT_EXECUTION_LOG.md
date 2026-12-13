@@ -1706,3 +1706,12 @@ Verified a zero-warning Debug build, the campaign chest and fungal contact ancho
 | /root | Primary session | Generated the high-resolution original pose art, built the final lossless packed atlas with a fixed torso anchor, integrated workshop doors, shadows, health bars and landing cues, streamlined the committed dive, and corrected the overlap at impact. |
 
 Kept the new encounters in the Test Workshop for this first gameplay pass. The packer verifies lossless sheets, manifest hashes and 136 action cels per enemy. Native visual captures, headless results and standalone Linux export checks are under `release/reviews/20261213-bat-trials/`. The source artwork and exact built-in imagegen prompts are in `art-v3/creatures/bats-authored/`.
+
+## 2026-12-13 · Bat pixel shading
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/bat_pixel_review | GPT-6 Luna | Independently reviewed the original native bat captures and recommended a restrained interior palette treatment that preserves the original silhouettes and resolution. |
+| /root | Primary session | Added a shared CanvasItem material for both bats. Anchored the pixel clusters to each sprite, retained the source alpha and actor tint, and rendered before/after comparisons at two camera zooms. |
+
+The Godot .NET build, bat encounter, workshop and creature animation checks passed. The art bytes and atlas metadata were retained. The exported Linux pack matches the new shader and both unchanged sprite atlases. Captures and logs are under `release/reviews/20261213-bat-pixels/`.
