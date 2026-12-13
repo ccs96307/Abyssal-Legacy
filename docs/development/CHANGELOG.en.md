@@ -1032,3 +1032,9 @@ Returning from the armory also skips town landmark sprites that have already bee
 ## 2026-12-13 — LPC sword and shield grips
 
 The buckler now covers the visible shield arm in the fitting mirror and in play. Fitted wrist keys keep it on the non-striking hand through sword and dagger swings. The rear one-handed follow-through and its contact keys use the same striking arm as the windup. Verified front and rear strike cels, four-direction guard, blade-only recoloring and the standalone Linux build.
+
+## 2026-12-13 — Larger dungeon layouts and legible fixtures
+
+New layouts on Floors 1–5 use a 192 × 144 grid with 20–24 rooms and 3–5 connections beyond the minimum needed to reach every room. Room shapes, branches and loop routes vary by seed. The floor chart reads the current layout dimensions, and the expanded layout draws terrain in local batches. Legacy schemes retain their original dimensions, and the existing progression rules decide when to generate a fresh layout.
+
+Floors 1–4 now place five or six optional encounters in fresh layouts. The flooded cistern and loose reliquary offer recovery or a risk for gold or a rolled Silver Amulet. The fifth floor keeps its guardian focus. The campaign and testing workshop share new waystone, cistern, reliquary, lever, altar and supply chest sprites. Archways, portcullises, stairs and treasure chests use larger source cuts, and ground loot is sized by the visible icon. Verified 40 seeded layouts, event choices and save reloads, and captured fixtures in Godot at gameplay zoom.

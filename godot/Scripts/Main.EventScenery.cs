@@ -13,14 +13,17 @@ public partial class Main
         {
             "spring" => "water",
             "ambush" => "lever",
-            "cache" => "crate",
+            "cache" => "supply_chest",
             "spores" => "spores",
+            "cistern" => "water",
+            "reliquary" => "reliquary",
             _ => "",
         };
         if (kind.Length == 0) return;
         var (width, clearance) = kind switch
         {
-            "water" => (0f, 39f), "spores" => (116f, 38f), "crate" => (58f, 26f), _ => (53f, 24f),
+            "water" => (0f, 42f), "spores" => (116f, 38f), "supply_chest" => (0f, 30f),
+            "reliquary" => (112f, 42f), _ => (0f, 30f),
         };
         foreach (var shift in new[] { new Vector2(47, -24), new Vector2(-47, -24), new Vector2(0, -54) })
         {
@@ -36,6 +39,7 @@ public partial class Main
             prop.Solid = true;
             prop.DungeonFloor = _floor;
             prop.PresentationWidth = width;
+            marker.DrawRing = false;
             marker.AttachProp(prop);
             return;
         }

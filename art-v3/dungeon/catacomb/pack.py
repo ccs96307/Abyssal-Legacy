@@ -10,6 +10,7 @@ OUT = ROOT.parents[2] / 'godot' / 'Assets' / 'Art' / 'DungeonTiles' / 'Catacomb'
 PAVING = ROOT / 'source' / 'Paving_original.png'
 MODULES = ROOT / 'source' / 'Modules_original.png'
 BRAZIER = OUT.parents[1] / 'Landmarks' / 'Brazier.png'
+DETAILED_MODULES = {'Arch', 'Portcullis', 'Stair', 'BrokenColumn', 'Barrel'}
 
 
 def paving(output):
@@ -50,6 +51,12 @@ def modules(output):
             raise ValueError(f'{name}: no opaque pixels in cell')
         # One transparent safety pixel prevents neighboring color bleed in linear filtering.
         cut = cut.crop((max(0, bbox[0]-1), max(0, bbox[1]-1), min(cut.width, bbox[2]+1), min(cut.height, bbox[3]+1)))
+        if name in DETAILED_MODULES:
+            # The ground footprint sets world size independently of texture size.
+            # Use the untouched cutout for buildings and fixtures at close zoom.
+            detail = output / 'Detail'
+            detail.mkdir(exist_ok=True)
+            cut.save(detail / f'{name}.png', optimize=True)
         max_w = 48 if mode == 'wall' else 96
         max_h = 96
         scale = min(max_w / cut.width, max_h / cut.height, 1.0)
@@ -89,8 +96,8 @@ if __name__ == '__main__':
         with TemporaryDirectory() as scratch:
             output = Path(scratch)
             pack(output)
-            for expected in sorted(output.glob('*.png')):
-                actual = OUT / expected.name
+            for expected in sorted(output.rglob('*.png')):
+                actual = OUT / expected.relative_to(output)
                 if not actual.is_file() or actual.read_bytes() != expected.read_bytes():
                     raise SystemExit(f'{actual.name} is missing or differs from a fresh pack')
     else:

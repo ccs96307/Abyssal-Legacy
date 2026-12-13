@@ -18,7 +18,7 @@ public partial class Main
     private const int SurfaceNeighborhoodRadius = 1;
     private const float PursuitKeepDistance = 1050f;
     private const float SurfaceEnemyCheckInterval = .25f;
-    private static readonly Vector2 LegacySurfaceOffset = new(DungeonWorld.MapWidth * DungeonWorld.TileSize + 1024, 1024);
+    private static readonly Vector2 LegacySurfaceOffset = new(DungeonWorld.LegacyMapWidth * DungeonWorld.TileSize + 1024, 1024);
 
     private sealed class SurfaceRegionRuntime
     {

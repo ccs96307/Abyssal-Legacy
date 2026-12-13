@@ -1,3 +1,4 @@
+using AbyssalLegacy.Art;
 using Godot;
 
 namespace AbyssalLegacy;
@@ -29,7 +30,11 @@ internal partial class WorkshopRoomArt : Node2D
         if (arena)
         {
             var compass = GD.Load<Texture2D>("res://Assets/Art/Landmarks/Compass.png");
-            art.AddChild(new Sprite2D { Texture = compass, Position = room.Size * .5f, Modulate = new Color("#b7a17d"), Scale = Vector2.One * 1.45f });
+            art.AddChild(new Sprite2D
+            {
+                Texture = compass, Position = room.Size * .5f,
+                Modulate = new Color("#b7a17d", .72f), Scale = Vector2.One * 1.12f,
+            });
         }
         else
         {
@@ -92,13 +97,13 @@ internal partial class WorkshopRoomArt : Node2D
             Texture = runner, Position = new Vector2(12, 10), Scale = new Vector2(.92f, .78f),
             ZIndex = -4, Modulate = dangerous ? new Color("#c99172") : new Color("#9ab6ac"),
         });
-        root.AddChild(new Sprite2D
-        {
-            Name = "Gate",
-            Texture = CatacombArt.Load("Portcullis"), Position = new Vector2(0, -38), Scale = new Vector2(.72f, .88f),
-            Modulate = dangerous ? new Color("#a76d60") : new Color("#708e93"),
-        });
-        root.AddChild(new Sprite2D { Texture = CatacombArt.Load("Arch"), Position = new Vector2(0, -43) });
+        var gate = GroundedPropArt.CreateSprite(CatacombArt.Load("Portcullis"), new Vector2(0, 4), 84,
+            dangerous ? new Color("#a76d60") : new Color("#708e93"));
+        gate.Name = "Gate";
+        root.AddChild(gate);
+        var arch = GroundedPropArt.CreateSprite(CatacombArt.Load("Arch"), new Vector2(0, 4), 124, Colors.White);
+        arch.Name = "Arch";
+        root.AddChild(arch);
         var body = new StaticBody2D { CollisionLayer = 1, CollisionMask = 0, Position = new Vector2(0, -7) };
         body.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(60, 17) } });
         root.AddChild(body);

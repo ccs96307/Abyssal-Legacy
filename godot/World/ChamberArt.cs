@@ -58,7 +58,8 @@ public static class ChamberArt
             if (!HasFooting(map, foot, support)) return;
             bool catacombPiece = name is "Brazier" or "BrokenColumn" or "Barrel";
             var texture = catacombPiece ? CatacombArt.Load(name == "Brazier" ? "BrazierBase" : name)
-                : GD.Load<Texture2D>($"res://Assets/Art/Landmarks/{name}.png");
+                : GD.Load<Texture2D>(name == "Reliquary" ? WorkshopProp.DungeonFixtures + "Reliquary.png"
+                    : $"res://Assets/Art/Landmarks/{name}.png");
             var fixture = new Node2D { Name = $"Chamber{name}", Position = foot };
             var art = GroundedPropArt.CreateSprite(texture, Vector2.Zero, width, DungeonTint(floor));
             art.Name = "PropArt";

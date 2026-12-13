@@ -113,14 +113,20 @@ public partial class Main
                 Bilingual(_floor == 2 ? "Goblin's Rest" : "Wayfarer's Spring", _floor == 2 ? "哥布林歇腳處" : "旅人泉眼"),
                 Bilingual("Cool water still seeps through the old stone. Drink and catch your breath.", "清泉仍從古老石縫滲出。喝一口，稍作喘息。"), "res://Assets/Art/Icons/heart.png"),
             new DungeonEventScene("ambush",
-                Bilingual(_floor == 2 ? "Rival War Drum" : "Hidden War Drum", _floor == 2 ? "敵對戰鼓" : "暗處戰鼓"),
-                Bilingual("The drum answers your touch. A nearby patrol rushes in from the side rooms.", "戰鼓應聲作響，附近的巡邏隊從側室衝了出來。"), "res://Assets/Art/Interface/Gear/Pixel/Fang.png"),
+                Bilingual(_floor == 2 ? "Goblin Alarm Lever" : "Hidden Alarm Lever", _floor == 2 ? "哥布林警報拉桿" : "隱藏警報拉桿"),
+                Bilingual("A cord runs from the lever into the side rooms. Pulling it may alert a patrol.", "一條細繩從拉桿通往側室。拉動它可能會驚動巡邏隊。"), "res://Assets/Art/Interface/Gear/Pixel/Fang.png"),
             new DungeonEventScene("cache",
                 Bilingual(_floor == 2 ? "Goblin Tribute Cache" : "Forgotten Supply Cache", _floor == 2 ? "哥布林貢品箱" : "遺忘的補給箱"),
-                Bilingual("A dry, sealed pouch holds one useful supply. Press E to take it.", "乾燥密封的袋子裡有一份補給。按 E 取走。"), "res://Assets/Art/Interface/Gear/Pixel/Timber.png"),
+                Bilingual("The sealed chest still holds a useful supply. Press E to open it.", "密封的箱子裡還有一份補給。按 E 打開。"), "res://Assets/Art/Interface/Gear/Pixel/Timber.png"),
             new DungeonEventScene("spores",
                 Bilingual(_floor == 3 ? "Blue Spore Bloom" : "Unstable Dust Bloom", _floor == 3 ? "藍色孢子花" : "不穩定的塵霧"),
                 Bilingual("The cloud stings your lungs, but a few coins glint beneath it. Press E to brave it.", "孢霧刺痛你的肺部，底下卻閃著幾枚硬幣。按 E 冒險一試。"), "res://Assets/Art/Interface/Gear/Pixel/Ash.png"),
+            new DungeonEventScene("cistern",
+                Bilingual("The Drowned Cistern", "沉沒蓄水池"),
+                Bilingual("Clear water and a glinting purse rest below the cracked rim. Choose what to risk.", "裂開的池沿下有清水與閃亮錢袋。選擇要冒的風險。"), "res://Assets/Art/Interface/Gear/Pixel/Timber.png"),
+            new DungeonEventScene("reliquary",
+                Bilingual("The Unmoored Reliquary", "失衡聖匣"),
+                Bilingual("Leave a prayer or pry a silver amulet from the broken stone.", "可在聖匣前祈禱，或冒著被斷石割傷的風險取出銀護符。"), "res://Assets/Art/Icons/relic.png"),
         };
 
         var rng = new Random(unchecked(_floorSeed ^ (generation * 0x2D91) ^ 0x6E7A));
@@ -128,9 +134,16 @@ public partial class Main
             .Where(id => id != _dungeon.GetSpawnRoomId() && id != _dungeon.GetExitRoomId())
             .OrderBy(_ => rng.Next()).ToList();
         if (available.Count == 0) return;
-        int count = Math.Min(scenes.Length, available.Count);
+        const int classicSceneCount = 4;
         var placed = new List<Vector2>();
-        var sceneOrder = Enumerable.Range(0, scenes.Length).OrderBy(_ => rng.Next()).Take(count).ToArray();
+        var sceneOrder = Enumerable.Range(0, classicSceneCount).OrderBy(_ => rng.Next()).ToList();
+        if (_dungeon.InitialGenerationScheme >= DungeonWorld.ExpandedGenerationScheme)
+        {
+            int specialCount = rng.Next(1, 3);
+            sceneOrder.AddRange(Enumerable.Range(classicSceneCount, scenes.Length - classicSceneCount)
+                .OrderBy(_ => rng.Next()).Take(specialCount));
+        }
+        int count = Math.Min(sceneOrder.Count, available.Count);
         var chest = _persistentMarkers.FirstOrDefault(x => x.Floor == _floor && x.Kind == "chest");
         if (chest is not null) placed.Add(chest.Position);
         for (int i = 0; i < count; i++)
@@ -139,7 +152,8 @@ public partial class Main
             DungeonHabitat preferred = scene.Key switch
             {
                 "ambush" => _floor == 4 ? DungeonHabitat.Ossuary : DungeonHabitat.GoblinDen,
-                "spores" or "spring" => DungeonHabitat.FungalGrotto,
+                "spores" or "spring" or "cistern" => DungeonHabitat.FungalGrotto,
+                "reliquary" => DungeonHabitat.Ossuary,
                 _ => DungeonHabitat.GoblinDen,
             };
             int roomId = UsesDungeonEcology
@@ -176,7 +190,7 @@ public partial class Main
                     return;
                 }
                 CompleteDungeonEvent(record, marker);
-                ShowMessage(Bilingual("The drum calls in a nearby patrol. Hold your ground.", "戰鼓召來附近的巡邏隊。準備迎戰。"));
+                ShowMessage(Bilingual("The alarm calls in a nearby patrol. Hold your ground.", "警報召來附近的巡邏隊。準備迎戰。"));
                 break;
             case "cache":
             {
@@ -201,9 +215,84 @@ public partial class Main
                 ShowMessage(Bilingual($"The spores burn ({damage:0} damage), but you recover {coins} coins.", $"孢子灼傷了你（傷害 {damage:0}），但你找回了 {coins} 枚金幣。"));
                 break;
             }
+            case "cistern":
+                OpenDungeonEventChoice(record, marker,
+                    Bilingual("Drink the clear water", "飲用清水"),
+                    Bilingual("Reach for the purse", "伸手取錢袋"));
+                return;
+            case "reliquary":
+                OpenDungeonEventChoice(record, marker,
+                    Bilingual("Pray for a little strength", "祈求些許力量"),
+                    Bilingual("Pry out the silver amulet", "撬出銀護符"));
+                return;
             default:
                 return;
         }
+        UpdateHud();
+    }
+
+    private void OpenDungeonEventChoice(MarkerRecord record, WorldMarker marker, string first, string second)
+    {
+        _overlayTitle.Text = T(record.Name);
+        _overlayBody.Text = T(record.Detail);
+        _overlayBody.Visible = true;
+        _overlayList.Visible = true;
+        ClearOverlayList();
+        AddOverlayButton(first, () => ResolveDungeonEventChoice(record, marker, 0));
+        AddOverlayButton(second, () => ResolveDungeonEventChoice(record, marker, 1));
+        AddOverlayButton(Bilingual("Leave it", "離開"), HideOverlay);
+        _overlayAction.Text = T(Bilingual("RETURN TO THE MAZE", "返回迷宮"));
+        _overlay.Visible = true;
+        GetTree().Paused = true;
+    }
+
+    private void ResolveDungeonEventChoice(MarkerRecord record, WorldMarker marker, int choice)
+    {
+        if (record.Used || _activeCharacter is null) return;
+        string result;
+        if (record.Id.EndsWith("-cistern", StringComparison.Ordinal))
+        {
+            if (choice == 0)
+            {
+                float healed = _playerHealth?.Heal(Math.Min(20, (_playerHealth?.MaxHealth ?? 70) * .25f)) ?? 0;
+                _combat?.RecoverStamina(12);
+                result = Bilingual($"The water steadies you (+{healed:0} HP, up to 12 stamina).", $"清水讓你恢復了精神（生命 +{healed:0}，體力最多 +12）。");
+            }
+            else
+            {
+                float damage = Math.Min(8 + _floor, Math.Max(0, (_playerHealth?.CurrentHealth ?? 1) - 1));
+                if (damage > 0) _playerHealth?.ApplyDamage(new DamageInfo(null, damage, "cistern rubble"));
+                int coins = 18 + _floor * 4;
+                _activeCharacter.Coins += coins;
+                result = Bilingual($"The rim crumbles ({damage:0} damage), but you pocket {coins} coins.", $"池沿崩落（受到 {damage:0} 點傷害），但你拿到了 {coins} 枚金幣。");
+            }
+        }
+        else
+        {
+            if (choice == 0)
+            {
+                float healed = _playerHealth?.Heal(Math.Min(14, (_playerHealth?.MaxHealth ?? 70) * .18f)) ?? 0;
+                _combat?.RecoverStamina(18);
+                result = Bilingual($"The prayer settles your breathing (+{healed:0} HP, up to 18 stamina).", $"祈禱讓呼吸平穩下來（生命 +{healed:0}，體力最多 +18）。");
+            }
+            else
+            {
+                string item = CreateGearInstance("Silver Amulet", record.Id, _floor);
+                if (!TryAddItemToBackpack(item))
+                {
+                    _rolledGear.Remove(item);
+                    _gearBaseNames.Remove(item);
+                    ShowMessage(Bilingual("Make room in your pack before taking the amulet.", "請先騰出背包空間，再取出銀護符。"));
+                    return;
+                }
+                float damage = Math.Min(5 + _floor * 2, Math.Max(0, (_playerHealth?.CurrentHealth ?? 1) - 1));
+                if (damage > 0) _playerHealth?.ApplyDamage(new DamageInfo(null, damage, "reliquary shard"));
+                result = Bilingual($"A shard cuts your hand ({damage:0} damage) as you take the amulet.", $"你取出了銀護符，手也被碎片割傷（受到 {damage:0} 點傷害）。");
+            }
+        }
+        CompleteDungeonEvent(record, marker);
+        HideOverlay();
+        ShowMessage(result);
         UpdateHud();
     }
 
@@ -212,6 +301,7 @@ public partial class Main
         record.Used = true;
         marker.MarkUsed();
         _chronicle.Add(new ChronicleEntry(_chronicle.Count, "DungeonEventResolved", $"{_activeCharacter?.Name} resolved {record.Name} on Floor {_floor}."));
+        RequestSnapshot();
     }
 
     private bool SpawnDungeonEventAmbush(WorldMarker marker)

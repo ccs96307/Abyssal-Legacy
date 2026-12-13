@@ -1201,7 +1201,8 @@ public partial class Main : Node2D
         _promptLabel.Text = string.Empty;
         _promptPanel.Visible = false;
         _worldRoot = CreateWorldRoot();
-        if (!_floorProgress.ContainsKey(_floor)) _floorProgress[_floor] = new FloorProgress();
+        if (!_floorProgress.ContainsKey(_floor))
+            _floorProgress[_floor] = new FloorProgress { GenerationScheme = _floor == 0 ? 4 : DungeonWorld.ExpandedGenerationScheme };
         _floorSeed = ResolveFloorSeed(_floor, _floorProgress[_floor]);
         int generationScheme = _floorProgress[_floor].GenerationScheme;
         _dungeon = new DungeonWorld
@@ -1225,8 +1226,9 @@ public partial class Main : Node2D
             floorCamera.PositionSmoothingEnabled = false;
             floorCamera.LimitLeft = 0;
             floorCamera.LimitTop = 0;
-            floorCamera.LimitRight = DungeonWorld.MapWidth * DungeonWorld.TileSize;
-            floorCamera.LimitBottom = DungeonWorld.MapHeight * DungeonWorld.TileSize;
+            Vector2I grid = _dungeon.GetGridSize();
+            floorCamera.LimitRight = grid.X * DungeonWorld.TileSize;
+            floorCamera.LimitBottom = grid.Y * DungeonWorld.TileSize;
             if (_floor == 0) SunlitCamp.SetCamera(floorCamera, _dungeon.GetSpawnPosition());
             ApplyCampaignCameraZoom(floorCamera, _floor == 0 ? 1.18f : 1f,
                 new Rect2(floorCamera.LimitLeft, floorCamera.LimitTop,
@@ -1717,10 +1719,11 @@ public partial class Main : Node2D
     {
         if (_dungeon is null) return Vector2.Zero;
         var spawn = _dungeon.GetSpawnPosition();
+        Vector2I grid = _dungeon.GetGridSize();
         for (int attempt = 0; attempt < 500; attempt++)
         {
-            int x = rng.Next(2, DungeonWorld.MapWidth - 2);
-            int y = rng.Next(2, DungeonWorld.MapHeight - 2);
+            int x = rng.Next(2, grid.X - 2);
+            int y = rng.Next(2, grid.Y - 2);
             if (!_dungeon.IsWalkable(new Vector2I(x, y))) continue;
             var point = new Vector2((x + 0.5f) * DungeonWorld.TileSize, (y + 0.5f) * DungeonWorld.TileSize);
             if (point.DistanceTo(spawn) < minimumFromSpawn) continue;
@@ -1728,8 +1731,10 @@ public partial class Main : Node2D
             if (placed.Any(existing => existing.DistanceTo(point) < minimumSpacing)) continue;
             return point;
         }
-        // A safe, known-walkable pocket remains available if random spacing is too restrictive.
-        return spawn + new Vector2(minimumFromSpawn, 0);
+        // Keep the final placement on the current layout even when the spacing sample is full.
+        Vector2 fallback = spawn + new Vector2(minimumFromSpawn, 0);
+        return _dungeon.InitialGenerationScheme < DungeonWorld.ExpandedGenerationScheme
+            || _dungeon.IsWalkable(DungeonWorld.WorldToCell(fallback)) ? fallback : _dungeon.Rehome(fallback);
     }
 
     private Vector2? FindPackmate(Random rng, int roomId, Vector2 anchor, List<Vector2> placed)
@@ -1988,7 +1993,7 @@ public partial class Main : Node2D
         // still keep their existing seed and geometry once the survey is complete.
         if (floor != 1 || !_floorProgress.TryGetValue(floor, out var progress) || progress.GenerationScheme >= 3)
             return false;
-        ResetFloorInstance(floor, progress);
+        ResetFloorInstance(floor, progress, generationScheme: 4);
         return true;
     }
 
@@ -1996,7 +2001,7 @@ public partial class Main : Node2D
         "Floor 1 has been rebuilt. Survey three rooms to lock the new layout.",
         "第一層已重新生成。探索三間目標房間後，這次的地圖就會固定。"));
 
-    private void ResetFloorInstance(int floor, FloorProgress progress)
+    private void ResetFloorInstance(int floor, FloorProgress progress, int generationScheme = DungeonWorld.ExpandedGenerationScheme)
     {
         int oldGeneration = progress.GenerationIndex;
         progress.GenerationIndex++;
@@ -2006,7 +2011,7 @@ public partial class Main : Node2D
         progress.ExploredCells.Clear();
         progress.CleansedAltars.Clear();
         progress.SeedScheme = 2;
-        progress.GenerationScheme = 4;
+        progress.GenerationScheme = generationScheme;
         progress.EcologyScheme = 1;
         CarryTrainedMonsters(floor, oldGeneration, progress.GenerationIndex);
         ResetGeneratedFloorState(floor, oldGeneration);
@@ -2669,7 +2674,7 @@ public partial class Main : Node2D
             {
                 var floors = (Godot.Collections.Dictionary)snapshot["floors"]; var d = (Godot.Collections.Dictionary)floors[key];
                 if (!int.TryParse((string)key, out int index) || index < 0 || index > MaxFloor) continue;
-                var p = new FloorProgress { ObjectiveCount = Mathf.Max(0, (int)ReadValue(d, "objective", 0)), Stable = (bool)ReadValue(d, "stable", false), GenerationIndex = Mathf.Max(0, ReadValue(d, "generation", 0)), PopulationVisit = Mathf.Max(0, ReadValue(d, "population_visit", 0)), SeedScheme = Mathf.Clamp((int)ReadValue(d, "seed_scheme", 1), 1, 2), GenerationScheme = Mathf.Clamp((int)ReadValue(d, "generation_scheme", 1), 1, 4), EcologyScheme = Mathf.Clamp(ReadValue(d, "ecology_scheme", 0), 0, 1), BossDefeated = (bool)ReadValue(d, "boss_defeated", false) };
+                var p = new FloorProgress { ObjectiveCount = Mathf.Max(0, (int)ReadValue(d, "objective", 0)), Stable = (bool)ReadValue(d, "stable", false), GenerationIndex = Mathf.Max(0, ReadValue(d, "generation", 0)), PopulationVisit = Mathf.Max(0, ReadValue(d, "population_visit", 0)), SeedScheme = Mathf.Clamp((int)ReadValue(d, "seed_scheme", 1), 1, 2), GenerationScheme = Mathf.Clamp((int)ReadValue(d, "generation_scheme", 1), 1, DungeonWorld.ExpandedGenerationScheme), EcologyScheme = Mathf.Clamp(ReadValue(d, "ecology_scheme", 0), 0, 1), BossDefeated = (bool)ReadValue(d, "boss_defeated", false) };
                 if (d.ContainsKey("altars")) foreach (Variant altar in (Godot.Collections.Array)d["altars"]) p.CleansedAltars.Add((int)altar);
                 if (d.ContainsKey("explored")) foreach (Variant cell in (Godot.Collections.Array)d["explored"]) p.ExploredCells.Add((Vector2I)cell);
                 // Older saves only froze a floor when it was left. Preserve that
@@ -2795,7 +2800,7 @@ public partial class Main : Node2D
         public Dictionary<string, string> Equipment = new(StringComparer.Ordinal) { ["weapon"] = "Rustbound Sword" };
         public Dictionary<string, Vector2I> InventoryPlacements = new(StringComparer.Ordinal);
     }
-    private sealed class FloorProgress { public int ObjectiveCount; public int GenerationIndex; public int PopulationVisit; public int SeedScheme = 2; public int GenerationScheme = 4; public int EcologyScheme = 1; public bool Stable; public bool BossDefeated; public HashSet<int> CleansedAltars = new(); public Godot.Collections.Array<Vector2I> ExploredCells = new(); }
+    private sealed class FloorProgress { public int ObjectiveCount; public int GenerationIndex; public int PopulationVisit; public int SeedScheme = 2; public int GenerationScheme = DungeonWorld.ExpandedGenerationScheme; public int EcologyScheme = 1; public bool Stable; public bool BossDefeated; public HashSet<int> CleansedAltars = new(); public Godot.Collections.Array<Vector2I> ExploredCells = new(); }
     private sealed class GraveRecord
     {
         public string Id; public string CharacterId; public string CharacterName; public int Floor; public Vector2 Position; public string DeathCause; public List<string> Loot; public bool Recovered; public bool Consumed; public bool LootTransferred;

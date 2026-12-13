@@ -23,8 +23,13 @@ public partial class DungeonWorld : Node2D
     // 48 px is the RPG Maker MV/MZ character/tile grid unit. Player movement still uses continuous
     // physics coordinates; only world construction, collision, room planning and map art are tiled.
     public const int TileSize = 48;
-    public const int MapWidth = 152;
-    public const int MapHeight = 112;
+    public const int ExpandedGenerationScheme = 5;
+    internal const int LegacyMapWidth = 152;
+    internal const int LegacyMapHeight = 112;
+    // Scheme 5 uses additional area for a deeper, more varied room network.
+    // Older schemes retain their original grid bounds and topology.
+    public const int MapWidth = 192;
+    public const int MapHeight = 144;
     private const int GridColumns = 4;
     private const int GridRows = 4;
     private const int GridCellWidth = 36;
@@ -32,11 +37,11 @@ public partial class DungeonWorld : Node2D
     private const int GridOriginX = 4;
     private const int GridOriginY = 4;
 
-    private bool[,] _walkable = new bool[MapWidth, MapHeight];
-    private bool[,] _doors = new bool[MapWidth, MapHeight];
-    private bool[,] _jailFloor = new bool[MapWidth, MapHeight];
-    private bool[,] _explored = new bool[MapWidth, MapHeight];
-    private int[,] _roomAt = new int[MapWidth, MapHeight];
+    private bool[,] _walkable = new bool[LegacyMapWidth, LegacyMapHeight];
+    private bool[,] _doors = new bool[LegacyMapWidth, LegacyMapHeight];
+    private bool[,] _jailFloor = new bool[LegacyMapWidth, LegacyMapHeight];
+    private bool[,] _explored = new bool[LegacyMapWidth, LegacyMapHeight];
+    private int[,] _roomAt = new int[LegacyMapWidth, LegacyMapHeight];
     private readonly List<Rect2I> _roomRects = new();
     private readonly List<RoomConnection> _roomConnections = new();
     private readonly List<Vector2I> _roomCenters = new();
@@ -52,6 +57,7 @@ public partial class DungeonWorld : Node2D
     private int _spawnRoom;
     private int _exitRoom;
     private StaticBody2D? _collisionRoot;
+    private Node2D? _terrainBatchRoot;
     private Texture2D? _tileAtlas, _paving, _joinedWalls;
     private Color _wallTint;
     private const int WallAtlasColumns = 16;
@@ -71,6 +77,8 @@ public partial class DungeonWorld : Node2D
     [Export] public bool UseOverworldSurface { get; set; }
 
     public int FloorIndex => _floor;
+    public Vector2I GridSize { get; private set; } = new(LegacyMapWidth, LegacyMapHeight);
+    public Vector2I GetGridSize() => GridSize;
     public int WorldSeed => _seed;
     public int GenerationIndex => _generation;
     public int RoomCount => _roomRects.Count;
@@ -157,6 +165,10 @@ public partial class DungeonWorld : Node2D
         _seed = seed;
         _floor = Mathf.Clamp(floor, 0, 5);
         _generation++;
+        bool expandedLayout = _floor > 0 && InitialGenerationScheme == ExpandedGenerationScheme;
+        GridSize = expandedLayout
+            ? new Vector2I(MapWidth, MapHeight)
+            : new Vector2I(LegacyMapWidth, LegacyMapHeight);
         _theme = FloorTheme.For(_floor);
         _wallTint = _floor switch
         {
@@ -180,13 +192,13 @@ public partial class DungeonWorld : Node2D
         _jailPockets.Clear();
         _jailGates.Clear();
         _floorPanels.Clear();
-        _walkable = new bool[MapWidth, MapHeight];
-        _doors = new bool[MapWidth, MapHeight];
-        _jailFloor = new bool[MapWidth, MapHeight];
-        _explored = new bool[MapWidth, MapHeight];
-        _roomAt = new int[MapWidth, MapHeight];
-        for (int x = 0; x < MapWidth; x++)
-            for (int y = 0; y < MapHeight; y++) _roomAt[x, y] = -1;
+        _walkable = new bool[GridSize.X, GridSize.Y];
+        _doors = new bool[GridSize.X, GridSize.Y];
+        _jailFloor = new bool[GridSize.X, GridSize.Y];
+        _explored = new bool[GridSize.X, GridSize.Y];
+        _roomAt = new int[GridSize.X, GridSize.Y];
+        for (int x = 0; x < GridSize.X; x++)
+            for (int y = 0; y < GridSize.Y; y++) _roomAt[x, y] = -1;
 
         // Detach immediately so repeated in-tree regeneration never leaves duplicate collision.
         if (_collisionRoot is not null && GodotObject.IsInstanceValid(_collisionRoot))
@@ -195,9 +207,16 @@ public partial class DungeonWorld : Node2D
             _collisionRoot.QueueFree();
             _collisionRoot = null;
         }
+        if (_terrainBatchRoot is not null && GodotObject.IsInstanceValid(_terrainBatchRoot))
+        {
+            RemoveChild(_terrainBatchRoot);
+            _terrainBatchRoot.QueueFree();
+            _terrainBatchRoot = null;
+        }
 
         var rng = new Random(unchecked(seed ^ (_floor * 7919)));
-            if (InitialGenerationScheme >= 3) BuildGrownRooms(rng);
+        if (expandedLayout) BuildExpandedRooms(rng);
+        else if (InitialGenerationScheme >= 3) BuildGrownRooms(rng);
         else { BuildRooms(rng); BuildRoomGraph(rng); }
         CarveRoomInteriors(rng);
         CarveConnections(rng);
@@ -215,6 +234,7 @@ public partial class DungeonWorld : Node2D
 
         if (_floor == 0) BuildCampClearing();
         if (IsInsideTree()) BuildCollisionRuns();
+        if (IsInsideTree() && expandedLayout) BuildTerrainBatches();
         if (IsInsideTree()) QueueRedraw();
     }
 
@@ -234,8 +254,8 @@ public partial class DungeonWorld : Node2D
         _floorPanels.Clear();
         Array.Clear(_walkable);
         Array.Clear(_doors);
-        for (int y = 0; y < MapHeight; y++)
-        for (int x = 0; x < MapWidth; x++)
+        for (int y = 0; y < GridSize.Y; y++)
+        for (int x = 0; x < GridSize.X; x++)
         {
             var inside = playable.HasPoint(new Vector2I(x, y));
             _walkable[x,y] = inside;
@@ -340,7 +360,7 @@ public partial class DungeonWorld : Node2D
                 else cy = dir.Y < 0 ? source.Position.Y - gap - height / 2 : source.End.Y + gap + height / 2;
                 cx += rng.Next(-4, 5); cy += rng.Next(-4, 5);
                 var candidate = new Rect2I(cx - width / 2, cy - height / 2, width, height);
-                if (candidate.Position.X < 3 || candidate.Position.Y < 3 || candidate.End.X > MapWidth - 3 || candidate.End.Y > MapHeight - 3) continue;
+                if (candidate.Position.X < 3 || candidate.Position.Y < 3 || candidate.End.X > LegacyMapWidth - 3 || candidate.End.Y > LegacyMapHeight - 3) continue;
                 bool overlaps = false;
                 foreach (var existing in _roomRects) if (existing.Grow(3).Intersects(candidate)) { overlaps = true; break; }
                 if (overlaps) continue;
@@ -360,7 +380,92 @@ public partial class DungeonWorld : Node2D
             if (!placed && frontier.Count > 1) frontier.Remove(parent);
         }
         // Defensive connected fallback if the bounded growth was constrained by the map edge.
-        if (_roomRects.Count < 8) { _roomRects.Clear(); _roomCenters.Clear(); _roomConnections.Clear(); Array.Clear(_roomAt); for (int x=0;x<MapWidth;x++) for (int y=0;y<MapHeight;y++) _roomAt[x,y]=-1; BuildRooms(rng); BuildRoomGraph(rng); }
+        if (_roomRects.Count < 8) { _roomRects.Clear(); _roomCenters.Clear(); _roomConnections.Clear(); Array.Clear(_roomAt); for (int x=0;x<GridSize.X;x++) for (int y=0;y<GridSize.Y;y++) _roomAt[x,y]=-1; BuildRooms(rng); BuildRoomGraph(rng); }
+    }
+
+    private void BuildExpandedRooms(Random rng)
+    {
+        // Scheme 5 uses a bounded growth process in the enlarged map. Every new room is attached
+        // to an existing frontier room, so even a dense selection of optional loops cannot strand
+        // the entrance, exit, or encounters. Spacing leaves the connecting halls legible.
+        int target = 20 + rng.Next(5);
+        var first = new Rect2I(9, 58, 22, 18);
+        AddGeneratedRoom(first);
+        var frontier = new List<int> { 0 };
+        int attempts = 0;
+        while (_roomRects.Count < target && attempts++ < target * 160 && frontier.Count > 0)
+        {
+            int parent = frontier[rng.Next(frontier.Count)];
+            var source = _roomRects[parent];
+            var directions = new List<Vector2I> { Vector2I.Left, Vector2I.Right, Vector2I.Up, Vector2I.Down };
+            Shuffle(directions, rng);
+            bool placed = false;
+            foreach (var dir in directions)
+            {
+                int width = rng.Next(14, 24), height = rng.Next(12, 19);
+                int gap = rng.Next(5, 10);
+                int cx = source.Position.X + source.Size.X / 2 + rng.Next(-5, 6);
+                int cy = source.Position.Y + source.Size.Y / 2 + rng.Next(-5, 6);
+                if (dir.X != 0) cx = dir.X < 0 ? source.Position.X - gap - width / 2 : source.End.X + gap + width / 2;
+                else cy = dir.Y < 0 ? source.Position.Y - gap - height / 2 : source.End.Y + gap + height / 2;
+                cx += rng.Next(-5, 6);
+                cy += rng.Next(-5, 6);
+                var candidate = new Rect2I(cx - width / 2, cy - height / 2, width, height);
+                if (candidate.Position.X < 3 || candidate.Position.Y < 3
+                    || candidate.End.X > GridSize.X - 3 || candidate.End.Y > GridSize.Y - 3) continue;
+                bool overlaps = false;
+                foreach (var existing in _roomRects)
+                    if (existing.Grow(3).Intersects(candidate)) { overlaps = true; break; }
+                if (overlaps) continue;
+
+                int id = _roomRects.Count;
+                AddGeneratedRoom(candidate);
+                Vector2I delta = _roomCenters[id] - _roomCenters[parent];
+                var direction = Math.Abs(delta.X) > Math.Abs(delta.Y)
+                    ? new Vector2I(Math.Sign(delta.X), 0) : new Vector2I(0, Math.Sign(delta.Y));
+                _roomConnections.Add(new RoomConnection(parent, id, direction));
+                frontier.Add(id);
+                placed = true;
+                break;
+            }
+            if (!placed) frontier.Remove(parent);
+        }
+
+        // If a constrained seed cannot fit the intended count, the connected rooms already
+        // placed remain valid. Add a few short loops between nearby rooms for alternate routes.
+        var candidates = new List<(int A, int B, int Distance)>();
+        for (int a = 0; a < _roomRects.Count; a++)
+        for (int b = a + 1; b < _roomRects.Count; b++)
+        {
+            bool connected = false;
+            foreach (var edge in _roomConnections)
+                if (edge.RoomA == a && edge.RoomB == b || edge.RoomA == b && edge.RoomB == a) { connected = true; break; }
+            if (connected) continue;
+            int distance = Math.Abs(_roomCenters[a].X - _roomCenters[b].X)
+                + Math.Abs(_roomCenters[a].Y - _roomCenters[b].Y);
+            if (distance < 62) candidates.Add((a, b, distance));
+        }
+        Shuffle(candidates, rng);
+        int loopCount = 3 + rng.Next(3);
+        int added = 0;
+        foreach (var pair in candidates)
+        {
+            if (added >= loopCount) break;
+            Vector2I delta = _roomCenters[pair.B] - _roomCenters[pair.A];
+            var direction = Math.Abs(delta.X) > Math.Abs(delta.Y)
+                ? new Vector2I(Math.Sign(delta.X), 0) : new Vector2I(0, Math.Sign(delta.Y));
+            _roomConnections.Add(new RoomConnection(pair.A, pair.B, direction));
+            added++;
+        }
+    }
+
+    private void AddGeneratedRoom(Rect2I room)
+    {
+        int id = _roomRects.Count;
+        _roomRects.Add(room);
+        _roomCenters.Add(new Vector2I(room.Position.X + room.Size.X / 2, room.Position.Y + room.Size.Y / 2));
+        for (int x = room.Position.X; x < room.End.X; x++)
+        for (int y = room.Position.Y; y < room.End.Y; y++) _roomAt[x, y] = id;
     }
 
     private int FarthestRoom(int start)
@@ -475,7 +580,7 @@ public partial class DungeonWorld : Node2D
             // Give the L bend a small, seeded lateral bay for a less mechanical layout.
             if (rng.NextDouble() < 0.25 && edge.Direction.X != 0)
             {
-                int bayY = Mathf.Clamp(a.Y + (rng.Next(0, 2) == 0 ? -2 : 2), 2, MapHeight - 3);
+                int bayY = Mathf.Clamp(a.Y + (rng.Next(0, 2) == 0 ? -2 : 2), 2, GridSize.Y - 3);
                 CarveAxisSegment(a.X + 3, a.Y, a.X + 3, bayY, 1);
             }
         }
@@ -485,8 +590,8 @@ public partial class DungeonWorld : Node2D
             for (int x = room.Position.X + 1; x < room.End.X - 1; x++)
             for (int y = room.Position.Y + 1; y < room.End.Y - 1; y++) _walkable[x, y] = true;
         // Every marked door tile is an actual opening in the wall.
-        for (int x = 0; x < MapWidth; x++)
-        for (int y = 0; y < MapHeight; y++) if (_doors[x, y]) _walkable[x, y] = true;
+        for (int x = 0; x < GridSize.X; x++)
+        for (int y = 0; y < GridSize.Y; y++) if (_doors[x, y]) _walkable[x, y] = true;
     }
 
     private void CarveAxisSegment(int x1, int y1, int x2, int y2, int halfWidth)
@@ -591,14 +696,14 @@ public partial class DungeonWorld : Node2D
         }
         _collisionRoot = new StaticBody2D { Name = $"MergedWallCollision{_generation}" };
         AddChild(_collisionRoot);
-        for (int y = 0; y < MapHeight; y++)
+        for (int y = 0; y < GridSize.Y; y++)
         {
             int x = 0;
-            while (x < MapWidth)
+            while (x < GridSize.X)
             {
                 if (_walkable[x, y]) { x++; continue; }
                 int start = x;
-                while (x < MapWidth && !_walkable[x, y]) x++;
+                while (x < GridSize.X && !_walkable[x, y]) x++;
                 int width = x - start;
                 var shape = new CollisionShape2D
                 {
@@ -615,32 +720,59 @@ public partial class DungeonWorld : Node2D
         if (_floor == 0) return; // SunlitCamp owns the meadow TileMapLayer.
         TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _tileAtlas ??= GD.Load<Texture2D>("res://Assets/Art/DungeonTiles/Abyssal_Dungeon_Atlas_48.png");
-        DrawRect(new Rect2(0, 0, MapWidth * TileSize, MapHeight * TileSize), new Color("#090d15"));
-        for (int y = 0; y < MapHeight; y++)
-        for (int x = 0; x < MapWidth; x++)
+        if (InitialGenerationScheme == ExpandedGenerationScheme) return;
+        DrawTerrainRegion(this, new Rect2I(0, 0, GridSize.X, GridSize.Y));
+    }
+
+    private const int TerrainBatchTiles = 24;
+
+    private void BuildTerrainBatches()
+    {
+        _tileAtlas ??= GD.Load<Texture2D>("res://Assets/Art/DungeonTiles/Abyssal_Dungeon_Atlas_48.png");
+        _terrainBatchRoot = new Node2D { Name = $"TerrainBatches{_generation}", TextureFilter = TextureFilterEnum.Nearest };
+        AddChild(_terrainBatchRoot);
+        for (int y = 0; y < GridSize.Y; y += TerrainBatchTiles)
+        for (int x = 0; x < GridSize.X; x += TerrainBatchTiles)
         {
-            var rect = new Rect2(x * TileSize, y * TileSize, TileSize, TileSize);
+            var region = new Rect2I(x, y, Math.Min(TerrainBatchTiles, GridSize.X - x),
+                Math.Min(TerrainBatchTiles, GridSize.Y - y));
+            var batch = new DungeonTerrainBatch(this, region)
+            {
+                Name = $"Terrain_{x}_{y}",
+                Position = new Vector2(x * TileSize, y * TileSize),
+                TextureFilter = TextureFilterEnum.Nearest,
+            };
+            _terrainBatchRoot.AddChild(batch);
+        }
+    }
+
+    private void DrawTerrainRegion(CanvasItem canvas, Rect2I region)
+    {
+        canvas.DrawRect(new Rect2(Vector2.Zero, (Vector2)region.Size * TileSize), new Color("#090d15"));
+        for (int y = region.Position.Y; y < region.End.Y; y++)
+        for (int x = region.Position.X; x < region.End.X; x++)
+        {
+            var rect = new Rect2((x - region.Position.X) * TileSize, (y - region.Position.Y) * TileSize, TileSize, TileSize);
             var cell = new Vector2I(x, y);
             if (IsPavedCell(cell))
             {
-                DrawFloorTile(x, y, rect);
-                if (!HasCatacombArt) DrawRect(rect, new Color(_theme.Floor, 0.18f));
+                DrawFloorTile(canvas, x, y, rect);
+                if (!HasCatacombArt) canvas.DrawRect(rect, new Color(_theme.Floor, 0.18f));
             }
             else if (_joinedWalls is { } walls)
             {
                 int mask = GetWallJoinMask(cell);
                 if (mask == 0) continue;
                 var index = new Vector2(mask % WallAtlasColumns, mask / WallAtlasColumns);
-                DrawTextureRectRegion(walls, rect, new Rect2(index * TileSize, rect.Size), _wallTint);
+                canvas.DrawTextureRectRegion(walls, rect, new Rect2(index * TileSize, rect.Size), _wallTint);
             }
         }
-        DrawRoomProps();
-
+        DrawRoomProps(canvas, region);
     }
 
-    private void DrawFloorTile(int x, int y, Rect2 rect)
+    private void DrawFloorTile(CanvasItem canvas, int x, int y, Rect2 rect)
     {
-        if (_paving is null) { DrawAtlasTile(rect, 0, 0); return; }
+        if (_paving is null) { DrawAtlasTile(canvas, rect, 0, 0); return; }
         // Adjacent 48px cells share the same larger paving motif.
         Vector2I variant;
         if (HasCatacombArt)
@@ -651,9 +783,9 @@ public partial class DungeonWorld : Node2D
             variant = new Vector2I(index % 4, index / 4);
         }
         else variant = new Vector2I(x % 6, y % 6);
-        DrawTextureRectRegion(_paving, rect, new Rect2((Vector2)variant * TileSize, new Vector2(TileSize, TileSize)));
+        canvas.DrawTextureRectRegion(_paving, rect, new Rect2((Vector2)variant * TileSize, new Vector2(TileSize, TileSize)));
         if (_doors[x, y] && _roomAt[x, y] >= 0)
-            DrawRect(rect, new Color(_theme.Accent, .10f));
+            canvas.DrawRect(rect, new Color(_theme.Accent, .10f));
     }
 
     // Use the visual floor mask, so the stone surround meets the paving even around
@@ -670,15 +802,15 @@ public partial class DungeonWorld : Node2D
         return mask;
     }
 
-    private void DrawAtlasTile(Rect2 rect, int atlasX, int atlasY)
+    private void DrawAtlasTile(CanvasItem canvas, Rect2 rect, int atlasX, int atlasY)
     {
         if (_tileAtlas is null) return;
         // Manifest indices are row,column, while pixel regions are x,y.
         var source = new Rect2(atlasY * TileSize, atlasX * TileSize, TileSize, TileSize);
-        DrawTextureRectRegion(_tileAtlas, rect, source);
+        canvas.DrawTextureRectRegion(_tileAtlas, rect, source);
     }
 
-    private void DrawRoomProps()
+    private void DrawRoomProps(CanvasItem canvas, Rect2I region)
     {
         if (_floor == 5)
         {
@@ -686,7 +818,11 @@ public partial class DungeonWorld : Node2D
             foreach (var d in new[] { Vector2I.Zero, Vector2I.Up, Vector2I.Down, Vector2I.Left, Vector2I.Right })
             {
                 var cell = center + d;
-                if (IsWalkable(cell)) DrawAtlasTile(new Rect2(cell.X * TileSize, cell.Y * TileSize, TileSize, TileSize), 0, 2);
+                if (!IsWalkable(cell) || cell.X < region.Position.X || cell.Y < region.Position.Y
+                    || cell.X >= region.End.X || cell.Y >= region.End.Y) continue;
+                var rect = new Rect2((cell.X - region.Position.X) * TileSize,
+                    (cell.Y - region.Position.Y) * TileSize, TileSize, TileSize);
+                DrawAtlasTile(canvas, rect, 0, 2);
             }
         }
     }
@@ -694,7 +830,7 @@ public partial class DungeonWorld : Node2D
     private void DrawMarkerTile(Vector2 p, int atlasX, int atlasY)
     {
         Vector2I cell = WorldToCell(p);
-        DrawAtlasTile(new Rect2(cell.X * TileSize, cell.Y * TileSize, TileSize, TileSize), atlasX, atlasY);
+        DrawAtlasTile(this, new Rect2(cell.X * TileSize, cell.Y * TileSize, TileSize, TileSize), atlasX, atlasY);
     }
 
     /// <summary>Reveal a small radius around the continuously moving player; returns true when the map changed.</summary>
@@ -703,8 +839,8 @@ public partial class DungeonWorld : Node2D
         Vector2I center = WorldToCell(worldPosition);
         bool changed = false;
         int radius = Math.Max(1, radiusTiles);
-        for (int y = Math.Max(0, center.Y - radius); y <= Math.Min(MapHeight - 1, center.Y + radius); y++)
-        for (int x = Math.Max(0, center.X - radius); x <= Math.Min(MapWidth - 1, center.X + radius); x++)
+        for (int y = Math.Max(0, center.Y - radius); y <= Math.Min(GridSize.Y - 1, center.Y + radius); y++)
+        for (int x = Math.Max(0, center.X - radius); x <= Math.Min(GridSize.X - 1, center.X + radius); x++)
         {
             int dx = x - center.X, dy = y - center.Y;
             if (dx * dx + dy * dy > radius * radius) continue;
@@ -717,20 +853,20 @@ public partial class DungeonWorld : Node2D
 
     public void ClearExploration()
     {
-        _explored = new bool[MapWidth, MapHeight];
+        _explored = new bool[GridSize.X, GridSize.Y];
     }
 
     public Godot.Collections.Array<Vector2I> GetExploredCells()
     {
         var result = new Godot.Collections.Array<Vector2I>();
-        for (int x = 0; x < MapWidth; x++)
-        for (int y = 0; y < MapHeight; y++) if (_explored[x, y]) result.Add(new Vector2I(x, y));
+        for (int x = 0; x < GridSize.X; x++)
+        for (int y = 0; y < GridSize.Y; y++) if (_explored[x, y]) result.Add(new Vector2I(x, y));
         return result;
     }
 
     public void SetExploredCells(Godot.Collections.Array<Vector2I> cells)
     {
-        _explored = new bool[MapWidth, MapHeight];
+        _explored = new bool[GridSize.X, GridSize.Y];
         foreach (Vector2I cell in cells) if (InBounds(cell)) _explored[cell.X, cell.Y] = true;
     }
 
@@ -761,7 +897,21 @@ public partial class DungeonWorld : Node2D
         return true;
     }
 
-    private static bool InBounds(Vector2I cell) => cell.X >= 0 && cell.X < MapWidth && cell.Y >= 0 && cell.Y < MapHeight;
+    private partial class DungeonTerrainBatch : Node2D
+    {
+        private readonly DungeonWorld _owner;
+        private readonly Rect2I _region;
+
+        public DungeonTerrainBatch(DungeonWorld owner, Rect2I region)
+        {
+            _owner = owner;
+            _region = region;
+        }
+
+        public override void _Draw() => _owner.DrawTerrainRegion(this, _region);
+    }
+
+    private bool InBounds(Vector2I cell) => cell.X >= 0 && cell.X < GridSize.X && cell.Y >= 0 && cell.Y < GridSize.Y;
     internal static Vector2 CellCenter(Vector2I cell) => new((cell.X + 0.5f) * TileSize, (cell.Y + 0.5f) * TileSize);
     private int VisualHash(int x, int y, int salt) => unchecked((x * 73856093 ^ y * 19349663 ^ _seed * 83492791 ^ (_floor + salt) * 1103515245) & 0x7fffffff);
 

@@ -12,7 +12,7 @@ internal static class GroundedPropArt
     private static readonly Dictionary<(ulong TextureId, int Frames), Metrics> MetricsByTexture = new();
     private static ImageTexture? _shadowTexture;
 
-    private readonly record struct Metrics(int FrameHeight, int MinX, int MaxX, int ContactEdgeY);
+    private readonly record struct Metrics(int FrameHeight, int MinX, int MaxX, int MinY, int ContactEdgeY);
 
     /// <summary>
     /// Returns the contact edge in centered Sprite2D local pixels. Subtract this from the desired foot
@@ -29,6 +29,12 @@ internal static class GroundedPropArt
     {
         Metrics metrics = GetMetrics(texture, horizontalFrames);
         return Math.Max(1, metrics.MaxX - metrics.MinX + 1);
+    }
+
+    internal static Vector2 VisibleSize(Texture2D texture)
+    {
+        Metrics metrics = GetMetrics(texture, 1);
+        return new Vector2(metrics.MaxX - metrics.MinX + 1, metrics.ContactEdgeY - metrics.MinY);
     }
 
     internal static Sprite2D CreateSprite(Texture2D texture, Vector2 foot, float width, Color tint, int horizontalFrames = 1)
@@ -86,6 +92,7 @@ internal static class GroundedPropArt
         int frameHeight = Math.Max(1, image.GetHeight());
         int minX = frameWidth;
         int maxX = -1;
+        int minY = frameHeight;
         int maxY = -1;
 
         // Nearly opaque pixels define the silhouette; this excludes transparent padding and antialias/halo pixels.
@@ -96,6 +103,7 @@ internal static class GroundedPropArt
             if (image.GetPixel(x, y).A < OpaqueAlpha) continue;
             minX = Math.Min(minX, x);
             maxX = Math.Max(maxX, x);
+            minY = Math.Min(minY, y);
             maxY = Math.Max(maxY, y);
         }
 
@@ -104,11 +112,12 @@ internal static class GroundedPropArt
             // Fully transparent assets still get a deterministic centered fallback.
             minX = 0;
             maxX = frameWidth - 1;
+            minY = 0;
             maxY = frameHeight - 1;
         }
 
         // Alpha threshold above removes soft halos; the remaining lowest opaque row is the actual contact edge.
-        var metrics = new Metrics(frameHeight, minX, maxX, maxY + 1);
+        var metrics = new Metrics(frameHeight, minX, maxX, minY, maxY + 1);
         MetricsByTexture[key] = metrics;
         return metrics;
     }

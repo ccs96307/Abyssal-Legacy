@@ -249,21 +249,22 @@ public partial class FogMinimap : Control
     public void RefreshExploredTexture()
     {
         if (Dungeon is null) return;
-        _map = Image.CreateEmpty(DungeonWorld.MapWidth * DungeonMapPixels,
-            DungeonWorld.MapHeight * DungeonMapPixels, false, Image.Format.Rgba8);
+        var grid = Dungeon.GridSize;
+        _map = Image.CreateEmpty(grid.X * DungeonMapPixels, grid.Y * DungeonMapPixels, false, Image.Format.Rgba8);
         _map.Fill(Colors.Transparent);
-        PaintCells(Vector2I.Zero, new Vector2I(DungeonWorld.MapWidth - 1, DungeonWorld.MapHeight - 1));
+        PaintCells(Vector2I.Zero, grid - Vector2I.One);
         _texture = ImageTexture.CreateFromImage(_map);
         QueueRedraw();
     }
 
     private void PaintCells(Vector2I from, Vector2I to)
     {
-        for (int y = Mathf.Max(0, from.Y); y <= Mathf.Min(DungeonWorld.MapHeight - 1, to.Y); y++)
-        for (int x = Mathf.Max(0, from.X); x <= Mathf.Min(DungeonWorld.MapWidth - 1, to.X); x++)
+        var grid = Dungeon!.GridSize;
+        for (int y = Mathf.Max(0, from.Y); y <= Mathf.Min(grid.Y - 1, to.Y); y++)
+        for (int x = Mathf.Max(0, from.X); x <= Mathf.Min(grid.X - 1, to.X); x++)
         {
             var cell = new Vector2I(x,y);
-            if (!Dungeon!.IsExplored(cell)) continue;
+            if (!Dungeon.IsExplored(cell)) continue;
             int kind = Dungeon.GetTileKind(cell);
             var origin = cell * DungeonMapPixels;
             Color shade = kind switch
@@ -300,14 +301,15 @@ public partial class FogMinimap : Control
             DrawSurfaceMap(_surfaceState);
             return;
         }
-        if (_texture is null) return;
+        if (_texture is null || !GodotObject.IsInstanceValid(Dungeon)) return;
+        var grid = (Vector2)Dungeon!.GridSize;
         var available = Size - new Vector2(12, 26);
-        var extent = _overview ? new Vector2(DungeonWorld.MapWidth, DungeonWorld.MapHeight) : new Vector2(36, 24);
+        var extent = _overview ? grid : new Vector2(36, 24);
         float scale = Mathf.Min(available.X / extent.X, available.Y / extent.Y);
         var mapSize = extent * scale;
         var frame = new Rect2(new Vector2(Mathf.Round((Size.X - mapSize.X) / 2), 5), mapSize);
         var origin = (((Vector2)_cell + Vector2.One * .5f) - extent * .5f).Floor().Clamp(Vector2.Zero,
-            new Vector2(DungeonWorld.MapWidth, DungeonWorld.MapHeight) - extent);
+            grid - extent);
         DrawTextureRectRegion(_texture, frame, new Rect2(origin * DungeonMapPixels, extent * DungeonMapPixels));
         Vector2 Project(Vector2I cell) => frame.Position + ((Vector2)cell + Vector2.One * .5f - origin) * scale;
         var player = Project(_cell).Round();

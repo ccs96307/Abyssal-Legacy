@@ -1749,3 +1749,14 @@ The final armory and outfit checks passed without script errors after guarding t
 The final build passed the armory regressions in headless and offscreen sessions, including the four guard facings in the offscreen session. The new equipment, live hero loadout and gear affix checks passed. The standalone Linux pack contains the corrected shield and combat atlases. Visuals and verification logs are under `release/reviews/20261213-shield-fit/`.
 
 The final input-driven regression also clicks a stationary rat directly north of the hero and verifies damage from the corrected one-handed attack.
+
+## 2026-12-13 · Larger dungeon layouts and legible fixtures
+
+| Contributor | Requested model | Work and review |
+| --- | --- | --- |
+| /root/dungeon_layout_expansion | GPT-6 Luna | Implemented expanded room growth, graph loops, exit and guardian placement, and the seeded topology regression. |
+| /root/dungeon_event_expansion | GPT-6 Luna | Implemented the selectable cistern and reliquary encounters, scene dressing, and the UI/persistence regression. |
+| /root/dungeon_render_audit | GPT-6 Luna | Traced the blurry arena return to a scaled reliquary sprite, implemented per-instance grid sizing and batched terrain drawing, and independently reviewed native gameplay captures. |
+| /root | Primary session | Built and integrated the original fixture atlas, restored native-detail crops, sized loot by visible pixels, refined the event placement and rewards, finished compatibility and minimap wiring, and ran the integrated tests and Linux export. |
+
+The managed build completed with zero warnings and errors. The expanded topology smoke checked 40 seeded layouts across all five dungeon floors for determinism, room separation, and walkable routes through the connected graph. The event choice smoke checked UI selection, cancel/retry, single-use resolution, and reload of the coins and rolled amulet. Legacy migration, reentry, ecology, wall joins, prop grounding and workshop smoke checks passed. Source regeneration checks and native offscreen screenshots are under `release/reviews/20261213-expanded-dungeons/`. The six new sprites can be regenerated from the source atlas and recorded prompt in `art-v3/dungeon/fixtures/`.

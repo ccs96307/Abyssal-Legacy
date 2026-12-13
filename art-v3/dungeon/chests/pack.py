@@ -6,27 +6,26 @@ from PIL import Image
 
 SOURCE = Path(__file__).with_name("treasure_chest_source.png")
 OUTPUT = Path(__file__).resolve().parents[3] / "godot/Assets/Art/Dungeon/TreasureChest.png"
-CELL = 56
-BOTTOM = 47
-
-
 def pack() -> Image.Image:
     sheet = Image.open(SOURCE).convert("RGBA")
     width = sheet.width // 2
-    atlas = Image.new("RGBA", (2 * CELL, CELL))
+    poses = []
     for column in range(2):
         pose = sheet.crop((column * width, 0, (column + 1) * width, sheet.height))
         mask = pose.getchannel("A").point(lambda alpha: 255 if alpha >= 160 else 0)
         bounds = mask.getbbox()
         if bounds is None:
             raise ValueError(f"Missing treasure chest pose {column}")
-        pose = pose.crop(bounds)
-        size = (42, round(pose.height * 42 / pose.width))
-        pose = pose.resize(size, Image.Resampling.NEAREST)
-        mask = mask.crop(bounds).resize(size, Image.Resampling.BOX)
-        pose.putalpha(mask.point(lambda alpha: 255 if alpha >= 144 else 0))
-        pose = pose.crop(pose.getbbox())
-        atlas.alpha_composite(pose, (column * CELL + (CELL - pose.width) // 2, BOTTOM - pose.height))
+        pose.putalpha(mask)
+        poses.append(pose.crop(bounds))
+
+    cell_width = max(pose.width for pose in poses) + 4
+    cell_height = max(pose.height for pose in poses) + 4
+    atlas = Image.new("RGBA", (2 * cell_width, cell_height))
+    for column, pose in enumerate(poses):
+        # Preserve the painted source pixels and put both lids on one ground line.
+        atlas.paste(pose, (column * cell_width + (cell_width - pose.width) // 2,
+                          cell_height - 2 - pose.height))
     return atlas
 
 

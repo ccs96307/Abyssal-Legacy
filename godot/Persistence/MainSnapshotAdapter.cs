@@ -226,7 +226,7 @@ public static class MainSnapshotAdapter
                     bossDefeated = GetBool(p, "boss_defeated", false),
                     cleansedAltars = altars,
                     seedScheme,
-                    generationScheme = Math.Clamp(GetInt(p, "generation_scheme", 1), 1, 4),
+                    generationScheme = Math.Clamp(GetInt(p, "generation_scheme", 1), 1, DungeonWorld.ExpandedGenerationScheme),
                     populationVisit = Math.Max(0, GetInt(p, "population_visit", 0)),
                     ecologyScheme = Math.Clamp(GetInt(p, "ecology_scheme", 0), 0, 1),
                 }, JsonOptions);
@@ -239,7 +239,12 @@ public static class MainSnapshotAdapter
         {
             var undiscovered = GetFloor(record, i);
             if (undiscovered.StateJson is not null) continue;
-            undiscovered.StateJson = "{\"seedScheme\":2,\"generationScheme\":4,\"ecologyScheme\":1}";
+            undiscovered.StateJson = JsonSerializer.Serialize(new
+            {
+                seedScheme = 2,
+                generationScheme = i == 0 ? 4 : DungeonWorld.ExpandedGenerationScheme,
+                ecologyScheme = 1,
+            }, JsonOptions);
             undiscovered.GenerationSeed = FloorGenerationSeed.Resolve((int)record.Seed, i, undiscovered.GenerationIndex, 2);
         }
 
@@ -376,7 +381,7 @@ public static class MainSnapshotAdapter
                     if (state.RootElement.TryGetProperty("seedScheme", out var seed) && seed.TryGetInt32(out int scheme))
                         seedScheme = Math.Clamp(scheme, 1, 2);
                     if (state.RootElement.TryGetProperty("generationScheme", out var gen) && gen.TryGetInt32(out int generation))
-                        generationScheme = Math.Clamp(generation, 1, 4);
+                        generationScheme = Math.Clamp(generation, 1, DungeonWorld.ExpandedGenerationScheme);
                     if (state.RootElement.TryGetProperty("ecologyScheme", out var habitat) && habitat.TryGetInt32(out int ecology))
                         ecologyScheme = Math.Clamp(ecology, 0, 1);
                     if (state.RootElement.TryGetProperty("populationVisit", out var population) && population.TryGetInt32(out int visit))
@@ -387,6 +392,9 @@ public static class MainSnapshotAdapter
                 }
                 catch (JsonException) { }
             }
+            if (f.FloorIndex > 0 && f.FloorIndex != record.CurrentFloor && f.ObjectiveId is null
+                && f.GenerationIndex == 0 && f.ObjectiveProgress == 0 && !f.IsStable)
+                generationScheme = DungeonWorld.ExpandedGenerationScheme;
             floorProgress[f.FloorIndex.ToString(CultureInfo.InvariantCulture)] = new Godot.Collections.Dictionary
             {
                 ["objective"] = f.ObjectiveProgress, ["stable"] = f.IsStable, ["generation"] = f.GenerationIndex,

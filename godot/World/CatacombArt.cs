@@ -7,7 +7,12 @@ namespace AbyssalLegacy;
 internal static class CatacombArt
 {
     private const string AssetDirectory = "res://Assets/Art/DungeonTiles/Catacomb/";
-    internal static Texture2D Load(string piece) => GD.Load<Texture2D>(AssetDirectory + piece + ".png");
+    internal static Texture2D Load(string piece)
+    {
+        string directory = piece is "Arch" or "Portcullis" or "Stair" or "BrokenColumn" or "Barrel"
+            ? AssetDirectory + "Detail/" : AssetDirectory;
+        return GD.Load<Texture2D>(directory + piece + ".png");
+    }
 
     internal static void Dress(Node2D world, DungeonWorld map, Node2D player)
     {
@@ -43,7 +48,7 @@ internal static class CatacombArt
         {
             Vector2 foot = exit + new Vector2(side * 104, -8);
             if (!map.IsWalkable(DungeonWorld.WorldToCell(foot))) continue;
-            PlaceSolid(world, column, foot, 37, 22, 20, "StairColumnFootprint");
+            PlaceSolid(world, column, foot, 46, 22, 20, "StairColumnFootprint");
             PlaceTorch(world, sconce, glow, foot + new Vector2(0, -32));
         }
 
@@ -73,7 +78,7 @@ internal static class CatacombArt
             if (!map.IsWalkable(tile) || foot.DistanceSquaredTo(spawn) < 140 * 140 || foot.DistanceSquaredTo(exit) < 130 * 130)
                 continue;
             bool useColumn = (tile.X + tile.Y) % 3 == 0;
-            var fixture = Place(world, useColumn ? column : barrel, foot, useColumn ? 55 : 45);
+            var fixture = Place(world, useColumn ? column : barrel, foot, useColumn ? 62 : 54);
             PlaceContactShadow(world, foot, useColumn ? 35 : 39, 13);
             fixture.Name = useColumn ? "SolidTallColumn" : "SolidBarrel";
             // Anchor Y sorting at the feet; the sprite can then pass in front of actors

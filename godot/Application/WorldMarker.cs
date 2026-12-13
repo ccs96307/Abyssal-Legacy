@@ -102,7 +102,7 @@ public partial class WorldMarker : Node2D
                 "waystone" or "waystone_awake" or "recall" => "waystone",
                 "expedition_spring" => "water",
                 "expedition_ember" or "building_altar" => "altar",
-                "cache" => "crate",
+                "cache" => DungeonFloor > 0 ? "supply_chest" : "crate",
                 "trail" => "sign",
                 "camp" => "hearth",
                 "building_bed" => "bed",
@@ -148,8 +148,16 @@ public partial class WorldMarker : Node2D
     private void FitLootIcon(Texture2D icon)
     {
         if (_sprite is null || Kind is not ("coins" or "gear" or "potion" or "supply" or "cache" or "relic" or "fungus" or "dropped_item")) return;
-        float diameter = Kind is "coins" or "potion" ? 20 : 26;
-        _sprite.Scale = Vector2.One * Mathf.Min(1, diameter / Mathf.Max(icon.GetWidth(), icon.GetHeight()));
+        bool compact = Kind is "coins" or "potion";
+        if (DungeonFloor > 0)
+        {
+            float diameter = compact ? 27f : 34f;
+            Vector2 visible = GroundedPropArt.VisibleSize(icon);
+            _sprite.Scale = Vector2.One * Mathf.Min(2f, diameter / Mathf.Max(visible.X, visible.Y));
+            return;
+        }
+        float surfaceDiameter = compact ? 20f : 26f;
+        _sprite.Scale = Vector2.One * Mathf.Min(1f, surfaceDiameter / Mathf.Max(icon.GetWidth(), icon.GetHeight()));
     }
 
     internal void SetLootColors(Color name, Color tint)
