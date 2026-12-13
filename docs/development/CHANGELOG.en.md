@@ -996,3 +996,9 @@ Fresh dungeon layouts assign habitats across connected rooms using the floor see
 Fungal and reliquary objectives favor fitting habitats. The second floor's objective counts player defeats of goblin defenders. Special encounters retain unique slots and favor their habitats. The ecology version is saved with the floor, so restored visits reuse the same placement and cleared populations. Existing mapped floors retain their legacy encounter layout until regeneration.
 
 The deterministic ecology, dungeon combat, room regeneration, settled repopulation and disk-restore checks passed. The five-floor progression check reached and defeated the guardian. Private game captures cover the first four floors.
+
+## 2026-12-13 — Connected dungeon masonry
+
+Redrew dungeon walls on the 48-pixel grid. Each cell uses the surrounding eight floor positions to join the wall faces, coping and corners. The new atlas covers inner and outer corners, corridor junctions, and single-cell partitions. Walls across floors 1–5 share a readable raised perspective while retaining their floor colors. Door and jail paving uses the visual floor mask, so the wall art surrounds the opening without changing movement or collision.
+
+The atlas builder checked all 255 wall masks and all 2,048 possible shared-edge neighborhoods. The native scene test checked 12 generated seeds. Corridor movement, wall impact, portcullis collision, and ecology regression checks passed. Matched-seed captures show the new joins on four floors.

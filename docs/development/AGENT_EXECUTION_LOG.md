@@ -1670,3 +1670,16 @@ Room assignment uses graph depth and chamber features. Each ordinary encounter k
 The scenario test covers two fixed seeds, habitat-compatible species, in-room spawning, the single entrance encounter, the reserved exit and same-floor roundtrip. Regular combat, floor regeneration, five-floor objectives and guardian defeat, and settled repopulation through disk save and Continue passed. The off-screen captures and logs are under `release/reviews/20261213-dungeon-ecology/`.
 
 A separate headless matrix exercised 16 floor and seed combinations. Each sample had one threshold encounter, no ordinary exit-room spawn, multiple occupied habitats, and a population within the floor budget.
+
+## 2026-12-13 · Connected dungeon masonry
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/wall_research | GPT-6 Luna | Traced the cell-size and offset mismatch in the earlier renderer, researched pixel tile references, and independently reviewed before/after game captures. |
+| /root/wall_tile_art | GPT-6 Luna | Prototyped the 48-pixel masonry faces, palette and 256-region atlas. |
+| /root/wall_checks | GPT-6 Luna | Added the procedural-seed coverage, atlas and collision smoke test. |
+| /root | Primary session | Reworked the prototype so all neighboring wall outlines match, integrated the atlas, verified partitions and doors, and captured and exported the native game. |
+
+References include the [RPG Maker MZ asset standards](https://rpgmakerofficial.com/product/MZ_help-en/01_11_01.html) for 48-pixel wall autotiles and the [Godot terrain guide](https://docs.godotengine.org/en/stable/tutorials/2d/using_tilesets.html) for matching corners and sides. The runtime sprites are original pixel artwork generated at the native grid size by `art-v3/dungeon/walls/pack_wall_atlas.py`.
+
+The packer verified the 255 painted masks, zero-mask transparency, 2,048 feasible two-cell edge neighborhoods and solid one-cell partitions. Game tests passed for 12 seeds, wall collision and rolling, the original portcullis and torches, and ecology. The same-seed screenshots at 1280 × 720 were rendered on a private Xvfb display and checked against the prior dungeon art. Captures and logs are under `release/reviews/20261213-dungeon-walls/`.

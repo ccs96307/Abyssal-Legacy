@@ -52,9 +52,14 @@ public partial class DungeonWorld : Node2D
     private int _spawnRoom;
     private int _exitRoom;
     private StaticBody2D? _collisionRoot;
-    private Texture2D? _tileAtlas, _paving;
-    private Texture2D? _catacombWall;
-    private Texture2D? _catacombWallSide;
+    private Texture2D? _tileAtlas, _paving, _joinedWalls;
+    private Color _wallTint;
+    private const int WallAtlasColumns = 16;
+    private static readonly Vector2I[] WallNeighbors =
+    [
+        Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left,
+        new(1, -1), new(1, 1), new(-1, 1), new(-1, -1),
+    ];
     internal bool UseCatacombArt { get; set; }
     private bool HasCatacombArt => UseCatacombArt && _floor == 1;
 
@@ -153,16 +158,21 @@ public partial class DungeonWorld : Node2D
         _floor = Mathf.Clamp(floor, 0, 5);
         _generation++;
         _theme = FloorTheme.For(_floor);
+        _wallTint = _floor switch
+        {
+            1 => new Color("#e7d6be"),
+            2 => new Color("#f1c395"),
+            3 => new Color("#b8d7ef"),
+            4 => new Color("#d2c4e1"),
+            _ => new Color("#bca8db"),
+        };
         string material = _floor switch { 2 => "Foundry", 3 => "Cavern", 4 => "Ivory", 5 => "Basalt", _ => "Pilgrim" };
         if (IsInsideTree())
         {
             _paving = HasCatacombArt ? CatacombArt.Load("Paving")
                 : GD.Load<Texture2D>($"res://Assets/Art/DungeonTiles/{material}Paving.png");
-            if (HasCatacombArt)
-            {
-                _catacombWall ??= CatacombArt.Load("WallSouth");
-                _catacombWallSide ??= CatacombArt.Load("WallSide");
-            }
+            if (_floor > 0)
+                _joinedWalls ??= GD.Load<Texture2D>("res://Assets/Art/DungeonTiles/JoinedWalls.png");
         }
         _roomRects.Clear();
         _roomConnections.Clear();
@@ -610,15 +620,18 @@ public partial class DungeonWorld : Node2D
         for (int x = 0; x < MapWidth; x++)
         {
             var rect = new Rect2(x * TileSize, y * TileSize, TileSize, TileSize);
-            if (_walkable[x, y] || _jailFloor[x, y])
+            var cell = new Vector2I(x, y);
+            if (IsPavedCell(cell))
             {
                 DrawFloorTile(x, y, rect);
                 if (!HasCatacombArt) DrawRect(rect, new Color(_theme.Floor, 0.18f));
             }
-            else if (TouchesWalkable(x, y))
+            else if (_joinedWalls is { } walls)
             {
-                DrawWallTile(x, y, rect);
-                if (!HasCatacombArt) DrawRect(rect, new Color(_theme.Wall, 0.26f));
+                int mask = GetWallJoinMask(cell);
+                if (mask == 0) continue;
+                var index = new Vector2(mask % WallAtlasColumns, mask / WallAtlasColumns);
+                DrawTextureRectRegion(walls, rect, new Rect2(index * TileSize, rect.Size), _wallTint);
             }
         }
         DrawRoomProps();
@@ -643,47 +656,19 @@ public partial class DungeonWorld : Node2D
             DrawRect(rect, new Color(_theme.Accent, .10f));
     }
 
-    private void DrawWallTile(int x, int y, Rect2 rect)
+    // Use the visual floor mask, so the stone surround meets the paving even around
+    // sealed cells that are still solid to actors. No sprite extends out of its tile.
+    private bool IsPavedCell(Vector2I cell) =>
+        InBounds(cell) && (_walkable[cell.X, cell.Y] || _jailFloor[cell.X, cell.Y]);
+
+    public int GetWallJoinMask(Vector2I cell)
     {
-        bool floorBelow = IsWalkable(new Vector2I(x, y + 1)) || IsJailFloor(new Vector2I(x, y + 1));
-        bool floorAbove = IsWalkable(new Vector2I(x, y - 1)) || IsJailFloor(new Vector2I(x, y - 1));
-        if (HasCatacombArt && _catacombWall is not null && _catacombWallSide is not null)
-        {
-            DrawCatacombWall(x, y, rect, floorBelow, floorAbove, _catacombWall, _catacombWallSide);
-            return;
-        }
-        bool floorSide = IsWalkable(new Vector2I(x - 1, y)) || IsWalkable(new Vector2I(x + 1, y))
-            || IsJailFloor(new Vector2I(x - 1, y)) || IsJailFloor(new Vector2I(x + 1, y));
-        int atlasX = floorBelow ? 2 : floorAbove ? 4 : floorSide ? 5 : 3;
-        int atlasY = floorBelow ? 0 : floorAbove ? 0 : floorSide ? 4 : 0;
-        int hash = VisualHash(x, y, 71);
-        if (hash % 13 == 0) { atlasX = 3; atlasY = 2; }
-        else if (hash % 17 == 0) { atlasX = 2; atlasY = 5; }
-        DrawAtlasTile(rect, atlasX, atlasY);
+        if (!InBounds(cell) || IsPavedCell(cell)) return 0;
+        int mask = 0;
+        for (int i = 0; i < WallNeighbors.Length; i++)
+            if (IsPavedCell(cell + WallNeighbors[i])) mask |= 1 << i;
+        return mask;
     }
-
-    private void DrawCatacombWall(int x, int y, Rect2 cell, bool floorBelow, bool floorAbove,
-        Texture2D wall, Texture2D side)
-    {
-        if (floorBelow || floorAbove)
-        {
-            var span = new Rect2(cell.Position + new Vector2(0, floorBelow ? 11 : 0), new Vector2(TileSize, 37));
-            var masonry = new Rect2(0, 20, TileSize, 28);
-            DrawTextureRectRegion(wall, span, masonry, floorBelow ? Colors.White : new Color("#67636a"));
-            return;
-        }
-        bool floorToRight = IsWalkable(new Vector2I(x + 1, y));
-        var end = new Rect2(cell.Position + new Vector2(floorToRight ? 8 : -8, 0), cell.Size);
-        DrawTextureRect(side, end, false, new Color("#999399"));
-    }
-
-    private bool TouchesWalkable(int x, int y) =>
-        IsWalkable(new Vector2I(x - 1, y)) || IsWalkable(new Vector2I(x + 1, y)) ||
-        IsWalkable(new Vector2I(x, y - 1)) || IsWalkable(new Vector2I(x, y + 1)) ||
-        IsJailFloor(new Vector2I(x - 1, y)) || IsJailFloor(new Vector2I(x + 1, y)) ||
-        IsJailFloor(new Vector2I(x, y - 1)) || IsJailFloor(new Vector2I(x, y + 1));
-
-    private bool IsJailFloor(Vector2I cell) => InBounds(cell) && _jailFloor[cell.X, cell.Y];
 
     private void DrawAtlasTile(Rect2 rect, int atlasX, int atlasY)
     {
