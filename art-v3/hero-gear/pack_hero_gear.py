@@ -9,10 +9,14 @@ from PIL import Image, ImageChops, ImageDraw
 from wardrobe_accessories import carried_shield_layers, guard_body_pose, guard_shield, guard_shield_layers
 from wardrobe_clothing import SLASH_HANDS, clip_guard_overlay, fitted_clothing, guard_clothing, slash_grip_mask
 from wardrobe_head import headwear
+from wardrobe_collection_head import collection_head
+from wardrobe_collection_torsos import collection_torso
+from wardrobe_collection_tailoring import tailoring
 
 PROJECT = Path(__file__).resolve().parents[2]
 OUT = PROJECT / "godot/Assets/Art/SwordReference/GearModules"
 PREVIEW = Path(__file__).resolve().parent / "preview/hero_gear_contact.png"
+COLLECTION_ICONS = PROJECT / "godot/Assets/Art/Interface/Gear/Wearables"
 DIRECTIONS = ("down", "left", "right", "up")
 ACTION_SHEETS = {
     "idle": "lpc_idle.png", "walk": "lpc_walk.png",
@@ -28,6 +32,13 @@ PARTS = {
     "boots_traveler": "feet", "boots_pilgrim": "feet", "boots_bone": "feet",
     "gloves_leather": "hands", "shield_aegis": "offhand",
 }
+COLLECTION_PARTS = {
+    "hood_ridgewalker": "head", "helm_forgeguard": "head", "hat_runekeeper": "head",
+    **{f"chest_{name}": "chest" for name in ("ridgewalker", "forgeguard", "runekeeper")},
+    **{f"gloves_{name}": "hands" for name in ("ridgewalker", "forgeguard", "runekeeper")},
+    **{f"boots_{name}": "feet" for name in ("ridgewalker", "forgeguard", "runekeeper")},
+}
+PARTS.update(COLLECTION_PARTS)
 FIT_INSIDE_BODY = {"chest", "feet", "hands"}
 SKIN_RGB = {(249, 213, 186), (228, 164, 124), (204, 134, 101), (250, 236, 231), (255, 255, 255)}
 TORSO_RGB = {(112, 67, 37), (117, 80, 45), (75, 43, 19)}
@@ -112,6 +123,12 @@ def load(name):
 
 
 def fitted_piece(name, slot, direction, body, info, action, frame):
+    if name in COLLECTION_PARTS:
+        if slot == "head":
+            return collection_head(name, direction, body, info, action, frame)
+        if slot == "chest":
+            torso = collection_torso(name, direction, body, info, action, frame)
+            return tailoring(name, direction, body, info, action, frame, torso)
     if slot == "head":
         return headwear(name, direction, body, info, action, frame)
     return fitted_clothing(name, direction, body, info, action, frame)
@@ -163,12 +180,19 @@ def generate_all():
                         generated[OUT / f"{name}_back_{action}.png"].paste(back, (frame * 128, row * 128))
                     else:
                         layer = fitted_piece(name, slot, direction, body, info, action, frame)
-                    if slot in FIT_INSIDE_BODY:
+                    if slot == "chest" and name in COLLECTION_PARTS:
+                        # Bespoke shoulders/hem can cross the old tunic's edge within the grounded body pose.
+                        body_box = body.getbbox()
+                        bounds = layer.getbbox()
+                        if not bounds or bounds[0] < body_box[0] - 6 or bounds[2] > body_box[2] + 6 \
+                                or bounds[1] < body_box[1] or bounds[3] > body_box[3]:
+                            raise ValueError(f"{name} escaped the torso pose at {action}/{direction}/{frame}")
+                    elif slot in FIT_INSIDE_BODY:
                         extra = ImageChops.subtract(layer.getchannel("A"), body.getchannel("A"))
                         if extra.getbbox():
                             raise ValueError(f"{name} escaped the body silhouette at {action}/{direction}/{frame}")
                     generated[OUT / f"{name}_{action}.png"].paste(layer, (frame * 128, row * 128))
-                    if action == "idle" and frame == 0:
+                    if action == "idle" and frame == 0 and name not in COLLECTION_PARTS:
                         if slot == "offhand":
                             reference = back.copy()
                             reference.alpha_composite(layer)
@@ -255,7 +279,7 @@ def generate_all():
             for pose, raised in enumerate((False, True)):
                 body = source_cell(guard_body, pose, row)
                 keep = guard_clips.crop((pose * 128, row * 128, (pose + 1) * 128, (row + 1) * 128))
-                if slot in FIT_INSIDE_BODY:
+                if slot in FIT_INSIDE_BODY and not (slot == "chest" and name in COLLECTION_PARTS):
                     layer = guard_clothing(name, direction, body, info, "idle", 0, keep, raised)
                 else:
                     layer = fitted_piece(name, slot, direction, body, info, "idle", 0)
@@ -269,7 +293,7 @@ def generate_all():
                 info = pose_measure(reference, direction, "walk")
                 body = source_cell(guardwalk_body, frame, row)
                 keep = walk_clips.crop((frame * 128, row * 128, (frame + 1) * 128, (row + 1) * 128))
-                if slot in FIT_INSIDE_BODY:
+                if slot in FIT_INSIDE_BODY and not (slot == "chest" and name in COLLECTION_PARTS):
                     layer = guard_clothing(name, direction, body, info, "walk", frame, keep, True)
                 else:
                     layer = fitted_piece(name, slot, direction, body, info, "walk", frame)
@@ -294,27 +318,30 @@ def generate_all():
                     if escaped.getbbox():
                         raise ValueError(f"{name} ignored guard clip at {action}/{direction}/{frame}")
 
+    headpieces = [name for name, slot in PARTS.items() if slot == "head"]
     for action, sheet in sources.items():
-        iron = generated[OUT / f"cap_iron_{action}.png"]
-        leather = generated[OUT / f"hood_leather_{action}.png"]
+        head_sheets = [(name, generated[OUT / f"{name}_{action}.png"]) for name in headpieces]
         for row, direction in enumerate(DIRECTIONS):
             for frame in range(sheet.width // 128):
                 body = source_cell(sheet, frame, row)
-                for name, atlas in (("cap_iron", iron), ("hood_leather", leather)):
+                x0, y0, x1, y1 = body.getbbox()
+                pixels = body.load()
+                eyes = [(x, y) for y in range(y0, y1) for x in range(x0, x1)
+                        if pixels[x, y][3] and pixels[x, y][:3] in EYE_RGB]
+                for name, atlas in head_sheets:
                     cel = source_cell(atlas, frame, row)
                     bbox = cel.getbbox()
                     if not bbox or bbox[0] < 0 or bbox[1] < 0 or bbox[2] > 128 or bbox[3] > 128:
                         raise ValueError(f"{name} escaped its cel at {action}/{direction}/{frame}")
-                    if bbox[2] - bbox[0] > 32 or bbox[3] - bbox[1] > 32:
+                    max_width = 42 if name in COLLECTION_PARTS else 32
+                    max_height = 36 if name in COLLECTION_PARTS else 32
+                    if bbox[2] - bbox[0] > max_width or bbox[3] - bbox[1] > max_height:
                         raise ValueError(f"{name} covers too much of the wearer at {action}/{direction}/{frame}")
                     # Keep the LPC eyes unobstructed in every front/profile cel.
-                    for y in range(128):
-                        for x in range(128):
-                            pixel = body.getpixel((x, y))
-                            if pixel[3] and pixel[:3] in EYE_RGB and cel.getpixel((x, y))[3]:
-                                raise ValueError(f"{name} obscures an eye at {action}/{direction}/{frame}")
+                    if any(cel.getpixel(point)[3] for point in eyes):
+                        raise ValueError(f"{name} obscures an eye at {action}/{direction}/{frame}")
 
-    for name in ("cap_iron", "hood_leather"):
+    for name in headpieces:
         idle = generated[OUT / f"{name}_idle.png"]
         roll = generated[OUT / f"{name}_dodge.png"]
         for row, direction in enumerate(DIRECTIONS):
@@ -355,6 +382,20 @@ def generate_all():
                 back_layer = back_attack.copy()
                 back_layer.putalpha(ImageChops.multiply(back_layer.getchannel("A"), mask))
                 generated[OUT / f"{name}_back_attack_{kind}.png"] = back_layer
+
+    for name in COLLECTION_PARTS:
+        front = source_cell(generated[OUT / f"{name}_idle.png"], 0, 0)
+        bounds = front.getbbox()
+        if bounds is None:
+            raise ValueError(f"{name} has no visible front idle art")
+        swatch = front.crop(bounds)
+        scale = max(1, 106 // max(swatch.size))
+        swatch = swatch.resize((swatch.width * scale, swatch.height * scale), Image.Resampling.NEAREST)
+        icon = Image.new("RGBA", (128, 128))
+        icon.paste(swatch, ((128 - swatch.width) // 2, (128 - swatch.height) // 2))
+        path = COLLECTION_ICONS / f"{name}.png"
+        generated[path] = icon
+        assets[name]["icon"] = str(path.relative_to(PROJECT))
 
     manifest = {
         "cell_size": [128, 128], "body_origin": [64, 96], "direction_order": DIRECTIONS,
@@ -425,6 +466,7 @@ def main():
             raise SystemExit("Fitted wardrobe manifest differs")
     else:
         OUT.mkdir(parents=True, exist_ok=True)
+        COLLECTION_ICONS.mkdir(parents=True, exist_ok=True)
         for path, image in generated.items():
             image.save(path, optimize=True)
         manifest_path.write_text(manifest_text)

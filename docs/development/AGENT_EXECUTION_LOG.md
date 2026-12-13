@@ -1724,3 +1724,16 @@ The Godot .NET build, bat encounter, workshop and creature animation checks pass
 | /root | Primary session | Shared the dungeon hero's scale reference, applied separate 18-color palettes and stepped coverage to both bats, and compared the final poses at default and closer zoom. |
 
 The test workshop verifies both bat sizes, their live hit and evasion behavior, wall blocking, and four-facing animation. The native comparisons and Linux export checks are recorded under `release/reviews/20261213-bat-lpc-alignment/`.
+
+## 2026-12-13 · LPC hero equipment collections
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/wardrobe_accessories | GPT-6 Luna | Authored the hood, open steel helmet and pointed cloth hat in `wardrobe_collection_head.py`, including the helmet's rear bowl and the inverted roll registration. |
+| /root/wardrobe_armor_art | GPT-6 Luna | Authored the three fitted torso palettes and patterns in `wardrobe_collection_torsos.py`. Independently reviewed sampled idle, walk, attack, guard and roll cels after adding the torso silhouettes. |
+| /root/wardrobe_qa | GPT-6 Luna | Independently reviewed the input-driven fitting and mixing test, confirmed coverage of the twelve mirror views and reported missing assertions for individual gear modifiers. |
+| /root | Primary session | Authored sleeves, mantle, armor shoulders, robe tails, gloves and footwear. Fitted the inverted cloth hat, integrated the equipment catalog, visuals, trial presets, merchant and fitting mirror, wrote and ran the smoke checks, and captured the game offscreen. |
+
+The packer checked the four-facing source cels, head and eye masks, arm and weapon occlusion, and the roll seams. The equipment trial covered different presets, fitted animation frames, stat changes and mixed pieces. A separate in-game merchant fixture bought Forgeguard Armor for 83 gold. The usual armory and campaign inventory round-trip were checked. Native captures and logs are under `release/reviews/20261213-hero-outfits/`.
+
+The final armory and outfit checks passed without script errors after guarding the HUD's access to freed town landmark sprites on return to the campaign. The standalone Linux export started in an isolated headless camp, and its pack was checked against the imported wardrobe sheets and all 12 wearable icons.

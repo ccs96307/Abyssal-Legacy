@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using AbyssalLegacy.Application;
 
 namespace AbyssalLegacy.Art;
 
@@ -48,7 +49,7 @@ public partial class RpgMakerCharacterAnimator
         _lastWardrobePose = null;
         foreach (var (slot, item) in gear)
         {
-            string? piece = item switch
+            string? piece = HeroOutfits.Find(item)?.Module ?? (item switch
             {
                 "Goblin Hood" => "hood_leather",
                 "Larkspur Cap" => "cap_iron",
@@ -60,7 +61,7 @@ public partial class RpgMakerCharacterAnimator
                 "Bone Greaves" => "boots_bone",
                 "Aegis Buckler" when shieldUsable => "shield_aegis",
                 _ => null,
-            };
+            });
             if (piece is not null && _wardrobeLayers.ContainsKey(slot))
                 _wardrobePieces[slot] = piece;
         }
@@ -148,27 +149,35 @@ public partial class RpgMakerCharacterAnimator
         return true;
     }
 
-    private void UpdateWardrobePortrait()
+    private void UpdateWardrobePortrait() => _wardrobePortrait = ComposeWardrobePortrait(0);
+
+    internal Texture2D? WardrobePortraitFor(int row) => row == 0 || _workshopLpcPortrait is not null
+        ? WardrobePortrait : ComposeWardrobePortrait(row);
+
+    private Texture2D ComposeWardrobePortrait(int row)
     {
-        var idle = (AtlasTexture)_sprite.SpriteFrames.GetFrameTexture("idle_down", 0);
+        var idle = (AtlasTexture)_sprite.SpriteFrames.GetFrameTexture($"idle_{Directions[row]}", 0);
         using var atlas = idle.Atlas.GetImage();
-        var cell = new Rect2I(0, 0, LpcCell, LpcCell);
+        var size = new Vector2I(LpcCell, LpcCell);
+        var wardrobeCell = new Rect2I(0, row * LpcCell, LpcCell, LpcCell);
         using var composition = Image.CreateEmpty(LpcCell, LpcCell, false, Image.Format.Rgba8);
         if (_wardrobePieces.TryGetValue("offhand", out var offhand)
             && WardrobeSheet(offhand + "_back", "idle") is { } backSheet)
         {
             using var back = backSheet.GetImage();
-            composition.BlendRect(back, cell, Vector2I.Zero);
+            composition.BlendRect(back, wardrobeCell, Vector2I.Zero);
         }
-        composition.BlendRect(atlas, cell, Vector2I.Zero);
+
+        composition.BlendRect(atlas, new Rect2I((Vector2I)idle.Region.Position, size), Vector2I.Zero);
         foreach (string slot in _wardrobeLayers.Keys)
         {
             if (!_wardrobePieces.TryGetValue(slot, out var piece) || WardrobeSheet(piece, "idle") is not { } sheet) continue;
             using var overlay = sheet.GetImage();
-            composition.BlendRect(overlay, cell, Vector2I.Zero);
+            composition.BlendRect(overlay, wardrobeCell, Vector2I.Zero);
         }
-        using var cropped = composition.GetRegion(new Rect2I(37, 39, 54, 58));
-        _wardrobePortrait = ImageTexture.CreateFromImage(cropped);
+
+        using var cropped = composition.GetRegion(new Rect2I(32, 30, 64, 67));
+        return ImageTexture.CreateFromImage(cropped);
     }
 
     private void RefreshWardrobeScale()

@@ -28,8 +28,19 @@ BOOTS = {
     "boots_pilgrim": ("#35242a", "#593b38", "#76503d", "#9b694e", "#c58c61"),
     "boots_traveler": ("#27272c", "#3f3e32", "#565647", "#777457", "#a49a6e"),
     "boots_bone": ("#323039", "#55505a", "#878075", "#b7ab92", "#e3caa4"),
+    "boots_ridgewalker": ("#262626", "#4e3829", "#71543a", "#8d744d", "#c49a60"),
+    "boots_forgeguard": ("#282936", "#4a4b5d", "#676e7e", "#949ca7", "#c0bba7"),
+    "boots_runekeeper": ("#25213a", "#423558", "#63517c", "#87739d", "#dbb673"),
 }
+BOOT_RISE = {"boots_ridgewalker": 4, "boots_forgeguard": 5, "boots_runekeeper": 2, "boots_bone": 4}
+BOOT_EDGE = {"boots_ridgewalker": "#a48451", "boots_forgeguard": "#c4a36b", "boots_runekeeper": "#d4ac66"}
 GLOVE = ("#252630", "#34343b", "#49464a", "#66534a", "#8b6e58")
+GLOVE_STYLES = {
+    "gloves_ridgewalker": (("#29272a", "#44332a", "#624731", "#856247", "#b1845d"), 22, "#b39362"),
+    "gloves_forgeguard": (("#292936", "#46485a", "#676e82", "#939eaf", "#c9ced4"), 28, "#bd9c65"),
+    "gloves_runekeeper": (("#27203b", "#3c2e56", "#514273", "#716094", "#ad99c2"), 19, "#d8af69"),
+}
+DEFAULT_GLOVE = (GLOVE, 20, None)
 
 # Visible knuckles on each unarmed slash cel. The coordinates track the skin,
 # including the raised lead arm and the frames where it passes behind the torso.
@@ -203,14 +214,17 @@ def footwear(name, direction, body, action, frame):
                 overlay.putpixel((x, y), rgba_color(palette[boot_tone(rgba)]))
         elif (x, y) in pants and name != "boots_pilgrim":
             rise = ends[x] - y
-            if rise <= (4 if name == "boots_bone" else 3):
+            if rise <= BOOT_RISE.get(name, 3):
                 tone = boot_tone(rgba)
-                overlay.putpixel((x, y), rgba_color(palette[4 if rise == 2 and tone == 3 else tone]))
+                edge = BOOT_EDGE.get(name)
+                color = edge if edge and rise == BOOT_RISE[name] and tone >= 2 else palette[4 if rise == 2 and tone == 3 else tone]
+                overlay.putpixel((x, y), rgba_color(color))
     return overlay
 
 
-def gloves(body, info, feet_overlay, action, direction, frame):
+def gloves(body, info, feet_overlay, action, direction, frame, style=DEFAULT_GLOVE):
     overlay = Image.new("RGBA", body.size)
+    palette, reach_squared, edge = style
     face = source_pose("head/heads/human/male", direction, "attack", frame) if action == "attack" else None
     skin = [(x, y, rgba) for x, y, rgba in pixels_in_body(body)
             if rgba[:3] in SKIN and not feet_overlay.getpixel((x, y))[3]
@@ -227,11 +241,12 @@ def gloves(body, info, feet_overlay, action, direction, frame):
         for x, y, rgba in skin:
             if action != "attack" and (x - head_x) ** 2 + (y - head_y) ** 2 < 72:
                 continue
-            if (x - hand_x) ** 2 + (y - hand_y) ** 2 <= 20:
+            if (x - hand_x) ** 2 + (y - hand_y) ** 2 <= reach_squared:
                 tone = SKIN[rgba[:3]]
                 if action == "attack" and y == hand_y - 2 and tone >= 2:
                     tone = min(tone + 1, 4)
-                overlay.putpixel((x, y), rgba_color(GLOVE[tone]))
+                color = edge if edge and y == round(hand_y) - 2 and tone >= 2 else palette[tone]
+                overlay.putpixel((x, y), rgba_color(color))
     return overlay
 
 
@@ -240,7 +255,8 @@ def fitted_clothing(name, direction, body, info, action, frame):
         return armor(name, direction, body, info, action, frame)
     if name.startswith("boots_"):
         return footwear(name, direction, body, action, frame)
-    return gloves(body, info, footwear("boots_pilgrim", direction, body, action, frame), action, direction, frame)
+    return gloves(body, info, footwear("boots_pilgrim", direction, body, action, frame), action, direction, frame,
+                  GLOVE_STYLES.get(name, DEFAULT_GLOVE))
 
 
 def clip_guard_overlay(overlay, keep_mask):
@@ -266,9 +282,10 @@ def guard_clothing(name, direction, body, info, action, frame, keep_mask, raised
     """
     overlay = clip_guard_overlay(
         fitted_clothing(name, direction, body, info, action, frame), keep_mask)
-    if name != "gloves_leather" or not raised:
+    if not name.startswith("gloves_") or not raised:
         return overlay
 
+    palette, _, edge = GLOVE_STYLES.get(name, DEFAULT_GLOVE)
     _, _, wrist, _ = guard_landmarks(info, direction)
     px = body.load()
     mask = keep_mask.convert("L").load()
@@ -284,12 +301,12 @@ def guard_clothing(name, direction, body, info, action, frame, keep_mask, raised
             distance = (x - wrist[0]) ** 2 + (y - wrist[1]) ** 2
             if distance <= 9:
                 tone = SKIN[rgba[:3]]
-                color = GLOVE[min(3, tone + (1 if x < cx and y < cy else 0))]
+                color = palette[min(3, tone + (1 if x < cx and y < cy else 0))]
                 overlay.putpixel((x, y), rgba_color(color))
     # A narrow cuff sits just above the palm along the torso axis.
     cuff = (round(wrist[0] - info.get("spine", (0, 1))[0] * 2),
             round(wrist[1] - info.get("spine", (0, 1))[1] * 2))
     for x, y in ((cuff[0], cuff[1]), (cuff[0] + 1, cuff[1]), (cuff[0] - 1, cuff[1])):
         if 0 <= x < body.width and 0 <= y < body.height and mask[x, y] and px[x, y][3]:
-            ink.point((x, y), fill=rgba_color(GLOVE[0]))
+            ink.point((x, y), fill=rgba_color(edge or palette[0]))
     return overlay

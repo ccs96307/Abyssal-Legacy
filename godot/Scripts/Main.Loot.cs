@@ -102,12 +102,12 @@ public partial class Main
         };
     }
 
-    private static GearBonuses BaseGearBonuses(string item) => item switch
+    private static GearBonuses BaseGearBonuses(string item) => HeroOutfits.Find(item)?.Bonuses ?? (item switch
     {
         "Aegis Buckler" => new(DamageReduction: .06f),
         "Ember Band" => new(MaxMana: 4),
         _ => new GearBonuses(),
-    };
+    });
 
     /// <summary>Stable elite selection and combat modifiers keyed to the persistent enemy identity.</summary>
     public void ApplyEliteRoll(EnemyCombatant enemy, string stableId, int floor)
@@ -590,13 +590,17 @@ public partial class Main
         a.AttackDamage + b.AttackDamage, a.CriticalChance + b.CriticalChance,
         a.StaminaRecovery + b.StaminaRecovery, a.DodgeCostMultiplier * b.DodgeCostMultiplier);
 
-    private float GearArmorValue(string item, string? slot) => slot switch
+    private float GearArmorValue(string item, string? slot)
     {
-        "chest" => BaseItemName(item) == "Chitin Mail" ? 18 : 12,
-        "head" => 5,
-        "feet" => 4,
-        _ => 0,
-    };
+        string itemName = BaseItemName(item);
+        return HeroOutfits.Find(itemName)?.Armor ?? (slot switch
+        {
+            "chest" => itemName == "Chitin Mail" ? 18 : 12,
+            "head" => 5,
+            "feet" => 4,
+            _ => 0,
+        });
+    }
 
     private float TooltipCardWidth()
     {

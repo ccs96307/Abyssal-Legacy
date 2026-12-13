@@ -865,7 +865,9 @@ public partial class Main : Node2D
 
     private string? EquipmentSlotFor(string item)
     {
-        string value = BaseItemName(item).ToLowerInvariant();
+        string baseName = BaseItemName(item);
+        if (HeroOutfits.Find(baseName) is { } wearable) return wearable.Slot;
+        string value = baseName.ToLowerInvariant();
         if (_rolledWeapons.ContainsKey(item) || value.Contains("sword") || value.Contains("fang") || value.Contains("blade")
             || value.Contains("staff") || value.Contains("dagger") || value.Contains("spear")) return "weapon";
         if (value.Contains("helm") || value.Contains("hood") || value.Contains("crown") || value.Contains("cap") || value.Contains("hat")) return "head";

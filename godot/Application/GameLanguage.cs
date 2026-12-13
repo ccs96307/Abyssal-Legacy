@@ -174,11 +174,13 @@ public static class GameLanguage
         if (string.IsNullOrEmpty(text)) return text;
         if (traditionalChinese)
         {
+            if (HeroOutfits.Find(text) is { } wearable) return wearable.ChineseName;
             if (Chinese.TryGetValue(text, out var exact)) return exact;
             string translated = text.Replace("  ·  ", " · ", StringComparison.Ordinal);
             foreach (var pair in ToChinese) translated = translated.Replace(pair.En, pair.Zh, StringComparison.Ordinal);
             return translated;
         }
+        if (HeroOutfits.EnglishName(text) is { } wearableName) return wearableName;
         if (English.TryGetValue(text, out var reverse)) return reverse;
         string english = text;
         foreach (var pair in ToEnglish) english = english.Replace(pair.Zh, pair.En, StringComparison.Ordinal);

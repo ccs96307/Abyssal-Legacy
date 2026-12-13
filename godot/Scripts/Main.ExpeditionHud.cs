@@ -74,7 +74,7 @@ public partial class Main
                         lowerRelics += lower.Intersection(projected).Area;
                     }
             }
-            if (visual.Watch is { } bell)
+            if (visual.Watch is { } bell && IsInstanceValid(bell))
                 Check(bell.GetGlobalTransformWithCanvas() * bell.GetRect());
         }
         // Hold the free side throughout the approach. Switching back as

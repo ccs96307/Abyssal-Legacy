@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using AbyssalLegacy.Application;
 
 namespace AbyssalLegacy;
 
@@ -33,6 +34,7 @@ internal static class InventoryArt
     public static Texture2D? PackIcon(string item)
     {
         if (string.IsNullOrEmpty(item)) return null;
+        if (HeroOutfits.Find(item) is { } wearable) return WearableIcon(wearable);
         string name = item switch
         {
             "Wayfarer Mail" => "WayfarerMail",
@@ -116,7 +118,14 @@ internal static class InventoryArt
             : new Rect2I(Vector2I.Zero, size);
     }
 
-    public static Texture2D? Icon(string item) => string.IsNullOrEmpty(item) ? null : Load(ItemName(item));
+    public static Texture2D? Icon(string item)
+    {
+        if (string.IsNullOrEmpty(item)) return null;
+        return HeroOutfits.Find(item) is { } wearable ? WearableIcon(wearable) : Load(ItemName(item));
+    }
+
+    private static Texture2D WearableIcon(HeroWearable wearable) =>
+        GD.Load<Texture2D>($"res://Assets/Art/Interface/Gear/Wearables/{wearable.Module}.png");
 
     private static string ItemName(string item) => item switch
     {

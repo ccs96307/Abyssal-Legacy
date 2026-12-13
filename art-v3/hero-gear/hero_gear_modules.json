@@ -116,6 +116,150 @@
         "attack": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_attack.png",
         "dodge": "godot/Assets/Art/SwordReference/GearModules/shield_aegis_back_dodge.png"
       }
+    },
+    "hood_ridgewalker": {
+      "slot": "head",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/hood_ridgewalker_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/hood_ridgewalker_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/hood_ridgewalker_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/hood_ridgewalker_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/hood_ridgewalker_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/hood_ridgewalker_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/hood_ridgewalker.png"
+    },
+    "helm_forgeguard": {
+      "slot": "head",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/helm_forgeguard_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/helm_forgeguard_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/helm_forgeguard_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/helm_forgeguard_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/helm_forgeguard_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/helm_forgeguard_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/helm_forgeguard.png"
+    },
+    "hat_runekeeper": {
+      "slot": "head",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/hat_runekeeper_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/hat_runekeeper_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/hat_runekeeper_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/hat_runekeeper_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/hat_runekeeper_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/hat_runekeeper_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/hat_runekeeper.png"
+    },
+    "chest_ridgewalker": {
+      "slot": "chest",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/chest_ridgewalker_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/chest_ridgewalker_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/chest_ridgewalker_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_ridgewalker_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/chest_ridgewalker_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/chest_ridgewalker_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/chest_ridgewalker.png"
+    },
+    "chest_forgeguard": {
+      "slot": "chest",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/chest_forgeguard_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/chest_forgeguard_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/chest_forgeguard_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_forgeguard_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/chest_forgeguard_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/chest_forgeguard_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/chest_forgeguard.png"
+    },
+    "chest_runekeeper": {
+      "slot": "chest",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/chest_runekeeper_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/chest_runekeeper_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/chest_runekeeper_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/chest_runekeeper_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/chest_runekeeper_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/chest_runekeeper_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/chest_runekeeper.png"
+    },
+    "gloves_ridgewalker": {
+      "slot": "hands",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/gloves_ridgewalker_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/gloves_ridgewalker_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/gloves_ridgewalker_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/gloves_ridgewalker_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/gloves_ridgewalker_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/gloves_ridgewalker_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/gloves_ridgewalker.png"
+    },
+    "gloves_forgeguard": {
+      "slot": "hands",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/gloves_forgeguard_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/gloves_forgeguard_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/gloves_forgeguard_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/gloves_forgeguard_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/gloves_forgeguard_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/gloves_forgeguard_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/gloves_forgeguard.png"
+    },
+    "gloves_runekeeper": {
+      "slot": "hands",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/gloves_runekeeper_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/gloves_runekeeper_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/gloves_runekeeper_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/gloves_runekeeper_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/gloves_runekeeper_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/gloves_runekeeper_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/gloves_runekeeper.png"
+    },
+    "boots_ridgewalker": {
+      "slot": "feet",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/boots_ridgewalker_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/boots_ridgewalker_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/boots_ridgewalker_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_ridgewalker_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/boots_ridgewalker_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/boots_ridgewalker_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/boots_ridgewalker.png"
+    },
+    "boots_forgeguard": {
+      "slot": "feet",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/boots_forgeguard_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/boots_forgeguard_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/boots_forgeguard_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_forgeguard_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/boots_forgeguard_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/boots_forgeguard_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/boots_forgeguard.png"
+    },
+    "boots_runekeeper": {
+      "slot": "feet",
+      "action_sheets": {
+        "idle": "godot/Assets/Art/SwordReference/GearModules/boots_runekeeper_idle.png",
+        "walk": "godot/Assets/Art/SwordReference/GearModules/boots_runekeeper_walk.png",
+        "attack": "godot/Assets/Art/SwordReference/GearModules/boots_runekeeper_attack.png",
+        "dodge": "godot/Assets/Art/SwordReference/GearModules/boots_runekeeper_dodge.png",
+        "guard": "godot/Assets/Art/SwordReference/GearModules/boots_runekeeper_guard.png",
+        "guardwalk": "godot/Assets/Art/SwordReference/GearModules/boots_runekeeper_guardwalk.png"
+      },
+      "icon": "godot/Assets/Art/Interface/Gear/Wearables/boots_runekeeper.png"
     }
   },
   "actions": {

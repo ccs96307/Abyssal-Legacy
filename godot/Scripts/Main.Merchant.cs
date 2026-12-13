@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using AbyssalLegacy.Application;
 
 namespace AbyssalLegacy;
 
@@ -10,7 +11,7 @@ public partial class Main
 {
     private bool _merchantSelling;
     private static readonly (string Name, int Price)[] MerchantStock =
-    {
+    [
         ("Healing Draught", 12), ("Timber", 8), ("Stone", 10), ("Consecrated Ash", 24),
         ("Wayfarer Mail", 48), ("Chitin Mail", 72), ("Goblin Hood", 28), ("Bone Greaves", 26),
         ("Aegis Buckler", 42), ("Ember Band", 44),
@@ -21,7 +22,8 @@ public partial class Main
         ("Wayfarer Blade", 48), ("Deepstone Blade", 58), ("Stormworn Blade", 54),
         ("Survey Rubbing", 16), ("Luminous Mycena", 18), ("Goblin Token", 20),
         ("Abyssal Shard", 40), ("Abyssal Core", 100),
-    };
+        ..HeroOutfits.Pieces.Select(item => (item.Name, item.Price)),
+    ];
 
     private void SpawnCampMerchant()
     {

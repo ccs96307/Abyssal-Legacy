@@ -1022,3 +1022,9 @@ Refined the Cave Bat and Elder Bat with slightly more distinct pixel clusters in
 ## 2026-12-13 — Bat pixels aligned with the LPC hero
 
 The Cave Bat and Elder Bat now share the dungeon hero's pixel-scale reference. They render with pixel blocks approximately 95% of the hero's pixel width, each using an 18-color palette and stepped silhouettes. Verified the same poses alongside the hero at two camera zooms, both bat duels, and the updated standalone Linux export.
+
+## 2026-12-13 — Three LPC hero equipment collections
+
+Added Ridgewalker leather, Forgeguard plate and Runekeeper vestments. Each collection has four interchangeable pieces with separate inventory icons, stats and directional layers fitted to the original LPC animations. The Test Armory offers one-click outfitting with existing matching weapons, a four-direction fitting mirror and per-slot mixing. The Larkspur trader sells each piece for campaign use. Verified fitted poses, mirror rotation, mixed equipment, merchant purchase and workshop save isolation.
+
+Returning from the armory also skips town landmark sprites that have already been freed.

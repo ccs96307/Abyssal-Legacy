@@ -9,8 +9,11 @@ namespace AbyssalLegacy;
 public partial class Main
 {
     private static readonly string[] ArmorySlots = ["weapon", "offhand", "head", "chest", "hands", "feet", "amulet", "ring"];
+    private static readonly int[] ArmoryFacingRows = [0, 1, 3, 2];
     private Control? _armoryPanel;
     private TextureRect _armoryPortrait = null!;
+    private Label _armoryFacingLabel = null!;
+    private int _armoryFacing;
     private VBoxContainer _armoryItems = null!;
     private ScrollContainer _armoryScroll = null!;
     private bool _armoryChinese;
@@ -115,6 +118,17 @@ public partial class Main
         layout.AddChild(Txt(Bilingual("Choose a slot and equip any item for free. Trial gear stays in the workshop.",
             "選擇部位後可免費試穿任一裝備。試裝只留在測試工坊。"), 12, new Color("#cbc3af")));
 
+        var outfits = new HBoxContainer();
+        outfits.AddThemeConstantOverride("separation", 6);
+        layout.AddChild(outfits);
+        foreach (var outfit in HeroOutfits.Collections)
+        {
+            var button = SettingsControl($"ArmoryOutfit_{outfit.Id}", Bilingual(outfit.Name, outfit.ChineseName),
+                () => EquipWorkshopOutfit(outfit));
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            outfits.AddChild(button);
+        }
+
         var columns = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 12);
         layout.AddChild(columns);
@@ -136,7 +150,7 @@ public partial class Main
             _armoryTabs.Add(slot, tab);
         }
 
-        var preview = new PanelContainer { CustomMinimumSize = new Vector2(158, 0) };
+        var preview = new PanelContainer { CustomMinimumSize = new Vector2(181, 0) };
         preview.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#111b1b"), new Color("#6b634a"), 12));
         columns.AddChild(preview);
         var previewLayout = new VBoxContainer();
@@ -151,6 +165,18 @@ public partial class Main
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         previewLayout.AddChild(_armoryPortrait);
+        var turn = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        previewLayout.AddChild(turn);
+        var turnLeft = SettingsControl("ArmoryTurnLeft", "‹", () => TurnArmoryPreview(-1));
+        turnLeft.CustomMinimumSize = new Vector2(28, 28);
+        turn.AddChild(turnLeft);
+        _armoryFacingLabel = Txt("", 10, new Color("#cbc3af"));
+        _armoryFacingLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _armoryFacingLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        turn.AddChild(_armoryFacingLabel);
+        var turnRight = SettingsControl("ArmoryTurnRight", "›", () => TurnArmoryPreview(1));
+        turnRight.CustomMinimumSize = turnLeft.CustomMinimumSize;
+        turn.AddChild(turnRight);
         _armoryScroll = new ScrollContainer
         {
             Name = "ArmoryStock", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -167,13 +193,15 @@ public partial class Main
     {
         if (_activeCharacter is null) return;
         var gear = _activeCharacter.Equipment;
+        foreach (var outfit in HeroOutfits.Collections)
+        {
+            if (_armoryPanel?.FindChild($"ArmoryOutfit_{outfit.Id}", true, false) is not Button preset) continue;
+            bool wearing = outfit.Pieces.All(piece => BaseItemName(gear.GetValueOrDefault(piece.Slot, "")) == piece.Name);
+            StyleButton(preset, new Color(wearing ? "#315247" : "#272b25"));
+        }
         foreach (var (slot, button) in _armoryTabs)
             StyleButton(button, new Color(slot == _armorySlot ? "#6b5132" : gear.ContainsKey(slot) ? "#283e37" : "#272b25"));
-        if (_playerCreatureAnimator is { } animator)
-        {
-            _armoryPortrait.Texture = animator.WardrobePortrait;
-            _armoryPortrait.Material = animator.Sprite.Material;
-        }
+        RefreshArmoryPortrait();
         RemoveUiChildren(_armoryItems);
         _armoryItems.AddChild(SettingsControl("ArmoryUnequip", Bilingual("Remove equipped item", "卸下這個部位"),
             () => EquipWorkshopArmoryItem(null)));
@@ -192,6 +220,38 @@ public partial class Main
         }
     }
 
+    private void TurnArmoryPreview(int step)
+    {
+        _armoryFacing = (_armoryFacing + step + 4) % 4;
+        RefreshArmoryPortrait();
+    }
+
+    private void RefreshArmoryPortrait()
+    {
+        if (_playerCreatureAnimator is not { } animator) return;
+        int row = ArmoryFacingRows[_armoryFacing];
+        _armoryPortrait.Texture = animator.WardrobePortraitFor(row);
+        _armoryPortrait.Material = animator.Sprite.Material;
+        _armoryFacingLabel.Text = row switch
+        {
+            1 => Bilingual("Left", "左側"),
+            2 => Bilingual("Right", "右側"),
+            3 => Bilingual("Back", "背面"),
+            _ => Bilingual("Front", "正面"),
+        };
+    }
+
+    private void EquipWorkshopOutfit(HeroOutfit outfit)
+    {
+        if (!InWorkshop || _activeCharacter is null) return;
+        var gear = _activeCharacter.Equipment;
+        foreach (var piece in outfit.Pieces) gear[piece.Slot] = piece.Name;
+        gear["weapon"] = outfit.Weapon;
+        if (outfit.Offhand is { } offhand) gear["offhand"] = offhand;
+        else gear.Remove("offhand");
+        RefreshArmoryLoadout();
+    }
+
     private void EquipWorkshopArmoryItem(string? item)
     {
         if (!InWorkshop || _activeCharacter is null) return;
@@ -208,6 +268,11 @@ public partial class Main
                 gear.Remove("weapon");
             gear[_armorySlot] = item;
         }
+        RefreshArmoryLoadout();
+    }
+
+    private void RefreshArmoryLoadout()
+    {
         ApplyLoadoutAppearance();
         ApplyCharacterStats();
         RefreshInventoryPanel();
