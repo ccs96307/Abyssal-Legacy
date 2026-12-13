@@ -86,6 +86,12 @@ public partial class Main
         entries.Add(new("harpy", "Harpy", "鷹身女妖",
             "Her feather comes back along the violet curve. Step clear of both trails or use a wall.",
             "羽刃會沿紫色弧線飛回來。避開來回兩條路徑，或躲到牆後。", "harpy", 4));
+        entries.Add(new("cave_bat", "Cave Bat", "洞穴蝙蝠",
+            "When it folds its wings, step sideways and strike as it pulls up.",
+            "牠收翼後會迅速俯衝。向側面閃開，趁牠拉升時反擊。", "cave_bat", 2));
+        entries.Add(new("elder_bat", "Elder Bat", "精英巨蝠",
+            "Its broad dive stays on the warned line. Dodge across it and punish the long recovery.",
+            "巨蝠會沿著預警路線俯衝。往側面翻滾，趁牠收翼喘息時反擊。", "elder_bat", 4));
         entries.Add(new("giant_burrower", "Giant Burrower", "穴居巨蟲",
             "The cracks erupt in order. Step to the side, then strike as the worm resurfaces.",
             "地面裂痕會依序炸開。向側面閃避，等巨蟲破土後再反擊。", "giant_burrower", 2));

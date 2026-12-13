@@ -237,6 +237,12 @@ public partial class Main : Node2D
                 statue.Position = Vector2.Up * Mathf.Round(gargoyle.GargoyleFlightHeight);
             if (pair.Value.AssetId == "giant_burrower" && pair.Key is EnemyCombatant burrower && pair.Value.Sprite is { } worm)
                 worm.Visible = !burrower.IsBurrowerUnderground;
+            if (pair.Key is EnemyCombatant { IsBat: true } bat && pair.Value.Sprite is { } wings)
+            {
+                bool nearHero = _player is not null && bat.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) < 80f * 80f;
+                // Keep the hero readable at the shared landing point during the wing sweep.
+                wings.ZIndex = nearHero && (bat.IsBatDiving || bat.State == EnemyCombatant.CombatState.Recovery) ? -1 : 0;
+            }
             pair.Value.SetMotion((pair.Key as CharacterBody2D)?.Velocity ?? Vector2.Zero);
             if (_player is not null)
             {

@@ -11,6 +11,7 @@ public partial class Main
         host.GetNodeOrNull<Sprite2D>("Sprite2D")?.QueueFree();
         bool boss = assetId == "jade_colossus";
         bool mimic = assetId == "mimic";
+        bool bat = assetId is "cave_bat" or "elder_bat";
         bool goblin = assetId is "goblin_archer" or "goblin_captain";
         // Surface enemies inherit WorldUnit through the actor transform. Use the
         // same hero-relative reference scale for the goblin proportions in both worlds.
@@ -23,6 +24,11 @@ public partial class Main
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
             Material = boss ? new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/GuardianPatina.gdshader") } : null,
         };
+        if (bat)
+        {
+            var shadowSize = assetId == "elder_bat" ? new Vector2(100, 22) : new Vector2(40, 11);
+            host.AddChild(GroundedPropArt.CreateShadow(shadowSize, .36f));
+        }
         host.AddChild(sprite);
         var animator = new CreatureAnimationComponent
         {
@@ -40,9 +46,11 @@ public partial class Main
             int clearance = assetId switch { "jade_colossus" => 122, "giant_rat" => 49, "cave_spider" => 71,
                 "goblin_archer" or "goblin_captain" => 83,
                 "mimic" => 75, "amber_slime" => 61, "stone_gargoyle" => 88, "basilisk" => 76,
-                "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, "giant_burrower" => 82, _ => 85 };
+                "cave_troll" => 108, "will_o_wisp" => 76, "harpy" => 96, "giant_burrower" => 82,
+                "cave_bat" => 67, "elder_bat" => 143, _ => 85 };
             feedback.HealthBarOffset = Vector2.Up * (goblin
                 ? clearance * pixelScale / 1.5f : clearance);
+            if (assetId == "elder_bat") feedback.HealthBarSize = new Vector2(48, 4);
             if (mimic)
             {
                 feedback.Hide();
@@ -73,6 +81,7 @@ public partial class Main
                 EnemyCombatant.WispSiphonPattern => "charge",
                 EnemyCombatant.HarpyFeatherPattern => "charge",
                 EnemyCombatant.BurrowerPattern => "charge",
+                EnemyCombatant.BatDivePattern or EnemyCombatant.ElderBatDivePattern => "charge",
                 EnemyCombatant.TrollMendPattern => "mend",
                 _ => boss ? "melee" : "attack",
             };
@@ -85,7 +94,8 @@ public partial class Main
         };
         combatant.AttackCommitted += (direction, pattern) =>
         {
-            if (pattern is "mimic_lunge" or EnemyCombatant.GargoyleDivePattern or EnemyCombatant.BurrowerPattern)
+            if (pattern is "mimic_lunge" or EnemyCombatant.GargoyleDivePattern or EnemyCombatant.BurrowerPattern
+                or EnemyCombatant.BatDivePattern or EnemyCombatant.ElderBatDivePattern)
                 animator.PlayCommittedAction("attack", direction, startAtImpact: false);
             else if (pattern is "contact_bite" or EnemyCombatant.AmberRipplePattern
                 or EnemyCombatant.BasiliskGazePattern or EnemyCombatant.WispSiphonPattern or EnemyCombatant.HarpyFeatherPattern)
@@ -124,6 +134,11 @@ public partial class Main
                 animator.PlayAction(landed ? "recovery" : "idle");
                 if (landed) _audio.Sound("StoneLanding");
             }
+            else if (pattern is EnemyCombatant.BatDivePattern or EnemyCombatant.ElderBatDivePattern)
+            {
+                if (combatant.State != EnemyCombatant.CombatState.Dead)
+                    animator.PlayAction(combatant.State == EnemyCombatant.CombatState.Recovery ? "recovery" : "idle");
+            }
             else if (pattern == "mimic_lunge" && combatant.MimicPhase == EnemyCombatant.MimicCombatPhase.Recovery)
                 animator.PlayAction("recovery");
         };
@@ -142,7 +157,7 @@ public partial class Main
                     return;
                 }
                 if (current > 0 && !combatant.IsTelegraphing && !combatant.IsCharging
-                    && !combatant.IsAmberRippleActive && !combatant.IsGargoyleAirborne
+                    && !combatant.IsAmberRippleActive && !combatant.IsGargoyleAirborne && !combatant.IsBatDiving
                     && combatant.MimicPhase != EnemyCombatant.MimicCombatPhase.Recovery)
                     animator.PlayAction("hit");
             };

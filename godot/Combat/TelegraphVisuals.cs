@@ -57,12 +57,14 @@ public partial class TelegraphVisuals : Node2D
             _burrowerBurstTimer = Mathf.Max(0f, _burrowerBurstTimer - (float)delta);
             changed = true;
         }
-        if (changed || _harpyFlightVisual || _burrowerCommitted) QueueRedraw();
+        if (changed || _harpyFlightVisual || _burrowerCommitted || _combatant?.IsBatDiving == true) QueueRedraw();
     }
     public override void _Draw()
     {
-        if ((_remaining <= 0 && _amberWaveProgress < 0f && !_harpyFlightVisual && !_burrowerCommitted
-            && _burrowerBurstTimer <= 0f) || _combatant is null) return;
+        if (_combatant is null) return;
+        bool batDiving = _combatant.IsBatDiving;
+        if (_remaining <= 0 && _amberWaveProgress < 0f && !_harpyFlightVisual && !_burrowerCommitted
+            && _burrowerBurstTimer <= 0f && !batDiving) return;
         float progress = 1f - _remaining / Mathf.Max(0.01f, _duration);
         float pulse = 0.65f + 0.35f * Mathf.Sin(progress * Mathf.Pi * 10f);
         var color = WarningColor with { A = 0.4f + 0.45f * progress };
@@ -75,7 +77,7 @@ public partial class TelegraphVisuals : Node2D
             DrawCircle(shadowCenter, 7f - lift * 2f, new Color("#17151a", .16f + (1f - lift) * .12f));
             DrawRect(new Rect2(shadowCenter + new Vector2(-5, -1), new Vector2(10, 2)), new Color("#17151a", .24f + (1f - lift) * .18f));
         }
-        if (_remaining > 0) switch (_pattern)
+        if (_remaining > 0 || batDiving) switch (_pattern)
         {
             case EnemyCombatant.BurrowerPattern:
                 DrawBurrowerLane(progress, pulse);
@@ -85,6 +87,9 @@ public partial class TelegraphVisuals : Node2D
                 break;
             case EnemyCombatant.GargoyleDivePattern:
                 DrawGargoyleLanding(targetLocal, color, pulse);
+                break;
+            case EnemyCombatant.BatDivePattern or EnemyCombatant.ElderBatDivePattern:
+                DrawBatDiveTell(targetLocal, _combatant.AttackRadius, _combatant.IsEliteBat, batDiving, progress);
                 break;
             case EnemyCombatant.AmberRipplePattern:
                 DrawAmberRippleTell(progress, pulse, color);
@@ -167,6 +172,23 @@ public partial class TelegraphVisuals : Node2D
             DrawAmberRing(radius - 6f, waveInk with { A = waveInk.A * .28f }, 2f, dashed: false);
             DrawAmberRing(radius, waveInk, 3f, dashed: false);
         }
+    }
+
+    private void DrawBatDiveTell(Vector2 end, float radius, bool elite, bool launched, float progress)
+    {
+        // Only the marked landing zone deals damage. The narrow center trace shows the flight direction.
+        Color ink = elite ? new Color("#ffb298") : new Color("#ecbd88");
+        float opacity = launched ? .48f : Mathf.Lerp(.42f, .88f, progress);
+        Vector2 side = end.Normalized().Orthogonal();
+        DrawLine(Vector2.Zero, end.Round(), ink with { A = opacity * .35f }, elite ? 3f : 1f);
+        if (elite)
+        {
+            var edge = side * 8f;
+            DrawLine(edge, (end + edge).Round(), ink with { A = opacity * .30f }, 1f);
+            DrawLine(-edge, (end - edge).Round(), ink with { A = opacity * .30f }, 1f);
+        }
+        DrawPixelDisk(end.Round(), radius, ink with { A = opacity * .12f });
+        DrawPixelDisk(end.Round(), radius, ink with { A = opacity }, 2);
     }
 
     private void DrawAmberRippleTell(float progress, float pulse, Color color)

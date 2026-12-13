@@ -37,6 +37,8 @@ internal static class DeathMessages
         new("unknown", "Unknown danger", "未知威脅"),
         new("giant_rat", "Giant Rat", "巨鼠"),
         new("cave_spider", "Cave Spider", "洞穴蜘蛛"),
+        new("cave_bat", "Cave Bat", "洞穴蝙蝠"),
+        new("elder_bat", "Elder Bat", "精英巨蝠"),
         new("mimic", "Mimic", "擬態寶箱"),
         new("amber_slime", "Amber Slime", "琥珀史萊姆"),
         new("stone_gargoyle", "Stone Gargoyle", "石像鬼"),

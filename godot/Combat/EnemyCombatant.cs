@@ -90,6 +90,7 @@ public partial class EnemyCombatant : CharacterBody2D
     {
         var dt = (float)delta;
         if (State == CombatState.Dead) return;
+        if (TickBatDive(dt)) return;
         if (IsMimic && TickMimic(dt)) return;
         if (TickCaveTroll(dt)) return;
         if (TickWispTether(dt)) return;
@@ -179,7 +180,12 @@ public partial class EnemyCombatant : CharacterBody2D
                 bool hasLineOfSight = withinAwareness && HasLineOfSight(Target.GlobalPosition);
                 bool alerted = withinAwareness && (IsAlerted || hasLineOfSight || distance <= Units(82));
                 SetAlerted(alerted);
-                if (!alerted)
+                if (IsBat && alerted)
+                {
+                    State = CombatState.Chase;
+                    TickBatApproach(offset, distance, hasLineOfSight);
+                }
+                else if (!alerted)
                 {
                     State = CombatState.Idle;
                     Velocity = Vector2.Zero;
@@ -247,6 +253,7 @@ public partial class EnemyCombatant : CharacterBody2D
 
     protected virtual void ResolveAttack()
     {
+        if (IsBat) { ResolveBatDive(); return; }
         if (IsBurrower) { ResolveBurrowerTelegraph(); return; }
         if (_isHarpy) { ResolveHarpyFeather(); return; }
         if (IsBasilisk) { ResolveBasiliskGaze(); return; }
@@ -369,6 +376,12 @@ public partial class EnemyCombatant : CharacterBody2D
                 Archetype = AttackArchetype.Ranged; AttackPattern = "ranged_bolt"; AttackRange = 112f; AttackRadius = 13f; ProjectileSpeed = 140f; CanBeKnockedBack = true; KnockbackSpeed = 90f; break;
             case "cave_spider":
                 Archetype = AttackArchetype.Charger; AttackPattern = "charge_line"; AttackRange = 76f; AttackRadius = 22f; ChargeSpeed = 205f; CanBeKnockedBack = true; KnockbackSpeed = 125f; break;
+            case "cave_bat":
+                ConfigureBat(elite: false);
+                break;
+            case "elder_bat":
+                ConfigureBat(elite: true);
+                break;
             case "giant_rat":
                 Archetype = AttackArchetype.Melee; AttackPattern = "lunge"; AttackRange = 24f; AttackRadius = 26f; CanBeKnockedBack = true; KnockbackSpeed = 163f; break;
             case "skeleton_warrior":
@@ -466,6 +479,15 @@ public partial class EnemyCombatant : CharacterBody2D
         if (wokeMimicThisHit) WakeMimic(source as Node2D);
         if (IsAmberRippleActive) return;
         if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
+        if (_isBat && (_batWindup || _batFlying) && source is PlayerCombatController && amount > 0)
+        {
+            CancelBatDive();
+            State = CombatState.Staggered;
+            StaggerTimer = .24f;
+            CooldownTimer = Mathf.Max(CooldownTimer, .48f);
+            EmitSignal(SignalName.Staggered, StaggerTimer);
+            return;
+        }
         if (IsBurrowerSequenceActive && State == CombatState.Telegraph && amount > 0)
         {
             CancelBurrowerSequence(true);
@@ -498,6 +520,7 @@ public partial class EnemyCombatant : CharacterBody2D
         _wispTetherTarget = null;
         ClearCaveTrollMend();
         ClearGargoyleDive();
+        ClearBatDive();
         ClearAmberRipple();
         SetMimicRecovery(false);
         State = CombatState.Dead;

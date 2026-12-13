@@ -38,6 +38,7 @@ public partial class Main
                 "skeleton_archer" or "skeleton_warrior" or "tomb_guardian" => "undead",
                 "giant_rat" => "rat",
                 "cave_spider" => "spider",
+                "cave_bat" or "elder_bat" => "bat",
                 _ => species,
             });
     }
@@ -127,6 +128,8 @@ public partial class Main
         {
             "giant_rat" => (.96f, 1f, 1.08f, 0f),
             "cave_spider" => (.94f, 1.06f, 1.1f, .01f),
+            "cave_bat" => (.84f, .90f, 1.17f, 0f),
+            "elder_bat" => (1.42f, 1.34f, .83f, .06f),
             "amber_slime" => (1.08f, 1f, 1f, .02f),
             "stone_gargoyle" => (1.03f, 1f, 1f, .06f),
             "basilisk" => (1.06f, 1f, 1f, .035f),

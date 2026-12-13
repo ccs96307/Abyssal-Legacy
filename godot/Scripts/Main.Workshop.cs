@@ -186,7 +186,8 @@ public partial class Main
         foreach (var entry in encounters)
         {
             var position = new Vector2(278 + index % WorkshopDoorColumns * 452, 175 + index / WorkshopDoorColumns * WorkshopDoorRowHeight);
-            var door = WorkshopRoomArt.EnemyDoor(_worldRoot, position, $"WorkshopDoor_{entry.Id}", entry.Guardian || entry.Elite.Length > 0);
+            bool eliteDoor = entry.Guardian || entry.Elite.Length > 0 || entry.AssetId == "elder_bat";
+            var door = WorkshopRoomArt.EnemyDoor(_worldRoot, position, $"WorkshopDoor_{entry.Id}", eliteDoor);
             var preview = BuildWorkshopEnemyPreview(entry.AssetId, position + new Vector2(88, 9));
             preview.Name = $"WorkshopPreview_{entry.Id}";
             _worldRoot.AddChild(preview);
@@ -295,7 +296,7 @@ public partial class Main
         CreateWorkshopPlayer(new Vector2(2688, 464), WorkshopArena);
         var enemy = SpawnWorkshopEnemyActor(entry, new Vector2(2688, 255));
         if (enemy.IsMimic) _mimicEncounter = enemy;
-        if (entry.Id is "basilisk" or "cave_troll" or "will_o_wisp" or "harpy" or "giant_burrower")
+        if (entry.Id is "basilisk" or "cave_troll" or "will_o_wisp" or "harpy" or "giant_burrower" or "cave_bat" or "elder_bat")
             ShowMessage(Bilingual(entry.DetailEn, entry.DetailZh));
         enemy.GetNode<HealthComponent>("Health").Died += killer =>
         {

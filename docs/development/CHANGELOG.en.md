@@ -1008,3 +1008,9 @@ The atlas builder checked all 255 wall masks and all 2,048 possible shared-edge 
 Dungeon landmarks and shared workshop fixtures now sit on compact shadows placed at their visible base. The mushroom beds, reliquaries, gates, banners and treasure chests use separate sizes for their roles, with materials and lighting tuned to each floor. Spring basins have recessed water and masonry rims, and the ambush lever mounts directly on its stone pedestal. Terrain clearance checks keep larger fixtures away from doorway cells. Treasure chests keep the same grounded baseline through both frames.
 
 Verified the new campaign grounding regression, live movement and collision, dungeon ecology and encounters, all five floors, and the workshop. Reviewed native comparisons of the same seed and checked a standalone Linux export.
+
+## 2026-12-13 — Cave Bat and Elder Bat trials
+
+Added two solo encounters in the Test Workshop. The Cave Bat circles and dives quickly, while the larger Elder Bat telegraphs a broader landing zone and takes longer to recover. Both commit to the marked landing point and stop when solid terrain blocks the path. Each has original, losslessly packed flight poses aligned in four directions, with a dedicated health bar and a floor shadow. The Elder Bat stays readable alongside the adventurer during impact.
+
+The workshop smoke covers selecting each encounter, visible scale relative to the hero, all four-facing animations, an actual hit, a sideways evade, and a solid wall interrupting the Elder Bat's dive. The campaign and existing workshop encounters also passed their regression checks.

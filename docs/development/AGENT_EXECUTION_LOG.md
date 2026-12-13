@@ -1695,3 +1695,14 @@ The packer verified the 255 painted masks, zero-mask transparency, 2,048 feasibl
 | /root | Primary session | Preserved foot-based depth sorting and chest frame alignment, integrated the dungeon palette, prop sizing, collision clearance and event scenery, mounted the lever on its pedestal, revised the spring basin, and captured and exported the native game. |
 
 Verified a zero-warning Debug build, the campaign chest and fungal contact anchors, closed and open chest frames, continuous shadow alpha, non-solid habitat dressing, and approach tiles. Growth scene, enemy variety, movement, ecology, workshop, and five-floor progression checks passed. Native 1280 × 720 comparisons use seed 5904289 on Floors 1–4, with extra captures of the spring and lever. The staged standalone Linux export launched in an isolated headless session. Captures and logs are under `release/reviews/20261213-dungeon-prop-grounding/`.
+
+## 2026-12-13 · Cave Bat and Elder Bat trials
+
+| Contributor | Requested model | Work |
+| --- | --- | --- |
+| /root/bat_combat | GPT-6 Luna | Implemented the two flight, windup and dive configurations, terrain sweeps and growth baselines. Independently reviewed the native captures and flagged the hero occlusion at impact. |
+| /root/bat_art | GPT-6 Luna | Prototyped silhouettes and the provisional animation sheet, preserved the ImageGen source poses, and independently reviewed the six cardinal source rows and torso registration. |
+| /root/bat_qa | GPT-6 Luna | Implemented the input-driven workshop regression for separate enemies, actual alpha bounds, animated attack phases, a side evasion, and a wall blocking the giant bat. |
+| /root | Primary session | Generated the high-resolution original pose art, built the final lossless packed atlas with a fixed torso anchor, integrated workshop doors, shadows, health bars and landing cues, streamlined the committed dive, and corrected the overlap at impact. |
+
+Kept the new encounters in the Test Workshop for this first gameplay pass. The packer verifies lossless sheets, manifest hashes and 136 action cels per enemy. Native visual captures, headless results and standalone Linux export checks are under `release/reviews/20261213-bat-trials/`. The source artwork and exact built-in imagegen prompts are in `art-v3/creatures/bats-authored/`.
