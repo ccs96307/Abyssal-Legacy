@@ -143,10 +143,8 @@ func _run() -> void:
 		"HUD or stamina bar disappeared during dungeon transfer"): return
 	camera = main.get_node("World/Player/Camera2D") as Camera2D
 	if not check(is_equal_approx(camera.zoom.x, 1.5), "Saved zoom scale was not applied on Floor 1"): return
-	if not check(check_safe_camera(camera),
-		"Zoomed dungeon visible viewport escaped the floor map bounds"): return
-	if not check(await check_edge_extents(camera, main.get_node("World/Player")),
-		"Dungeon camera exposed out-of-bounds terrain at a map edge"): return
+	if not check(player.get_global_transform_with_canvas().origin.distance_to(root.get_visible_rect().get_center()) <= 1.0,
+		"Zoomed dungeon camera did not center the player on entry"): return
 	main.queue_free()
 	await tick(3)
 	main = await create_main(72392)
@@ -155,5 +153,5 @@ func _run() -> void:
 		"Camera zoom setting did not persist into a fresh campaign instance"): return
 	main.queue_free()
 	await tick(2)
-	print("PASS: Floor 0 walk %.1fpx and roll %.1fpx; camera zoom persists across floors; viewport edges stay bounded and minimum zoom fits streamed terrain" % [floor0_walk, floor0_roll])
+	print("PASS: Floor 0 walk %.1fpx and roll %.1fpx; surface viewport stays bounded at minimum zoom; persistent zoom applies across floors and the dungeon arrival is centered" % [floor0_walk, floor0_roll])
 	quit(0)

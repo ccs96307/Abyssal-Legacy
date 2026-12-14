@@ -33,24 +33,25 @@ public partial class Main
     {
         if (camera.Zoom.X <= 0 || camera.Zoom.Y <= 0 || worldBounds.Size.X <= 0 || worldBounds.Size.Y <= 0) return;
         camera.SetMeta("campaign_world_bounds", worldBounds);
-        // Surface limits constrain viewport edges. An extra half-screen inset
-        // hides the player inside settlements on the outermost world row.
-        Vector2 halfView = OnSurface ? Vector2.Zero : GetViewportRect().Size / camera.Zoom * .5f;
-        float left = worldBounds.Position.X + halfView.X;
-        float right = worldBounds.End.X - halfView.X;
-        float top = worldBounds.Position.Y + halfView.Y;
-        float bottom = worldBounds.End.Y - halfView.Y;
-        int limitLeft = Mathf.CeilToInt(left);
-        int limitRight = Mathf.FloorToInt(right);
-        int limitTop = Mathf.CeilToInt(top);
-        int limitBottom = Mathf.FloorToInt(bottom);
-        if (limitLeft > limitRight) limitLeft = limitRight = Mathf.RoundToInt(worldBounds.GetCenter().X);
-        if (limitTop > limitBottom) limitTop = limitBottom = Mathf.RoundToInt(worldBounds.GetCenter().Y);
-
-        camera.LimitLeft = limitLeft;
-        camera.LimitRight = limitRight;
-        camera.LimitTop = limitTop;
-        camera.LimitBottom = limitBottom;
+        // Dungeon walls already bound movement. Keep the camera centered even
+        // when part of the view extends into the darkness beyond the map.
+        camera.LimitEnabled = _floor == 0;
+        if (camera.LimitEnabled)
+        {
+            // Surface streaming uses the world edges. The standalone camp
+            // preview keeps its tighter framing around the authored atlas.
+            Vector2 halfView = OnSurface ? Vector2.Zero : GetViewportRect().Size / camera.Zoom * .5f;
+            int left = Mathf.CeilToInt(worldBounds.Position.X + halfView.X);
+            int right = Mathf.FloorToInt(worldBounds.End.X - halfView.X);
+            int top = Mathf.CeilToInt(worldBounds.Position.Y + halfView.Y);
+            int bottom = Mathf.FloorToInt(worldBounds.End.Y - halfView.Y);
+            if (left > right) left = right = Mathf.RoundToInt(worldBounds.GetCenter().X);
+            if (top > bottom) top = bottom = Mathf.RoundToInt(worldBounds.GetCenter().Y);
+            camera.LimitLeft = left;
+            camera.LimitRight = right;
+            camera.LimitTop = top;
+            camera.LimitBottom = bottom;
+        }
         camera.ResetSmoothing();
         camera.ForceUpdateScroll();
     }

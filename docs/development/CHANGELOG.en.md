@@ -1038,3 +1038,7 @@ The buckler now covers the visible shield arm in the fitting mirror and in play.
 New layouts on Floors 1–5 use a 192 × 144 grid with 20–24 rooms and 3–5 connections beyond the minimum needed to reach every room. Room shapes, branches and loop routes vary by seed. The floor chart reads the current layout dimensions, and the expanded layout draws terrain in local batches. Legacy schemes retain their original dimensions, and the existing progression rules decide when to generate a fresh layout.
 
 Floors 1–4 now place five or six optional encounters in fresh layouts. The flooded cistern and loose reliquary offer recovery or a risk for gold or a rolled Silver Amulet. The fifth floor keeps its guardian focus. The campaign and testing workshop share new waystone, cistern, reliquary, lever, altar and supply chest sprites. Archways, portcullises, stairs and treasure chests use larger source cuts, and ground loot is sized by the visible icon. Verified 40 seeded layouts, event choices and save reloads, and captured fixtures in Godot at gameplay zoom.
+
+## 2026-12-15 — Dungeon camera follows the player at map edges
+
+The dungeon camera centers on the player on entry and keeps following near the outer walls at every supported zoom. The viewport may show darkness beyond a wall, while player collision still follows the map. The surface camera retains its streaming bounds. Verified the camp stair transition, the zoom setting and leftward movement near the western edge at minimum zoom.

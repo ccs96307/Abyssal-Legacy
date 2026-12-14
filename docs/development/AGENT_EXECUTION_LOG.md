@@ -1760,3 +1760,12 @@ The final input-driven regression also clicks a stationary rat directly north of
 | /root | Primary session | Built and integrated the original fixture atlas, restored native-detail crops, sized loot by visible pixels, refined the event placement and rewards, finished compatibility and minimap wiring, and ran the integrated tests and Linux export. |
 
 The managed build completed with zero warnings and errors. The expanded topology smoke checked 40 seeded layouts across all five dungeon floors for determinism, room separation, and walkable routes through the connected graph. The event choice smoke checked UI selection, cancel/retry, single-use resolution, and reload of the coins and rolled amulet. Legacy migration, reentry, ecology, wall joins, prop grounding and workshop smoke checks passed. Source regeneration checks and native offscreen screenshots are under `release/reviews/20261213-expanded-dungeons/`. The six new sprites can be regenerated from the source atlas and recorded prompt in `art-v3/dungeon/fixtures/`.
+
+## 2026-12-15 · Dungeon camera centering
+
+| Contributor | Requested model | Work and review |
+| --- | --- | --- |
+| /root/dungeon_camera_regression | GPT-6 Luna | Added the live campaign regression for a zoomed dungeon arrival and leftward movement. |
+| /root | Primary session | Reproduced the camera clamp through the campaign settings and stair, disabled map-bound clamping underground, updated the zoom regression, and verified the Linux export. |
+
+At 50% zoom, seed `5904289` placed the hero at canvas x=12 instead of x=480 on entry on a 960-pixel logical viewport. Near the west wall, left input moved the hero 39 world pixels and the camera zero. With dungeon limits disabled, the hero enters at x=480 and the camera tracks the same 39-pixel walk. Surface camera, dungeon collision, title entry and workshop smoke checks passed. Logs and offscreen gameplay captures are under `release/reviews/20261215-dungeon-camera/`.
