@@ -1064,3 +1064,7 @@ Verified chest collision, click and E interaction, and one reward per visit. Che
 The status HUD now uses a narrower translucent frame, a separate location and level header, and four aligned meters with distinct pixel glyphs and inset tracks. The compact town view gives more room to the district name, and large values use abbreviated numbers. The combat target bar uses the same meter treatment.
 
 Space handles world interaction, including conversations, doors, stairs, chests, and deliberate loot pickup. Ctrl rolls. Updated campaign, workshop, Creative Town, and preview prompts. Verified keyboard input for the camp guide, dungeon entry, gear pickup, and rolls. Reviewed screenshots of the camp, the dungeon, and the compact town HUD.
+
+## 2026-12-15 — Shared adventure HUD
+
+Surface travel, towns and dungeons now use the same status panel dimensions, header and four meters. The hero name and level appear in all three contexts. The surface title uses the current place and district, and landmark docking moves the whole panel at its shared size. Verified the same layout on the surface, in a generated town, on Floor 1 and after returning to the surface.

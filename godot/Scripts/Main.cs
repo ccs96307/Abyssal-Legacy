@@ -933,7 +933,6 @@ public partial class Main : Node2D
         if (!visible && _inventoryWorldDropTarget is not null) _inventoryWorldDropTarget.Visible = false;
         _vitals.Visible = visible;
         _vitals.Position = VitalsOrigin;
-        CompactVitals(false);
         // The shared status frame owns location, level and controls on every floor.
         _campSign.Hide();
         if (_fpsReadout is not null) _fpsReadout.Visible = visible && !InWorkshop;
@@ -2355,7 +2354,7 @@ public partial class Main : Node2D
     {
         if (!_started || _activeCharacter is null) return;
         string level = Bilingual($"Lv {_activeCharacter.Level}", $"等級 {_activeCharacter.Level}");
-        _heroLabel.Text = _vitalsCompact ? level : $"{level} · {_activeCharacter.Name}";
+        _heroLabel.Text = $"{level} · {_activeCharacter.Name}";
         if (OnSurface && _surfaceCell is { } region)
         {
             var settlement = SurfaceRegionPlan.SettlementAt(SurfaceState, region);
@@ -2384,7 +2383,7 @@ public partial class Main : Node2D
                 var district = SettlementStoryProfile.DistrictName(settlement.District, SettlementStoryProfile.ForTown(settlement.Town.Id));
                 place += " · " + Bilingual(district.English, district.Chinese);
             }
-            _floorLabel.Text = _vitalsCompact ? place : Bilingual($"SURFACE · {place}", $"地表 · {place}");
+            _floorLabel.Text = place;
             _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual("M  Explored world", "M　探索地圖");
             _campSign.Hide();
         }

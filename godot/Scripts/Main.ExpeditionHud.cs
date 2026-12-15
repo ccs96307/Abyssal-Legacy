@@ -8,9 +8,9 @@ namespace AbyssalLegacy;
 public partial class Main
 {
     private static readonly Vector2 VitalsOrigin = new(18, 14);
-    private const float VitalsWidth = 318, CompactVitalsWidth = 250, VitalsHeight = 157;
+    private static readonly Vector2 VitalsSize = new(318, 157);
     private Control _vitals = null!;
-    private bool _vitalsRight, _vitalsCompact, _vitalsLower;
+    private bool _vitalsRight, _vitalsLower;
     private int _requestedDock;
     private float _dockAge;
 
@@ -40,14 +40,13 @@ public partial class Main
         }
         if (!OnSurface || InWorkshop)
         {
-            CompactVitals(false);
             if (_vitalsRight) _vitals.Position = VitalsOrigin;
             _requestedDock = 0;
             _vitalsRight = _vitalsLower = false;
             return;
         }
         bool focus = false, atThreshold = false;
-        Rect2 left = new(VitalsOrigin, new Vector2(CompactVitalsWidth,Mathf.Max(VitalsHeight,_vitals.Size.Y)));
+        Rect2 left = new(VitalsOrigin, _vitals.Size);
         bool combat = _targetPanel.Visible || _attributeNotice.Visible;
         Rect2 right = new(new Vector2(_root.Size.X - left.Size.X - (combat ? 18 : 124),
             combat ? 84 : 14),left.Size);
@@ -92,7 +91,7 @@ public partial class Main
         bool low = move && cost < (!_vitalsRight ? 12500 : _vitalsLower ? 17500 : -17500);
 
         // A sector boundary can change camera limits and zoom on consecutive
-        // frames. Wait for a stable choice before resizing or moving the HUD.
+        // frames. Wait for a stable choice before moving the HUD.
         int dock = !focus ? 0 : !move ? 1 : low ? 3 : 2;
         if (_requestedDock != dock)
         {
@@ -101,7 +100,6 @@ public partial class Main
         }
         _dockAge += delta;
         if (_dockAge < .075f) return;
-        CompactVitals(focus || (_surfaceCell is { } sector && LiveTownAt(sector) != null));
         _vitalsLower = low;
         if (low) right = lower;
         if (move != _vitalsRight || move && _vitals.Position != right.Position)
@@ -110,7 +108,7 @@ public partial class Main
 
         void Check(Rect2 silhouette)
         {
-            if (!silhouette.Intersects(new Rect2(Vector2.Zero,_root.Size).Grow(_vitalsCompact ? 52 : 8))) return;
+            if (!silhouette.Intersects(new Rect2(Vector2.Zero,_root.Size).Grow(_requestedDock == 0 ? 8 : 52))) return;
             focus = true;
             west += left.Grow(_vitalsRight ? 38 : 3).Intersection(silhouette).Area;
             lowerEast += lower.Grow(_vitalsRight ? 3 : 38).Intersection(silhouette).Area;
@@ -118,18 +116,9 @@ public partial class Main
         }
     }
 
-    private void CompactVitals(bool compact)
-    {
-        if (compact == _vitalsCompact) return;
-        _vitalsCompact = compact;
-        _floorLabel.CustomMinimumSize = new Vector2(compact ? 132 : 152, 22);
-        _heroLabel.CustomMinimumSize = new Vector2(compact ? 43 : 116, 22);
-        _vitals.Size = new Vector2(compact ? CompactVitalsWidth : VitalsWidth, VitalsHeight);
-    }
-
     private void BuildVitals()
     {
-        var top = Panel("TopHud", VitalsOrigin, new Vector2(VitalsWidth, VitalsHeight),
+        var top = Panel("TopHud", VitalsOrigin, VitalsSize,
             new Color(.037f, .044f, .055f, .33f), Colors.Transparent);
         var plate = (StyleBoxFlat)top.GetThemeStylebox("panel");
         plate.SetBorderWidthAll(1);

@@ -1799,3 +1799,7 @@ Blizzard's [equipment comparison description](https://news.blizzard.com/en-us/ar
 | /root | Primary session | Built the status frame, glyphs and meter treatments, resolved label fitting, extended the real-key regression to dialogue and gear pickup, and verified the Linux export. |
 
 The physical-key regression exercised the camp guide, dungeon stair and actual dropped equipment with Space. Ctrl rolled without using the stair, and E did not activate the stair. The Creative Town legacy-door fixture now removes the newer day field along with the newer clock field, so it exercises door migration instead of loading a malformed fixture. The final screenshots and test logs are under `release/reviews/20261215-hud-controls/`.
+
+## 2026-12-15 · Shared adventure HUD
+
+The primary session removed the surface-only compact layout and used the live panel dimensions for landmark docking. The new regression and independent visual review were performed by `/root/shared_hud_qa` with requested model GPT-6 Luna. The surface, generated town, Floor 1 and recall return had the same 318 × 157 panel and four 128 × 12 meters. The lair approach verified that fixed-size docking still clears the entrance. Xvfb captures and test logs are in `release/reviews/20261215-shared-adventure-hud/`.
