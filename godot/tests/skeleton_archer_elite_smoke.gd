@@ -18,7 +18,7 @@ func _check(condition: bool, message: String) -> void:
 		_errors.append(message)
 		push_error(message)
 
-func _make_pair(pattern: String = "") -> Array[Node2D]:
+func _make_pair(pattern: String = "", species: String = "skeleton_archer") -> Array[Node2D]:
 	var enemy := (load(ENEMY_SCENE) as PackedScene).instantiate() as Node2D
 	enemy.name = "SkeletonArcherQA"
 	var sprite := AnimatedSprite2D.new()
@@ -26,8 +26,8 @@ func _make_pair(pattern: String = "") -> Array[Node2D]:
 	enemy.add_child(sprite)
 	var animator = load("res://Art/CreatureAnimationComponent.cs").new()
 	animator.name = "CreatureAnimator"
-	animator.set("AssetId", "skeleton_archer")
-	animator.set("TexturePath", "res://Assets/Art/CreaturesV3/skeleton_archer_actions.png")
+	animator.set("AssetId", species)
+	animator.set("TexturePath", "res://Assets/Art/CreaturesV3/%s_actions.png" % species)
 	animator.set("SpritePath", NodePath("../CreatureSprite"))
 	enemy.add_child(animator)
 	var hero := (load(PLAYER_SCENE) as PackedScene).instantiate() as Node2D
@@ -39,51 +39,63 @@ func _make_pair(pattern: String = "") -> Array[Node2D]:
 	return [enemy, hero]
 
 func _remove_pair(pair: Array[Node2D]) -> void:
+	for node in root.get_children():
+		if node.has_method("Launch") and node.get("Source") == pair[0]:
+			node.queue_free()
 	for node in pair:
 		if is_instance_valid(node): node.queue_free()
 	await process_frame
 
 func _run() -> void:
-	await _test_long_range()
+	await _test_long_range("skeleton_archer", 816.0, 650.0, 22.0)
+	await _test_long_range("goblin_archer", 696.0, 590.0, 18.0)
+	_check(await _sidestep_hit(20.0), "A small sidestep evaded a skeleton arrow")
+	_check(not await _sidestep_hit(23.0), "A skeleton arrow hit outside its widened radius")
+	_check(not await _sidestep_hit(20.0, true), "A widened arrow hit sideways through cover")
 	for pattern in ELITE_PATTERNS:
 		await _test_elite_pattern(pattern)
 	await _test_homing_turn_rate()
 	await _test_explosive_wall_and_dodge()
 	await _test_arrow_rain_pulses()
 	if _errors.is_empty():
-		print("PASS: skeleton archer long-range and all elite bow patterns")
+		print("PASS: long-range skeleton and goblin arrow flight, actual damage, cover, and all elite bow patterns")
 		quit(0)
 	else:
 		quit(1)
 
-func _test_long_range() -> void:
-	var pair := _make_pair()
+func _test_long_range(species: String, distance: float, expected_speed: float, hit_radius: float) -> void:
+	var pair := _make_pair("", species)
 	var enemy := pair[0]
 	var hero := pair[1]
-	hero.global_position = enemy.global_position + Vector2(345, 0)
-	var combat := enemy as CharacterBody2D
-	_check(float(combat.get("AttackRange")) >= 390.0,
-		"Skeleton archer range did not configure for long shots")
+	hero.global_position = enemy.global_position + Vector2(distance, 0)
+	var health := hero.get_node("Health")
+	var before: float = health.get("CurrentHealth")
 	var committed: Array[String] = []
 	enemy.connect("AttackCommitted", func(_direction: Vector2, attack: String): committed.append(attack))
 	for _frame in 180:
 		await physics_frame
 		if not committed.is_empty(): break
 	_check(not committed.is_empty() and committed[0] == BASIC,
-		"A basic skeleton archer failed to release its ordinary arrow at 345 units")
-	var shots: Array[Node] = []
+		"%s failed to release its ordinary arrow at %.0f units" % [species, distance])
+	var shot: Node2D
 	for node in root.get_children():
-		if node.name == "EnemyBolt": shots.append(node)
-	_check(not shots.is_empty(), "Long-range archer telegraphed but released no projectile")
-	if not shots.is_empty():
-		_check(float(shots[0].get("MaxTravel")) >= 500.0,
-			"Long-range skeleton arrow travel cap still clips shots near its attack range")
-		_check(is_equal_approx(float(shots[0].get("HitRadius")), 22.0),
-			"Skeleton archer arrow collision radius was not widened")
+		if node.has_method("Launch") and node.get("Source") == enemy:
+			shot = node
+			break
+	_check(shot != null, "Long-range archer telegraphed but released no projectile")
+	if shot != null:
+		var start := shot.global_position
+		for _frame in 6: await physics_frame
+		var observed := start.distance_to(shot.global_position) * 10.0
+		_check(absf(observed - expected_speed) < 2.0,
+			"%s launched at %.1fpx/s instead of %.1fpx/s" % [species, observed, expected_speed])
+		_check(is_equal_approx(float(shot.get("HitRadius")), hit_radius), "Incorrect arrow collision radius")
+		for _frame in 84:
+			await physics_frame
+			if health.get("CurrentHealth") < before: break
+		_check(health.get("CurrentHealth") < before, "%s arrow fell short of a stationary target" % species)
+		print("%s shot at %.0fpx, measured %.0fpx/s over six ticks" % [species, distance, observed])
 	await _remove_pair(pair)
-	_check(await _sidestep_hit(20.0), "A small sidestep evaded a skeleton arrow")
-	_check(not await _sidestep_hit(23.0), "A skeleton arrow hit outside its widened radius")
-	_check(not await _sidestep_hit(20.0, true), "A widened arrow hit sideways through cover")
 
 func _sidestep_hit(lateral_offset: float, cover: bool = false) -> bool:
 	var pair := _make_pair()

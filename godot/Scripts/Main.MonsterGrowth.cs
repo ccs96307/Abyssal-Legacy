@@ -17,12 +17,23 @@ public partial class Main
     private readonly Dictionary<EnemyCombatant, MonsterRuntime> _liveMonsterGrowth = new();
     private readonly Dictionary<Node, (HealthComponent Health, HealthComponent.DiedEventHandler OnDeath)> _killableNpcWatches = new();
     private const int MaxNormalFloorEnemies = 50;
+    // Old saves use slots 50 and up for trained survivors from ambushes.
+    private const int FirstReinforcementSlot = 10000;
+    private const int MaxFloorReinforcements = 60;
+
+    private static bool IsReinforcementSlot(int slot) =>
+        slot is >= FirstReinforcementSlot and < FirstReinforcementSlot + MaxFloorReinforcements;
+
+    private static bool IsRegularEnemySlot(int slot) =>
+        slot is >= 0 and < MaxNormalFloorEnemies || IsReinforcementSlot(slot);
 
     private static float DungeonEnemyBaseHealth(int floor) => floor switch { 1 => 32, 2 => 42, 3 => 48, _ => 60 };
 
     private void RegisterMonster(EnemyCombatant enemy, string key, string species, int floor, int seed, string? faction = null)
     {
         if (enemy.GetNodeOrNull<HealthComponent>("Health") is not { } health) return;
+        if (floor is >= 1 and <= 4)
+            enemy.ConfigureDungeonHunting(EnemyNoticeRange(floor));
         var baseline = SpeciesBaseline(species, enemy, health);
         var birth = _monsterMemory.GetValueOrDefault(key) ?? new MonsterMemory(key, species, floor, seed, baseline, default);
         var individual = MonsterProgression.Create(birth.Identity, unchecked((ulong)(uint)birth.Seed), birth.Floor);
@@ -202,7 +213,8 @@ public partial class Main
         foreach (string id in _monsterMemory.Keys.Where(id => id.StartsWith(ambushPrefix, StringComparison.Ordinal))
             .OrderBy(id => id, StringComparer.Ordinal).ToArray())
         {
-            while (_monsterMemory.ContainsKey(enemyPrefix + slot) || _deadEnemyIds.Contains(enemyPrefix + slot)) slot++;
+            while (IsReinforcementSlot(slot) || _monsterMemory.ContainsKey(enemyPrefix + slot)
+                || _deadEnemyIds.Contains(enemyPrefix + slot)) slot++;
             _monsterMemory.Remove(id, out var veteran);
             _monsterMemory.Add(enemyPrefix + slot, veteran!);
         }

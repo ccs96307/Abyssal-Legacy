@@ -119,15 +119,16 @@ public partial class Main
         var anchors = new Vector2[_dungeonHabitats.Length];
         int slot = 0;
 
-        bool Place(int room, int id, float spacing, Vector2? near = null)
+        bool Place(int room, int id, float spacing, Vector2? near = null, bool reinforcement = false)
         {
             if (roomSites[room].Length == 0) return false;
             Vector2 target = near ?? anchors[room];
-            var sites = near.HasValue || populations[room] > 0
+            var sites = !reinforcement && (near.HasValue || populations[room] > 0)
                 ? roomSites[room].OrderBy(site => Math.Abs(site.DistanceTo(target) - (near.HasValue ? 0 : 96)))
                 : roomSites[room].AsEnumerable();
             foreach (Vector2 site in sites)
             {
+                if (reinforcement && site.DistanceSquaredTo(map.GetSpawnPosition()) < 420 * 420) continue;
                 if (placed.Any(previous => previous.DistanceSquaredTo(site) < spacing * spacing)) continue;
                 if (populations[room] == 0) anchors[room] = site;
                 int ordinal = populations[room]++;
@@ -158,7 +159,7 @@ public partial class Main
                 if (pass < limit && Place(room, slot, 80)) slot++;
             }
         }
-        foreach (int returningSlot in ReturningMonsterSlots(prefix, slot))
+        void PlaceReturningMonster(int returningSlot)
         {
             string species = _monsterMemory[prefix + returningSlot].Species;
             var preferred = species switch
@@ -169,8 +170,34 @@ public partial class Main
                 _ => DungeonHabitat.Ossuary,
             };
             foreach (int room in rooms.OrderByDescending(room => _dungeonHabitats[room] == preferred))
-                if (Place(room, returningSlot, 80)) break;
+                if (Place(room, returningSlot, 80, reinforcement: IsReinforcementSlot(returningSlot))) break;
         }
+
+        foreach (int returningSlot in ReturningMonsterSlots(prefix, slot).Where(id => !IsReinforcementSlot(id)))
+            PlaceReturningMonster(returningSlot);
+
+        int reinforcementSlot = FirstReinforcementSlot;
+        if (progress.GenerationScheme >= 4)
+        {
+            int budget = Math.Min(MaxFloorReinforcements, rooms.Length * 2 + 6 * (_floor - 1));
+            int end = reinforcementSlot + budget;
+            for (int pass = 0; pass < 4 && reinforcementSlot < end; pass++)
+            foreach (int room in rooms)
+            {
+                if (reinforcementSlot == end) break;
+                int limit = _dungeonHabitats[room] switch
+                {
+                    DungeonHabitat.GoblinDen or DungeonHabitat.Ossuary => _floor >= 3 ? 4 : 3,
+                    DungeonHabitat.RatWarren or DungeonHabitat.WebbedCavern => 3,
+                    _ => 2,
+                };
+                if (pass < limit && Place(room, reinforcementSlot, 96, reinforcement: true))
+                    reinforcementSlot++;
+            }
+        }
+
+        foreach (int returningSlot in ReturningMonsterSlots(prefix, reinforcementSlot).Where(IsReinforcementSlot))
+            PlaceReturningMonster(returningSlot);
         return placed;
     }
 }

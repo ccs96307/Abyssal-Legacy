@@ -65,7 +65,7 @@ public partial class EnemyCombatant
             else
             {
                 var away = distance > .001f ? -offset / distance : Vector2.Right;
-                Velocity = (away + away.Orthogonal() * _batOrbitSign * .6f).Normalized() * Units(MoveSpeed);
+                Velocity = (away + away.Orthogonal() * _batOrbitSign * .6f).Normalized() * PursuitSpeed;
             }
             return;
         }
@@ -77,13 +77,13 @@ public partial class EnemyCombatant
                 ?? _dungeon?.PursuitWaypoint(GlobalPosition, Target!.GlobalPosition)
                 ?? Target!.GlobalPosition;
             Vector2 heading = (destination - GlobalPosition).Normalized();
-            Velocity = heading * Units(MoveSpeed);
+            Velocity = heading * PursuitSpeed;
             return;
         }
 
         // Small bats orbit on an offset arc, while the larger species keeps a wide, deliberate berth.
         float desired = Units(_isEliteBat ? 130f : 83f);
-        float preferredSpeed = Units(MoveSpeed * .88f);
+        float preferredSpeed = PursuitSpeed * .88f;
         float radial = Mathf.Clamp((distance - desired) / desired, -.72f, .72f);
         Vector2 tangent = new Vector2(-toward.Y, toward.X) * _batOrbitSign;
         Vector2 steering = tangent + toward * radial;

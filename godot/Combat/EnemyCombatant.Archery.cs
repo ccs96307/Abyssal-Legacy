@@ -12,6 +12,7 @@ public partial class EnemyCombatant
     private const float EliteArcheryCooldown = 5.2f;
 
     public bool IsSkeletonArcher { get; private set; }
+    private bool IsBowArcher { get; set; }
     public string EliteArcheryPattern { get; private set; } = "";
     private float _archeryCooldownRemaining;
     private bool _firedBasicArrow;
@@ -19,12 +20,20 @@ public partial class EnemyCombatant
     private void ConfigureSkeletonArcher()
     {
         IsSkeletonArcher = true;
+        ConfigureBowArcher(864f, 650f);
+    }
+
+    private void ConfigureGoblinArcher() => ConfigureBowArcher(744f, 590f);
+
+    private void ConfigureBowArcher(float range, float speed)
+    {
+        IsBowArcher = true;
         Archetype = AttackArchetype.Ranged;
         AttackPattern = BasicArrow;
-        AttackRange = 400f;
-        NoticeRange = Mathf.Max(480f, NoticeRange);
+        AttackRange = range;
+        NoticeRange = Mathf.Max(range + 96f, NoticeRange);
         AttackRadius = 13f;
-        ProjectileSpeed = 300f;
+        ProjectileSpeed = speed;
         CanBeKnockedBack = true;
         KnockbackSpeed = 90f;
     }
@@ -38,11 +47,11 @@ public partial class EnemyCombatant
     private bool TryRangedBackstep(Vector2 offset, float timeStep, out Vector2 velocity)
     {
         velocity = Vector2.Zero;
-        float standOff = Units(IsSkeletonArcher ? 52f : AttackRange * .38f);
+        float standOff = Units(IsBowArcher ? (IsSkeletonArcher ? 52f : 58f) : AttackRange * .38f);
         if (offset.LengthSquared() >= standOff * standOff) return false;
         velocity = -offset.Normalized() * Units(MoveSpeed) * .8f;
-        // A cornered skeleton can shoot rather than trying to back through the wall forever.
-        return !IsSkeletonArcher || !TestMove(GlobalTransform, velocity * timeStep);
+        // A cornered bow user can shoot rather than backing into a wall indefinitely.
+        return !IsBowArcher || !TestMove(GlobalTransform, velocity * timeStep);
     }
 
     private string ChooseRangedPattern(ref float windup)
@@ -86,12 +95,13 @@ public partial class EnemyCombatant
             Mode = mode,
             Damage = AttackDamage * (mode == EnemyArrowMode.Explosive ? 1.22f : mode == EnemyArrowMode.Homing ? .9f : 1f),
             Speed = ProjectileSpeed * (mode == EnemyArrowMode.Homing ? .76f : 1f),
-            HitRadius = IsSkeletonArcher ? 22f : 12f,
+            HitRadius = IsSkeletonArcher ? 22f : IsBowArcher ? 18f : 12f,
             WorldUnit = WorldUnit,
             Source = this,
             Target = target,
             AttackKind = mode == EnemyArrowMode.Standard ? "arcane_bolt" : AttackPattern,
-            MaxTravel = IsSkeletonArcher ? AttackRange + 115f : 280f,
+            MaxTravel = IsBowArcher ? AttackRange + 115f : 280f,
+            TurnRateRadiansPerSecond = IsSkeletonArcher && mode == EnemyArrowMode.Homing ? 1.9f : 1.25f,
         };
         host.AddChild(projectile);
         projectile.GlobalPosition = GlobalPosition + AttackDirection * Units(10f);

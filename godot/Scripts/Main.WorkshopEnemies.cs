@@ -120,11 +120,7 @@ public partial class Main
         if (actor is EnemyCombatant enemy)
         {
             int floor = entry.Floor;
-            enemy.MoveSpeed = 58 + floor * 4;
-            enemy.AttackDamage = 8 + floor * 2.5f;
-            enemy.NoticeRange = EnemyNoticeRange(floor);
-            enemy.TelegraphDuration = Math.Max(.32f, .54f - floor * .035f);
-            enemy.Cooldown = Math.Max(.18f, .30f - floor * .018f);
+            ConfigureDungeonEnemyBaseline(enemy, floor);
             if (entry.Raider)
             {
                 enemy.AttackRange = 26; enemy.AttackRadius = 28; enemy.AttackDamage = 12;

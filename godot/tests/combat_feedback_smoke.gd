@@ -59,11 +59,13 @@ func _run() -> void:
 	for i in range(4): await physics_frame
 	_check(int(archer.get("Archetype")) == 1, "goblin selects ranged archetype")
 	_check(bool(archer.get("IsTelegraphing")) and str(archer.get("CurrentPattern")) == "ranged_bolt", "goblin announces a ranged bolt")
-	for i in range(42): await physics_frame
-	var bolts := 0
-	for child in root.get_children():
-		if child.name == "EnemyBolt": bolts += 1
-	_check(bolts > 0, "ranged attack creates a travel-time projectile")
+	var bolt_seen := false
+	for i in range(42):
+		await physics_frame
+		if root.has_node("EnemyBolt"):
+			bolt_seen = true
+			break
+	_check(bolt_seen, "ranged attack creates a travel-time projectile")
 	archer.queue_free()
 	player.queue_free()
 	for child in root.get_children():

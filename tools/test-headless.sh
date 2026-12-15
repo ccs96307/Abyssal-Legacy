@@ -49,6 +49,8 @@ XDG_DATA_HOME="$TEST_XDG/hero-legacy-style" "$GODOT" --headless --path "$ROOT/go
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/human_cast_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/enemy_redraw_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/enemy_pursuit_contact_smoke.gd
+"$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/dungeon_pressure_smoke.gd
+"$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/skeleton_archer_elite_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/enemy_body_separation_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/hero_attributes_smoke.gd
 "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/potion_belt_smoke.gd

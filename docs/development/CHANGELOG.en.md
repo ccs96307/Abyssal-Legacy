@@ -1042,3 +1042,11 @@ Floors 1–4 now place five or six optional encounters in fresh layouts. The flo
 ## 2026-12-15 — Dungeon camera follows the player at map edges
 
 The dungeon camera centers on the player on entry and keeps following near the outer walls at every supported zoom. The viewport may show darkness beyond a wall, while player collision still follows the map. The surface camera retains its streaming bounds. Verified the camp stair transition, the zoom setting and leftward movement near the western edge at minimum zoom.
+
+## 2026-12-15 — Longer enemy pursuit and tougher dungeon encounters
+
+Regular dungeon monsters acquire visible targets at 696–804 world units across Floors 1–4 and pursue them 50% faster. They can pick up nearby targets along connected passages, follow longer routes around walls and recover sooner between ordinary strikes. Standard damage is higher, and surface hostiles also have greater sight and approach speed.
+
+Skeleton archer range increased from 400 to 864 and arrow speed from 300 to 650 world units per second. Goblin archer range increased from 112 to 744 and arrow speed from 140 to 590. Both can shoot from far away and have enough arrow travel to hit near the end of their range.
+
+Ecology-enabled Floors 1–4 now add squads in existing rooms, with more in dens and crypts and a buffer near the entry. New slots use separate stable IDs. A sampled campaign generated 92, 98, 100 and 104 regular enemies on successive floors. Tests exercised real arrow hits at 816 and 696 units, all three elite shots, dungeon pursuit, seed-stable populations and defeat persistence.

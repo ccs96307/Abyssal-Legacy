@@ -133,7 +133,12 @@ func _run() -> void:
 	if not require(archer != null, "Goblin archer workshop door failed"): return
 	hero = hall.get_node("Player")
 	hero_health = hero.get_node("Health")
-	hero.global_position = archer.global_position + Vector2(90, 0)
+	hero.global_position = archer.global_position + Vector2(260, 0)
+	# The longer-range archer can begin aiming as soon as the arena loads.
+	# Wait out that committed shot before measuring a fresh east-facing release.
+	for tick in 45:
+		if not archer.IsTelegraphing: break
+		await physics_frame
 	health_before = hero_health.CurrentHealth
 	var bow := watch_contact(archer, archer.get_node("CreatureSprite"))
 	if not report_scale("goblin_archer", archer, hero): return

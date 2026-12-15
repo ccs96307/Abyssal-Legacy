@@ -47,6 +47,7 @@ func _check_floor_ecology(main: Node, floor: int) -> bool:
 	var spawn_room: int = map.GetSpawnRoomId()
 	var exit_room: int = map.GetExitRoomId()
 	var starters := 0
+	var reinforcements := 0
 	var regular := _regular_enemies(main, floor)
 	if regular.is_empty():
 		_fail("Ecology floor %d spawned no regular enemies" % floor)
@@ -56,6 +57,13 @@ func _check_floor_ecology(main: Node, floor: int) -> bool:
 			_fail("Regular enemy %s is missing ecology metadata" % enemy.name)
 			return false
 		var habitat_room := int(enemy.get_meta("habitat_room"))
+		var id := String(enemy.name).get_slice("-", 3).to_int()
+		if id >= 10000:
+			reinforcements += 1
+			var site: Vector2 = enemy.get_meta("habitat_spawn")
+			if site.distance_to(map.GetSpawnPosition()) < 420:
+				_fail("Reinforcements spilled into the dungeon entrance")
+				return false
 		var actual_room: int = map.GetRoomIdAt(DungeonWorld.WorldToCell(enemy.global_position))
 		if habitat_room != actual_room:
 			_fail("Enemy %s escaped its assigned habitat room %d (actual %d)" % [enemy.name, habitat_room, actual_room])
@@ -85,6 +93,10 @@ func _check_floor_ecology(main: Node, floor: int) -> bool:
 	if starters != 1:
 		_fail("Floor %d must have exactly one threshold starter; found %d" % [floor, starters])
 		return false
+	if reinforcements < map.GetRoomCount() or reinforcements > 60:
+		_fail("Floor %d did not get a bounded increase to its population: %d" % [floor, reinforcements])
+		return false
+	print("Floor %d regular monsters: %d (%d reinforcements)" % [floor, regular.size(), reinforcements])
 	return true
 
 func _population_signature(main: Node) -> Dictionary:
@@ -124,6 +136,20 @@ func _run() -> void:
 			await process_frame
 			if sample.get_node("World/DungeonWorld").InitialSeed != initial_seed or _population_signature(sample) != signature:
 				_fail("Same-floor restore changed the ecology seed, IDs, species, spawn points, or habitats")
+				return
+
+			var with_defeat := saved.duplicate(true)
+			var reinforcement_id := "enemy-1-%d-10000" % int(with_defeat.floors["1"].generation)
+			if not signature.has(reinforcement_id):
+				_fail("The first reinforcement slot does not have a stable ID")
+				return
+			with_defeat.dead_enemy_ids.append(reinforcement_id)
+			sample.RestoreSnapshot(with_defeat)
+			await process_frame
+			var after_defeat := _population_signature(sample)
+			signature.erase(reinforcement_id)
+			if after_defeat != signature:
+				_fail("Restoring a defeated reinforcement reset the kill or moved a different enemy")
 				return
 
 			var legacy: Dictionary = sample.CaptureSnapshot()

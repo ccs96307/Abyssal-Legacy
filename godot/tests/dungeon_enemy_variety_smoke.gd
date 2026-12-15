@@ -49,8 +49,8 @@ func _run() -> void:
 		if str(child.name).begins_with("Marker_dungeon_event_1_"):
 			event_ids.append(str(child.MarkerId))
 			event_names[str(child.DisplayName)] = true
-	if event_ids.size() != 4 or event_names.size() != 4:
-		_fail("Each generated Floor 1 layout must project four distinct interactive scenes")
+	if event_ids.size() not in [5, 6] or event_names.size() != event_ids.size():
+		_fail("Each expanded Floor 1 layout must project five or six distinct interactive scenes")
 		return
 	var event_snapshot: Dictionary = main.CaptureSnapshot()
 	main.RestoreSnapshot(event_snapshot)
@@ -58,7 +58,7 @@ func _run() -> void:
 	var restored_events := 0
 	for child in main.get_node("World").get_children():
 		if str(child.name).begins_with("Marker_dungeon_event_1_"): restored_events += 1
-	if restored_events != 4:
+	if restored_events != event_ids.size():
 		_fail("Restoring the same generated floor duplicated or dropped its narrative scenes")
 		return
 	var fresh_event_snapshot: Dictionary = main.CaptureSnapshot()
@@ -97,6 +97,8 @@ func _run() -> void:
 		var child = main.get_node_or_null("World/" + event_node_name)
 		if child == null: continue
 		var event_id: String = str(child.get("MarkerId"))
+		if event_id.ends_with("-cistern") or event_id.ends_with("-reliquary"):
+			continue # The selectable encounters are exercised by dungeon_event_choices_smoke.
 		player.global_position = child.global_position
 		await physics_frame
 		if event_id.ends_with("-spring"):
@@ -115,9 +117,11 @@ func _run() -> void:
 		if event_id.ends_with("-ambush"):
 			var ambushers := 0
 			for enemy in main.get_node("World").get_children():
-				if str(enemy.name).begins_with("dungeon-ambush-"): ambushers += 1
+				if str(enemy.name).begins_with("dungeon-ambush-"):
+					ambushers += 1
+					enemy.set_physics_process(false)
 			if ambushers < 2:
-				_fail("War drum scene did not create its optional two-creature ambush")
+				_fail("Alarm lever scene did not create its optional two-creature ambush")
 				return
 		if event_id.ends_with("-cache") and main.CaptureSnapshot().characters[0].inventory.size() != items_before_event + 1:
 			_fail("Supply cache did not add one capacity-checked item")
@@ -155,8 +159,8 @@ func _run() -> void:
 	if floor_one_roster.size() < 2:
 		_fail("The adjacent-growth Floor 1 must mix creature types")
 		return
-	if footsteps.size() < 38 or footsteps.size() > 50 or not packed or elites == 0:
-		_fail("A fresh Floor 1 needs 38–50 regular enemies, clustered packs and visible elites")
+	if footsteps.size() < 80 or footsteps.size() > 110 or not packed or elites == 0:
+		_fail("A fresh expanded Floor 1 needs 80–110 regular enemies, clustered packs and visible elites")
 		return
 	if cave_trolls != 1:
 		_fail("The sampled Floor 1 must have one Cave Troll side encounter")

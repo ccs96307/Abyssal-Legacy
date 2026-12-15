@@ -183,5 +183,15 @@ public partial class Main
         return material;
     }
 
-    private static float EnemyNoticeRange(int floor) => 278f + 20f * floor;
+    private static float EnemyNoticeRange(int floor) => floor == 0 ? 278f : 660f + 36f * floor;
+
+    private static void ConfigureDungeonEnemyBaseline(EnemyCombatant enemy, int floor)
+    {
+        enemy.MoveSpeed = 58 + floor * 4;
+        enemy.AttackDamage = 9.5f + floor * 3.25f;
+        enemy.NoticeRange = EnemyNoticeRange(floor);
+        enemy.TelegraphDuration = Mathf.Max(.32f, .54f - floor * .035f);
+        enemy.RecoveryDuration = .56f - floor * .025f;
+        enemy.Cooldown = Mathf.Max(.18f, .30f - floor * .018f);
+    }
 }

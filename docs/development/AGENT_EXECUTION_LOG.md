@@ -1769,3 +1769,9 @@ The managed build completed with zero warnings and errors. The expanded topology
 | /root | Primary session | Reproduced the camera clamp through the campaign settings and stair, disabled map-bound clamping underground, updated the zoom regression, and verified the Linux export. |
 
 At 50% zoom, seed `5904289` placed the hero at canvas x=12 instead of x=480 on entry on a 960-pixel logical viewport. Near the west wall, left input moved the hero 39 world pixels and the camera zero. With dungeon limits disabled, the hero enters at x=480 and the camera tracks the same 39-pixel walk. Surface camera, dungeon collision, title entry and workshop smoke checks passed. Logs and offscreen gameplay captures are under `release/reviews/20261215-dungeon-camera/`.
+
+## 2026-12-15 · Enemy pursuit, archery and dungeon population
+
+The primary session implemented the shared route cache, dungeon hearing, faster pursuit and attack recovery, both archer profiles, and stable reinforcement slots. Independent subtasks were dispatched to `/root/dungeon_pursuit_paths`, `/root/dungeon_ranged_pressure` and `/root/dungeon_encounter_density` with requested model GPT-6 Luna. The primary session completed the integrated changes and verified them locally.
+
+The old build's giant rat stayed still at a 624-unit sightline. The updated rat acquired the target and closed 51.1 units in half a second. A skeleton arrow traveled at 650 units/s and hit at 816 units, and a goblin arrow traveled at 590 units/s and hit at 696 units. Seed `5904289` spawned 92, 98, 100 and 104 regular monsters across Floors 1–4; the second Floor 1 seed spawned 90. Tests exercised deterministic placement, a defeated reinforcement's snapshot, partial settled-floor repopulation, all elite bow patterns, terrain cover, and surface combat scaling. Logs and the staged Linux release are under `release/reviews/20261215-dungeon-pressure/`.

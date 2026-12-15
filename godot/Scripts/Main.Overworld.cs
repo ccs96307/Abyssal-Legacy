@@ -911,8 +911,8 @@ public partial class Main
                 return chunk.BanditGateWaypoint(from - origin, target - origin) is { } gate ? origin + gate : null;
             };
         }
-        enemy.MoveSpeed = kind == "beast" ? 75 : 63;
-        enemy.NoticeRange = kind == "beast" ? 345 : 250;
+        enemy.MoveSpeed = kind == "beast" ? 89 : 80;
+        enemy.NoticeRange = kind == "beast" ? 575 : 430;
         enemy.AttackDamage = kind == "beast" ? 23 : 9;
         AddCreatureVisual(enemy, skin, kind == "beast" ? 1.95f : 1.5f);
         if (enemy.GetNodeOrNull<HealthComponent>("Health") is { } health)

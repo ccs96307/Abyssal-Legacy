@@ -1631,19 +1631,14 @@ public partial class Main : Node2D
             bool objectiveDefender = habitatRoom < 0 || _floor != 2 || asset.StartsWith("goblin_", StringComparison.Ordinal);
             health.Died += killer => OnEnemyDied(id, enemy, killer, countsTowardFloorObjective: objectiveDefender);
         }
-        if (enemy is EnemyCombatant ai)
-        {
-            ai.MoveSpeed = 58 + _floor * 4; ai.AttackDamage = 8 + _floor * 2.5f; ai.NoticeRange = EnemyNoticeRange(_floor);
-            ai.TelegraphDuration = Math.Max(0.32f, 0.54f - _floor * 0.035f);
-            ai.Cooldown = Math.Max(0.18f, 0.30f - _floor * 0.018f);
-        }
+        if (enemy is EnemyCombatant ai) ConfigureDungeonEnemyBaseline(ai, _floor);
         _worldRoot!.AddChild(enemy);
         // Give each layer a third readable combat behavior while keeping the familiar
         // creature roster and its matching action sheets. Configure after entering the
         // tree because EnemyCombatant selects its asset's default archetype in _Ready().
         if (enemy is EnemyCombatant variant)
         {
-            bool heavyBite = (_floor is 1 or 3) && asset == "giant_rat" && i < MaxNormalFloorEnemies && i % 5 == 2;
+            bool heavyBite = (_floor is 1 or 3) && asset == "giant_rat" && IsRegularEnemySlot(i) && i % 5 == 2;
             bool goblinRush = _floor == 2 && asset == "goblin_captain" && i % 4 == 2;
             bool chargingSkeleton = _floor == 4 && asset == "skeleton_warrior" && i % 5 == 3;
             string style = isTombGuardian ? "crypt_sweep" : heavyBite ? "rat_sweep" :
@@ -1655,7 +1650,7 @@ public partial class Main : Node2D
         if (enemy is EnemyCombatant fighter)
         {
             string identity = survivor?.Identity ?? id;
-            if (i is > 0 and < MaxNormalFloorEnemies)
+            if (i > 0 && IsRegularEnemySlot(i))
                 ApplyEliteRoll(fighter, id, _floor, identity);
             RegisterMonster(fighter, id, asset, _floor, _floorSeed);
             if (asset != "giant_rat" && i % 5 == 3)

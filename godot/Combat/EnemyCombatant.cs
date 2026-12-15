@@ -68,6 +68,15 @@ public partial class EnemyCombatant : CharacterBody2D
     private Vector2 _chargeDirection;
     private bool _chargeHasHit;
     private DungeonWorld? _dungeon;
+    private bool _huntsDungeon;
+    private const int DungeonHearingTiles = 7;
+    private float PursuitSpeed => Units(MoveSpeed * (_huntsDungeon ? 1.5f : 1f));
+
+    internal void ConfigureDungeonHunting(float noticeRange)
+    {
+        _huntsDungeon = true;
+        NoticeRange = Mathf.Max(NoticeRange, noticeRange);
+    }
 
     public override void _Ready()
     {
@@ -174,21 +183,24 @@ public partial class EnemyCombatant : CharacterBody2D
                 }
                 break;
             default:
-                var offset = Target.GlobalPosition - GlobalPosition;
+                var targetPosition = Target.GlobalPosition;
+                var offset = targetPosition - GlobalPosition;
                 var distance = offset.Length();
-                bool withinAwareness = distance <= Units(NoticeRange) * (IsAlerted ? 1.65f : 1f);
-                bool hasLineOfSight = withinAwareness && HasLineOfSight(Target.GlobalPosition);
-                bool alerted = withinAwareness && (IsAlerted || hasLineOfSight || distance <= Units(82));
+                float retention = _huntsDungeon ? 1.85f : 1.65f;
+                bool withinAwareness = distance <= Units(NoticeRange) * (IsAlerted ? retention : 1f);
+                bool hasLineOfSight = withinAwareness && HasLineOfSight(targetPosition);
+                bool alerted = withinAwareness && (IsAlerted || hasLineOfSight || CanHearTarget(targetPosition, distance));
                 SetAlerted(alerted);
-                if (IsBat && alerted)
-                {
-                    State = CombatState.Chase;
-                    TickBatApproach(offset, distance, hasLineOfSight);
-                }
-                else if (!alerted)
+                if (!alerted)
                 {
                     State = CombatState.Idle;
                     Velocity = Vector2.Zero;
+                    return;
+                }
+                if (IsBat)
+                {
+                    State = CombatState.Chase;
+                    TickBatApproach(offset, distance, hasLineOfSight);
                 }
                 else if (hasLineOfSight && Archetype == AttackArchetype.Ranged && TryRangedBackstep(offset, dt, out var retreat))
                 {
@@ -212,7 +224,7 @@ public partial class EnemyCombatant : CharacterBody2D
                     State = CombatState.Chase;
                     Velocity = Vector2.Zero;
                 }
-                else if (IsSkeletonArcher && hasLineOfSight && distance <= Units(AttackRange))
+                else if (IsBowArcher && hasLineOfSight && distance <= Units(AttackRange))
                 {
                     State = CombatState.Chase;
                     Velocity = Vector2.Zero;
@@ -220,11 +232,11 @@ public partial class EnemyCombatant : CharacterBody2D
                 else
                 {
                     State = CombatState.Chase;
-                    var destination = hasLineOfSight ? Target.GlobalPosition
-                        : PursuitWaypointOverride?.Invoke(GlobalPosition, Target.GlobalPosition)
-                            ?? _dungeon?.PursuitWaypoint(GlobalPosition, Target.GlobalPosition) ?? Target.GlobalPosition;
+                    var destination = hasLineOfSight ? targetPosition
+                        : PursuitWaypointOverride?.Invoke(GlobalPosition, targetPosition)
+                            ?? _dungeon?.PursuitWaypoint(GlobalPosition, targetPosition) ?? targetPosition;
                     var heading = (destination - GlobalPosition).Normalized();
-                    Velocity = (SteerPack?.Invoke(this, heading) ?? heading) * Units(MoveSpeed);
+                    Velocity = (SteerPack?.Invoke(this, heading) ?? heading) * PursuitSpeed;
                 }
                 break;
         }
@@ -358,6 +370,13 @@ public partial class EnemyCombatant : CharacterBody2D
 
     internal bool CanSeeRival(Vector2 position) => HasLineOfSight(position);
 
+    private bool CanHearTarget(Vector2 targetPosition, float distance)
+    {
+        if (!_huntsDungeon || _dungeon is null) return distance <= Units(82f);
+        return distance <= DungeonHearingTiles * DungeonWorld.TileSize
+            && _dungeon.CanHearAlongDungeonPath(GlobalPosition, targetPosition, DungeonHearingTiles);
+    }
+
     private void SetAlerted(bool value)
     {
         if (IsAlerted == value) return;
@@ -373,7 +392,8 @@ public partial class EnemyCombatant : CharacterBody2D
                 ConfigureSkeletonArcher();
                 break;
             case "goblin_archer":
-                Archetype = AttackArchetype.Ranged; AttackPattern = "ranged_bolt"; AttackRange = 112f; AttackRadius = 13f; ProjectileSpeed = 140f; CanBeKnockedBack = true; KnockbackSpeed = 90f; break;
+                ConfigureGoblinArcher();
+                break;
             case "cave_spider":
                 Archetype = AttackArchetype.Charger; AttackPattern = "charge_line"; AttackRange = 76f; AttackRadius = 22f; ChargeSpeed = 205f; CanBeKnockedBack = true; KnockbackSpeed = 125f; break;
             case "cave_bat":
@@ -477,6 +497,8 @@ public partial class EnemyCombatant : CharacterBody2D
         HandleCaveTrollDamage(amount, kind, source, current);
         bool wokeMimicThisHit = IsDormantMimic && current > 0;
         if (wokeMimicThisHit) WakeMimic(source as Node2D);
+        if (_huntsDungeon && source is PlayerCombatController && amount > 0 && current > 0)
+            SetAlerted(true);
         if (IsAmberRippleActive) return;
         if (source is PlayerCombatController && amount > 0) _contactHold = .034f;
         if (_isBat && (_batWindup || _batFlying) && source is PlayerCombatController && amount > 0)
