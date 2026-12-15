@@ -1,3 +1,4 @@
+using AbyssalLegacy.Application;
 using Godot;
 
 namespace AbyssalLegacy;
@@ -13,6 +14,7 @@ public partial class Main
         _creativePreviousPause = GetTree().Paused;
         GetTree().Paused = false;
         _ui.Hide();
+        _score.Select(MusicCue.Town);
         ProcessMode = ProcessModeEnum.Disabled;
         _creativeTown = new CreativeTownMode { Name = "CreativeTown", ProcessMode = ProcessModeEnum.Always };
         AddChild(_creativeTown);
@@ -24,6 +26,7 @@ public partial class Main
         if (_creativeTown is null) return;
         _creativeTown.Free();
         _creativeTown = null;
+        _score.Select(MusicCue.Title);
         _ui.Show();
         ProcessMode = ProcessModeEnum.Always;
         GetTree().Paused = _creativePreviousPause;

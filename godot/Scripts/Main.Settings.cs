@@ -251,28 +251,14 @@ public partial class Main
         };
         rows.AddChild(SettingRow(Bilingual("Character appearance", "人物外觀"), heroStyleControls));
 
-        var volume = new HSlider { Name = "MasterVolume", MinValue = 0, MaxValue = 100, Step = 1, Value = (int)Mathf.Round(_masterVolume * 100), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
-        var rail = new StyleBoxFlat { BgColor = new Color("#282319"), BorderColor = new Color("#71572f"), BorderWidthBottom = 1, BorderWidthTop = 1, ContentMarginTop = 3, ContentMarginBottom = 3 };
-        volume.AddThemeStyleboxOverride("slider", rail);
-        volume.AddThemeStyleboxOverride("grabber_area", new StyleBoxFlat { BgColor = new Color("#c19b59"), ContentMarginTop = 3, ContentMarginBottom = 3 });
-        volume.AddThemeStyleboxOverride("grabber_area_highlight", new StyleBoxFlat { BgColor = new Color("#e0c27c"), ContentMarginTop = 3, ContentMarginBottom = 3 });
-        var thumb = new[] { ".###.", "#####", "##.##", "#####", ".###." };
-        volume.AddThemeIconOverride("grabber", MakePixelGlyph(thumb, new Color("#d4b57c")));
-        volume.AddThemeIconOverride("grabber_highlight", MakePixelGlyph(thumb, new Color("#ffe6a3")));
-        var value = Txt($"{volume.Value:0}%", 12, new Color("#e0cb9c"));
-        value.CustomMinimumSize = new Vector2(42, 0);
-        var controls = new HBoxContainer { CustomMinimumSize = new Vector2(260, 32) };
-        controls.AddChild(volume);
-        controls.AddChild(value);
-        volume.ValueChanged += amount =>
-        {
-            _masterVolume = (float)amount / 100;
-            value.Text = $"{amount:0}%";
-            _preferences.SetValue("audio", "master_volume", _masterVolume);
-            ApplyMasterVolume();
-        };
-        volume.DragEnded += _ => SaveSettings();
-        rows.AddChild(SettingRow(Bilingual("Master volume", "主音量"), controls));
+        rows.AddChild(SettingRow(Bilingual("Master volume", "主音量"),
+            BuildAudioSlider("MasterVolume", "master_volume", _masterVolume, amount =>
+            {
+                _masterVolume = amount;
+                ApplyMasterVolume();
+            })));
+        rows.AddChild(SettingRow(Bilingual("Background music volume", "背景音樂音量"),
+            BuildAudioSlider("MusicVolume", "music_volume", _score.MusicVolume, _score.SetVolume)));
 
         var display = SettingsControl("DisplayMode", Bilingual(_fullScreen ? "Use windowed mode" : "Use fullscreen", _fullScreen ? "切換成視窗" : "切換成全螢幕"), () =>
         {
@@ -324,6 +310,48 @@ public partial class Main
         row.AddChild(label);
         row.AddChild(control);
         return row;
+    }
+
+    private Control BuildAudioSlider(string name, string preference, float initial, Action<float> apply)
+    {
+        var slider = new HSlider
+        {
+            Name = name, MinValue = 0, MaxValue = 100, Step = 1, Value = Mathf.Round(initial * 100),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None,
+        };
+        slider.AddThemeStyleboxOverride("slider", new StyleBoxFlat
+        {
+            BgColor = new Color("#282319"), BorderColor = new Color("#71572f"),
+            BorderWidthBottom = 1, BorderWidthTop = 1, ContentMarginTop = 3, ContentMarginBottom = 3,
+        });
+        slider.AddThemeStyleboxOverride("grabber_area", new StyleBoxFlat
+            { BgColor = new Color("#c19b59"), ContentMarginTop = 3, ContentMarginBottom = 3 });
+        slider.AddThemeStyleboxOverride("grabber_area_highlight", new StyleBoxFlat
+            { BgColor = new Color("#e0c27c"), ContentMarginTop = 3, ContentMarginBottom = 3 });
+        string[] thumb = [".###.", "#####", "##.##", "#####", ".###."];
+        slider.AddThemeIconOverride("grabber", MakePixelGlyph(thumb, new Color("#d4b57c")));
+        slider.AddThemeIconOverride("grabber_highlight", MakePixelGlyph(thumb, new Color("#ffe6a3")));
+        var value = Txt($"{slider.Value:0}%", 12, new Color("#e0cb9c"));
+        value.CustomMinimumSize = new Vector2(42, 0);
+        var controls = new HBoxContainer { CustomMinimumSize = new Vector2(260, 32) };
+        controls.AddChild(slider);
+        controls.AddChild(value);
+        bool dragging = false;
+        slider.DragStarted += () => dragging = true;
+        slider.ValueChanged += amount =>
+        {
+            float scale = (float)amount / 100;
+            value.Text = $"{amount:0}%";
+            _preferences.SetValue("audio", preference, scale);
+            apply(scale);
+            if (!dragging) SaveSettings();
+        };
+        slider.DragEnded += changed =>
+        {
+            dragging = false;
+            if (changed) SaveSettings();
+        };
+        return controls;
     }
 
     private static void RemoveUiChildren(Control parent)

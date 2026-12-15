@@ -1807,3 +1807,14 @@ The primary session removed the surface-only compact layout and used the live pa
 ## 2026-12-15 · Matched adventure camera distance
 
 The primary session normalized camera zoom and player sprite placement by actor units, adopting the dungeon's existing 100% view as the reference. `/root/matched_camera_qa` used requested model GPT-6 Luna to compare projected character rectangles at 150% across surface, generated town and dungeon and independently review isolated Xvfb captures. The primary session also checked the 100% projection underground, changing the zoom on both sides, and retained preferences on a new campaign instance. Lair approach, surface streaming, camp visit, the shared HUD, and all five floor camera handoffs passed. Logs and captures are in `release/reviews/20261215-matched-adventure-camera/`.
+
+## 2026-12-16 · Original scene music
+
+| Contributor | Requested model | Work and review |
+| --- | --- | --- |
+| /root/surface_score | GPT-6 Luna | Authored and synthesized seven surface and menu scores, refined rhythmic and melodic differences, and validated decoded levels and loop seams. |
+| /root/depth_score | GPT-6 Luna | Authored and synthesized six dungeon and combat scores with circular release tails, and measured format, loudness and peaks. |
+| /root/score_review | GPT-6 Luna | Audited scene routing and exercised the score in the campaign, settings, the workshop and the Guardian encounter with an isolated Godot fixture. |
+| /root | Primary session | Integrated the shared score and crossfading, routed campaign and preview scenes, added the persistent music volume, and checked the actual game audio mix and Linux package. |
+
+The soundtrack uses 44.1 kHz stereo Vorbis. All 13 streams decoded and matched the compiled assets in the Linux package. The Godot movie renderer advanced the title, camp and Catacombs playheads and recorded their mix. Source generators are included with the scores. The gameplay audio excerpt and QA logs are in `release/reviews/20261216-adventure-music/`.

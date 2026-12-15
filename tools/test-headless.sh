@@ -66,6 +66,8 @@ XDG_DATA_HOME="$TEST_XDG/camera" "$GODOT" --headless --fixed-fps 60 --path "$ROO
 # The outdoor input smoke starts from an empty town, separate from the furnished-room save.
 mkdir -p "$TEST_XDG/creative-outdoors"
 XDG_DATA_HOME="$TEST_XDG/creative-outdoors" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/creative_town_outdoor_smoke.gd
+mkdir -p "$TEST_XDG/music"
+XDG_DATA_HOME="$TEST_XDG/music" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/expedition_music_smoke.gd
 mkdir -p "$TEST_XDG/creative-residents"
 XDG_DATA_HOME="$TEST_XDG/creative-residents" "$GODOT" --headless --fixed-fps 60 --path "$ROOT/godot" --script res://tests/creative_town_residence_smoke.gd
 mkdir -p "$TEST_XDG/profession-furniture"

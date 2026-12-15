@@ -73,6 +73,8 @@ public partial class Main
         RefreshHeroPortrait();
         ProcessMode = ProcessModeEnum.Always;
         _ui.Show();
+        if (_started) UpdateAdventureMusic();
+        else _score.Select(MusicCue.Title);
         SetCampaignAudioSuspended(false);
         if (_combat is not null)
         {
@@ -153,6 +155,7 @@ public partial class Main
 
     private void BuildWorkshopLobby()
     {
+        _score.Select(MusicCue.Workshop);
         ClearLevelNodes();
         _workshopPoints.Clear();
         _collectedItemIds.Clear();
@@ -288,6 +291,7 @@ public partial class Main
     private void StartWorkshopDuel()
     {
         if (_workshopFight is not { } entry) return;
+        _score.Select(MusicCue.Guardian);
         int round = ++_workshopRound;
         CleanWorkshopArena();
         _workshopDuelDone = false;
@@ -332,6 +336,7 @@ public partial class Main
             _workshopRound++;
             CleanWorkshopArena();
             _workshopFight = null;
+            _score.Select(MusicCue.Workshop);
             if (_workshopGate is { } gate && IsInstanceValid(gate))
             {
                 gate.CreateTween().TweenProperty(gate, "position:y", -38f, .22f);

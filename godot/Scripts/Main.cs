@@ -138,8 +138,12 @@ public partial class Main : Node2D
     {
         ProcessMode = ProcessModeEnum.Always;
         var launchArgs = OS.GetCmdlineUserArgs();
+        if (InWorkshop) InheritWorkshopPreferences();
+        else LoadSettings();
+        BuildAdventureMusic();
         if (launchArgs.Contains("--town-lab"))
         {
+            _score.Select(MusicCue.Workshop);
             _townLaboratory = GD.Load<PackedScene>("res://Scenes/ProceduralTownLaboratory.tscn")
                 .Instantiate<ProceduralTownLaboratory>();
             var layer = new CanvasLayer { Name = "StandaloneTownLab", Layer = 2 };
@@ -147,10 +151,9 @@ public partial class Main : Node2D
             layer.AddChild(_townLaboratory);
             return;
         }
-        if (InWorkshop) InheritWorkshopPreferences();
-        else LoadSettings();
         if (SwordReferenceCamp.Requested)
         {
+            _score.Select(MusicCue.Workshop);
             AddChild(GD.Load<PackedScene>("res://Scenes/SwordReferenceCamp.tscn").Instantiate());
             return;
         }
@@ -201,6 +204,7 @@ public partial class Main : Node2D
             TickRaid((float)delta);
             TickOverworld((float)delta);
             if (OnSurface) UpdateSurfaceStreaming((float)delta, checkpoint);
+            UpdateAdventureMusic();
             _autosaveTimer += (float)delta;
             if (_autosaveTimer >= 12f) { _autosaveTimer = 0; RequestSnapshot(); }
         }
@@ -921,6 +925,7 @@ public partial class Main : Node2D
 
     private void ShowTitle()
     {
+        _score.Select(MusicCue.Title);
         _titleScreen.Visible = true;
         _promptLabel.Text = string.Empty;
         SetGameplayUiVisible(false);
@@ -1177,6 +1182,8 @@ public partial class Main : Node2D
         bool relocateSurfaceRecords = false)
     {
         _floor = Mathf.Clamp(floor, 0, MaxFloor);
+        _scoreGuardian = null;
+        _guardianScoreEngaged = false;
         _campMapOpen = false;
         _audio.SetCamp(_floor == 0);
         SetGameplayUiVisible(true);
@@ -1295,6 +1302,7 @@ public partial class Main : Node2D
         if (_floor == 5 && !_collectedItemIds.Contains("abyssal-core") && _floorProgress.TryGetValue(5, out var done) && done.BossDefeated)
             SpawnMarker("abyssal-core", "relic", "Abyssal Core", "A warm fragment of the guardian's heart.", _dungeon.GetExitPosition() + new Vector2(0, 34), RelicIcon);
         if (preserveFloorRecord && !_floorProgress.ContainsKey(_floor)) _floorProgress[_floor] = new FloorProgress();
+        UpdateAdventureMusic();
         // Publish the assembled floor at its real spawn before the next render.
         // Camera2D's automatic activation can happen before the map and limits are ready.
         if (floorCamera is not null)
@@ -1668,6 +1676,7 @@ public partial class Main : Node2D
     {
         var progress = _floorProgress.TryGetValue(5, out var p) ? p : (_floorProgress[5] = new FloorProgress()); if (progress.BossDefeated) return;
         var boss = GD.Load<PackedScene>("res://Scenes/CombatGuardian.tscn")?.Instantiate<CharacterBody2D>(); if (boss is null) return;
+        _scoreGuardian = boss as AbyssalGuardian;
         boss.Name = "Abyssal Guardian"; boss.Position = _dungeon!.GetGuardianPosition();
         AddCreatureVisual(boss, "jade_colossus");
         if (boss.GetNodeOrNull<HealthComponent>("Health") is { } health)
@@ -1806,6 +1815,7 @@ public partial class Main : Node2D
     {
         var p = _floorProgress[5]; if (p.BossDefeated) return;
         p.BossDefeated = true; p.Stable = true; _completionRecorded = true;
+        _score.Select(MusicCue.Threshold);
         SpawnEncounterLoot($"guardian-5-{p.GenerationIndex}", position, treasureWeapon: true);
         GainExperience(110);
         _chronicle.Add(new ChronicleEntry(_chronicle.Count, "MvpGuardianDefeated", $"{_activeCharacter?.Name ?? "A wanderer"} defeated the Abyssal Guardian."));

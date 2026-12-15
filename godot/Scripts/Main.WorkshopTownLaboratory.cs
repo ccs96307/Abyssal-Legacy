@@ -1,3 +1,4 @@
+using AbyssalLegacy.Application;
 using Godot;
 
 namespace AbyssalLegacy;
@@ -12,6 +13,7 @@ public partial class Main
         if (_settingsOverlay.Visible) CloseSettings();
         bool wasPaused = GetTree().Paused;
         GetTree().Paused = true;
+        _score.Select(MusicCue.Workshop);
         var laboratory = new ProceduralTownLaboratory
         {
             Name = "ProceduralTownLaboratory",
@@ -23,6 +25,7 @@ public partial class Main
         {
             laboratory.QueueFree();
             _townLaboratory = null;
+            _score.Select(_workshopFight is null ? MusicCue.Workshop : MusicCue.Guardian);
             GetTree().Paused = wasPaused;
             _combat?.SuppressAttackUntilRelease();
         };

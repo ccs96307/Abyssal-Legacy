@@ -1072,3 +1072,7 @@ Surface travel, towns and dungeons now use the same status panel dimensions, hea
 ## 2026-12-15 — Matched adventure camera distance
 
 Outdoor travel, towns and dungeon floors now share one camera distance based on the dungeon's existing 100% view. The saved zoom is converted to each scene's units. The player uses the same on-screen size and foot-relative placement on both sides of the stair. Verified the projected character bounds across a generated town and Floor 1, exercised 100% and 150% zoom, and tested the surface streaming bounds at 50%.
+
+## 2026-12-16 — Original scene music
+
+Added 13 original looping instrumental pieces for the title, camp, wilderness, towns, coast, surface night, workshop, five dungeon floors and Guardian combat. The score crossfades when the scene changes and keeps its place while moving through areas with the same theme. Settings saves a separate background music volume. Verified the track and volume routing in the campaign, including the Guardian fight, and captured the game's title, camp and Catacombs audio in an offscreen run.
