@@ -92,9 +92,8 @@ public static class ChamberArt
         Place(end + new Vector2(-110, -36), "Brazier");
         Place(end + new Vector2(110, -36), "Brazier");
         Decal("Compass", origin, .92f);
-        Place(origin + new Vector2(-179, -56), feature, featured: true);
-        Place(origin + new Vector2(-231, 143), floor == 3 ? "BrokenColumn" : "Brazier");
-        Place(origin + new Vector2(255, -146), floor == 2 ? "Barrel" : "Sentinel");
+        // Leave the arrival and its interaction points clear. The descent has
+        // paired lights, while the room's themed fixtures occupy other sites.
 
         foreach (Vector2I cell in map.FurnishingSites)
         {

@@ -60,7 +60,7 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
             "fungus" or "spores" => ("Landmarks/Mycelium.png", .57f),
             "workbench" => ("Camp/Workbench.png", 1.27f),
             "bed" => ("Camp/Bed.png", 1.27f),
-            "grave" => ("Landmarks/Sentinel.png", .69f),
+            "grave" => ("Landmarks/GraveMarker.png", 1.65f),
             "crate" when DungeonFloor > 0 => ("DungeonTiles/Catacomb/Barrel.png", .55f),
             "crate" => ("SunlitCamp/Native27/Variants/Crates_54.png", 1.5f),
             "salvage" => ("DungeonTiles/Catacomb/Barrel.png", .46f),
@@ -137,6 +137,7 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
                 "chest" => (62f, 16f, 3f),
                 "supply_chest" => (47f, 16f, 0f),
                 "water" or "reliquary" when DungeonFloor > 0 => (Mathf.Min(_spriteWidth * .73f, 84f), 22f, -7f),
+                "altar" when DungeonFloor > 0 => (Mathf.Min(_spriteWidth * .76f, 82f), 25f, -10f),
                 "lever" when DungeonFloor > 0 => (48f, 16f, -4f),
                 "workbench" => (64f, 16f, 1f),
                 "bed" => (54f, 18f, 9f),
@@ -208,7 +209,9 @@ public partial class WorkshopProp : Node2D, IBladeCuttable
                 sprite.SelfModulate = _baseColor.Darkened(.24f);
             if (Kind is "bed" or "workbench" or "crate" && IsUsed)
                 sprite.SelfModulate = new Color("#cdbda0");
-            if (Kind is "waystone" or "reliquary" or "altar" or "grave")
+            if (Kind == "altar" && IsUsed)
+                sprite.SelfModulate = _baseColor.Darkened(.39f);
+            else if (Kind is "waystone" or "reliquary" or "altar" or "grave")
                 sprite.SelfModulate = _baseColor.Lerp(IsUsed ? new Color("#a2cfbd") : new Color("#c5c8bf"),
                     IsUsed ? .50f + .13f * idle : .14f + .10f * idle);
         }

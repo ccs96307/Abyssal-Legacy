@@ -130,7 +130,7 @@ public partial class Main
     }
 
     private ProgressBar _xpBar = null!;
-    private Label _xpName = null!, _xpValue = null!;
+    private Label _xpValue = null!;
     private Button _attributeNotice = null!, _campRoutes = null!;
     private PanelContainer _targetPanel = null!;
     private Label _targetTitle = null!, _targetAffix = null!;
@@ -145,22 +145,8 @@ public partial class Main
 
     private void AddExperienceRow(VBoxContainer rows)
     {
-        var row = new HBoxContainer { Name = "ExperienceRow", MouseFilter = Control.MouseFilterEnum.Ignore };
-        _xpName = OutlinedHudText("", 10, new Color("#dac0f1"));
-        _xpName.CustomMinimumSize = new Vector2(64, 15);
-        _xpBar = Progress("XP", new Color("#b091cf"));
-        _xpBar.Name = "XpBar";
-        _xpBar.CustomMinimumSize = new Vector2(0, 8);
-        _xpBar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        _xpBar.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        _xpValue = OutlinedHudText("", 9, new Color("#eee6f1"));
-        _xpValue.Name = "XpValue";
-        _xpValue.CustomMinimumSize = new Vector2(64, 15);
-        _xpValue.HorizontalAlignment = HorizontalAlignment.Right;
-        row.AddChild(_xpName);
-        row.AddChild(_xpBar);
-        row.AddChild(_xpValue);
-        rows.AddChild(row);
+        rows.AddChild(BuildVitalRow("ExperienceRow", "Xp", "EXP", new Color("#dec6f0"), new Color("#987ab7"),
+            out _xpBar, out _xpValue));
     }
 
     private void BuildCombatHud()
@@ -326,7 +312,6 @@ public partial class Main
 
     private void RefreshCombatHud(WorldCharacter hero)
     {
-        _xpName.Text = Bilingual("XP", "經驗");
         _xpBar.MaxValue = hero.XpNext;
         _xpBar.Value = hero.Xp;
         _xpValue.Text = $"{hero.Xp} / {hero.XpNext}";

@@ -24,6 +24,7 @@ public partial class DungeonWorld : Node2D
     // physics coordinates; only world construction, collision, room planning and map art are tiled.
     public const int TileSize = 48;
     public const int ExpandedGenerationScheme = 5;
+    public const int CurrentGenerationScheme = 6;
     internal const int LegacyMapWidth = 152;
     internal const int LegacyMapHeight = 112;
     // Scheme 5 uses additional area for a deeper, more varied room network.
@@ -165,7 +166,7 @@ public partial class DungeonWorld : Node2D
         _seed = seed;
         _floor = Mathf.Clamp(floor, 0, 5);
         _generation++;
-        bool expandedLayout = _floor > 0 && InitialGenerationScheme == ExpandedGenerationScheme;
+        bool expandedLayout = _floor > 0 && InitialGenerationScheme >= ExpandedGenerationScheme;
         GridSize = expandedLayout
             ? new Vector2I(MapWidth, MapHeight)
             : new Vector2I(LegacyMapWidth, LegacyMapHeight);
@@ -221,6 +222,7 @@ public partial class DungeonWorld : Node2D
         CarveRoomInteriors(rng);
         CarveConnections(rng);
         if (InitialGenerationScheme >= 3) BuildJailPockets();
+        if (expandedLayout && InitialGenerationScheme >= CurrentGenerationScheme) TrimOneTileSpurs();
         DressRooms(rng);
 
         _spawnRoom = InitialGenerationScheme >= 3 ? 0 : EnumerableIndexForLeftmostRoom(rng);
@@ -581,7 +583,10 @@ public partial class DungeonWorld : Node2D
             if (rng.NextDouble() < 0.25 && edge.Direction.X != 0)
             {
                 int bayY = Mathf.Clamp(a.Y + (rng.Next(0, 2) == 0 ? -2 : 2), 2, GridSize.Y - 3);
-                CarveAxisSegment(a.X + 3, a.Y, a.X + 3, bayY, 1);
+                // Older saves retain their original side bays. New layouts omit
+                // the short blind branches while consuming the same random draws.
+                if (InitialGenerationScheme < CurrentGenerationScheme)
+                    CarveAxisSegment(a.X + 3, a.Y, a.X + 3, bayY, 1);
             }
         }
         // Re-open all room interiors around the broad connector entries after hall carving.
@@ -592,6 +597,30 @@ public partial class DungeonWorld : Node2D
         // Every marked door tile is an actual opening in the wall.
         for (int x = 0; x < GridSize.X; x++)
         for (int y = 0; y < GridSize.Y; y++) if (_doors[x, y]) _walkable[x, y] = true;
+    }
+
+    private void TrimOneTileSpurs()
+    {
+        var tips = new List<Vector2I>();
+        // A one-cell tip cannot join two walkable paths. Two passes also catch
+        // short hooks beside a room corner after overlapping carving passes.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            tips.Clear();
+            for (int y = 1; y < GridSize.Y - 1; y++)
+            for (int x = 1; x < GridSize.X - 1; x++)
+            {
+                if (!_walkable[x, y] || _doors[x, y] || _jailFloor[x, y]) continue;
+                if (_jailFloor[x - 1, y] || _jailFloor[x + 1, y]
+                    || _jailFloor[x, y - 1] || _jailFloor[x, y + 1]) continue;
+                int neighbors = (_walkable[x - 1, y] ? 1 : 0) + (_walkable[x + 1, y] ? 1 : 0)
+                    + (_walkable[x, y - 1] ? 1 : 0) + (_walkable[x, y + 1] ? 1 : 0);
+                var cell = new Vector2I(x, y);
+                if (neighbors == 1 && !_roomCenters.Contains(cell)) tips.Add(cell);
+            }
+            if (tips.Count == 0) break;
+            foreach (var cell in tips) _walkable[cell.X, cell.Y] = false;
+        }
     }
 
     private void CarveAxisSegment(int x1, int y1, int x2, int y2, int halfWidth)
@@ -720,7 +749,7 @@ public partial class DungeonWorld : Node2D
         if (_floor == 0) return; // SunlitCamp owns the meadow TileMapLayer.
         TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _tileAtlas ??= GD.Load<Texture2D>("res://Assets/Art/DungeonTiles/Abyssal_Dungeon_Atlas_48.png");
-        if (InitialGenerationScheme == ExpandedGenerationScheme) return;
+        if (InitialGenerationScheme >= ExpandedGenerationScheme) return;
         DrawTerrainRegion(this, new Rect2I(0, 0, GridSize.X, GridSize.Y));
     }
 

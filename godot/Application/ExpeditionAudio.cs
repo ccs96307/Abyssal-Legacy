@@ -41,6 +41,12 @@ public partial class ExpeditionAudio : Node
             string name = $"FootWood{gait}{variation}";
             _gameplay[name] = MakePlayer(name, -13, MakeTimberFootstep(gait == "Run", variation == "B"));
         }
+        foreach (string material in new[] { "Jewelry", "Weapon", "Armor", "Cloth", "Potion" })
+        foreach (string action in new[] { "Move", "Place", "Equip" })
+        {
+            string name = $"Inventory{material}{action}";
+            _gameplay[name] = MakePlayer(name, action == "Equip" ? -10 : -13);
+        }
         _effects["WatchBell"] = MakePlayer("WatchBell", -10, MakeBell());
         _gameplay["AmberRipple"] = MakePlayer("AmberRipple", -11, MakeAmberRipple());
         _gameplay["StoneLanding"] = MakePlayer("StoneLanding", -10, MakeStoneLanding());

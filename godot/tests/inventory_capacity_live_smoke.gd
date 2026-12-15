@@ -124,8 +124,9 @@ func _run() -> void:
 	greatsword_button.emit_signal("pressed")
 	await process_frame
 	await process_frame
-	var viewport_image := root.get_texture().get_image()
-	viewport_image.save_png("/tmp/abyssal-inventory-comparison-live.png")
+	if DisplayServer.get_name() != "headless":
+		var viewport_image := root.get_texture().get_image()
+		viewport_image.save_png("/tmp/abyssal-inventory-comparison-live.png")
 	var weapon_slot := bag.find_child("Slot_weapon", true, false) as Button
 	weapon_slot.emit_signal("pressed")
 	await process_frame
@@ -155,7 +156,8 @@ func _run() -> void:
 	if overflow_scroll.get_global_rect().end.y > bag.get_global_rect().end.y:
 		_fail("Legacy overflow scroll viewport escaped the inventory panel")
 		return
-	root.get_texture().get_image().save_png("/tmp/abyssal-inventory-overflow-live.png")
+	if DisplayServer.get_name() != "headless":
+		root.get_texture().get_image().save_png("/tmp/abyssal-inventory-overflow-live.png")
 	var legacy_button: Button
 	for child in grid.get_children():
 		if child is Button and (child as Button).tooltip_text.contains("Legacy Keepsake 00"):
@@ -205,6 +207,9 @@ func _run() -> void:
 	await process_frame
 	player.global_position = dropped.global_position
 	for frame in range(4): await process_frame
+	if not main.TryPickupGroundGearAtWorldPosition(dropped.global_position):
+		_fail("Discarded item did not respond to intentional ground pickup")
+		return
 	if not main.CaptureSnapshot().characters[0].inventory.has("Legacy Keepsake 00"):
 		_fail("A discarded item was not collectible after making room")
 		return

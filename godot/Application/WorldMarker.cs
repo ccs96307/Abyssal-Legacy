@@ -36,6 +36,8 @@ public partial class WorldMarker : Node2D
     private float _usedEffectAge = 2f;
     private Color _lootTint = Colors.White;
     private bool _traditionalChinese;
+    private int _goldAmount = 1;
+    private bool _isGroundGear;
     private Func<bool, (string Name, string Detail)>? _localizedText;
 
     public void Configure(string id, string kind, string name, string detail, string iconPath)
@@ -45,6 +47,20 @@ public partial class WorldMarker : Node2D
         DisplayName = name;
         Detail = detail;
         IconPath = iconPath;
+        if (kind == "coins" && int.TryParse(detail, out int amount)) _goldAmount = Math.Max(1, amount);
+    }
+
+    internal void SetGoldAmount(int amount)
+    {
+        _goldAmount = Math.Max(1, amount);
+        if (Kind != "coins") return;
+        if (_label is not null)
+        {
+            _label.Text = $"×{_goldAmount}";
+            _label.Position = new Vector2(-32, GoldPileArt.LabelY(_goldAmount));
+            _label.Visible = !IsUsed;
+        }
+        QueueRedraw();
     }
 
     public override void _Ready()
@@ -54,7 +70,7 @@ public partial class WorldMarker : Node2D
         AddToGroup("interactable");
         // Markers with only floating labels/icons stay above the actor. Physical props are
         // reparented to the Y-sorted world and use their own ground anchor.
-        ZIndex = Kind == "chest" ? 0 : 2;
+        ZIndex = Kind switch { "chest" => 0, "recall" => -4, _ => 2 };
         if (MakeIcon() is { } icon)
         {
             if (Kind == "chest")
@@ -62,8 +78,8 @@ public partial class WorldMarker : Node2D
                 float width = DungeonFloor > 0 ? 76f : GroundedPropArt.VisibleWidth(icon, 2);
                 _sprite = GroundedPropArt.CreateSprite(icon, Vector2.Zero, width, ChamberArt.DungeonTint(DungeonFloor), 2);
                 AddChild(GroundedPropArt.CreateShadow(new Vector2(61, 17)));
-                var obstacle = new StaticBody2D { Name = "ChestBody", Position = new Vector2(0, 1), CollisionLayer = 1, CollisionMask = 0 };
-                obstacle.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(52, 16) } });
+                var obstacle = new StaticBody2D { Name = "ChestBody", Position = new Vector2(0, -15), CollisionLayer = 1, CollisionMask = 0 };
+                obstacle.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(width * .88f, 32) } });
                 AddChild(obstacle);
             }
             else
@@ -87,6 +103,21 @@ public partial class WorldMarker : Node2D
         _label.AddThemeConstantOverride("shadow_offset_y", 1);
         AddChild(_label);
         _label.AddThemeFontOverride("font", PixelUi.Font);
+        if (Kind == "gear") ShowGroundGearTag();
+        if (Kind == "recall")
+        {
+            DrawRing = false;
+            _label.ZIndex = 8;
+        }
+        if (Kind == "coins")
+        {
+            if (_sprite is not null) _sprite.Hide();
+            _label.Size = new Vector2(64, 16);
+            _label.AddThemeColorOverride("font_color", new Color("#ffe48b"));
+            _label.AddThemeConstantOverride("outline_size", 3);
+            _label.AddThemeColorOverride("font_outline_color", new Color("#39220e"));
+            SetGoldAmount(_goldAmount);
+        }
         if (Kind == "chest")
         {
             _label.ClipText = true;
@@ -95,11 +126,11 @@ public partial class WorldMarker : Node2D
         }
 
         if (Kind is "waystone" or "waystone_awake" or "grave" or "trail" or "cache" or "fungus" or "altar"
-            or "expedition_spring" or "expedition_ember" or "building_bed" or "building_altar" or "camp" or "recall")
+            or "expedition_spring" or "expedition_ember" or "building_bed" or "building_altar" or "camp")
         {
             string propKind = Kind switch
             {
-                "waystone" or "waystone_awake" or "recall" => "waystone",
+                "waystone" or "waystone_awake" => "waystone",
                 "expedition_spring" => "water",
                 "expedition_ember" or "building_altar" => "altar",
                 "cache" => DungeonFloor > 0 ? "supply_chest" : "crate",
@@ -112,8 +143,11 @@ public partial class WorldMarker : Node2D
             if (DungeonFloor > 0)
             {
                 prop.DungeonFloor = DungeonFloor;
+                prop.Solid = Kind is "expedition_spring" or "expedition_ember";
                 prop.PresentationWidth = propKind switch
                 {
+                    "altar" when Kind == "expedition_ember" => 82f,
+                    "water" when Kind == "expedition_spring" => 82f,
                     "waystone" => 125f, "altar" => 132f, "grave" => 83f, "fungus" => 110f, "crate" => 59f, _ => 0f,
                 };
             }
@@ -133,8 +167,34 @@ public partial class WorldMarker : Node2D
     {
         _traditionalChinese = traditionalChinese;
         if (_localizedText is not null) (DisplayName, Detail) = _localizedText(traditionalChinese);
-        if (_label is not null) _label.Text = GameLanguage.Translate(DisplayName, traditionalChinese);
+        if (_label is not null) _label.Text = Kind == "coins" ? $"×{_goldAmount}" : GameLanguage.Translate(DisplayName, traditionalChinese);
+        if (_isGroundGear) FitGroundGearTag();
     }
+
+    internal void ShowGroundGearTag()
+    {
+        if (_label is null) return;
+        _isGroundGear = true;
+        _label.Name = "GroundGearName";
+        _label.AddThemeFontSizeOverride("font_size", 15);
+        _label.AddThemeColorOverride("font_color", NameColor);
+        _label.Visible = !IsUsed;
+        FitGroundGearTag();
+    }
+
+    private void FitGroundGearTag()
+    {
+        if (_label is null) return;
+        _label.AddThemeStyleboxOverride("normal", PixelUi.Frame(new Color("#15131bee"), NameColor.Darkened(.43f), 4));
+        _label.Size = _label.GetMinimumSize().Max(new Vector2(68, 23));
+        _label.Position = new Vector2(Mathf.Round(-_label.Size.X / 2), -46);
+    }
+
+    internal bool HitsGroundTag(Vector2 worldPoint) => _isGroundGear && _label is { Visible: true }
+        && new Rect2(Vector2.Zero, _label.Size).HasPoint(_label.GetGlobalTransform().AffineInverse() * worldPoint);
+
+    internal bool HitsPropSprite(Vector2 worldPoint) => _sprite is { Visible: true }
+        && _sprite.GetRect().HasPoint(_sprite.ToLocal(worldPoint));
 
     internal void SetIconPath(string iconPath)
     {
@@ -162,9 +222,11 @@ public partial class WorldMarker : Node2D
 
     internal void SetLootColors(Color name, Color tint)
     {
+        if (Kind == "coins") return;
         _lootTint = tint;
         NameColor = name;
         _label?.AddThemeColorOverride("font_color", name);
+        if (_isGroundGear) FitGroundGearTag();
         if (_sprite is not null) _sprite.Modulate = tint;
     }
 
@@ -196,7 +258,7 @@ public partial class WorldMarker : Node2D
 
     public void SetHighlighted(bool highlighted)
     {
-        if (_label is not null) _label.Visible = highlighted && MarkerId != "stair-0"
+        if (_label is not null) _label.Visible = Kind == "coins" || _isGroundGear ? !IsUsed : highlighted && MarkerId != "stair-0"
             && Kind is not ("house_door" or "surface_bell" or "surface_lair");
         QueueRedraw();
     }
@@ -218,6 +280,7 @@ public partial class WorldMarker : Node2D
 
     public override void _Process(double delta)
     {
+        if (Kind == "coins") return;
         if (_sprite is null) return;
         _pulse += (float)delta;
         if (Kind == "chest")
@@ -233,6 +296,21 @@ public partial class WorldMarker : Node2D
 
     public override void _Draw()
     {
+        if (Kind == "recall")
+        {
+            Vector2[] rim = [new(-26, -16), new(26, -16), new(36, -6), new(36, 6), new(26, 16),
+                new(-26, 16), new(-36, 6), new(-36, -6), new(-26, -16)];
+            DrawColoredPolygon(rim[..^1], new Color("#252f3188"));
+            DrawPolyline(rim, new Color("#7d8c82"), 2);
+            DrawPolyline([new(0, -9), new(11, 0), new(0, 9), new(-11, 0), new(0, -9)], new Color("#69c5bd"), 2);
+            DrawRect(new Rect2(-2, -2, 4, 4), new Color("#afded6"));
+            return;
+        }
+        if (Kind == "coins")
+        {
+            if (!IsUsed) GoldPileArt.Draw(this, _goldAmount);
+            return;
+        }
         if (Kind == "chest")
         {
             if (!IsUsed)
@@ -283,6 +361,7 @@ public partial class WorldMarker : Node2D
 
     private Texture2D? MakeIcon()
     {
+        if (Kind == "recall") return null;
         if (Kind == "chest") return GD.Load<Texture2D>(TreasureChestTexture);
         if (string.IsNullOrWhiteSpace(IconPath)) return null;
         var texture = ResourceLoader.Load<Texture2D>(IconPath);

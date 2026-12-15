@@ -183,7 +183,11 @@ public partial class Main : Node2D
                 _fpsLabel.Text = $"FPS {fps}";
             }
         }
-        if (!_started || GetTree().Paused || _player is null) return;
+        if (!_started || GetTree().Paused || _player is null)
+        {
+            if (_groundGearUnderPointer is not null) ShowWeaponCard(null);
+            return;
+        }
         if (_workshopSession is not null) return;
         if (!InWorkshop)
         {
@@ -204,7 +208,11 @@ public partial class Main : Node2D
         RegenerateMana((float)delta);
         CollectTouchedLoot();
         if (InWorkshop) UpdateWorkshopPrompt();
-        else UpdateNearestMarker();
+        else
+        {
+            UpdateNearestMarker();
+            UpdateGroundGearHover();
+        }
         UpdateHud();
         if (_activeCharacter is not null) { _activeCharacter.Position = _player.GlobalPosition; _activeCharacter.LastFloor = _floor; }
         bool movingForSteps = _combat is not null && !_combat.IsDodging && !_combat.IsAttacking && _combat.GetRealVelocity().LengthSquared() > 900f * ActorUnit * ActorUnit;
@@ -308,7 +316,7 @@ public partial class Main : Node2D
         if (e is InputEventMouseButton mouse && mouse.Pressed && mouse.ButtonIndex == MouseButton.Left && _started && !GetTree().Paused)
         {
             var point = GetCanvasTransform().AffineInverse() * mouse.Position;
-            if (TryPickupItemAtWorldPosition(point))
+            if (TryPickupGroundGearAtWorldPosition(point) || TryPickupItemAtWorldPosition(point))
             {
                 GetViewport().SetInputAsHandled();
                 return;
@@ -514,17 +522,23 @@ public partial class Main : Node2D
 
     private Texture2D? BackpackIcon(string item) => InventoryArt.PackIcon(BaseItemName(item));
 
-    /// <summary>Recover a nearby grave without also consuming the attack input.</summary>
+    private bool IsWorldLootPointNearMarker(WorldMarker marker, Vector2 worldPoint) =>
+        marker.HitsGroundTag(worldPoint) || marker.GlobalPosition.DistanceSquaredTo(worldPoint) <= Mathf.Pow(22 * ActorUnit, 2);
+
+    /// <summary>Activate a clicked nearby chest or grave without swinging a weapon.</summary>
     public bool TryPickupItemAtWorldPosition(Vector2 worldPoint)
     {
         if (!_started || GetTree().Paused || _player is null || _worldRoot is null) return false;
         var clicked = _worldRoot.GetChildren().OfType<WorldMarker>()
-            .Where(x => !x.IsUsed && x.Kind == "grave" && x.GlobalPosition.DistanceTo(worldPoint) <= 22f && x.GlobalPosition.DistanceTo(_player.GlobalPosition) <= 78f)
+            .Where(x => !x.IsUsed && x.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= 78f * 78f
+                && (x.Kind == "chest" && CanReachChest(x)
+                    && (x.HitsPropSprite(worldPoint) || x.GlobalPosition.DistanceSquaredTo(worldPoint) <= 22f * 22f)
+                    || x.Kind == "grave" && x.GlobalPosition.DistanceSquaredTo(worldPoint) <= 22f * 22f))
             .OrderBy(x => x.GlobalPosition.DistanceSquaredTo(worldPoint)).FirstOrDefault();
         if (clicked is null) return false;
         _combat?.SuppressAttackUntilRelease();
         InteractMarker(clicked);
-        _audio.Sound("Relic");
+        if (clicked.Kind == "grave") _audio.Sound("Relic");
         return true;
     }
 
@@ -801,6 +815,7 @@ public partial class Main : Node2D
             UpdateHud();
         }
         _activeCharacter.InventoryPlacements[drop.Item] = drop.Cell;
+        InventoryCue(drop.Item, "move");
         RequestSnapshot();
         RefreshInventoryPanel();
     }
@@ -826,6 +841,7 @@ public partial class Main : Node2D
             if (!_activeCharacter.Equipment.TryGetValue(slot, out var removed)) return;
             if (!TryAddItemToBackpack(removed)) { ShowMessage(Bilingual("Your pack is full. Make room before unequipping this item.", "背包已滿，請先騰出空間再卸下裝備。")); return; }
             _activeCharacter.Equipment.Remove(slot);
+            InventoryCue(removed, "move");
         }
         else
         {
@@ -856,6 +872,7 @@ public partial class Main : Node2D
                 }
             }
             _activeCharacter.Equipment[slot] = _selectedPackItem;
+            InventoryCue(_selectedPackItem, "equip");
             _selectedPackItem = null;
         }
         ApplyLoadoutAppearance();
@@ -896,6 +913,7 @@ public partial class Main : Node2D
 
     private void CloseInventory()
     {
+        CancelInventoryDrop();
         if (GetViewport().GuiIsDragging()) GetViewport().GuiCancelDrag();
         ShowWeaponCard(null);
         _inventoryPanel.Visible = false; _inventoryWorldDropTarget.Visible = false;
@@ -949,7 +967,11 @@ public partial class Main : Node2D
         campLines.AddChild(Txt("Larkspur Camp", 16, new Color("#fff1bc")));
         campLines.AddChild(Txt("East trail · D     World map · M", 10, new Color("#d5e4c9")));
         _root.AddChild(_campSign);
-        var top = Panel("TopHud", new Vector2(18, 14), new Vector2(350, 140), new Color(.025f, .035f, .04f, .26f), Colors.Transparent);
+        var top = Panel("TopHud", new Vector2(18, 14), new Vector2(350, 140), new Color(.025f, .035f, .04f, .30f), Colors.Transparent);
+        var plate = (StyleBoxFlat)top.GetThemeStylebox("panel");
+        plate.BorderColor = new Color("#a88e6260");
+        plate.BorderWidthTop = 1;
+        plate.BorderWidthBottom = 1;
         top.MouseFilter = Control.MouseFilterEnum.Ignore;
         _vitals = top;
         _root.AddChild(top);
@@ -965,14 +987,8 @@ public partial class Main : Node2D
         _heroLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         header.AddChild(_floorLabel); header.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }); header.AddChild(_heroLabel); rows.AddChild(header);
         _objectiveLabel = OutlinedHudText("Reach the first stair.", 10, new Color("#d0d7cc")); _objectiveLabel.Name = "Objective"; _objectiveLabel.CustomMinimumSize = new Vector2(324, 22); _objectiveLabel.Size = new Vector2(324, 22); rows.AddChild(_objectiveLabel);
-        var hpRow = new HBoxContainer { CustomMinimumSize = new Vector2(324, 16) };
-        var hpName = OutlinedHudText("HP", 10, new Color("#f1a1a4")); hpName.Name = "HpLabel"; hpName.CustomMinimumSize = new Vector2(64, 16); hpRow.AddChild(hpName);
-        _hpBar = Progress("HP", new Color("#d45e66")); _hpBar.Name = "HpBar"; _hpBar.CustomMinimumSize = new Vector2(0, 12); _hpBar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; hpRow.AddChild(_hpBar);
-        _hpValue = OutlinedHudText("70 / 70", 9, new Color("#e7dbd3")); _hpValue.Name = "HpValue"; _hpValue.CustomMinimumSize = new Vector2(64, 16); _hpValue.HorizontalAlignment = HorizontalAlignment.Right; hpRow.AddChild(_hpValue); rows.AddChild(hpRow);
-        var staminaRow = new HBoxContainer { CustomMinimumSize = new Vector2(324, 16) };
-        var staminaName = OutlinedHudText("AP", 10, new Color("#e5cc8a")); staminaName.Name = "StaminaLabel"; staminaName.TooltipText = T("STAMINA"); staminaName.CustomMinimumSize = new Vector2(64, 16); staminaRow.AddChild(staminaName);
-        _staminaBar = Progress("STAMINA", new Color("#d2ae69")); _staminaBar.Name = "StaminaBar"; _staminaBar.CustomMinimumSize = new Vector2(0, 12); _staminaBar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; staminaRow.AddChild(_staminaBar);
-        _staminaValue = OutlinedHudText("100 / 100", 9, new Color("#e7dbd3")); _staminaValue.Name = "StaminaValue"; _staminaValue.CustomMinimumSize = new Vector2(64, 16); _staminaValue.HorizontalAlignment = HorizontalAlignment.Right; staminaRow.AddChild(_staminaValue); rows.AddChild(staminaRow);
+        rows.AddChild(BuildVitalRow("HealthRow", "Hp", "HP", new Color("#edacaa"), new Color("#bf5966"), out _hpBar, out _hpValue));
+        rows.AddChild(BuildVitalRow("StaminaRow", "Stamina", "AP", new Color("#e8d098"), new Color("#bb9359"), out _staminaBar, out _staminaValue));
         rows.AddChild(BuildManaRow());
 
         AddExperienceRow(rows);
@@ -990,6 +1006,37 @@ public partial class Main : Node2D
         _toastPanel.AddChild(_toastTimer);
         _toastTimer.Timeout += HideMessage;
 
+    }
+
+    private Control BuildVitalRow(string rowName, string nodePrefix, string abbreviation, Color ink, Color fill,
+        out ProgressBar bar, out Label value)
+    {
+        var row = new HBoxContainer
+        {
+            Name = rowName, CustomMinimumSize = new Vector2(324, 17),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        row.AddThemeConstantOverride("separation", 7);
+        var title = OutlinedHudText(abbreviation, 10, ink);
+        title.Name = nodePrefix + "Label";
+        title.CustomMinimumSize = new Vector2(74, 17);
+        title.AutowrapMode = TextServer.AutowrapMode.Off;
+        row.AddChild(title);
+        bar = Progress(abbreviation, fill);
+        bar.Name = nodePrefix + "Bar";
+        bar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        bar.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        bar.MouseFilter = Control.MouseFilterEnum.Ignore;
+        bar.AddThemeStyleboxOverride("background", PixelUi.Frame(new Color("#172127"), new Color("#626b66"), 1));
+        bar.AddThemeStyleboxOverride("fill", PixelUi.Frame(fill, fill.Lightened(.23f)));
+        row.AddChild(bar);
+        value = OutlinedHudText("", 10, new Color("#eee7d7"));
+        value.Name = nodePrefix + "Value";
+        value.CustomMinimumSize = new Vector2(64, 17);
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        value.AutowrapMode = TextServer.AutowrapMode.Off;
+        row.AddChild(value);
+        return row;
     }
 
     private Control BuildTitleScreen()
@@ -1202,7 +1249,7 @@ public partial class Main : Node2D
         _promptPanel.Visible = false;
         _worldRoot = CreateWorldRoot();
         if (!_floorProgress.ContainsKey(_floor))
-            _floorProgress[_floor] = new FloorProgress { GenerationScheme = _floor == 0 ? 4 : DungeonWorld.ExpandedGenerationScheme };
+            _floorProgress[_floor] = new FloorProgress { GenerationScheme = _floor == 0 ? 4 : DungeonWorld.CurrentGenerationScheme };
         _floorSeed = ResolveFloorSeed(_floor, _floorProgress[_floor]);
         int generationScheme = _floorProgress[_floor].GenerationScheme;
         _dungeon = new DungeonWorld
@@ -1277,7 +1324,7 @@ public partial class Main : Node2D
             ChamberArt.Dress(_worldRoot, _dungeon, _player);
 
         if (_portalNetworkActive && _floor <= _highestFloor)
-            SpawnMarker($"waystone-{_floor}", "waystone", "Waystone Network", "Travel to a discovered layer. Time and combat are paused during transit.", _dungeon.GetSpawnPosition() + new Vector2(-34, 22), PortalIcon);
+            SpawnMarker($"waystone-{_floor}", "waystone", "Waystone Network", "Travel to a discovered layer. Time and combat are paused during transit.", _dungeon.GetSpawnPosition() + (_floor == 0 ? new Vector2(-34, 22) : new Vector2(-178, 66)), PortalIcon);
         if (_floor > 0)
             SpawnMarker($"recall-{_floor}", "recall", "Recall to Camp", "Return to the entrance. Unfinished floors are reshaped when you leave.", _dungeon.GetSpawnPosition() + new Vector2(0, 3 * DungeonWorld.TileSize), PortalIcon);
         SpawnMarker($"stair-{_floor}", _floor == 4 ? "portal" : "exit", _floor == 4 ? "Ancient Waystone" : _floor == 0 ? "Eastern Stair" : "Descending Arch",
@@ -1403,7 +1450,10 @@ public partial class Main : Node2D
 
     private void ClearLevelNodes()
     {
+        CancelInventoryDrop();
+        if (_groundGearUnderPointer is not null) ShowWeaponCard(null);
         _pickupRetryAfter.Clear();
+        _goldPullOrigins.Clear();
         _targetUntil = 0;
         _latestTargetActor = null;
         _latestTarget = null;
@@ -1455,7 +1505,7 @@ public partial class Main : Node2D
         string? humanSheet = preferredHumanSheet ?? HumanNpcVisual.SheetForMarker(kind);
         marker.Configure(id, kind, name, detail, humanSheet is null ? icon : "");
         marker.Position = position;
-        if (IsTouchLoot(kind)) marker.Scale = Vector2.One * ActorUnit;
+        if (IsLooseLoot(kind)) marker.Scale = Vector2.One * ActorUnit;
         marker.DrawRing = _floor != 0 || kind is not ("guide" or "merchant" or "exit");
         if (humanSheet != null)
         {
@@ -1473,7 +1523,8 @@ public partial class Main : Node2D
         foreach (var item in _persistentMarkers.Where(x => x.Floor == _floor && !x.Used && !_collectedItemIds.Contains(x.Id)))
         {
             var marker = SpawnMarker(item.Id, item.Kind, item.Name, item.Detail, item.Position, item.IconPath);
-            if (item.Kind == "gear") PresentGroundGear(marker);
+            if (item.Kind is "gear" or "dropped_item") PresentGroundGear(marker);
+            if (item.Kind == "coins" && item.Amount > 0) marker.SetGoldAmount(item.Amount);
             if (item.Kind == "dungeon_event") DressDungeonEvent(marker);
         }
         // Claimed chests and explored events retain their scenery in this instance.
@@ -1492,7 +1543,8 @@ public partial class Main : Node2D
     {
         if (_floor is < 1 or > 5 || _dungeon is null) return false;
         string id = $"treasure-chest-{_floor}";
-        if (_persistentMarkers.Any(x => x.Id == id)) return false;
+        var existing = _persistentMarkers.FirstOrDefault(x => x.Id == id);
+        if (existing is not null && IsOpenChestSite(existing.Position)) return false;
 
         var rng = new Random(WorldSeed ^ (_floor * 0x4C3A17));
         var availableRooms = Enumerable.Range(0, _dungeon.GetRoomCount())
@@ -1500,12 +1552,55 @@ public partial class Main : Node2D
             .ToArray();
         if (availableRooms.Length == 0) return false;
         int room = availableRooms[rng.Next(availableRooms.Length)];
-        var position = FindWalkablePointInRoom(rng, room, 180, new List<Vector2>());
+        var preferred = existing?.Position ?? FindWalkablePointInRoom(rng, room, 180, new List<Vector2>());
+        var position = FindOpenChestSite(preferred, []) ?? preferred;
+        if (existing is not null)
+        {
+            existing.Position = position;
+            return true;
+        }
         string title = $"Floor {_floor} Treasure Chest";
-        string detail = "A sealed chest, its contents shaped by this layer. Press E to open.";
+        string detail = "A sealed chest, its contents shaped by this layer.";
         _persistentMarkers.Add(new MarkerRecord(id, _floor, "chest", title, detail, position,
             WorldMarker.TreasureChestTexture, false));
         return true;
+    }
+
+    private bool IsOpenChestSite(Vector2 position)
+    {
+        if (_dungeon is not { } map) return false;
+        Vector2I cell = DungeonWorld.WorldToCell(position);
+        int room = map.GetRoomIdAt(cell);
+        if (room < 0 || room == map.GetSpawnRoomId() || room == map.GetExitRoomId()) return false;
+        for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            var neighbor = cell + new Vector2I(dx, dy);
+            if (!map.IsBuildableRoomFloor(neighbor) || map.GetRoomIdAt(neighbor) != room) return false;
+        }
+        return map.FurnishingSites.All(fixture => DungeonWorld.CellCenter(fixture).DistanceSquaredTo(position) >= 78f * 78f);
+    }
+
+    private Vector2? FindOpenChestSite(Vector2 preferred, IReadOnlyList<Vector2> enemies)
+    {
+        if (_dungeon is not { } map) return null;
+        Vector2? closest = null;
+        float best = float.PositiveInfinity;
+        for (int room = 0; room < map.GetRoomCount(); room++)
+        {
+            if (room == map.GetSpawnRoomId() || room == map.GetExitRoomId()) continue;
+            var bounds = map.GetRoomBounds(room).Grow(-2);
+            for (int y = bounds.Position.Y; y < bounds.End.Y; y++)
+            for (int x = bounds.Position.X; x < bounds.End.X; x++)
+            {
+                var point = DungeonWorld.CellCenter(new Vector2I(x, y));
+                float distance = point.DistanceSquaredTo(preferred);
+                if (distance >= best || point.DistanceSquaredTo(map.GetSpawnPosition()) < 180f * 180f
+                    || !IsOpenChestSite(point) || enemies.Any(enemy => enemy.DistanceSquaredTo(point) < 82f * 82f)) continue;
+                (closest, best) = (point, distance);
+            }
+        }
+        return closest;
     }
 
     private void KeepTreasureChestClearOfEnemies()
@@ -1515,22 +1610,9 @@ public partial class Main : Node2D
         var threats = _worldRoot.GetChildren().OfType<Node2D>()
             .Where(x => x.Name.ToString().StartsWith("enemy-", StringComparison.Ordinal) || x.Name.ToString() == "Abyssal Guardian")
             .ToArray();
-        if (threats.All(x => x.GlobalPosition.DistanceTo(chest.Position) >= 68f)
-            && _dungeon.IsWalkable(DungeonWorld.WorldToCell(chest.Position))) return;
-
-        int roomId = _dungeon.GetRoomIdAt(DungeonWorld.WorldToCell(chest.Position));
-        if (roomId < 0 || roomId == _dungeon.GetSpawnRoomId() || roomId == _dungeon.GetExitRoomId())
-        {
-            roomId = Enumerable.Range(0, _dungeon.GetRoomCount())
-                .Where(x => x != _dungeon.GetSpawnRoomId() && x != _dungeon.GetExitRoomId())
-                .OrderBy(x => _dungeon.GetRoomCenter(x).DistanceSquaredTo(chest.Position)).FirstOrDefault(-1);
-        }
-        if (roomId < 0) { chest.Position = _dungeon.GetSpawnPosition(); return; }
-
-        var placed = threats.Select(x => x.GlobalPosition).ToList();
-        var candidate = FindWalkablePointInRoom(new Random(WorldSeed ^ (_floor * 0x4C3A17) ^ 0x2A711), roomId, 180, placed);
-        if (_dungeon.IsWalkable(DungeonWorld.WorldToCell(candidate))
-            && threats.All(x => x.GlobalPosition.DistanceTo(candidate) >= 68f)) chest.Position = candidate;
+        if (threats.All(x => x.GlobalPosition.DistanceTo(chest.Position) >= 82f) && IsOpenChestSite(chest.Position)) return;
+        if (FindOpenChestSite(chest.Position, threats.Select(x => x.GlobalPosition).ToArray()) is { } candidate)
+            chest.Position = candidate;
     }
 
     private void SpawnFloorEnemies(bool createdChest)
@@ -1885,12 +1967,12 @@ public partial class Main : Node2D
         }
         if (GodotObject.IsInstanceValid(m) && m.IsUsed)
         {
-            if (IsTouchLoot(m.Kind)) AnimateLootPickup(m);
+            if (IsLooseLoot(m.Kind) && m.Kind != "coins") AnimateLootPickup(m);
             bool permanentFixture = m.MarkerId.StartsWith("objective-", StringComparison.Ordinal)
                 && m.Kind is "cache" or "fungus";
-            if ((IsTouchLoot(m.Kind) && !permanentFixture) || m.Kind == "grave") m.QueueFree();
+            if ((IsLooseLoot(m.Kind) && !permanentFixture) || m.Kind == "grave") m.QueueFree();
         }
-        else if (IsTouchLoot(m.Kind)) return;
+        else if (IsLooseLoot(m.Kind)) return;
         if (GodotObject.IsInstanceValid(m)) m.Respond();
         _nearestMarker = null;
         if (!deferSave) { UpdateHud(); RequestSnapshot(); }
@@ -1996,7 +2078,7 @@ public partial class Main : Node2D
         "Floor 1 has been rebuilt. Survey three rooms to lock the new layout.",
         "第一層已重新生成。探索三間目標房間後，這次的地圖就會固定。"));
 
-    private void ResetFloorInstance(int floor, FloorProgress progress, int generationScheme = DungeonWorld.ExpandedGenerationScheme)
+    private void ResetFloorInstance(int floor, FloorProgress progress, int generationScheme = DungeonWorld.CurrentGenerationScheme)
     {
         int oldGeneration = progress.GenerationIndex;
         progress.GenerationIndex++;
@@ -2124,7 +2206,7 @@ public partial class Main : Node2D
     private void OpenTreasureChest(WorldMarker m)
     {
         var record = _persistentMarkers.FirstOrDefault(x => x.Id == m.MarkerId && x.Kind == "chest");
-        if (record is null || record.Used || _activeCharacter is null) return;
+        if (record is null || record.Used || _activeCharacter is null || !CanReachChest(m)) return;
         var contents = TreasureForFloor(record.Floor);
         var oldInventory = _activeCharacter.Inventory.ToList();
         var oldSlots = new Dictionary<string, Vector2I>(_activeCharacter.InventoryPlacements, StringComparer.Ordinal);
@@ -2145,6 +2227,15 @@ public partial class Main : Node2D
         string reward = string.Join(", ", contents.Select(T));
         _chronicle.Add(new ChronicleEntry(_chronicle.Count, "TreasureChestOpened", $"{_activeCharacter.Name} opened a chest on Floor {record.Floor} and found {string.Join(", ", contents)}."));
         ShowMessage($"Chest opened: {reward}.");
+    }
+
+    private bool CanReachChest(WorldMarker marker)
+    {
+        if (_player is null || _player.GlobalPosition.DistanceSquaredTo(marker.GlobalPosition) > 78f * 78f) return false;
+        using var ray = PhysicsRayQueryParameters2D.Create(_player.GlobalPosition, marker.GlobalPosition, 1);
+        if (marker.GetNodeOrNull<StaticBody2D>("ChestBody") is { } body)
+            ray.Exclude = new Godot.Collections.Array<Rid> { body.GetRid() };
+        return marker.GetWorld2D().DirectSpaceState.IntersectRay(ray).Count == 0;
     }
 
     private static List<string> TreasureForFloor(int floor) => floor switch
@@ -2304,7 +2395,9 @@ public partial class Main : Node2D
         _refreshPrompt = false;
         if (GodotObject.IsInstanceValid(_nearestMarker)) _nearestMarker!.SetHighlighted(false);
         _nearestMarker = next; next?.SetHighlighted(true);
-        string action = next is not null && IsTouchLoot(next.Kind) ? Bilingual("Walk over to collect", "靠近拾取")
+        string action = next?.Kind is "gear" or "dropped_item" ? Bilingual("[E / Click] Pick up", "[E／點擊] 拾取")
+            : next?.Kind == "chest" ? Bilingual("[E / Click] Open", "[E／點擊] 開啟")
+            : next is not null && IsTouchLoot(next.Kind) ? Bilingual("Walk over to collect", "靠近拾取")
             : next?.Kind == "grave" ? T("[LMB] Collect") : T("[E] Interact");
         _promptLabel.Text = next is null ? "" : next.Kind == "coins"
             ? $"{action}  {T(next.DisplayName)} ×{next.Detail}"
@@ -2669,7 +2762,7 @@ public partial class Main : Node2D
             {
                 var floors = (Godot.Collections.Dictionary)snapshot["floors"]; var d = (Godot.Collections.Dictionary)floors[key];
                 if (!int.TryParse((string)key, out int index) || index < 0 || index > MaxFloor) continue;
-                var p = new FloorProgress { ObjectiveCount = Mathf.Max(0, (int)ReadValue(d, "objective", 0)), Stable = (bool)ReadValue(d, "stable", false), GenerationIndex = Mathf.Max(0, ReadValue(d, "generation", 0)), PopulationVisit = Mathf.Max(0, ReadValue(d, "population_visit", 0)), SeedScheme = Mathf.Clamp((int)ReadValue(d, "seed_scheme", 1), 1, 2), GenerationScheme = Mathf.Clamp((int)ReadValue(d, "generation_scheme", 1), 1, DungeonWorld.ExpandedGenerationScheme), EcologyScheme = Mathf.Clamp(ReadValue(d, "ecology_scheme", 0), 0, 1), BossDefeated = (bool)ReadValue(d, "boss_defeated", false) };
+                var p = new FloorProgress { ObjectiveCount = Mathf.Max(0, (int)ReadValue(d, "objective", 0)), Stable = (bool)ReadValue(d, "stable", false), GenerationIndex = Mathf.Max(0, ReadValue(d, "generation", 0)), PopulationVisit = Mathf.Max(0, ReadValue(d, "population_visit", 0)), SeedScheme = Mathf.Clamp((int)ReadValue(d, "seed_scheme", 1), 1, 2), GenerationScheme = Mathf.Clamp((int)ReadValue(d, "generation_scheme", 1), 1, DungeonWorld.CurrentGenerationScheme), EcologyScheme = Mathf.Clamp(ReadValue(d, "ecology_scheme", 0), 0, 1), BossDefeated = (bool)ReadValue(d, "boss_defeated", false) };
                 if (d.ContainsKey("altars")) foreach (Variant altar in (Godot.Collections.Array)d["altars"]) p.CleansedAltars.Add((int)altar);
                 if (d.ContainsKey("explored")) foreach (Variant cell in (Godot.Collections.Array)d["explored"]) p.ExploredCells.Add((Vector2I)cell);
                 // Older saves only froze a floor when it was left. Preserve that
@@ -2795,7 +2888,7 @@ public partial class Main : Node2D
         public Dictionary<string, string> Equipment = new(StringComparer.Ordinal) { ["weapon"] = "Rustbound Sword" };
         public Dictionary<string, Vector2I> InventoryPlacements = new(StringComparer.Ordinal);
     }
-    private sealed class FloorProgress { public int ObjectiveCount; public int GenerationIndex; public int PopulationVisit; public int SeedScheme = 2; public int GenerationScheme = DungeonWorld.ExpandedGenerationScheme; public int EcologyScheme = 1; public bool Stable; public bool BossDefeated; public HashSet<int> CleansedAltars = new(); public Godot.Collections.Array<Vector2I> ExploredCells = new(); }
+    private sealed class FloorProgress { public int ObjectiveCount; public int GenerationIndex; public int PopulationVisit; public int SeedScheme = 2; public int GenerationScheme = DungeonWorld.CurrentGenerationScheme; public int EcologyScheme = 1; public bool Stable; public bool BossDefeated; public HashSet<int> CleansedAltars = new(); public Godot.Collections.Array<Vector2I> ExploredCells = new(); }
     private sealed class GraveRecord
     {
         public string Id; public string CharacterId; public string CharacterName; public int Floor; public Vector2 Position; public string DeathCause; public List<string> Loot; public bool Recovered; public bool Consumed; public bool LootTransferred;

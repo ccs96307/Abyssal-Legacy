@@ -221,6 +221,8 @@ func _run() -> void:
 	if not check(sample != null, "The loot display did not produce world pickups"): return
 	hall.get_node("Player").position = sample.position
 	await settle()
+	if not check(is_instance_valid(sample), "Walking over workshop gear picked it up automatically"): return
+	await enter_at(test, sample, true)
 	if not check(not is_instance_valid(sample) and test.CaptureSnapshot().characters[0].inventory.has("Aegis Buckler"),
 		"The workshop loot did not use the campaign pickup path"): return
 

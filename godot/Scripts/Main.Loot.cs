@@ -24,6 +24,7 @@ public partial class Main
     private PanelContainer _weaponCard = null!;
     private VBoxContainer _weaponCardLines = null!;
     private Label _weaponCardHeading = null!;
+    private WorldMarker? _groundGearUnderPointer;
 
     private static uint StableHash(string text)
     {
@@ -217,7 +218,7 @@ public partial class Main
             var weapon = WeaponAffixes.Roll(rng, _floor);
             _rolledWeapons[id] = weapon;
             string iconPath = InventoryArt.Icon(weapon.BaseName)?.ResourcePath ?? "res://Assets/Art/Icons/sword.png";
-        AddEncounterDrop(new MarkerRecord(id, _floor, "gear", weapon.BaseName,
+            AddEncounterDrop(new MarkerRecord(id, _floor, "gear", weapon.BaseName,
                 "A rolled weapon. Inspect its affixes in the backpack.", SafeLootPosition(position, new Vector2(23, -10)),
                 iconPath, false));
         }
@@ -236,6 +237,7 @@ public partial class Main
         _persistentMarkers.Add(drop);
         string visibleName = _rolledWeapons.ContainsKey(drop.Id) || _rolledGear.ContainsKey(drop.Id) ? ItemLabel(drop.Id) : drop.Name;
         var marker = SpawnMarker(drop.Id, drop.Kind, visibleName, drop.Detail, drop.Position, drop.IconPath);
+        if (drop.Kind == "coins" && drop.Amount > 0) marker.SetGoldAmount(drop.Amount);
         marker?.SetLootColors(RarityColorForItem(drop.Id), ItemAccentColor(drop.Id));
         if (marker is not null) PresentGroundGear(marker);
     }
@@ -254,6 +256,7 @@ public partial class Main
     {
         if (_activeCharacter is null) return;
         int amount = _persistentMarkers.Find(x => x.Id == marker.MarkerId)?.Amount ?? 0;
+        if (amount <= 0) int.TryParse(marker.Detail, out amount);
         if (amount <= 0 || !_collectedItemIds.Add(marker.MarkerId)) return;
         _activeCharacter.Coins = (int)Math.Min(int.MaxValue, (long)_activeCharacter.Coins + amount);
         marker.MarkUsed();
@@ -280,14 +283,23 @@ public partial class Main
         if (InWorkshop)
         {
             var point = NearbyWorkshopPoint();
-            if (NearbyDormantMimic(point?.Visual.GlobalPosition)?.TryInteractMimic(_player) != true)
-                point?.Activate();
+            if (NearbyDormantMimic(point?.Visual.GlobalPosition)?.TryInteractMimic(_player) == true) return;
+            var loot = _worldMarkers.Where(marker => marker.Kind is "gear" or "dropped_item"
+                    && !marker.IsUsed && !marker.IsQueuedForDeletion()
+                    && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= 45f * 45f
+                    && LootRouteClear(marker.GlobalPosition, _player.GlobalPosition))
+                .MinBy(marker => marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition));
+            if (loot is not null && (point is null
+                || loot.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) < point.Visual.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition)))
+                InteractMarker(loot);
+            else point?.Activate();
             return;
         }
         const float reach = 55f;
         var target = _worldRoot.GetChildren().OfType<WorldMarker>()
             .Where(marker => !marker.IsUsed && !marker.IsQueuedForDeletion() && marker.Kind != "grave"
                 && !IsTouchLoot(marker.Kind) && IsAvailableHouseDoor(marker)
+                && (marker.Kind is not ("gear" or "dropped_item") || LootRouteClear(marker.GlobalPosition, _player.GlobalPosition))
                 && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach)
             .MinBy(marker => marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition));
         if (NearbyDormantMimic(target?.GlobalPosition)?.TryInteractMimic(_player) != true && target is not null)
@@ -345,14 +357,34 @@ public partial class Main
         inventory.AddChild(_weaponCard);
     }
 
+    private const float GroundComparisonGap = 54f;
+    private const float MinimumGroundComparisonGap = 34f;
+    private const float TwoColumnGearWidth = 336f;
+    private float _groundComparisonWidth = 420f;
+
     private void ShowWeaponCard(string? item)
+        => ShowGearComparison(item, null);
+
+    private void ShowGearComparison(string? item, WorldMarker? groundMarker)
     {
         if (_weaponCard is null) return;
-        if (!_backpackView || item is null
+        _groundGearUnderPointer = groundMarker;
+        if (item is null || (groundMarker is null && !_backpackView)
             || (_inventoryPanel is not null && GetViewport().GuiIsDragging()))
         {
             _weaponCard.Hide();
             return;
+        }
+        Node? parent = groundMarker is null ? _inventoryPanel : _root;
+        if (parent is not null && _weaponCard.GetParent() != parent)
+            _weaponCard.Reparent(parent, keepGlobalTransform: false);
+        _weaponCard.ZIndex = groundMarker is null ? 0 : 2;
+        if (groundMarker is not null)
+        {
+            float point = groundMarker.GetGlobalTransformWithCanvas().Origin.X;
+            float right = GetViewportRect().Size.X - point - GroundComparisonGap - 12f;
+            float left = point - GroundComparisonGap - 12f;
+            _groundComparisonWidth = Math.Min(420f, right >= TwoColumnGearWidth ? right : Math.Max(right, left));
         }
         foreach (var child in _weaponCardLines.GetChildren())
         {
@@ -364,13 +396,13 @@ public partial class Main
         string? equipped = slot is null ? null : _activeCharacter?.Equipment.GetValueOrDefault(slot);
         bool comparing = !string.IsNullOrEmpty(equipped) && equipped != item;
         _weaponCardHeading.Text = comparing ? Bilingual("EQUIPMENT COMPARISON", "裝備比較") : Bilingual("ITEM DETAILS", "物品詳情");
-        Container comparison = TooltipCardWidth() >= 350 && comparing
+        Container comparison = TooltipCardWidth() >= TwoColumnGearWidth && comparing
             ? new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }
             : new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
         comparison.AddThemeConstantOverride("separation", 8);
         _weaponCardLines.AddChild(comparison);
-        AddGearTooltipColumn(comparison, item, equipped == item
-            ? Bilingual("EQUIPPED", "已裝備") : Bilingual("BACKPACK", "背包物品"));
+        AddGearTooltipColumn(comparison, item, groundMarker is not null ? Bilingual("GROUND LOOT", "地面裝備")
+            : equipped == item ? Bilingual("EQUIPPED", "已裝備") : Bilingual("BACKPACK", "背包物品"));
         if (comparing)
         {
             comparison.AddChild(comparison is HBoxContainer
@@ -396,12 +428,58 @@ public partial class Main
         Vector2 viewport = GetViewportRect().Size;
         float width = TooltipCardWidth();
         float maxHeight = Math.Max(88, viewport.Y - 24);
-        float contentHeight = _weaponCardLines.GetCombinedMinimumSize().Y + 58;
+        float contentHeight = _weaponCardLines.GetCombinedMinimumSize().Y
+            + (_groundGearUnderPointer is null ? 58 : 78);
         float height = Math.Min(maxHeight, Math.Max(104, contentHeight));
         _weaponCard.Size = new Vector2(width, height);
+        if (_groundGearUnderPointer is { } marker && IsInstanceValid(marker))
+        {
+            PlaceGroundComparison(marker);
+            return;
+        }
         float left = Math.Clamp(_inventoryPanel.GlobalPosition.X - width - 12, 12, Math.Max(12, viewport.X - width - 12));
         float top = Math.Clamp(144, 12, Math.Max(12, viewport.Y - height - 12));
         _weaponCard.Position = new Vector2(left - _inventoryPanel.GlobalPosition.X, top - _inventoryPanel.GlobalPosition.Y);
+    }
+
+    private void PlaceGroundComparison(WorldMarker marker)
+    {
+        Vector2 viewport = GetViewportRect().Size;
+        Vector2 point = marker.GetGlobalTransformWithCanvas().Origin;
+        Vector2 size = _weaponCard.Size;
+        float maxLeft = Math.Max(12f, viewport.X - size.X - 12f);
+        float left = Math.Min(point.X + GroundComparisonGap, maxLeft);
+        if (left < point.X + MinimumGroundComparisonGap) left = point.X - size.X - GroundComparisonGap;
+        _weaponCard.Position = new Vector2(
+            Math.Clamp(left, 12f, maxLeft),
+            Math.Clamp(point.Y - size.Y * .58f, 12f, Math.Max(12f, viewport.Y - size.Y - 12f)));
+    }
+
+    private void UpdateGroundGearHover()
+    {
+        if (_player is null) return;
+        Vector2 pointer = GetGlobalMousePosition();
+        Vector2 feet = _player.GlobalPosition;
+        float scanRange = 340 * ActorUnit;
+        WorldMarker? hovered = null;
+        string? item = null;
+        float nearest = float.PositiveInfinity;
+        foreach (var marker in _worldMarkers)
+        {
+            if (marker.Kind is not ("gear" or "dropped_item") || marker.IsUsed || marker.IsQueuedForDeletion()
+                || marker.GlobalPosition.DistanceSquaredTo(feet) > scanRange * scanRange
+                || !IsWorldLootPointNearMarker(marker, pointer)) continue;
+            string key = marker.Kind == "dropped_item" ? marker.Detail
+                : _rolledWeapons.ContainsKey(marker.MarkerId) || _rolledGear.ContainsKey(marker.MarkerId)
+                    ? marker.MarkerId : marker.DisplayName;
+            float distance = marker.GlobalPosition.DistanceSquaredTo(pointer);
+            if (distance >= nearest || EquipmentSlotFor(key) is null) continue;
+            (hovered, item, nearest) = (marker, key, distance);
+        }
+        if (hovered != _groundGearUnderPointer)
+            ShowGearComparison(item, hovered);
+        else if (hovered is not null && _weaponCard.Visible)
+            PlaceGroundComparison(hovered);
     }
 
     private void AddGearTooltipColumn(Container row, string item, string heading)
@@ -422,7 +500,7 @@ public partial class Main
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = CanvasItem.TextureFilterEnum.Nearest, MouseFilter = Control.MouseFilterEnum.Ignore,
             });
-        var name = Txt(ItemLabel(item), 13, RarityColorForItem(item));
+        var name = Txt(ItemLabel(item), 15, RarityColorForItem(item));
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         identity.AddChild(name);
         column.AddChild(identity);
@@ -545,7 +623,7 @@ public partial class Main
             column.AddChild(Txt(Bilingual("NO MEASURED STAT CHANGE", "數值持平"), 10, new Color("#d1b8a9")));
             return;
         }
-        Container groups = TooltipCardWidth() >= 350
+        Container groups = TooltipCardWidth() >= TwoColumnGearWidth
             ? new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }
             : new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         groups.AddThemeConstantOverride("separation", 8);
@@ -608,6 +686,7 @@ public partial class Main
         Vector2 viewport = GetViewportRect().Size;
         float leftOfBag = _inventoryPanel.GlobalPosition.X - 24;
         float available = Math.Max(144, viewport.X - 24);
+        if (_groundGearUnderPointer is not null) return Math.Min(available, Math.Max(220, _groundComparisonWidth));
         return Math.Min(420, Math.Max(Math.Min(144, available), Math.Min(available, leftOfBag)));
     }
 

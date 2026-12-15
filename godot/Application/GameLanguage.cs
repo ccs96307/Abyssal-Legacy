@@ -126,7 +126,7 @@ public static class GameLanguage
         ["CONTINUE"] = "繼續旅程", ["No usable save was found."] = "找不到可用的存檔。",
         ["WASD  Move     LMB  Strike     SPACE  Dodge\nE  Interact     1  Potion     B  Camp     I  Pack     TAB  Map"] = "WASD 移動　滑鼠左鍵攻擊　Space 閃避\nE 互動　1 藥水　C 營地　I 角色屬性　B 背包　Tab 地圖",
         ["WASD Move · LMB Strike · Space Dodge · E Use · B Camp · I Pack · J Chronicle · Tab Map"] = "WASD 移動 · 左鍵攻擊 · Space 閃避 · E 互動 · B 營地 · I 背包 · J 編年史 · Tab 地圖",
-        ["HP"] = "HP 生命", ["AP"] = "AP 體力",
+        ["HP"] = "HP 生命", ["AP"] = "AP 體力", ["FP"] = "FP 法力", ["EXP"] = "EXP 經驗值",
         ["Click to pick it up, then equip it from your pack."] = "點擊拾取，再從背包裝備。",
         ["added to your pack. Open B to equip it."] = "已放入背包。按 B 裝備。",
         ["Rat Fang added to your pack. Open B to equip it."] = "鼠牙刃已放入背包。按 B 裝備。",

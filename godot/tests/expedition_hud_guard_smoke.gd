@@ -131,18 +131,20 @@ func _run() -> void:
 	ui.find_child("CloseInventory", true, false).pressed.emit()
 
 	var coin_positions: Array[Vector2] = []
+	var coin_nodes: Array[Node2D] = []
 	for child in world.get_children():
 		if child is Node2D and str(child.name).begins_with("Marker_drop_coins"):
 			coin_positions.append(child.global_position)
+			coin_nodes.append(child)
 	if not _require(coin_positions.size() >= 2, "Combat did not create multiple separate coin piles"): return
 	player.global_position = coin_positions[0].lerp(coin_positions[1], .5)
 	await process_frame
 	await process_frame
 	var magnet_count := 0
-	for child in world.get_children():
-		if str(child.name).contains("GoldPickupFlight") or child is Sprite2D and child.texture != null 				and str(child.texture.resource_path).ends_with("DungeonCoins.png") and child.z_index == 27:
+	for i in coin_nodes.size():
+		if not is_instance_valid(coin_nodes[i]) or coin_nodes[i].global_position.distance_to(coin_positions[i]) > 0.1:
 			magnet_count += 1
-	if not _require(magnet_count >= 2, "Two nearby piles did not start independent immediate pickup flights"): return
+	if not _require(magnet_count >= 2, "Two nearby piles did not start independent pickup flights"): return
 
 	await _capture("parallel-gold-pickups")
 	var before_reset: Dictionary = main.CaptureSnapshot()

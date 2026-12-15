@@ -52,10 +52,18 @@ public partial class Main
                 _dungeon!.GetSpawnPosition() + new Vector2(-72, 58), InventoryArt.Icon("Wayfarer Mail")!.ResourcePath);
         if (_floor is < 1 or > 4) return;
         var origin = _dungeon!.GetSpawnPosition();
+        Vector2 emberPosition = origin + new Vector2(-158, -16);
+        Vector2 springPosition = origin + new Vector2(158, -16);
+        if (!_dungeon.IsBuildableRoomFloor(DungeonWorld.WorldToCell(emberPosition)))
+            emberPosition = _dungeon.Rehome(emberPosition, 2);
+        if (!_dungeon.IsBuildableRoomFloor(DungeonWorld.WorldToCell(springPosition)))
+            springPosition = _dungeon.Rehome(springPosition, 2);
         var ember = SpawnMarker($"ember-{_floor}", "expedition_ember", "Ember Reliquary",
-            "Offer 8 HP for an Echo Fang. The spring will close.", origin + new Vector2(114, -54), "res://Assets/Art/Camp/Altar.png");
+            Bilingual("Offer 8 HP for an Echo Fang. The spring will close.", "獻出 8 點生命換取迴聲之牙，泉水同時關閉。"),
+            emberPosition, "");
         var spring = SpawnMarker($"spring-{_floor}", "expedition_spring", "Pilgrim’s Spring",
-            "Recover 22 HP and take a draught. The reliquary will close.", origin + new Vector2(114, 54), PotionIcon);
+            Bilingual("Recover 22 HP and take a draught. The reliquary will close.", "恢復 22 點生命並取得一瓶藥劑，聖壇同時關閉。"),
+            springPosition, "");
         if (_collectedItemIds.Contains(GiftKey))
         {
             ember.MarkUsed();

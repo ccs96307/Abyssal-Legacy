@@ -68,6 +68,8 @@ func _run() -> void:
 		prepared += 1
 		if prepared == offsets.size(): break
 	await _key(KEY_F)
+	# Leave the pull radius before checking the durable, unclaimed drops.
+	player.global_position = spawn + Vector2(0, 180)
 	await physics_frame
 	await process_frame
 	var snapshot: Dictionary = main.CaptureSnapshot()
@@ -80,28 +82,85 @@ func _run() -> void:
 	if not _check(not snapshot.weapon_rolls.is_empty() and snapshot.weapon_rolls.size() < prepared
 		and not supplies.is_empty() and supplies.size() < prepared, "Expected a mix of probabilistic weapons and supplies"): return
 
-	var coin: Dictionary = coins[0]
+	var coin: Dictionary = {}
+	for pile in coins:
+		if _marker(main, pile.id) != null and pile.id not in snapshot.collected_item_ids:
+			coin = pile
+			break
+	if not _check(not coin.is_empty(), "No unclaimed pile remained for pickup"): return
+	# Restore an actual unclaimed combat drop before collecting it.
+	main.RestoreSnapshot(snapshot)
+	player = main.get_node("World/Player") as Node2D
+	player.global_position = spawn + Vector2(0, 180)
+	await process_frame
 	var coin_marker := _marker(main, coin.id)
-	await _key(KEY_E)
-	if not _check(_marker(main, coin.id) != null and main.CaptureSnapshot().characters[0].coins == 0,
-		"Ground loot should require touching, including when E is pressed nearby"): return
+	var amount_visible := false
+	for child in coin_marker.get_children():
+		if child is Label and child.visible and child.text == "×%s" % coin.amount:
+			amount_visible = true
+	if not _check(amount_visible, "Restored gold did not show its exact amount"): return
+	# A solid obstacle must block the pull, even inside the magnet radius.
+	var pile_position := coin_marker.global_position
+	var direction := Vector2.ZERO
+	for candidate in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		var ray := PhysicsRayQueryParameters2D.create(pile_position, pile_position + candidate * 36, 1)
+		ray.exclude = [player.get_rid()]
+		if player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+			direction = candidate
+			break
+	if not _check(direction != Vector2.ZERO, "No clear route available for gold pull fixture"): return
+	var blocker := StaticBody2D.new()
+	blocker.collision_layer = 1
+	blocker.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var rectangle := RectangleShape2D.new()
+	rectangle.size = Vector2(8, 24) if direction.x != 0 else Vector2(24, 8)
+	shape.shape = rectangle
+	blocker.add_child(shape)
+	main.get_node("World").add_child(blocker)
+	blocker.global_position = pile_position + direction * 18
+	player.global_position = pile_position + direction * 36
+	for frame in range(3): await physics_frame
+	if not _check(is_instance_valid(coin_marker) and coin_marker.global_position.distance_to(pile_position) < 0.1,
+		"Gold crossed a solid obstacle"): return
+	blocker.queue_free()
+	for frame in range(3): await physics_frame
+	if not _check(is_instance_valid(coin_marker) and coin_marker.global_position.distance_to(pile_position) > 0.1,
+		"Gold did not start moving after the obstacle was removed"): return
+	player.global_position = spawn + Vector2(0, 180)
+	await process_frame
+	var before_pickup: Dictionary = main.CaptureSnapshot()
+	var gold_before: int = before_pickup.characters[0].coins
+	if not _check(_marker(main, coin.id) != null,
+		"A distant pile should remain on the ground"): return
 	player.global_position = coin_marker.global_position
 	await process_frame
 	await process_frame
 	snapshot = main.CaptureSnapshot()
-	if not _check(_marker(main, coin.id) == null and snapshot.characters[0].coins == coin.amount, "Touch did not collect the correct amount of nearby gold"): return
+	var newly_claimed := 0
+	for pile in coins:
+		if pile.id in snapshot.collected_item_ids and pile.id not in before_pickup.collected_item_ids:
+			newly_claimed += int(pile.amount)
+	if not _check(_marker(main, coin.id) == null and coin.id in snapshot.collected_item_ids
+		and snapshot.characters[0].coins == gold_before + newly_claimed, "Pull did not pay the exact claimed gold"): return
 
 	var weapon_id: String = snapshot.weapon_rolls.keys()[0]
 	var weapon := _marker(main, weapon_id)
 	if not _check(weapon != null, "Rolled weapon had no ground marker"): return
-	if not _check(not main.TryPickupItemAtWorldPosition(weapon.global_position),
+	if not _check(not main.TryPickupGroundGearAtWorldPosition(weapon.global_position),
 		"Clicking a weapon should not collect it from a distance"): return
 	player.global_position = weapon.global_position
 	await process_frame
 	await process_frame
+	if not _check(_marker(main, weapon_id) != null and weapon_id not in main.CaptureSnapshot().characters[0].inventory,
+		"Walking over a weapon should leave it on the ground"): return
+	await _key(KEY_E)
+	await process_frame
+	player.global_position = spawn + Vector2(0, 180)
 	snapshot = main.CaptureSnapshot()
 	if not _check(_marker(main, weapon_id) == null and weapon_id in snapshot.characters[0].inventory,
 		"Picking up the weapon did not move its exact instance into the pack"): return
+	var gold_after_pickup: int = snapshot.characters[0].coins
 	var base_name: String = JSON.parse_string(snapshot.weapon_rolls[weapon_id]).BaseName
 
 	# Put a known curse next to two possible targets to detect amplification of the wrong neighbor.
@@ -146,7 +205,7 @@ func _run() -> void:
 	snapshot = main.CaptureSnapshot()
 	player = main.get_node("World/Player") as Node2D
 	if not _check(snapshot.weapon_rolls[weapon_id] == expected_roll and snapshot.characters[0].equipment.weapon == weapon_id
-		and snapshot.characters[0].coins == coin.amount and _marker(main, coin.id) == null
+		and snapshot.characters[0].coins == gold_after_pickup and _marker(main, coin.id) == null
 		and is_equal_approx(player.AttackDamage, baseline_damage) and is_equal_approx(player.MeleeCriticalChance, 0.16),
 		"Reload changed the equipped weapon, roll, derived stats or collected gold"): return
 
@@ -173,11 +232,11 @@ func _run() -> void:
 	await _key(KEY_E)
 	snapshot = main.CaptureSnapshot()
 	if not _check(main.CurrentFloor == 2 and snapshot.weapon_rolls.has(weapon_id)
-		and snapshot.characters[0].coins == coin.amount, "Leaving the unfinished floor removed already claimed loot"): return
+		and snapshot.characters[0].coins == gold_after_pickup, "Leaving the unfinished floor removed already claimed loot"): return
 	for drop in snapshot.persistent_markers:
 		if not _check(drop.floor != 1 or not str(drop.id).begins_with("drop-"),
 			"Unclaimed drops from the discarded floor instance were retained"): return
-	print("PASS: touch pickup for gold and probabilistic drops, ordered curse UI and combat math, save and fresh restore")
+	print("PASS: gold pull, deliberate weapon pickup, ordered curse UI and combat math, save and fresh restore")
 	main.queue_free()
 	call_deferred("_finish")
 

@@ -9,30 +9,49 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var signatures := {}
+	var removed_tiles := 0
 	for sample in range(40):
 		var seed := 76001 + sample * 7919
 		var floor_index := 1 + sample % 5
 		var world := DungeonWorld.new()
-		world.InitialGenerationScheme = 5
+		world.InitialGenerationScheme = 6
 		world.Generate(seed, floor_index)
 		if world.GetRoomCount() < 20 or world.GetRoomCount() > 24:
-			_fail("Scheme 5 should generate 20–24 rooms; got %d for seed %d" % [world.GetRoomCount(), seed])
+			_fail("Scheme 6 should generate 20–24 rooms; got %d for seed %d" % [world.GetRoomCount(), seed])
 			return
 		var signature := _layout_signature(world)
 		signatures[signature] = true
 		if not _check_topology_and_tiles(world): return
 
+		var old_layout := DungeonWorld.new()
+		old_layout.InitialGenerationScheme = 5
+		old_layout.Generate(seed, floor_index)
+		if signature != _layout_signature(old_layout):
+			_fail("Scheme 6 altered the existing room graph for seed %d" % seed)
+			return
+		var grid: Vector2i = world.GetGridSize()
+		for y in range(grid.y):
+			for x in range(grid.x):
+				var cell := Vector2i(x, y)
+				if old_layout.IsWalkable(cell) and not world.IsWalkable(cell):
+					removed_tiles += 1
+		old_layout.free()
+
 		# A repeated seed/floor must reproduce both its room graph and room geometry.
 		var repeat := DungeonWorld.new()
-		repeat.InitialGenerationScheme = 5
+		repeat.InitialGenerationScheme = 6
 		repeat.Generate(seed, floor_index)
 		if signature != _layout_signature(repeat):
-			_fail("Scheme 5 layout changed for repeated seed %d on floor %d" % [seed, floor_index])
+			_fail("Scheme 6 layout changed for repeated seed %d on floor %d" % [seed, floor_index])
 			return
 		repeat.free()
 		world.free()
 	if signatures.size() < 38:
 		_fail("Different seeds did not produce enough distinct layouts (%d of 40)" % signatures.size())
+		return
+
+	if removed_tiles == 0:
+		_fail("Scheme 6 retained every former blind bay and protruding tile")
 		return
 
 	# Schemes 1–4 retain their former footprint. Check fixed and grown legacy versions on
@@ -61,14 +80,14 @@ func _run() -> void:
 		legacy.free()
 
 	var camp := DungeonWorld.new()
-	camp.InitialGenerationScheme = 5
+	camp.InitialGenerationScheme = 6
 	camp.Generate(91173, 0)
 	if camp.GetGridSize() != Vector2i(LEGACY_WIDTH, LEGACY_HEIGHT):
 		_fail("Floor 0 changed its grid dimensions")
 		return
 	camp.free()
 
-	print("PASS: 40 seeded scheme-5 floors (including Floor 5) have varied deterministic room graphs and complete tile paths; camp and schemes 1–4 stay within the original footprint")
+	print("PASS: 40 seeded scheme-6 floors (including Floor 5) have varied deterministic room graphs and complete tile paths; camp and schemes 1–4 stay within the original footprint")
 	quit(0)
 
 func _check_topology_and_tiles(world: DungeonWorld) -> bool:

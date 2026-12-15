@@ -24,17 +24,58 @@ public partial class Main
     private const float WispManaDrain = 12f;
 
     private static bool IsTouchLoot(string kind) =>
-        kind is "coins" or "supply" or "gear" or "relic" or "potion" or "cache" or "fungus" or "dropped_item";
+        kind is "coins" or "supply" or "relic" or "potion" or "cache" or "fungus";
+
+    private static bool IsLooseLoot(string kind) =>
+        IsTouchLoot(kind) || kind is "gear" or "dropped_item";
+
+    private readonly Dictionary<WorldMarker, Vector2> _goldPullOrigins = new();
+
+    // Check the complete route and its two edges so coins cannot cross walls or solid props.
+    private bool LootRouteClear(Vector2 from, Vector2 to)
+    {
+        if (_player is null) return false;
+        var direction = from.DirectionTo(to);
+        var side = direction.Orthogonal() * (3f * ActorUnit);
+        foreach (var offset in new[] { Vector2.Zero, side, -side })
+        {
+            if ((to - from).LengthSquared() < .01f) return true;
+            using var ray = PhysicsRayQueryParameters2D.Create(from + offset, to + offset, 1);
+            if (_player is CollisionObject2D body)
+                ray.Exclude = new Godot.Collections.Array<Rid> { body.GetRid() };
+            if (_player.GetWorld2D().DirectSpaceState.IntersectRay(ray).Count != 0) return false;
+        }
+        return true;
+    }
+
+    public bool TryPickupGroundGearAtWorldPosition(Vector2 worldPoint)
+    {
+        if (!_started || GetTree().Paused || _player is null) return false;
+        var target = _worldMarkers
+            .Where(m => !m.IsUsed && !m.IsQueuedForDeletion() && (m.Kind is "gear" or "dropped_item")
+                && IsWorldLootPointNearMarker(m, worldPoint)
+                && m.GlobalPosition.DistanceTo(_player.GlobalPosition) <= 55f * ActorUnit
+                && LootRouteClear(m.GlobalPosition, _player.GlobalPosition))
+            .MinBy(m => m.GlobalPosition.DistanceSquaredTo(worldPoint));
+        if (target is null) return false;
+        _combat?.SuppressAttackUntilRelease();
+        InteractMarker(target);
+        return true;
+    }
 
     private void PresentGroundGear(WorldMarker marker)
     {
-        string item = marker.Kind == "dropped_item" ? marker.Detail : marker.MarkerId;
-        if (!_rolledWeapons.ContainsKey(item) && !_rolledGear.ContainsKey(item)) return;
-        marker.SetIconPath(InventoryArt.Icon(BaseItemName(item))?.ResourcePath ?? InventoryArt.Slot(EquipmentSlotFor(item) ?? "weapon").ResourcePath);
+        string identity = marker.Kind == "dropped_item" ? marker.Detail : marker.MarkerId;
+        bool rolled = _rolledWeapons.ContainsKey(identity) || _rolledGear.ContainsKey(identity);
+        string item = rolled ? identity : marker.Kind == "dropped_item" ? marker.Detail : marker.DisplayName;
+        string? slot = EquipmentSlotFor(item);
+        if (slot is null) return;
+        marker.SetIconPath(InventoryArt.Icon(BaseItemName(item))?.ResourcePath ?? InventoryArt.Slot(slot).ResourcePath);
         string detail = marker.Detail;
         marker.SetLocalizedText(_ => (ItemLabel(item), detail));
         marker.SetLanguage(_traditionalChinese);
         marker.SetLootColors(RarityColorForItem(item), ItemAccentColor(item));
+        marker.ShowGroundGearTag();
     }
 
     private void NormalizeDuplicateWeapons(WorldCharacter hero)
@@ -53,13 +94,30 @@ public partial class Main
 
     private void CollectTouchedLoot()
     {
+        foreach (var marker in _goldPullOrigins.Keys.Where(m => !GodotObject.IsInstanceValid(m) || m.IsQueuedForDeletion()).ToArray())
+            _goldPullOrigins.Remove(marker);
         if (_touchLoot.Count == 0 || _player is null || _activeCharacter is not { Alive: true }) return;
         var feet = _player.GlobalPosition;
         float reach = 18f * ActorUnit;
         List<WorldMarker>? drops = null;
         foreach (var marker in _touchLoot)
         {
-            if (marker.IsUsed || marker.IsQueuedForDeletion() || marker.GlobalPosition.DistanceSquaredTo(feet) > reach * reach) continue;
+            if (marker.IsUsed || marker.IsQueuedForDeletion()) continue;
+            if (marker.Kind == "coins")
+            {
+                float radius = 58f * ActorUnit;
+                if (marker.GlobalPosition.DistanceTo(feet) > radius || !LootRouteClear(marker.GlobalPosition, feet))
+                {
+                    if (_goldPullOrigins.Remove(marker, out var origin)) marker.GlobalPosition = origin;
+                    continue;
+                }
+                if (!_goldPullOrigins.ContainsKey(marker)) _goldPullOrigins[marker] = marker.GlobalPosition;
+                marker.GlobalPosition = marker.GlobalPosition.MoveToward(feet, 220f * ActorUnit * (float)GetProcessDeltaTime());
+                if (marker.GlobalPosition.DistanceTo(feet) > 4f * ActorUnit) continue;
+                _goldPullOrigins.Remove(marker);
+            }
+            else if (marker.GlobalPosition.DistanceSquaredTo(feet) > reach * reach
+                || !LootRouteClear(marker.GlobalPosition, feet)) continue;
             (drops ??= []).Add(marker);
         }
         if (drops is null) return;
@@ -81,16 +139,17 @@ public partial class Main
 
     private void AnimateLootPickup(WorldMarker marker)
     {
+        // Gold already travels visibly to the player before its payout.
+        if (marker.Kind == "coins") return;
         if (_player is not { } hero || _worldRoot is not { } world) return;
         Sprite2D? icon = marker.GetChildren().OfType<Sprite2D>().FirstOrDefault();
         Texture2D? texture = icon?.Texture ?? ItemIcon(marker.DisplayName);
         if (texture is null) return;
-        bool gold = marker.Kind == "coins";
-        float size = ActorUnit * (gold ? 20 : 25) / Mathf.Max(texture.GetWidth(), texture.GetHeight());
+        float size = ActorUnit * 25 / Mathf.Max(texture.GetWidth(), texture.GetHeight());
         Vector2 from = icon?.GlobalPosition ?? marker.GlobalPosition;
         var magnet = new Sprite2D
         {
-            Name = gold ? "GoldPickupFlight" : "ItemPickupFlight", Texture = texture,
+            Name = "ItemPickupFlight", Texture = texture,
             Scale = Vector2.One * size, ZIndex = 27, TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
         };
         world.AddChild(magnet);
@@ -100,10 +159,10 @@ public partial class Main
         {
             Vector2 goal = hero.GlobalPosition + new Vector2(0, -24 * ActorUnit);
             magnet.GlobalPosition = from.Lerp(goal, t) + new Vector2(0, -Mathf.Sin(t * Mathf.Pi) * 15 * ActorUnit);
-            magnet.Rotation = (gold ? 1f : .38f) * Mathf.Sin(t * Mathf.Pi);
+            magnet.Rotation = .38f * Mathf.Sin(t * Mathf.Pi);
             magnet.Scale = Vector2.One * size * Mathf.Lerp(1, .45f, t);
             magnet.Modulate = new Color(Colors.White, 1 - Mathf.SmoothStep(.68f, 1, t));
-        }), 0f, 1f, gold ? .19 : .24).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+        }), 0f, 1f, .24).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
         tween.TweenCallback(Callable.From(magnet.QueueFree));
     }
 

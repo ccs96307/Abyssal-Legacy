@@ -1775,3 +1775,17 @@ At 50% zoom, seed `5904289` placed the hero at canvas x=12 instead of x=480 on e
 The primary session implemented the shared route cache, dungeon hearing, faster pursuit and attack recovery, both archer profiles, and stable reinforcement slots. Independent subtasks were dispatched to `/root/dungeon_pursuit_paths`, `/root/dungeon_ranged_pressure` and `/root/dungeon_encounter_density` with requested model GPT-6 Luna. The primary session completed the integrated changes and verified them locally.
 
 The old build's giant rat stayed still at a 624-unit sightline. The updated rat acquired the target and closed 51.1 units in half a second. A skeleton arrow traveled at 650 units/s and hit at 816 units, and a goblin arrow traveled at 590 units/s and hit at 696 units. Seed `5904289` spawned 92, 98, 100 and 104 regular monsters across Floors 1–4; the second Floor 1 seed spawned 90. Tests exercised deterministic placement, a defeated reinforcement's snapshot, partial settled-floor repopulation, all elite bow patterns, terrain cover, and surface combat scaling. Logs and the staged Linux release are under `release/reviews/20261215-dungeon-pressure/`.
+
+## 2026-12-15 · Dungeon entry, loot and inventory polish
+
+| Contributor | Requested model | Work and review |
+| --- | --- | --- |
+| /root/dungeon_scene_repairs | GPT-6 Luna | Grouped door spans and wall anchors, cleared arbitrary arrival objects, drew the headstone and introduced the visual floor scheme transition. |
+| /root/treasure_and_gold | GPT-6 Luna | Implemented original coin tiers, magnetic movement, cover checks, exact payout and gear pickup. Updated the loot and HUD regressions. |
+| /root/inventory_drop_audio | GPT-6 Luna | Implemented persistent quantity drops and synthesis for 15 material-specific inventory cues. Added the quantity regression. |
+| /root/dungeon_render_audit | Inherited | Inspected offscreen campaign captures of the arch, grave, arrival HUD and live ground equipment comparison. Reported HUD obstruction and verified recognizability of the assets. |
+| /root | Primary session | Rebuilt the masonry arch treatment and arrival props, tightened the maze floor pass, made the chest solid and reachable, rebuilt the HUD rows, shared the comparison panel, and adjusted its position after offscreen review. Reconciled workshop and inventory tests with deliberate pickup. |
+
+The layout check covered 40 seeds across Floors 1–5, including room graph signatures, room-to-room traversal and reachability of the descent and Guardian. The chest check drove the player into the collision body, opened the chest by click and E, and verified open-state persistence through a reload and a new generation. The loot checks covered wall-blocked coin pull, a single payout and deliberate gear collection. Inventory checks covered cancel, exact quantity, all, persistence and atomic pickup. The HUD smoke passed on rerun after a transient run-toggle failure in the parallel suite. Final Xvfb captures and logs are under `release/reviews/20261215-dungeon-loot-polish/`.
+
+Blizzard's [equipment comparison description](https://news.blizzard.com/en-us/article/24244465/vanquish-the-lesser-evils-in-season-of-divine-intervention) and [Diablo II Resurrected pickup notes](https://news.blizzard.com/en-gb/article/23695734/technical-alpha-learnings) informed the interaction design. The sounds are original local synthesis.

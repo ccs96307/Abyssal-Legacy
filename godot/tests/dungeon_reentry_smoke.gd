@@ -67,7 +67,7 @@ func _run() -> void:
 		return
 	var floor_one := main.get_node("World/DungeonWorld")
 	var first_seed: int = floor_one.InitialSeed
-	if int(main.CaptureSnapshot().floors["1"].generation_scheme) != 5:
+	if int(main.CaptureSnapshot().floors["1"].generation_scheme) != 6:
 		_fail("A newly entered floor did not persist the irregular-growth scheme")
 		return
 	if first_seed <= 0:
@@ -119,7 +119,7 @@ func _run() -> void:
 	var new_seed: int = main.get_node("World/DungeonWorld").InitialSeed
 	var rerolled_geometry: int = _geometry_digest(main.get_node("World/DungeonWorld"))
 	var floor_one_record: Dictionary = main.CaptureSnapshot().floors["1"]
-	if new_seed == first_seed or rerolled_geometry == legacy_geometry or floor_one_record.generation != 1 or floor_one_record.objective != 0 or floor_one_record.generation_scheme != 5:
+	if new_seed == first_seed or rerolled_geometry == legacy_geometry or floor_one_record.generation != 1 or floor_one_record.objective != 0 or floor_one_record.generation_scheme != 6:
 		_fail("Unfinished Floor 1 did not reroll and clear stale objective state")
 		return
 	var floor_five_record: Dictionary = main.CaptureSnapshot().floors["5"]
@@ -138,7 +138,7 @@ func _run() -> void:
 		return
 	await process_frame
 	var restored_map := main.get_node("World/DungeonWorld")
-	if restored_map.InitialSeed != new_seed or restored_map.InitialGenerationScheme != 5 or _geometry_digest(restored_map) != rerolled_geometry:
+	if restored_map.InitialSeed != new_seed or restored_map.InitialGenerationScheme != 6 or _geometry_digest(restored_map) != rerolled_geometry:
 		_fail("Restoring the rerolled floor changed its saved seed")
 		return
 	for index in range(3):

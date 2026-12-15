@@ -1050,3 +1050,11 @@ Regular dungeon monsters acquire visible targets at 696–804 world units across
 Skeleton archer range increased from 400 to 864 and arrow speed from 300 to 650 world units per second. Goblin archer range increased from 112 to 744 and arrow speed from 140 to 590. Both can shoot from far away and have enough arrow travel to hit near the end of their range.
 
 Ecology-enabled Floors 1–4 now add squads in existing rooms, with more in dens and crypts and a buffer near the entry. New slots use separate stable IDs. A sampled campaign generated 92, 98, 100 and 104 regular enemies on successive floors. Tests exercised real arrow hits at 816 and 696 units, all three elite shots, dungeon pursuit, seed-stable populations and defeat persistence.
+
+## 2026-12-15 — Dungeon entry, loot and inventory polish
+
+Floor 1 now seats its new masonry arches in the wall openings and places sconces in pairs along suitable wall faces. The original ornate arch remains available. Dungeon arrivals put the recovery fixtures beside a clear entry route, and the return seal sits on the floor. Graves use an upright carved headstone. A treasure chest now has a solid base, a clear approach, and a single reward claim when opened by click or E. New and regenerated floors omit blind side bays and trim short one-tile protrusions. Saved floors retain their generation scheme and existing connected routes.
+
+HP, AP, FP and EXP share the same bar frame and dimensions. Gold amounts appear over three sizes of coin pile. Gold travels to the hero when nearby and unobstructed, and gear waits for a click or E. Ground gear names are larger, use the item rarity color and open the same equipped-item comparison used in the backpack. Moving, setting down and equipping items play material-specific cues. Dropping a stack opens a quantity selector with exact count, all and cancel choices. The dropped count survives a save and reload.
+
+Verified chest collision, click and E interaction, and one reward per visit. Checked 40 seeds across all five floors for connected routes and reproduced both the entry and ground-to-equipped hover comparison in an offscreen game window.

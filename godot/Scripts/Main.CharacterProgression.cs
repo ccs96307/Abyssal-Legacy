@@ -156,21 +156,9 @@ public partial class Main
 
     private Control BuildManaRow()
     {
-        var row = new HBoxContainer { Name = "ManaRow", CustomMinimumSize = new Vector2(324, 16) };
-        _manaRow = row;
-        var title = OutlinedHudText("MP · F", 10, new Color("#a4d0ed"));
-        title.CustomMinimumSize = new Vector2(64, 16);
-        row.AddChild(title);
-        _manaBar = Progress("MP", new Color("#699fc8"));
-        _manaBar.Name = "ManaBar";
-        _manaBar.CustomMinimumSize = new Vector2(0, 12);
-        _manaBar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        row.AddChild(_manaBar);
-        _manaValue = OutlinedHudText("", 9, new Color("#e7dbd3"));
-        _manaValue.CustomMinimumSize = new Vector2(64, 16);
-        _manaValue.HorizontalAlignment = HorizontalAlignment.Right;
-        row.AddChild(_manaValue);
-        return row;
+        _manaRow = BuildVitalRow("ManaRow", "Mana", "FP", new Color("#b4daf5"), new Color("#538cb9"),
+            out _manaBar, out _manaValue);
+        return _manaRow;
     }
 
     private void UpdateManaHud(WorldCharacter hero)

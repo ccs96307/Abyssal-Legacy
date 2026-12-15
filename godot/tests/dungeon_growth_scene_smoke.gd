@@ -20,7 +20,7 @@ func _run() -> void:
 	main.InteractNearest()
 	await process_frame
 	var map := main.get_node("World/DungeonWorld")
-	if map.InitialGenerationScheme != 5 or map.GetJailPocketCount() == 0 or map.GetJailGateCount() == 0:
+	if map.InitialGenerationScheme != 6 or map.GetJailPocketCount() == 0 or map.GetJailGateCount() == 0:
 		_fail("New Floor 1 did not generate its irregular rooms and jail pocket")
 		return
 	var gate: Vector2i = map.GetJailGate(0)

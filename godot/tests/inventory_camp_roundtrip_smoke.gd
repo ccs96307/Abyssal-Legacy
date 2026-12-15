@@ -312,6 +312,14 @@ func _run() -> void:
 			_fail("Backpack potion or ground drop target was unavailable for native drag")
 			return
 		if not await _drag_item(potion_button, world_drop, Vector2(250, 360)): return
+		var drop_dialog := root.find_child("DropQuantity", true, false) as AcceptDialog
+		if drop_dialog == null or not drop_dialog.visible:
+			_fail("Dragging a potion stack outside did not ask how many to drop")
+			return
+		if not _check_pack(main, expected, "before confirming the drop quantity"): return
+		(drop_dialog.find_child("DropCount", true, false) as SpinBox).value = 1
+		drop_dialog.get_ok_button().pressed.emit()
+		await process_frame
 		expected.inventory.erase("Healing Draught")
 		if not _check_pack(main, expected, "after dragging a potion outside the inventory"): return
 		var dropped_potion: Node2D

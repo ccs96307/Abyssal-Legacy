@@ -4,7 +4,7 @@ using Godot;
 namespace AbyssalLegacy;
 
 /// <summary>Optional visual treatment for the first dungeon floor.</summary>
-internal static class CatacombArt
+internal static partial class CatacombArt
 {
     private const string AssetDirectory = "res://Assets/Art/DungeonTiles/Catacomb/";
     internal static Texture2D Load(string piece)
@@ -31,7 +31,6 @@ internal static class CatacombArt
             },
         };
         AddLight(player, glow, new Vector2(0, -12), "#decee0", 2.1f, .32f);
-        var arch = Load("Arch");
         var stair = Load("Stair");
         var column = Load("BrokenColumn");
         var barrel = Load("Barrel");
@@ -56,19 +55,42 @@ internal static class CatacombArt
         {
             Rect2I room = map.GetRoomBounds(roomId);
             int y = room.Position.Y;
-            for (int x = room.Position.X + 2; x < room.End.X - 2; x++)
+            var lit = new System.Collections.Generic.HashSet<int>();
+            bool CanMount(int x) => x > room.Position.X && x < room.End.X - 1
+                && !map.IsWalkable(new Vector2I(x, y)) && map.IsWalkable(new Vector2I(x, y + 1));
+            void Mount(int x)
+            {
+                if (!CanMount(x) || !lit.Add(x)) return;
+                PlaceTorch(world, sconce, glow, new Vector2(x + .5f, y + 1) * DungeonWorld.TileSize);
+            }
+            // A doorway is a contiguous run of boundary cells. Place one arch per
+            // opening, centered on the run, with its jambs seated on the wall.
+            for (int x = room.Position.X; x < room.End.X;)
             {
                 var tile = new Vector2I(x, y);
-                Vector2 foot = ((Vector2)tile + new Vector2(.5f, 1f)) * DungeonWorld.TileSize;
-                if (map.IsDoor(tile) && map.IsDoor(tile + Vector2I.Left) && map.IsDoor(tile + Vector2I.Right))
+                if (!map.IsDoor(tile)) { x++; continue; }
+                int left = x;
+                while (x < room.End.X && map.IsDoor(new Vector2I(x, y))) x++;
+                int count = x - left;
+                if (count < 2 || left <= room.Position.X || x >= room.End.X) continue;
+                float centerX = (left + count * .5f) * DungeonWorld.TileSize;
+                float wallFootY = (y + 1) * DungeonWorld.TileSize - 5;
+                world.AddChild(new MasonryArch(count * DungeonWorld.TileSize)
                 {
-                    Place(world, arch, foot + new Vector2(0, 20), 148);
-                }
-                else if ((x - room.Position.X) % 6 == 3 && !map.IsWalkable(tile)
-                    && map.IsWalkable(tile + Vector2I.Down))
+                    Name = "JoinedMasonryArch", Position = new Vector2(centerX, wallFootY),
+                });
+                if (CanMount(left - 1) && CanMount(x))
                 {
-                    PlaceTorch(world, sconce, glow, foot);
+                    Mount(left - 1);
+                    Mount(x);
                 }
+            }
+            if (lit.Count != 0) continue;
+            for (int x = room.Position.X + 2; x < room.End.X - 2; x++)
+            {
+                int offset = x - room.Position.X;
+                if (offset == room.Size.X / 3 || offset == room.Size.X * 2 / 3)
+                    Mount(x);
             }
         }
 
@@ -105,10 +127,52 @@ internal static class CatacombArt
         }
     }
 
+    // The arch stones share the cool palette and squared courses of the joined dungeon walls.
+    private partial class MasonryArch : Node2D
+    {
+        private readonly float _halfOpening;
+        private static readonly Color Mortar = new("#2d312f");
+        private static readonly Color Light = new("#787b68");
+        private static readonly Color[] Stone = [new("#65685a"), new("#5c6054"), new("#6d7060"), new("#565b52")];
+
+        public MasonryArch(float opening) => _halfOpening = opening / 2f;
+
+        public override void _Draw()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float x = Mathf.Round(side * (_halfOpening + 8f) - 10f);
+                DrawRect(new Rect2(x - 1, -39, 22, 40), Mortar);
+                for (int course = 0; course < 3; course++)
+                {
+                    int y = -38 + course * 12;
+                    DrawRect(new Rect2(x + 1, y, 18, 11), Stone[course]);
+                    DrawRect(new Rect2(x + 1, y, 17, 2), Light);
+                }
+                DrawRect(new Rect2(x - 2, -5, 24, 5), Stone[1]);
+            }
+            const int segments = 11;
+            const float springLine = -36;
+            Vector2 Arc(float angle, float width, float rise) =>
+                new Vector2(Mathf.Cos(angle) * width, springLine - Mathf.Sin(angle) * rise).Round();
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * Mathf.Pi / segments;
+                float b = (i + 1) * Mathf.Pi / segments;
+                Vector2[] wedge = [Arc(a, _halfOpening + 18, 37), Arc(b, _halfOpening + 18, 37),
+                    Arc(b, _halfOpening - 2, 22), Arc(a, _halfOpening - 2, 22)];
+                DrawColoredPolygon(wedge, Stone[i % Stone.Length]);
+                DrawPolyline([wedge[0], wedge[1], wedge[2], wedge[3], wedge[0]], Mortar, 2);
+                DrawLine(wedge[0].Lerp(wedge[3], .15f), wedge[1].Lerp(wedge[2], .15f), Light, 1);
+            }
+        }
+    }
+
     private static Sprite2D PlaceTorch(Node2D world, Texture2D sconce, Texture2D glow, Vector2 foot)
     {
-        var fixture = Place(world, sconce, foot, 31);
-        DungeonFlame.Place(fixture, new Vector2(10, -69), 2.7f, glow, 2f, .85f);
+        var fixture = Place(world, sconce, foot, 25);
+        float top = fixture.GetRect().Position.Y * fixture.Scale.Y;
+        DungeonFlame.Place(fixture, new Vector2(8, top + 1), 2.12f, glow, 1.7f, .68f);
         return fixture;
     }
 

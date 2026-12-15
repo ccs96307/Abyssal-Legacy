@@ -67,13 +67,26 @@ func _run() -> void:
 	var chest := _chest(main)
 	var pre_claim_snapshot: Dictionary = main.CaptureSnapshot()
 	var timber_before_claim: int = _count(main.CaptureSnapshot().characters[0].inventory, "Timber")
-	var player: Node2D = main.get_node("World/Player")
-	player.global_position = chest.global_position + Vector2(-43, 10)
+	var player: CharacterBody2D = main.get_node("World/Player")
+	player.global_position = chest.global_position + Vector2(0, 47)
 	await process_frame
-	main.InteractNearest()
+	Input.action_press("move_up")
+	var blocked_by_chest := false
+	for frame in range(38):
+		await physics_frame
+		for index in range(player.get_slide_collision_count()):
+			var collider := player.get_slide_collision(index).get_collider() as Node
+			if collider != null and str(collider.name) == "ChestBody": blocked_by_chest = true
+	Input.action_release("move_up")
+	if not blocked_by_chest or player.global_position.y <= chest.global_position.y:
+		_fail("Walking north passed into the chest instead of hitting its solid base")
+		return
+	if not main.TryPickupItemAtWorldPosition(chest.global_position + Vector2(0, -28)):
+		_fail("The visible chest lid did not receive the click")
+		return
 	await process_frame
 	if not chest.IsUsed:
-		_fail("Normal E interaction did not open the chest")
+		_fail("Clicking the chest did not open it")
 		return
 	var animated_rewards := 0
 	for node in main.get_node("World").get_children():
@@ -181,5 +194,5 @@ func _run() -> void:
 	if _count(main.CaptureSnapshot().characters[0].inventory, "Timber") != before_migration_claim + 1:
 		_fail("Migrated chest claim duplicated after restore")
 		return
-	print("PASS: normal chest interaction, disk reload, open projection, fresh-generation sealed chest, walkable placement, one claim per visit, and old-save migration")
+	print("PASS: solid chest base, click and E interactions, disk reload, open projection, fresh-generation sealed chest, walkable placement, one claim per visit, and old-save migration")
 	quit(0)
