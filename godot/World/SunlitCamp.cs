@@ -14,17 +14,6 @@ public static class SunlitCamp
     public static readonly Rect2I PlayableCells = new(-9, -2, 19, 7);
     public static readonly Vector2 KeeperOffset = new(-115, 12);
 
-    public static void SetCamera(Camera2D camera, Vector2 spawn)
-    {
-        var corner = spawn + AtlasOrigin;
-        camera.Zoom = Vector2.One * 1.18f;
-        camera.Position = new Vector2(0, -48 * Main.SurfaceActorUnit);
-        camera.LimitLeft = (int)corner.X;
-        camera.LimitTop = (int)corner.Y;
-        camera.LimitRight = (int)(corner.X + AtlasSize.X);
-        camera.LimitBottom = (int)(corner.Y + AtlasSize.Y);
-    }
-
     public static void Dress(Node2D world, DungeonWorld map, Node2D hero, Node2D keeper)
     {
         Vector2 origin = map.GetSpawnPosition();

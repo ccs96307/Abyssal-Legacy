@@ -1068,3 +1068,7 @@ Space handles world interaction, including conversations, doors, stairs, chests,
 ## 2026-12-15 — Shared adventure HUD
 
 Surface travel, towns and dungeons now use the same status panel dimensions, header and four meters. The hero name and level appear in all three contexts. The surface title uses the current place and district, and landmark docking moves the whole panel at its shared size. Verified the same layout on the surface, in a generated town, on Floor 1 and after returning to the surface.
+
+## 2026-12-15 — Matched adventure camera distance
+
+Outdoor travel, towns and dungeon floors now share one camera distance based on the dungeon's existing 100% view. The saved zoom is converted to each scene's units. The player uses the same on-screen size and foot-relative placement on both sides of the stair. Verified the projected character bounds across a generated town and Floor 1, exercised 100% and 150% zoom, and tested the surface streaming bounds at 50%.

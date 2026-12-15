@@ -1206,17 +1206,11 @@ public partial class Main : Node2D
         var floorCamera = _player!.GetNodeOrNull<Camera2D>("Camera2D");
         if (floorCamera is not null)
         {
-            floorCamera.Zoom = _floor == 0 ? new Vector2(0.76f, 0.76f) : Vector2.One;
             floorCamera.PositionSmoothingEnabled = false;
-            floorCamera.LimitLeft = 0;
-            floorCamera.LimitTop = 0;
-            Vector2I grid = _dungeon.GetGridSize();
-            floorCamera.LimitRight = grid.X * DungeonWorld.TileSize;
-            floorCamera.LimitBottom = grid.Y * DungeonWorld.TileSize;
-            if (_floor == 0) SunlitCamp.SetCamera(floorCamera, _dungeon.GetSpawnPosition());
-            ApplyCampaignCameraZoom(floorCamera, _floor == 0 ? 1.18f : 1f,
-                new Rect2(floorCamera.LimitLeft, floorCamera.LimitTop,
-                    floorCamera.LimitRight - floorCamera.LimitLeft, floorCamera.LimitBottom - floorCamera.LimitTop));
+            var bounds = _floor == 0
+                ? new Rect2(_dungeon.GetSpawnPosition() + SunlitCamp.AtlasOrigin, SunlitCamp.AtlasSize)
+                : new Rect2(Vector2.Zero, _dungeon.GetGridSize() * DungeonWorld.TileSize);
+            ApplyCampaignCameraZoom(floorCamera, bounds);
         }
         var progressForMap = _floorProgress[_floor];
         if (progressForMap.ExploredCells.Count > 0) _dungeon.SetExploredCells(progressForMap.ExploredCells);
@@ -1312,7 +1306,7 @@ public partial class Main : Node2D
         UpdateHud();
     }
 
-    private const float DungeonHeroPixelScale = 1.5f;
+    private const float HeroPixelScale = 1.5f;
 
     private void BuildPlayer(Vector2 spawn, bool campArt, HealthComponent.DiedEventHandler onDeath)
     {
@@ -1322,23 +1316,16 @@ public partial class Main : Node2D
         heroArt.UseLpcWarrior = true;
         heroArt.AppearanceStyleId = _heroAppearanceStyle;
         heroArt.UseCampRhythm = campArt;
+        float worldUnit = campArt ? SurfaceActorUnit : 1f;
         if (campArt)
         {
-            var body = _player.GetNode<AnimatedSprite2D>("RpgMakerSprite");
-            ((PlayerCombatController)_player).WorldUnit = SurfaceActorUnit;
-            _player.GetNode<CollisionShape2D>("CollisionShape2D").Scale = Vector2.One * SurfaceActorUnit;
-            body.Position = new Vector2(0, -37 * SurfaceActorUnit);
-            body.Scale = Vector2.One * (SunlitCamp.PixelScale * SurfaceActorUnit);
+            ((PlayerCombatController)_player).WorldUnit = worldUnit;
+            _player.GetNode<CollisionShape2D>("CollisionShape2D").Scale = Vector2.One * worldUnit;
         }
-        else
-        {
-            // A 1.5x source-pixel scale maps to two display pixels at the 1280px
-            // output size. The closer camera keeps the dungeon framing at about 20 tiles.
-            var body = _player.GetNode<AnimatedSprite2D>("RpgMakerSprite");
-            body.Position = new Vector2(0, -32);
-            body.Scale = Vector2.One * DungeonHeroPixelScale;
-            body.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
-        }
+        var body = _player.GetNode<AnimatedSprite2D>("RpgMakerSprite");
+        body.Position = new Vector2(0, -32 * worldUnit);
+        body.Scale = Vector2.One * (HeroPixelScale * worldUnit);
+        body.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _worldRoot!.AddChild(_player);
         _combat = _player as PlayerCombatController;
         _playerCreatureAnimator = _player.GetNode<RpgMakerCharacterAnimator>("RpgMakerCharacterAnimator");

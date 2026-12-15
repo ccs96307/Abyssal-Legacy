@@ -1803,3 +1803,7 @@ The physical-key regression exercised the camp guide, dungeon stair and actual d
 ## 2026-12-15 · Shared adventure HUD
 
 The primary session removed the surface-only compact layout and used the live panel dimensions for landmark docking. The new regression and independent visual review were performed by `/root/shared_hud_qa` with requested model GPT-6 Luna. The surface, generated town, Floor 1 and recall return had the same 318 × 157 panel and four 128 × 12 meters. The lair approach verified that fixed-size docking still clears the entrance. Xvfb captures and test logs are in `release/reviews/20261215-shared-adventure-hud/`.
+
+## 2026-12-15 · Matched adventure camera distance
+
+The primary session normalized camera zoom and player sprite placement by actor units, adopting the dungeon's existing 100% view as the reference. `/root/matched_camera_qa` used requested model GPT-6 Luna to compare projected character rectangles at 150% across surface, generated town and dungeon and independently review isolated Xvfb captures. The primary session also checked the 100% projection underground, changing the zoom on both sides, and retained preferences on a new campaign instance. Lair approach, surface streaming, camp visit, the shared HUD, and all five floor camera handoffs passed. Logs and captures are in `release/reviews/20261215-matched-adventure-camera/`.

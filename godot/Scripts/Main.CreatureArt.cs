@@ -179,7 +179,7 @@ public partial class Main
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/BatPixelMaterial.gdshader") };
         material.SetShaderParameter("elder_bat", elder);
-        material.SetShaderParameter("hero_texel_size", DungeonHeroPixelScale);
+        material.SetShaderParameter("hero_texel_size", HeroPixelScale);
         return material;
     }
 

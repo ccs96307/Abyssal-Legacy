@@ -15,17 +15,17 @@ public partial class Main
     private float _cameraZoomScale = 1f;
     private Camera2D? _campaignCamera;
     private Rect2 _campaignCameraBounds;
-    private float _campaignCameraBaseZoom = 1f;
 
-    private void ApplyCampaignCameraZoom(Camera2D camera, float baseZoom, Rect2 worldBounds)
+    private void ApplyCampaignCameraZoom(Camera2D camera, Rect2 worldBounds)
     {
         _campaignCamera = camera;
         _campaignCameraBounds = worldBounds;
+        // The same actor-space distance must occupy the same screen span
+        // even though the surface stores positions in smaller world units.
         float sceneScale = 1f / ActorUnit;
         camera.SetMeta("scene_scale", sceneScale);
-        baseZoom *= sceneScale;
-        _campaignCameraBaseZoom = baseZoom;
-        camera.Zoom = Vector2.One * (baseZoom * _cameraZoomScale);
+        camera.Position = Vector2.Zero;
+        camera.Zoom = Vector2.One * (sceneScale * _cameraZoomScale);
         ApplyCampaignCameraBounds(camera, worldBounds);
     }
 
@@ -62,8 +62,7 @@ public partial class Main
         _preferences.SetValue("video", "camera_zoom", _cameraZoomScale);
         SaveSettings();
         if (InWorkshop || _campaignCamera is null || !GodotObject.IsInstanceValid(_campaignCamera)) return;
-        _campaignCamera.Zoom = Vector2.One * (_campaignCameraBaseZoom * _cameraZoomScale);
-        ApplyCampaignCameraBounds(_campaignCamera, _campaignCameraBounds);
+        ApplyCampaignCameraZoom(_campaignCamera, _campaignCameraBounds);
         // The settings panel pauses normal streaming. Fill the camera's new
         // view immediately so zooming out can reveal a neighboring town.
         if (OnSurface && _pendingRegions.Count > 0)

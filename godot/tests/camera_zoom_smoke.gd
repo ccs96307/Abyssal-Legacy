@@ -12,6 +12,30 @@ func check(condition: bool, message: String) -> bool:
 func tick(frames: int = 3) -> void:
 	for _i in frames: await process_frame
 
+# Measure the actual animated sprite in viewport coordinates. The surface
+# stores positions in smaller world units, so local sprite scales alone do
+# not establish that the two views look the same.
+func projected_body(main: Node) -> Rect2:
+	var body := main.get_node("World/Player/RpgMakerSprite") as AnimatedSprite2D
+	if body == null or body.sprite_frames == null: return Rect2()
+	var texture := body.sprite_frames.get_frame_texture(body.animation, body.frame)
+	if texture == null: return Rect2()
+	var size := texture.get_size()
+	var origin := body.offset - (size * 0.5 if body.centered else Vector2.ZERO)
+	return body.get_global_transform_with_canvas() * Rect2(origin, size)
+
+func check_projection(reference: Rect2, actual: Rect2, stage: String) -> bool:
+	return check(reference.has_area() and actual.has_area()
+		and reference.position.distance_to(actual.position) <= 2.0
+		and reference.size.distance_to(actual.size) <= 2.0,
+		"%s projected player differs: reference=%s actual=%s" % [stage, reference, actual])
+
+func settle_camera(main: Node) -> void:
+	var camera := main.get_node("World/Player/Camera2D") as Camera2D
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	await tick(3)
+
 func create_main(seed: int) -> Node:
 	var main := (load("res://Scenes/Main.tscn") as PackedScene).instantiate()
 	main.WorldSeed = seed
@@ -69,10 +93,10 @@ func _run() -> void:
 	var controller = player
 	var body := player.get_node("RpgMakerSprite") as AnimatedSprite2D
 	var surface_unit := 32.0 / 60.0
-	var surface_camera_zoom := 1.18 / surface_unit
+	var surface_camera_zoom := 1.0 / surface_unit
 	if not check(is_equal_approx(controller.WorldUnit, surface_unit)
-		and is_equal_approx(body.scale.x, (48.0 / 27.0) * surface_unit)
-		and is_equal_approx(body.position.y, -37.0 * surface_unit),
+		and is_equal_approx(body.scale.x, 1.5 * surface_unit)
+		and is_equal_approx(body.position.y, -32.0 * surface_unit),
 		"Floor 0 actor world unit, rendered size, and vertical offset are inconsistent"): return
 	var top_hud := main.find_child("TopHud", true, false) as Control
 	var stamina_bar := main.find_child("StaminaBar", true, false) as ProgressBar
@@ -97,6 +121,8 @@ func _run() -> void:
 		"Floor 0 roll measured %.1fpx; expected about %.1fpx" % [floor0_roll, controller.DodgeDistance * surface_unit]): return
 	if not check(camera != null and is_equal_approx(camera.zoom.x, surface_camera_zoom),
 		"Floor 0 did not retain its default camera framing"): return
+	await settle_camera(main)
+	var default_surface := projected_body(main)
 	var settings := main.find_child("SettingsGear", true, false) as Button
 	if not check(settings != null, "Settings control is missing"): return
 	settings.pressed.emit()
@@ -124,6 +150,19 @@ func _run() -> void:
 	if not check(close != null, "Settings close button is missing"): return
 	close.pressed.emit()
 	await tick(2)
+	await settle_camera(main)
+	var zoomed_surface := projected_body(main)
+	if not check(zoomed_surface.has_area() and absf(zoomed_surface.size.y / default_surface.size.y - 1.5) < .02,
+		"Surface player projection did not follow zoom"): return
+	var snapshot: Dictionary = main.CaptureSnapshot()
+	var state: Dictionary = JSON.parse_string(snapshot["overworld_state"])
+	if not check(not state.towns.is_empty() and main.VisitCampaignTown(str(state.towns[0].id)),
+		"Could not visit a generated town for camera comparison"): return
+	await tick(5)
+	await settle_camera(main)
+	if not check_projection(zoomed_surface, projected_body(main), "Town at 150%"): return
+	main.RestoreSnapshot(snapshot)
+	await tick(5)
 	var world: Node = main.get_node("World")
 	var stair := world.get_node("Marker_stair_0") as Node2D
 	player = world.get_node("Player")
@@ -143,8 +182,21 @@ func _run() -> void:
 		"HUD or stamina bar disappeared during dungeon transfer"): return
 	camera = main.get_node("World/Player/Camera2D") as Camera2D
 	if not check(is_equal_approx(camera.zoom.x, 1.5), "Saved zoom scale was not applied on Floor 1"): return
+	await settle_camera(main)
+	if not check_projection(zoomed_surface, projected_body(main), "Dungeon at 150%"): return
 	if not check(player.get_global_transform_with_canvas().origin.distance_to(root.get_visible_rect().get_center()) <= 1.0,
 		"Zoomed dungeon camera did not center the player on entry"): return
+	settings.pressed.emit()
+	await tick(2)
+	zoom_slider = main.find_child("CameraZoom", true, false) as HSlider
+	close = main.find_child("CloseSettings", true, false) as Button
+	if not check(zoom_slider != null and close != null, "Dungeon zoom settings could not reopen"): return
+	zoom_slider.value = 100
+	await tick(2)
+	if not check_projection(default_surface, projected_body(main), "Dungeon at 100%"): return
+	zoom_slider.value = 150
+	close.pressed.emit()
+	await tick(2)
 	main.queue_free()
 	await tick(3)
 	main = await create_main(72392)
@@ -153,5 +205,5 @@ func _run() -> void:
 		"Camera zoom setting did not persist into a fresh campaign instance"): return
 	main.queue_free()
 	await tick(2)
-	print("PASS: Floor 0 walk %.1fpx and roll %.1fpx; surface viewport stays bounded at minimum zoom; persistent zoom applies across floors and the dungeon arrival is centered" % [floor0_walk, floor0_roll])
+	print("PASS: Floor 0 walk %.1fpx and roll %.1fpx; surface viewport is bounded at 50%%; surface, town and dungeon projections match and zoom persists" % [floor0_walk, floor0_roll])
 	quit(0)

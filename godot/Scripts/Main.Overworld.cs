@@ -410,12 +410,7 @@ public partial class Main
     {
         var first = RegionOrigin(Vector2I.Zero);
         var last = RegionOrigin(SurfaceState.GridSize);
-        camera.Position = new Vector2(0, -48 * Main.SurfaceActorUnit);
-        camera.LimitLeft = Mathf.RoundToInt(first.X);
-        camera.LimitTop = Mathf.RoundToInt(first.Y);
-        camera.LimitRight = Mathf.RoundToInt(last.X);
-        camera.LimitBottom = Mathf.RoundToInt(last.Y);
-        ApplyCampaignCameraZoom(camera, 1.18f, new Rect2(first, last - first));
+        ApplyCampaignCameraZoom(camera, new Rect2(first, last - first));
     }
 
     private SurfaceFieldCache? _surfaceFields;
