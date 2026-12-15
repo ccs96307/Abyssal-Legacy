@@ -64,14 +64,14 @@ func _run() -> void:
 	player.global_position = stair.global_position
 	await _frames(4)
 	var key := InputEventKey.new()
-	key.keycode = KEY_SPACE
-	key.physical_keycode = KEY_SPACE
+	key.keycode = KEY_E
+	key.physical_keycode = KEY_E
 	key.pressed = true
 	Input.parse_input_event(key)
 	await _frames(3)
 	key.pressed = false
 	Input.parse_input_event(key)
-	if not _check(main.CurrentFloor == 1, "Space did not enter floor 1"): return
+	if not _check(main.CurrentFloor == 1, "E did not enter floor 1"): return
 	await _frames(20)
 	if not _same(baseline, _measure(main, "dungeon"), "dungeon"): return
 	var recall := main.get_node("World/Marker_recall_1") as Node2D
@@ -83,7 +83,7 @@ func _run() -> void:
 	await _frames(3)
 	key.pressed = false
 	Input.parse_input_event(key)
-	if not _check(main.CurrentFloor == 0, "Space did not recall to surface"): return
+	if not _check(main.CurrentFloor == 0, "E did not recall to surface"): return
 	await _frames(20)
 	if not _same(baseline, _measure(main, "return"), "return"): return
 	print("PASS: shared adventure HUD dimensions, meter sizes and character identity across surface, town, dungeon and return")

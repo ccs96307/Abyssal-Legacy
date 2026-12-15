@@ -1,3 +1,4 @@
+using AbyssalLegacy.Application;
 using Godot;
 
 namespace AbyssalLegacy;
@@ -64,9 +65,16 @@ public partial class CampFireLighting : Node2D
         _travelLight.Energy = .30f * amount;
     }
 
-    private string HintText => UseWorldAmbient
-        ? (_chinese ? "N　時間 +6 小時" : "N  Advance 6 hours")
-        : (_chinese ? "N　白晝 / 夜晚" : "N  Day / Night");
+    private string HintText
+    {
+        get
+        {
+            string key = GameBindings.KeyLabel("advance_time");
+            return UseWorldAmbient
+                ? (_chinese ? $"{key}　時間 +6 小時" : $"{key}  Advance 6 hours")
+                : (_chinese ? $"{key}　白晝 / 夜晚" : $"{key}  Day / Night");
+        }
+    }
 
     public void SetLanguage(bool traditionalChinese)
     {
@@ -152,7 +160,8 @@ public partial class CampFireLighting : Node2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (UseWorldAmbient || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.N }) return;
+        if (UseWorldAmbient || @event is not InputEventKey { Pressed: true, Echo: false }
+            || !GameBindings.Matches(@event, "advance_time")) return;
         _night = !_night;
         GetViewport().SetInputAsHandled();
     }

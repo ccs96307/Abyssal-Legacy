@@ -7,6 +7,7 @@ func key(code, frames):
 	for held in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = code
+		event.physical_keycode = code
 		event.pressed = held
 		root.push_input(event, true)
 		for i in (frames if held else 2):
@@ -34,12 +35,12 @@ func run():
 		push_error("Blocked approach")
 		quit(1)
 		return
-	await key(KEY_SPACE, 4)
+	await key(KEY_E, 4)
 	if not world.has_node("TownInterior"):
 		push_error("Unable to enter hall")
 		quit(1)
 		return
-	await key(KEY_SPACE, 4)
+	await key(KEY_E, 4)
 	await key(KEY_S, 65)
 	if world.has_node("TownInterior") or hero.position.y < start.y-10:
 		push_error("Unable to return to plaza")

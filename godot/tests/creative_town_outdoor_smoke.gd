@@ -163,7 +163,7 @@ func _run() -> void:
 	for x in range(75, 78):
 		for y in range(50, 55):
 			await click(town, Vector2i(x, y))
-	await key(KEY_SPACE)
+	await key(KEY_E)
 	if not check(stage(town, WHEAT, "wheat_0") and stage(town, BEANS, "beans_0"),
 		"Seedlings were not displayed or an unripe plant was harvested"): return
 	if not await pick(town, "Roads", "dirt_path"): return
@@ -188,11 +188,11 @@ func _run() -> void:
 	await tick(10)
 	Input.action_release("move_up")
 	if not check(actor.position.y < (WHEAT.y + 1) * 32.0, "Crops block walking through the farm"): return
-	await key(KEY_SPACE)
+	await key(KEY_E)
 	if not check(fixture(town, WHEAT) == null, "Ripe wheat could not be harvested"): return
 	actor.position = (Vector2(BEANS) + Vector2(.5, 1.5)) * 32.0
 	await tick()
-	await key(KEY_SPACE)
+	await key(KEY_E)
 	if not check(fixture(town, BEANS) == null, "Ripe beans could not be harvested from adjacent soil"): return
 	await key(KEY_ESCAPE)
 	var totals: Dictionary = layout().get("harvestTotals", {})

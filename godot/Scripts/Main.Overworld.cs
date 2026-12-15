@@ -602,9 +602,9 @@ public partial class Main
                 string en = buildingName.English;
                 string zh = buildingName.Chinese;
                 var doorMarker = SpawnMarker($"house-door-{region.X}-{region.Y}-{index}", "house_door",
-                    Bilingual(en, zh), Bilingual("Press Space to open the door.", "按 Space 開門。"),
+                    Bilingual(en, zh), Bilingual("Open the door.", "開門。"),
                     chunk.Position + chunk.HouseDoorInteractionPosition(index), "");
-                doorMarker.SetLocalizedText(chinese => chinese ? (zh, "按 Space 開門。") : (en, "Press Space to open the door."));
+                doorMarker.SetLocalizedText(chinese => chinese ? (zh, "開門。") : (en, "Open the door."));
                 doorMarker.SetMeta("surface_house_index", index);
                 doorMarker.DrawRing = false;
                 runtime.OwnedNodes.Add(doorMarker);

@@ -15,10 +15,12 @@ public partial class Main
     private VBoxContainer _settingsContent = null!;
     private Button _settingsButton = null!;
     private Button _settingsTab = null!;
+    private Button _keyBindingsTab = null!;
     private Button _catalogTab = null!;
     private Label _settingsTitle = null!;
     private bool _settingsPausedBefore;
-    private bool _catalogOpen;
+    private enum SettingsPage { Preferences, KeyBindings, Catalog }
+    private SettingsPage _settingsPage;
     private int _catalogCategory;
     private string _catalogQuery = "";
     private float _masterVolume = 1f;
@@ -31,6 +33,7 @@ public partial class Main
     private void LoadSettings()
     {
         _preferences.Load("user://settings.cfg");
+        GameBindings.Load(_preferences);
         _traditionalChinese = _preferences.GetValue("game", "language", "zh-TW").AsString() == "zh-TW";
         _masterVolume = Mathf.Clamp(_preferences.GetValue("audio", "master_volume", 1f).AsSingle(), 0, 1);
         _fullScreen = !OS.HasEnvironment("ABYSSAL_WINDOWED") &&
@@ -100,11 +103,14 @@ public partial class Main
         header.AddChild(close);
         var tabs = new HBoxContainer();
         layout.AddChild(tabs);
-        _settingsTab = SettingsControl("PreferencesTab", "", () => { _catalogOpen = false; RefreshSettings(); });
-        _catalogTab = SettingsControl("CatalogTab", "", () => { _catalogOpen = true; RefreshSettings(); });
-        _settingsTab.SizeFlagsHorizontal = _catalogTab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        tabs.AddChild(_settingsTab);
-        tabs.AddChild(_catalogTab);
+        _settingsTab = SettingsControl("PreferencesTab", "", () => SelectSettingsPage(SettingsPage.Preferences));
+        _keyBindingsTab = SettingsControl("KeyBindingsTab", "", () => SelectSettingsPage(SettingsPage.KeyBindings));
+        _catalogTab = SettingsControl("CatalogTab", "", () => SelectSettingsPage(SettingsPage.Catalog));
+        foreach (var tab in new[] { _settingsTab, _keyBindingsTab, _catalogTab })
+        {
+            tab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            tabs.AddChild(tab);
+        }
         _settingsContent = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         _settingsContent.AddThemeConstantOverride("separation", 9);
         layout.AddChild(_settingsContent);
@@ -124,24 +130,41 @@ public partial class Main
 
     private void CloseSettings()
     {
+        EndBindingCapture();
         _settingsOverlay.Hide();
         SaveSettings();
         _settingsButton.ReleaseFocus();
         GetTree().Paused = _settingsPausedBefore;
     }
 
+    private void SelectSettingsPage(SettingsPage page)
+    {
+        _settingsPage = page;
+        RefreshSettings();
+    }
+
     private void RefreshSettings()
     {
+        EndBindingCapture();
         _settingsButton.TooltipText = Bilingual("Settings", "設定");
         _settingsTitle.Text = Bilingual("Settings", "設定");
         _settingsTab.Text = Bilingual("Preferences", "遊戲設定");
+        _keyBindingsTab.Text = Bilingual("Controls", "按鍵設定");
         _catalogTab.Text = Bilingual("Developer Database", "開發資料庫");
-        StyleButton(_settingsTab, new Color(_catalogOpen ? "#302a21" : "#655035"));
-        StyleButton(_catalogTab, new Color(_catalogOpen ? "#655035" : "#302a21"));
+        StyleSettingsTab(_settingsTab, SettingsPage.Preferences);
+        StyleSettingsTab(_keyBindingsTab, SettingsPage.KeyBindings);
+        StyleSettingsTab(_catalogTab, SettingsPage.Catalog);
         RemoveUiChildren(_settingsContent);
-        if (_catalogOpen) BuildDeveloperCatalog();
-        else BuildPreferences();
+        switch (_settingsPage)
+        {
+            case SettingsPage.KeyBindings: BuildKeyBindings(); break;
+            case SettingsPage.Catalog: BuildDeveloperCatalog(); break;
+            default: BuildPreferences(); break;
+        }
     }
+
+    private void StyleSettingsTab(Button tab, SettingsPage page) =>
+        StyleButton(tab, new Color(_settingsPage == page ? "#655035" : "#302a21"));
 
     private Button SettingsControl(string name, string title, Action pressed)
     {

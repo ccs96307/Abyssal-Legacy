@@ -1076,3 +1076,7 @@ Outdoor travel, towns and dungeon floors now share one camera distance based on 
 ## 2026-12-16 — Original scene music
 
 Added 13 original looping instrumental pieces for the title, camp, wilderness, towns, coast, surface night, workshop, five dungeon floors and Guardian combat. The score crossfades when the scene changes and keeps its place while moving through areas with the same theme. Settings saves a separate background music volume. Verified the track and volume routing in the campaign, including the Guardian fight, and captured the game's title, camp and Catacombs audio in an offscreen run.
+
+## 2026-12-16 — Remappable controls
+
+Restored Space for dodge and E for interaction. The Controls tab in Settings remaps movement, combat, exploration, and menu actions. Attack and guard accept keyboard or mouse buttons. Bindings take effect immediately and persist across launches. The tab identifies conflicting assignments, supports Esc to cancel capture, and can restore the defaults. In-game prompts use the current bindings. Verified the default and custom keys in the campaign, a persistent reload, mouse capture, and the workshop and town controls.

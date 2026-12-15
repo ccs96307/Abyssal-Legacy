@@ -29,7 +29,7 @@ func run():
 		if not await drive(player, door + Vector2.DOWN * 34):
 			return fail("Blocked frontage at " + str(player.position))
 		await capture(trade + "-outside")
-		await key(KEY_SPACE)
+		await key(KEY_E)
 		if not await drive(player, door + Vector2.UP * 51):
 			return fail("Blocked entrance " + trade)
 		await tick(12)

@@ -81,6 +81,7 @@ public partial class Main : Node2D
     private CanvasLayer _ui = null!;
     private Control _root = null!;
     private Control _titleScreen = null!;
+    private Label? _titleControls;
     private Control _overlay = null!;
     private PanelContainer _fpsReadout = null!;
     private Label _fpsLabel = null!;
@@ -326,106 +327,91 @@ public partial class Main : Node2D
                 return;
             }
         }
-        if (e is not InputEventKey key || !key.Pressed || key.Echo) return;
+        if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        bool Pressed(string action) => GameBindings.Matches(e, action);
+        void Handled() => GetViewport().SetInputAsHandled();
         if (ArmoryOpen)
         {
             if (key.Keycode == Key.Escape) CloseWorkshopArmory();
-            GetViewport().SetInputAsHandled();
-            return;
+            Handled(); return;
         }
         if (_overworldMap is not null)
         {
-            if (key.Keycode is Key.M or Key.Escape) CloseOverworldMap();
-            GetViewport().SetInputAsHandled();
-            return;
+            if (Pressed("world_map") || key.Keycode == Key.Escape) CloseOverworldMap();
+            Handled(); return;
         }
         if (_settingsOverlay is { Visible: true })
         {
             if (key.Keycode == Key.Escape) CloseSettings();
-            GetViewport().SetInputAsHandled();
-            return;
+            Handled(); return;
         }
-        if (key.Keycode == Key.M && _started && !(_inventoryPanel?.Visible ?? false))
-        {
-            if (!GetTree().Paused && !InWorkshop)
-            {
-                if (OnSurface) OpenOverworldMap(false);
-                else _minimap.ToggleOverview();
-            }
-            GetViewport().SetInputAsHandled();
-            return;
-        }
-        if (_inventoryPanel is not null && _inventoryPanel.Visible && key.Keycode == Key.Escape)
-        {
-            if (GetViewport().GuiIsDragging()) GetViewport().GuiCancelDrag();
-            else CloseInventory();
-            GetViewport().SetInputAsHandled(); return;
-        }
-        if (_inventoryPanel is not null && _inventoryPanel.Visible && key.Keycode is Key.I or Key.B)
-        {
-            bool requestedBackpack = key.Keycode == Key.B;
-            if (_backpackView == requestedBackpack) CloseInventory(); else SetInventoryView(requestedBackpack);
-            GetViewport().SetInputAsHandled(); return;
-        }
-        if (_started && GetTree().Paused && _overlay.Visible && key.Keycode == Key.Escape && !_deathHandled)
-        {
-            HideOverlay(); GetViewport().SetInputAsHandled(); return;
-        }
-        if (!_started || GetTree().Paused) return;
-        if (InWorkshop)
+        if (_inventoryPanel is { Visible: true })
         {
             if (key.Keycode == Key.Escape)
             {
-                if (_workshopFight is not null) ReturnToWorkshopHall();
-                else OpenSettings();
-                GetViewport().SetInputAsHandled();
-                return;
+                if (GetViewport().GuiIsDragging()) GetViewport().GuiCancelDrag();
+                else CloseInventory();
+                Handled(); return;
             }
-            if (key.Keycode is Key.Tab or Key.J or Key.C) return;
+            if (Pressed("attributes") || Pressed("backpack"))
+            {
+                bool requestedBackpack = Pressed("backpack");
+                if (_backpackView == requestedBackpack) CloseInventory(); else SetInventoryView(requestedBackpack);
+                Handled(); return;
+            }
         }
-        switch (key.Keycode)
+        if (_started && GetTree().Paused && _overlay.Visible && key.Keycode == Key.Escape && !_deathHandled)
         {
-            case Key.Tab:
-                _minimap.ToggleOverview();
-                if (_floor == 0) _campMapOpen = _minimap.IsOverview;
-                GetViewport().SetInputAsHandled(); break;
-            case Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4:
-                UsePotionSlot((int)(key.Keycode - Key.Key1));
-                GetViewport().SetInputAsHandled();
-                break;
-            case Key.Q:
-                UsePotionSlot(0);
-                GetViewport().SetInputAsHandled();
-                break;
-            case Key.R:
-                _runMode = !_runMode;
-                _preferences.SetValue("game", "run_mode", _runMode);
-                SaveSettings();
-                if (_combat is not null) _combat.RunMode = _runMode;
-                ShowMessage(_runMode ? Bilingual("Run enabled", "已切換成跑步") : Bilingual("Walk enabled", "已切換成走路"));
-                GetViewport().SetInputAsHandled();
-                break;
-            case Key.F: _emberRequested = true; GetViewport().SetInputAsHandled(); break;
-            case Key.F6 when OnSurface:
-                TourWorldTowns(key.ShiftPressed, key.CtrlPressed);
-                GetViewport().SetInputAsHandled();
-                break;
-            case Key.N when !InWorkshop:
-                AdvanceSurfaceClock(SurfaceDayLength / 4f);
-                UpdateHud();
-                RequestSnapshot();
-                GetViewport().SetInputAsHandled();
-                break;
-            case Key.I:
-                if (_inventoryPanel is not null && _inventoryPanel.Visible) SetInventoryView(false); else ShowInventory(false);
-                GetViewport().SetInputAsHandled(); break;
-            case Key.B:
-                if (_inventoryPanel is not null && _inventoryPanel.Visible) SetInventoryView(true); else ShowInventory(true);
-                GetViewport().SetInputAsHandled(); break;
-            case Key.J: ShowChronicle(); GetViewport().SetInputAsHandled(); break;
-            case Key.Escape: TogglePause(); GetViewport().SetInputAsHandled(); break;
-            case Key.C: PlaceCamp(); GetViewport().SetInputAsHandled(); break;
+            HideOverlay(); Handled(); return;
         }
+        if (!_started || GetTree().Paused) return;
+        if (key.Keycode == Key.Escape)
+        {
+            if (InWorkshop && _workshopFight is not null) ReturnToWorkshopHall();
+            else if (InWorkshop) OpenSettings();
+            else TogglePause();
+            Handled(); return;
+        }
+        if (key.Keycode == Key.F6 && OnSurface)
+        {
+            TourWorldTowns(key.ShiftPressed, key.CtrlPressed);
+            Handled(); return;
+        }
+        if (Pressed("world_map") && !(_inventoryPanel?.Visible ?? false) && !InWorkshop)
+        {
+            if (OnSurface) OpenOverworldMap(false); else _minimap.ToggleOverview();
+            Handled(); return;
+        }
+        if (Pressed("local_map") && !InWorkshop)
+        {
+            _minimap.ToggleOverview();
+            if (_floor == 0) _campMapOpen = _minimap.IsOverview;
+            Handled(); return;
+        }
+        if (key.Keycode is >= Key.Key1 and <= Key.Key4)
+        {
+            UsePotionSlot((int)(key.Keycode - Key.Key1)); Handled(); return;
+        }
+        if (Pressed("use_potion")) { UsePotionSlot(0); Handled(); return; }
+        if (Pressed("toggle_run"))
+        {
+            _runMode = !_runMode;
+            _preferences.SetValue("game", "run_mode", _runMode);
+            SaveSettings();
+            if (_combat is not null) _combat.RunMode = _runMode;
+            ShowMessage(_runMode ? Bilingual("Run enabled", "已切換成跑步") : Bilingual("Walk enabled", "已切換成走路"));
+            Handled(); return;
+        }
+        if (Pressed("ember")) { _emberRequested = true; Handled(); return; }
+        if (Pressed("advance_time") && !InWorkshop)
+        {
+            AdvanceSurfaceClock(SurfaceDayLength / 4f);
+            UpdateHud(); RequestSnapshot(); Handled(); return;
+        }
+        if (Pressed("attributes")) { ShowInventory(false); Handled(); return; }
+        if (Pressed("backpack")) { ShowInventory(true); Handled(); return; }
+        if (Pressed("chronicle") && !InWorkshop) { ShowChronicle(); Handled(); return; }
+        if (Pressed("camp") && !InWorkshop) { PlaceCamp(); Handled(); return; }
     }
 
 
@@ -494,6 +480,7 @@ public partial class Main : Node2D
             _worldRoot.GetNodeOrNull<CampFireLighting>("CampFireLighting")?.SetLanguage(_traditionalChinese);
         }
         RefreshSettings();
+        RefreshBindingHints();
         if (_deathHandled && _overlay.Visible) RenderDeathOverlay();
         _refreshPrompt = true;
         UpdateHud(); UpdateNearestMarker();
@@ -1030,9 +1017,25 @@ public partial class Main : Node2D
         lpc.FocusMode = Control.FocusModeEnum.All;
         StyleButton(lpc, new Color("#3e514e"));
         stack.AddChild(lpc);
-        var controls = Txt("WASD  Move     R  Run     LMB  Strike     RMB  Guard     CTRL  Dodge\nSPACE  Interact     Q  Potion     C  Camp     I  Attributes     B  Backpack     TAB  Map", 10, new Color("#afbeb8")); controls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(controls);
+        _titleControls = Txt(ControlsHint(), 10, new Color("#afbeb8"));
+        _titleControls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(_titleControls);
         ConfigureTitleActions();
         return dim;
+    }
+
+    private static string Binding(string action) => GameBindings.KeyLabel(action);
+
+    private string ControlsHint() => Bilingual(
+        $"{Binding("move_up")}/{Binding("move_left")}/{Binding("move_down")}/{Binding("move_right")} Move   {Binding("toggle_run")} Run   {Binding("attack")} Strike   {Binding("guard")} Guard\n{Binding("dodge")} Dodge   {Binding("interact")} Interact   {Binding("use_potion")} Potion   {Binding("camp")} Camp   {Binding("attributes")} Attributes   {Binding("backpack")} Backpack   {Binding("local_map")} Map",
+        $"{Binding("move_up")}/{Binding("move_left")}/{Binding("move_down")}/{Binding("move_right")} 移動   {Binding("toggle_run")} 跑步   {Binding("attack")} 攻擊   {Binding("guard")} 防禦\n{Binding("dodge")} 翻滾   {Binding("interact")} 互動   {Binding("use_potion")} 藥水   {Binding("camp")} 營地   {Binding("attributes")} 屬性   {Binding("backpack")} 背包   {Binding("local_map")} 地圖");
+
+    private void RefreshBindingHints()
+    {
+        if (_titleControls is not null) _titleControls.Text = ControlsHint();
+        _refreshPrompt = true;
+        _minimap?.QueueRedraw();
+        RefreshPotionBelt();
+        _worldRoot?.GetNodeOrNull<CampFireLighting>("CampFireLighting")?.SetLanguage(_traditionalChinese);
     }
 
     private void ConfigureTitleActions()
@@ -1266,7 +1269,7 @@ public partial class Main : Node2D
         if (_floor > 0)
             SpawnMarker($"recall-{_floor}", "recall", "Recall to Camp", "Return to the entrance. Unfinished floors are reshaped when you leave.", _dungeon.GetSpawnPosition() + new Vector2(0, 3 * DungeonWorld.TileSize), PortalIcon);
         SpawnMarker($"stair-{_floor}", _floor == 4 ? "portal" : "exit", _floor == 4 ? "Ancient Waystone" : _floor == 0 ? "Eastern Stair" : "Descending Arch",
-            _visitingCamp ? "Return to the title screen." : "Press Space to descend. Unfinished floors regenerate on return.", _dungeon.GetDescentPosition(), _floor == 0 ? "" : PortalIcon);
+            _visitingCamp ? "Return to the title screen." : $"Press {Binding("interact")} to descend. Unfinished floors regenerate on return.", _dungeon.GetDescentPosition(), _floor == 0 ? "" : PortalIcon);
         InitializeSurface(restoredPosition);
         if (OnSurface)
         {
@@ -2257,7 +2260,7 @@ public partial class Main : Node2D
             SpawnMarker(b.Id, "camp", b.Name, $"{(b.Established ? "Settled" : "Unfinished")} · {b.Integrity}%", b.Position, "res://Assets/Art/Camp/Hearth.png");
             if (b.Buildings.Contains("Bed")) SpawnMarker($"bed-{b.Id}", "building_bed", "Camp Bed", "Rest here.", b.Position + new Vector2(48, 48), "res://Assets/Art/Camp/Bed.png");
             if (b.Buildings.Contains("Resurrection Altar")) SpawnMarker($"altar-{b.Id}", "building_altar", "Rite Altar", "Use the resurrection rite.", b.Position + new Vector2(-48, 48), "res://Assets/Art/Camp/Altar.png");
-            foreach (var c in _characters.Where(x => x.Alive && b.Residents.Contains(x.Name))) SpawnMarker($"legacy-{c.Id}", "legacy", c.Name, "Space: take the lead", b.Position + new Vector2(20, 50), "");
+            foreach (var c in _characters.Where(x => x.Alive && b.Residents.Contains(x.Name))) SpawnMarker($"legacy-{c.Id}", "legacy", c.Name, "Take the lead", b.Position + new Vector2(20, 50), "");
         }
     }
     private void SwitchLegacy(WorldMarker marker)
@@ -2330,15 +2333,16 @@ public partial class Main : Node2D
         _refreshPrompt = false;
         if (GodotObject.IsInstanceValid(_nearestMarker)) _nearestMarker!.SetHighlighted(false);
         _nearestMarker = next; next?.SetHighlighted(true);
-        string action = next?.Kind is "gear" or "dropped_item" ? Bilingual("[Space / Click] Pick up", "[Space／點擊] 拾取")
-            : next?.Kind == "chest" ? Bilingual("[Space / Click] Open", "[Space／點擊] 開啟")
+        string interact = Binding("interact");
+        string action = next?.Kind is "gear" or "dropped_item" ? Bilingual($"[{interact} / Click] Pick up", $"[{interact}／點擊] 拾取")
+            : next?.Kind == "chest" ? Bilingual($"[{interact} / Click] Open", $"[{interact}／點擊] 開啟")
             : next is not null && IsTouchLoot(next.Kind) ? Bilingual("Walk over to collect", "靠近拾取")
-            : next?.Kind == "grave" ? Bilingual("[Space / Click] Recover", "[Space／點擊] 領回")
-            : T("[Space] Interact");
+            : next?.Kind == "grave" ? Bilingual($"[{interact} / Click] Recover", $"[{interact}／點擊] 領回")
+            : Bilingual($"[{interact}] Interact", $"[{interact}] 互動");
         _promptLabel.Text = next is null ? "" : next.Kind == "coins"
             ? $"{action}  {T(next.DisplayName)} ×{next.Detail}"
             : OnSurface && next.Kind == "house_door"
-                ? $"[Space]  {T(next.DisplayName)}  ·  {T(next.Detail)}"
+                ? $"[{interact}]  {T(next.DisplayName)}  ·  {T(next.Detail)}"
                 : $"{action}  {T(next.DisplayName)}\n{T(next.Detail)}";
         if (next is not null) _promptLabel.AddThemeColorOverride("font_color", next.NameColor);
         _promptPanel.Visible = next is not null;
@@ -2381,7 +2385,7 @@ public partial class Main : Node2D
                 place += " · " + Bilingual(district.English, district.Chinese);
             }
             _floorLabel.Text = place;
-            _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual("M  Explored world", "M　探索地圖");
+            _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual($"{Binding("world_map")}  Explored world", $"{Binding("world_map")}　探索地圖");
             _campSign.Hide();
         }
         else if (InWorkshop)

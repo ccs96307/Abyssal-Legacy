@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 using AbyssalLegacy.Art;
+using AbyssalLegacy.Application;
 
 namespace AbyssalLegacy.Combat;
 
@@ -130,7 +131,8 @@ public partial class PlayerCombatController : CharacterBody2D
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button || _attackSuppressedUntilRelease) return;
+        if (input is not InputEventMouseButton { Pressed: true } button || _attackSuppressedUntilRelease
+            || !GameBindings.Matches(input, AttackAction)) return;
         _queuedAim = GetCanvasTransform().AffineInverse() * button.Position;
         _attackBuffer = .15f;
     }
@@ -195,7 +197,7 @@ public partial class PlayerCombatController : CharacterBody2D
 
         var workshop = _animator is { WorkshopLpcId: not null } actor ? actor : null;
         IsGuarding = CanUseShield && !IsAttacking && !IsDodging && _stamina > 0
-            && Input.IsMouseButtonPressed(MouseButton.Right);
+            && Input.IsActionPressed("guard");
         _guardVisual.Step(dt, IsGuarding, _facing, _animator?.NativeScale ?? 1,
             showShield: workshop is null && _animator?.HasLpcShieldWardrobe != true);
         _animator?.SetGuardPose(_guardVisual.RaisedProgress, move.LengthSquared() > .01f);

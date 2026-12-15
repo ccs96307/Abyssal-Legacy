@@ -48,7 +48,7 @@ func run():
 	marker.SetLanguage(false)
 	if marker.DisplayName!="Watch bell":return fail("English")
 	marker.SetLanguage(true)
-	await key(KEY_SPACE)
+	await key(KEY_E)
 	if bell.material.get_shader_parameter("strike")<.8:return fail("No strike")
 	await capture("ring")
 	await tick(16)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AbyssalLegacy.Application;
 using AbyssalLegacy.Art;
 using Godot;
 
@@ -182,7 +183,8 @@ public partial class OverworldMapPanel : Control
         _modeLabel = MakeLabel("", 10, new Color("#c1c7bd"));
         _modeLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(_modeLabel);
-        var close = MakeButton(_chinese ? "返回  [M]" : "CLOSE  [M]", new Vector2(116, 31), new Color("#45362d"));
+        string key = GameBindings.KeyLabel("world_map");
+        var close = MakeButton(_chinese ? $"返回  [{key}]" : $"CLOSE  [{key}]", new Vector2(116, 31), new Color("#45362d"));
         close.Name = "CloseWorldMap";
         close.Pressed += () => CloseRequested?.Invoke();
         header.AddChild(close);

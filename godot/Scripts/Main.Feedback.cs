@@ -16,6 +16,7 @@ public partial class Main
     private Texture2D? _beltPotionArt;
     private int _visiblePotionStock = -1;
     private bool _beltChinese;
+    private string _beltKeyLabel = "";
     private readonly Dictionary<string, ulong> _pickupRetryAfter = new(System.StringComparer.Ordinal);
     private Tween? _playerHurtTween;
     private AnimatedSprite2D? _impactBody;
@@ -182,7 +183,7 @@ public partial class Main
         _potionSlot = new Button
         {
             Name = "PotionSlotQ", CustomMinimumSize = new Vector2(78, 34),
-            Text = "Q", FocusMode = Control.FocusModeEnum.None,
+            Text = Binding("use_potion"), FocusMode = Control.FocusModeEnum.None,
             IconAlignment = HorizontalAlignment.Left, ExpandIcon = true,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
         };
@@ -207,15 +208,17 @@ public partial class Main
     {
         if (_potionBelt is null) return;
         int stock = CountItem("Healing Draught");
-        if (stock == _visiblePotionStock && _beltChinese == _traditionalChinese) return;
+        string key = Binding("use_potion");
+        if (stock == _visiblePotionStock && _beltChinese == _traditionalChinese && _beltKeyLabel == key) return;
         _visiblePotionStock = stock;
         _beltChinese = _traditionalChinese;
+        _beltKeyLabel = key;
         bool filled = stock > 0;
         _potionSlot.Icon = filled ? _beltPotionArt : null;
         _potionSlot.Disabled = !filled;
-        _potionSlot.Text = filled ? $"Q  ×{stock}" : "Q  —";
-        _potionSlot.TooltipText = Bilingual($"[Q] Drink one Healing Draught · {stock} in pack",
-            $"[Q] 喝下一瓶治療藥劑 · 背包共 {stock} 瓶");
+        _potionSlot.Text = filled ? $"{key}  ×{stock}" : $"{key}  —";
+        _potionSlot.TooltipText = Bilingual($"[{key}] Drink one Healing Draught · {stock} in pack",
+            $"[{key}] 喝下一瓶治療藥劑 · 背包共 {stock} 瓶");
     }
 
     private void RefreshStatusIcons()

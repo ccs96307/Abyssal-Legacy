@@ -149,8 +149,8 @@ public partial class Main
         BuildWorkshopLobby();
         _overlayAction.Pressed += WorkshopOverlayAction;
         RefreshSettings();
-        ShowMessage(Bilingual("Use Space at a door or exhibit. Leave from Settings or the exit seal.",
-            "靠近戰鬥門或展品後按 Space。可從設定或出口界石返回。"));
+        ShowMessage(Bilingual($"Use {Binding("interact")} at a door or exhibit. Leave from Settings or the exit seal.",
+            $"靠近戰鬥門或展品後按 {Binding("interact")}。可從設定或出口界石返回。"));
     }
 
     private void BuildWorkshopLobby()
@@ -267,7 +267,7 @@ public partial class Main
         }
         _promptPanel.Visible = point is not null;
         if (point is null) return;
-        _promptLabel.Text = $"[Space]  {point.Title()}";
+        _promptLabel.Text = $"[{Binding("interact")}]  {point.Title()}";
         _promptLabel.AddThemeColorOverride("font_color", new Color("#f3dda7"));
     }
 

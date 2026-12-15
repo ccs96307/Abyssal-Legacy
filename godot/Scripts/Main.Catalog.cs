@@ -133,26 +133,26 @@ public partial class Main
     private IEnumerable<CatalogEntry> CatalogSkills()
     {
         yield return new(Bilingual("Sword slash", "單手劍揮砍"), "attack",
-            Bilingual("Left mouse · Directional melee using the equipped weapon’s attack, critical chance and on-hit effects.",
-                "滑鼠左鍵 · 依方向揮砍，套用裝備武器的攻擊力、暴擊率與命中效果。"), "Rustbound Sword");
+            Bilingual($"{Binding("attack")} · Directional melee using the equipped weapon’s attack, critical chance and on-hit effects.",
+                 $"{Binding("attack")} · 依方向揮砍，套用裝備武器的攻擊力、暴擊率與命中效果。"), "Rustbound Sword");
         yield return new(Bilingual("Dodge roll", "翻滾"), "dodge",
-            Bilingual($"Ctrl · {HeroStats.DodgeCost(HeroStats.StartingAttribute):0} base AP at 10 Dexterity. Roll {HeroSwordStroke.RollDistance:0} px in {HeroSwordStroke.RollDuration:0.00} s on clear ground. Evade enemy hits for the first {HeroSwordStroke.RollInvulnerableTime:0.00} s.",
-                $"Ctrl · 敏捷 10 時基礎消耗 {HeroStats.DodgeCost(HeroStats.StartingAttribute):0} 體力。空地翻滾 {HeroSwordStroke.RollDuration:0.00} 秒、位移 {HeroSwordStroke.RollDistance:0} 像素。前 {HeroSwordStroke.RollInvulnerableTime:0.00} 秒可閃避敵人攻擊。"));
+            Bilingual($"{Binding("dodge")} · {HeroStats.DodgeCost(HeroStats.StartingAttribute):0} base AP at 10 Dexterity. Roll {HeroSwordStroke.RollDistance:0} px in {HeroSwordStroke.RollDuration:0.00} s on clear ground. Evade enemy hits for the first {HeroSwordStroke.RollInvulnerableTime:0.00} s.",
+                $"{Binding("dodge")} · 敏捷 10 時基礎消耗 {HeroStats.DodgeCost(HeroStats.StartingAttribute):0} 體力。空地翻滾 {HeroSwordStroke.RollDuration:0.00} 秒、位移 {HeroSwordStroke.RollDistance:0} 像素。前 {HeroSwordStroke.RollInvulnerableTime:0.00} 秒可閃避敵人攻擊。"));
         yield return new(Bilingual("Ember Pulse", "火焰脈衝"), "ember_pulse",
-            Bilingual($"F · {HeroStats.EmberCost:0} MP · {HeroStats.EmberCooldown:0.00} s cooldown · {HeroStats.EmberRadius:0} px radius. Level 1 base damage {HeroStats.EmberDamage(10, 1):0} at 10 Energy. Walls block the pulse.",
-                $"F · 消耗 {HeroStats.EmberCost:0} 法力 · 冷卻 {HeroStats.EmberCooldown:0.00} 秒 · 半徑 {HeroStats.EmberRadius:0} 像素。1 級能量 10 時傷害 {HeroStats.EmberDamage(10, 1):0}，會被牆阻擋。"));
+            Bilingual($"{Binding("ember")} · {HeroStats.EmberCost:0} MP · {HeroStats.EmberCooldown:0.00} s cooldown · {HeroStats.EmberRadius:0} px radius. Level 1 base damage {HeroStats.EmberDamage(10, 1):0} at 10 Energy. Walls block the pulse.",
+                $"{Binding("ember")} · 消耗 {HeroStats.EmberCost:0} 法力 · 冷卻 {HeroStats.EmberCooldown:0.00} 秒 · 半徑 {HeroStats.EmberRadius:0} 像素。1 級能量 10 時傷害 {HeroStats.EmberDamage(10, 1):0}，會被牆阻擋。"));
         yield return new(Bilingual("Sprint", "跑步"), "sprint",
-            Bilingual($"R toggles running. Holding Shift also runs · {PlayerCombatController.SprintMultiplier:0.00}× movement speed.",
-                $"R 切換跑步，也可按住 Shift 暫時跑步 · 移動速度 ×{PlayerCombatController.SprintMultiplier:0.00}。"));
+            Bilingual($"{Binding("toggle_run")} toggles running. Holding {Binding("sprint")} also runs · {PlayerCombatController.SprintMultiplier:0.00}× movement speed.",
+                $"{Binding("toggle_run")} 切換跑步，也可按住 {Binding("sprint")} 暫時跑步 · 移動速度 ×{PlayerCombatController.SprintMultiplier:0.00}。"));
         yield return new(Bilingual("Shield guard", "舉盾防禦"), "shield_guard",
-            Bilingual("Hold right mouse with a shield equipped. Frontal hits cost AP and deal 22% of their usual damage before armor.",
-                "裝備盾牌後按住滑鼠右鍵。格擋正面攻擊會消耗體力，護甲減傷前只承受原本 22% 的傷害。"), "Aegis Buckler");
+            Bilingual($"Hold {Binding("guard")} with a shield equipped. Frontal hits cost AP and deal 22% of their usual damage before armor.",
+                $"裝備盾牌後按住 {Binding("guard")}。格擋正面攻擊會消耗體力，護甲減傷前只承受原本 22% 的傷害。"), "Aegis Buckler");
         yield return new(Bilingual("Petrifying gaze", "石化凝視"), "petrified",
             Bilingual("A Basilisk slows movement when it catches you looking back. Turn your aim away, leave the cone, or take cover before the flash.",
                 "與石化蜥蜴對視會降低移動速度。閃光出現前可轉開視線、走出凝視範圍，或躲到牆後。"));
         yield return new(Bilingual("Troll mending", "巨魔療傷"), "vitality",
-            Bilingual("A Cave Troll tries to heal once when its life falls to half. Use Ember Pulse (F) or land two hits while it kneels to interrupt the heal.",
-                "洞穴巨魔生命降到一半時會嘗試療傷一次。趁牠跪下時施放火焰脈衝（F）或擊中兩次，即可打斷。"));
+            Bilingual($"A Cave Troll tries to heal once when its life falls to half. Use Ember Pulse ({Binding("ember")}) or land two hits while it kneels to interrupt the heal.",
+                 $"洞穴巨魔生命降到一半時會嘗試療傷一次。趁牠跪下時施放火焰脈衝（{Binding("ember")}）或擊中兩次，即可打斷。"));
         yield return new(Bilingual("Soul tether", "繫魂線"), "energy",
             Bilingual($"A Will-o'-the-wisp drains up to {WispManaDrain:0} MP when its tether finishes. Break the line with solid cover or move away before it flashes.",
                 $"引魂鬼火的繫魂線完成時，最多汲取 {WispManaDrain:0} 點法力。趁連線閃亮前繞到牆後或拉遠距離即可扯斷。"));

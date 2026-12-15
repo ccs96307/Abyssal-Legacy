@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using AbyssalLegacy.Application;
 using AbyssalLegacy.Art;
 
 namespace AbyssalLegacy;
@@ -340,7 +341,8 @@ public partial class FogMinimap : Control
         var label = _chinese ? (_overview ? "全層地圖" : "附近地形") : (_overview ? "FLOOR CHART" : "LOCAL MAP");
         var font = _font ?? ThemeDB.FallbackFont;
         DrawString(font, new Vector2(8, Size.Y - 6), label, HorizontalAlignment.Left, -1, 10, new Color("#cdbf9e"));
-        DrawString(font, new Vector2(Size.X - 31, Size.Y - 6), "TAB", HorizontalAlignment.Left, -1, 10, new Color("#90a5a0"));
+        DrawString(font, new Vector2(8, Size.Y - 6), GameBindings.KeyLabel("local_map").ToUpperInvariant(),
+            HorizontalAlignment.Right, Size.X - 16, 10, new Color("#90a5a0"));
     }
 
     private void DrawSurfaceMap(OverworldState state)
@@ -418,9 +420,10 @@ public partial class FogMinimap : Control
         string label = _overview
             ? (_chinese ? "區域巡覽" : "REGION SURVEY")
             : (_chinese ? "附近地區" : "LOCAL REGION");
-        string hint = _chinese ? "M 世界圖" : "M ATLAS";
+        string key = GameBindings.KeyLabel("world_map");
+        string hint = _chinese ? $"{key} 世界圖" : $"{key} ATLAS";
         DrawString(font, new Vector2(8, Size.Y - 6), label, HorizontalAlignment.Left, -1, 9, new Color("#cdbf9e"));
-        DrawString(font, new Vector2(Size.X - 52, Size.Y - 6), hint, HorizontalAlignment.Left, -1, 9, new Color("#90a5a0"));
+        DrawString(font, new Vector2(8, Size.Y - 6), hint, HorizontalAlignment.Right, Size.X - 16, 9, new Color("#90a5a0"));
     }
 
     private bool IsLocalMarkerVisible(Vector2 position)

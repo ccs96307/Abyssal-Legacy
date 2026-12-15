@@ -464,7 +464,7 @@ public partial class Main
             _lastNotifiedPoints = hero.AttributePoints;
             _attributeNotice.Text = hero.AttributePoints.ToString();
         }
-        _attributeNotice.TooltipText = Bilingual($"Spend {hero.AttributePoints} attribute points (I)", $"分配 {hero.AttributePoints} 點屬性（I）");
+        _attributeNotice.TooltipText = Bilingual($"Spend {hero.AttributePoints} attribute points ({Binding("attributes")})", $"分配 {hero.AttributePoints} 點屬性（{Binding("attributes")}）");
         _campRoutes.Visible = hero.Alive && _floor == 0 && !_visitingCamp;
         _campRoutes.TooltipText = Bilingual("Dungeon travel and reset", "地城傳送與重置");
         UpdateTargetBar();

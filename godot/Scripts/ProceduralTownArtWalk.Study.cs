@@ -66,7 +66,7 @@ public partial class ProceduralTownArtWalk
                 var rendered = _elevations.First(item => item.Placement.BuildingId == building.Id);
                 float highestOpaqueY = HighestOpaqueWorldY(rendered);
                 // The viewport includes the actual roof crest while retaining the hero and
-                // porch in frame. The same normal zoom and target remain fixed through Space.
+                // porch in frame. The same normal zoom and target remain fixed through interaction.
                 float roofFramedY = Mathf.Lerp(placement.GroundY, highestOpaqueY, .45f);
                 _studyCameraTarget = new Vector2(groupCenterX, roofFramedY);
                 _cameraCenter = _studyCameraTarget.Value;
@@ -111,9 +111,9 @@ public partial class ProceduralTownArtWalk
                         errors.Add("Workshop courtyard trip did not return the hero to the porch.");
                 }
 
-                await ParseStudyKey(Key.Space, true);
+                await ParseStudyInteraction(true);
                 await StudyFrames(3);
-                await ParseStudyKey(Key.Space, false);
+                await ParseStudyInteraction(false);
                 await StudyFrames(1);
                 bool entered = _inside && _interior is not null && _interiorBuildingId == building.Id;
                 bool walkAfter = _inside && IsWalkable(HeroPlanPosition);
@@ -131,14 +131,14 @@ public partial class ProceduralTownArtWalk
                     walkedAfter = insideTarget.DistanceTo(insideStart) > 8f
                         && await StudyWalkPath(activeRoom, insideStart, insideTarget, 12);
                     if (walkedAfter) await StudyWalkPath(activeRoom, insideTarget, insideStart, 12);
-                    await ParseStudyKey(Key.Space, true);
+                    await ParseStudyInteraction(true);
                     await StudyFrames(3);
-                    await ParseStudyKey(Key.Space, false);
+                    await ParseStudyInteraction(false);
                     await StudyFrames(2);
                 }
                 else
                 {
-                    errors.Add($"Space did not enter {building.Id} from the porch.");
+                    errors.Add($"Interaction did not enter {building.Id} from the porch.");
                 }
 
                 bool exited = !_inside && IsWalkable(HeroPlanPosition)
@@ -150,7 +150,7 @@ public partial class ProceduralTownArtWalk
                 if (!walkedAfter) errors.Add($"Hero could not walk inside {building.Id}.");
                 if (!collisionBlocked) errors.Add($"Interior collision did not block an occupied cell in {building.Id}.");
                 if (!courtyardWalkable || !courtyardReached) errors.Add("Workshop courtyard was not walkable and reachable.");
-                if (!exited) errors.Add($"Space did not return from {building.Id} to a walkable porch.");
+                if (!exited) errors.Add($"Interaction did not return from {building.Id} to a walkable porch.");
                 results.Add(new
                 {
                     model = key, buildingId = building.Id, massing = Path.GetFileName(massingFile),
@@ -159,7 +159,7 @@ public partial class ProceduralTownArtWalk
                     walkBefore, walkedBefore, entered, walkAfter, walkedAfter, collisionBlocked,
                     courtyardWalkable, courtyardReached, exited,
                 });
-                if (_inside) await ParseStudyKey(Key.Space, true);
+                if (_inside) await ParseStudyInteraction(true);
                 await StudyFrames(1);
             }
         }
@@ -206,8 +206,11 @@ public partial class ProceduralTownArtWalk
         Key key = horizontal
             ? target > Current() ? Key.D : Key.A
             : target > Current() ? Key.S : Key.W;
+        string action = key switch { Key.A => "move_left", Key.D => "move_right", Key.W => "move_up", _ => "move_down" };
+        var binding = InputMap.ActionGetEvents(action).OfType<InputEventKey>().First();
+        Key boundKey = binding.PhysicalKeycode != Key.None ? binding.PhysicalKeycode : binding.Keycode;
         float initial = Current();
-        var press = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true };
+        var press = new InputEventKey { Keycode = boundKey, PhysicalKeycode = boundKey, Pressed = true };
         Input.ParseInputEvent(press);
         GetViewport().PushInput(press, true);
         ulong startFrame = Engine.GetPhysicsFrames(), lastProgressFrame = startFrame;
@@ -215,7 +218,7 @@ public partial class ProceduralTownArtWalk
             + (ulong)Math.Max(1, extraPhysicsTicks);
         float best = Math.Abs(Current() - target);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        bool accepted = _heldDirections.Contains(key);
+        bool accepted = _heldDirections.ContainsKey(boundKey);
         int stoppedTicks = 0;
         try
         {
@@ -231,12 +234,12 @@ public partial class ProceduralTownArtWalk
         }
         finally
         {
-            var release = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false };
+            var release = new InputEventKey { Keycode = boundKey, PhysicalKeycode = boundKey, Pressed = false };
             Input.ParseInputEvent(release);
             GetViewport().PushInput(release, true);
             await StudyFrames(2);
         }
-        _studyMovementDiagnostics.Add(new { key = key.ToString(), horizontal, target, start = initial, final = Current(),
+        _studyMovementDiagnostics.Add(new { key = boundKey.ToString(), horizontal, target, start = initial, final = Current(),
             delta = Current() - initial, reached = Math.Abs(Current() - target) <= tolerance, accepted,
             physicsTicks = Engine.GetPhysicsFrames() - startFrame, stoppedTicks, focus = GetWindow().HasFocus() });
         return Math.Abs(Current() - target) <= tolerance;
@@ -311,6 +314,13 @@ public partial class ProceduralTownArtWalk
             .Where(position => position.DistanceTo(from) > 16f && position.DistanceTo(from) < 96f)
             .OrderBy(position => position.DistanceSquaredTo(from)).FirstOrDefault(from);
         return target;
+    }
+
+    private Task ParseStudyInteraction(bool pressed)
+    {
+        var binding = InputMap.ActionGetEvents("interact").OfType<InputEventKey>().First();
+        Key code = binding.PhysicalKeycode != Key.None ? binding.PhysicalKeycode : binding.Keycode;
+        return ParseStudyKey(code, pressed);
     }
 
     private async Task ParseStudyKey(Key key, bool pressed)

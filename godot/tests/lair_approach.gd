@@ -139,7 +139,7 @@ func run():
 	await capture("landing")
 	print("FORM ",cave.get_meta("lair_form"))
 	var arch = world.get_node("LairArch")
-	await key(KEY_SPACE)
+	await key(KEY_E)
 	if arch.material.get_shader_parameter("echo")<.8: return fail("No lair response")
 	await tick(22)
 	await capture("echo")

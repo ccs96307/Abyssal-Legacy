@@ -77,30 +77,32 @@ public partial class SwordReferenceCamp : Node2D
     {
         if (@event is InputEventKey { Pressed: true, Echo: false } key)
         {
+            if (GameBindings.Matches(@event, "dodge") && !_rolling)
+            {
+                _rollDirection = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+                if (_rollDirection.LengthSquared() < .01f)
+                    _rollDirection = _direction switch { 1 => Vector2.Left, 2 => Vector2.Right, 3 => Vector2.Up, _ => Vector2.Down };
+                _direction = Facing(_rollDirection);
+                _rollDirection = _rollDirection.Normalized();
+                _rollStart = _player.Position;
+                _rolling = true; _attacking = false; _walking = false; _clock = 0;
+                SetFrame(_roll, 0);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             switch (key.Keycode)
             {
                 case Key.Escape: GetTree().Quit(); return;
                 case Key.Key1: Select(_slash); return;
                 case Key.Key2: Select(_thrust); return;
-                case Key.Ctrl when !_rolling:
-                    _rollDirection = Input.GetVector("move_left", "move_right", "move_up", "move_down");
-                    if (_rollDirection.LengthSquared() < .01f)
-                        _rollDirection = _direction switch { 1 => Vector2.Left, 2 => Vector2.Right, 3 => Vector2.Up, _ => Vector2.Down };
-                    _direction = Facing(_rollDirection);
-                    _rollDirection = _rollDirection.Normalized();
-                    _rollStart = _player.Position;
-                    _rolling = true;
-                    _attacking = false;
-                    _walking = false;
-                    _clock = 0;
-                    SetFrame(_roll, 0);
-                    GetViewport().SetInputAsHandled();
-                    return;
             }
         }
-        if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click || _attacking || _rolling)
+        if (_attacking || _rolling || !GameBindings.Matches(@event, "attack")
+            || @event is not (InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true }))
             return;
-        var aim = GetCanvasTransform().AffineInverse() * click.Position - _player.GlobalPosition;
+        Vector2 pointer = @event is InputEventMouseButton click
+            ? GetCanvasTransform().AffineInverse() * click.Position : GetGlobalMousePosition();
+        var aim = pointer - _player.GlobalPosition;
         if (aim.LengthSquared() > 1)
             _direction = Facing(aim);
         _attacking = true;
@@ -203,8 +205,8 @@ public partial class SwordReferenceCamp : Node2D
         AddChild(layer);
         var font = PixelUi.Font;
         AddLabel(layer, font, chinese ? "原版劍術試玩" : "Original sword animations", new Vector2(24, 18), 23);
-        AddLabel(layer, font, chinese ? "WASD 移動　Shift 跑步　滑鼠左鍵朝游標攻擊　Ctrl 翻滾　Esc 結束"
-            : "WASD to move    Shift to run    Left-click to attack    Ctrl to roll    Esc to quit", new Vector2(25, 84), 13);
+        AddLabel(layer, font, chinese ? $"WASD 移動　Shift 跑步　{GameBindings.KeyLabel("attack")} 朝游標攻擊　{GameBindings.KeyLabel("dodge")} 翻滾　Esc 結束"
+            : $"WASD to move    Shift to run    {GameBindings.KeyLabel("attack")} to attack    {GameBindings.KeyLabel("dodge")} to roll    Esc to quit", new Vector2(25, 84), 13);
         _slashButton = AddChoice(layer, font, chinese ? "1  單手劍" : "1  Arming Sword", 24, () => Select(_slash));
         _thrustButton = AddChoice(layer, font, chinese ? "2  刺劍" : "2  Thrusting Sword", 186, () => Select(_thrust));
         AddLabel(layer, font, chinese ? "Liberated Pixel Cup · 揮砍與刺擊"

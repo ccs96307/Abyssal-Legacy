@@ -102,8 +102,8 @@ func run():
 	for frame in 25:
 		if frame == 0 or frame == 4:
 			var press := InputEventKey.new()
-			press.keycode = KEY_SPACE
-			press.physical_keycode = KEY_SPACE
+			press.keycode = KEY_E
+			press.physical_keycode = KEY_E
 			press.pressed = frame == 0
 			Input.parse_input_event(press)
 		await process_frame

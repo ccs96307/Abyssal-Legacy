@@ -64,13 +64,14 @@ func _test_roll(player: Node2D, warrior: Sprite2D, roll: String, cell_size: int)
 		player.position = start
 		Input.action_press(actions[i])
 		var key := InputEventKey.new()
-		key.keycode = KEY_CTRL
+		key.keycode = KEY_SPACE
+		key.physical_keycode = KEY_SPACE
 		key.pressed = true
 		root.push_input(key, true)
 		var expected_cels := [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11]
 		for tick in range(expected_cels.size()):
 			if warrior.texture.resource_path.get_file() != roll:
-				return "Ctrl did not start %s." % roll
+				return "Space did not start %s." % roll
 			var expected := Vector2i(expected_cels[tick], rows[i])
 			var actual := Vector2i(warrior.region_rect.position / cell_size)
 			if actual != expected:
@@ -87,7 +88,8 @@ func _test_roll(player: Node2D, warrior: Sprite2D, roll: String, cell_size: int)
 	player.position = Vector2(480, 269)
 	Input.action_press("move_up")
 	var boundary_key := InputEventKey.new()
-	boundary_key.keycode = KEY_CTRL
+	boundary_key.keycode = KEY_SPACE
+	boundary_key.physical_keycode = KEY_SPACE
 	boundary_key.pressed = true
 	root.push_input(boundary_key, true)
 	for tick in range(23):
@@ -124,6 +126,7 @@ func _run() -> void:
 		var pose := warrior.region_rect
 		var select_thrust := InputEventKey.new()
 		select_thrust.keycode = KEY_2
+		select_thrust.physical_keycode = KEY_2
 		select_thrust.pressed = true
 		root.push_input(select_thrust, true)
 		if player.position != position_before or warrior.transform != sprite_transform \
@@ -138,6 +141,7 @@ func _run() -> void:
 		var position_before := player.position
 		var select_slash := InputEventKey.new()
 		select_slash.keycode = KEY_1
+		select_slash.physical_keycode = KEY_1
 		select_slash.pressed = true
 		root.push_input(select_slash, true)
 		if player.position != position_before or warrior.texture.resource_path.get_file() != "lpc_idle.png":

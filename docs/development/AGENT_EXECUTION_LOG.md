@@ -1818,3 +1818,14 @@ The primary session normalized camera zoom and player sprite placement by actor 
 | /root | Primary session | Integrated the shared score and crossfading, routed campaign and preview scenes, added the persistent music volume, and checked the actual game audio mix and Linux package. |
 
 The soundtrack uses 44.1 kHz stereo Vorbis. All 13 streams decoded and matched the compiled assets in the Linux package. The Godot movie renderer advanced the title, camp and Catacombs playheads and recorded their mix. Source generators are included with the scores. The gameplay audio excerpt and QA logs are in `release/reviews/20261216-adventure-music/`.
+
+## 2026-12-16 · Remappable controls
+
+| Contributor | Requested model | Work and review |
+| --- | --- | --- |
+| /root/binding_model | GPT-6 Luna | Implemented the action registry, default InputMap, physical key and mouse capture model, conflict validation, and config load/reset. |
+| /root/campaign_controls | GPT-6 Luna | Routed gameplay and previews through the bindings and updated interaction text, title help and developer catalog shortcuts. |
+| /root/binding_qa | GPT-6 Luna | Updated the action-based fixtures and exercised default and changed keys, collision rejection, cancellation, persistence and reset. |
+| /root | Primary session | Built the Controls tab and capture UI, linked live HUD hints, restored pointer aiming in the sword preview, and verified the Linux export. |
+
+The gameplay test used key events for E conversation and pickup, Space dodge, and custom K and L actions. Real Godot mouse events in the isolated Xvfb capture assigned the middle button and showed the E conflict. The final dungeon loot, shield, town laboratory, sword preview and Creative Town checks passed. Captures and logs are under `release/reviews/20261216-key-bindings/`.

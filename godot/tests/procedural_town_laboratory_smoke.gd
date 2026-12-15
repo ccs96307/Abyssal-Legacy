@@ -33,6 +33,7 @@ func bump_prop(street: Node2D, hero: Node2D, key: String, side: int) -> bool:
 		hero.position = Vector2(edge + side * 17.0, prop.position.y - depth)
 		var event := InputEventKey.new()
 		event.keycode = KEY_A if side == 1 else KEY_D
+		event.physical_keycode = KEY_A if side == 1 else KEY_D
 		event.pressed = true
 		root.push_input(event, true)
 		await tick(20)
@@ -105,6 +106,7 @@ func _run() -> void:
 	for enabled in [false, true]:
 		var toggle := InputEventKey.new()
 		toggle.keycode = KEY_V
+		toggle.physical_keycode = KEY_V
 		toggle.pressed = true
 		root.push_input(toggle, true)
 		await tick(2)
@@ -142,11 +144,13 @@ func _run() -> void:
 	for move_key in [KEY_D, KEY_A, KEY_S, KEY_W]:
 		var movement := InputEventKey.new()
 		movement.keycode = move_key
+		movement.physical_keycode = move_key
 		movement.pressed = true
 		Input.parse_input_event(movement)
 		await tick(14)
 		movement = InputEventKey.new()
 		movement.keycode = move_key
+		movement.physical_keycode = move_key
 		Input.parse_input_event(movement)
 		if hero.position.distance_to(start) > 3.0:
 			break
@@ -159,7 +163,8 @@ func _run() -> void:
 	await tick(40)
 	await photograph("town-frontage")
 	var enter_building := InputEventKey.new()
-	enter_building.keycode = KEY_SPACE
+	enter_building.keycode = KEY_E
+	enter_building.physical_keycode = KEY_E
 	enter_building.pressed = true
 	root.push_input(enter_building, true)
 	await tick(5)
@@ -234,6 +239,7 @@ func _run() -> void:
 	if not check(cutaway_tested, "No alley exercised local roof cutaway"): return
 	var leave_walk := InputEventKey.new()
 	leave_walk.keycode = KEY_ESCAPE
+	leave_walk.physical_keycode = KEY_ESCAPE
 	leave_walk.pressed = true
 	root.push_input(leave_walk, true)
 	await tick()
@@ -255,6 +261,7 @@ func _run() -> void:
 	field.grab_focus()
 	var enter := InputEventKey.new()
 	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
 	enter.pressed = true
 	root.push_input(enter, true)
 	await tick(4)
@@ -304,6 +311,7 @@ func _run() -> void:
 
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
 	escape.pressed = true
 	root.push_input(escape, true)
 	await tick()
