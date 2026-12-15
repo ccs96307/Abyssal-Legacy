@@ -82,7 +82,7 @@ public partial class Main
             CreateWorkshopPlayer(destination, room);
             HideMessage();
             if (room == WorkshopProfessionRoom)
-                ShowMessage(Bilingual("Approach a character and press E to see their walk.", "靠近角色按 E，可查看四向步行。"));
+                ShowMessage(Bilingual("Approach a character and press Space to see their walk.", "靠近角色按 Space，可查看四向步行。"));
             _workshopChangingRooms = false;
         }).CallDeferred();
     }

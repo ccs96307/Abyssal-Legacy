@@ -27,7 +27,7 @@ func _new_main() -> Node:
 	return main
 
 func _key(key: Key) -> void:
-	if key == KEY_E:
+	if key == KEY_SPACE:
 		Input.action_press("interact")
 		await process_frame
 		await process_frame
@@ -53,8 +53,8 @@ func _run() -> void:
 	await process_frame
 	main.get_node("World/Player").global_position = _marker(main, "stair-0").global_position
 	await process_frame
-	await _key(KEY_E)
-	if not _check(main.CurrentFloor == 1, "E did not reach the first dungeon floor"): return
+	await _key(KEY_SPACE)
+	if not _check(main.CurrentFloor == 1, "Space did not reach the first dungeon floor"): return
 	var player := main.get_node("World/Player") as Node2D
 	var spawn := player.global_position
 	var prepared := 0
@@ -154,7 +154,7 @@ func _run() -> void:
 	await process_frame
 	if not _check(_marker(main, weapon_id) != null and weapon_id not in main.CaptureSnapshot().characters[0].inventory,
 		"Walking over a weapon should leave it on the ground"): return
-	await _key(KEY_E)
+	await _key(KEY_SPACE)
 	await process_frame
 	player.global_position = spawn + Vector2(0, 180)
 	snapshot = main.CaptureSnapshot()
@@ -229,7 +229,7 @@ func _run() -> void:
 	var stair := _marker(main, "stair-1")
 	player.global_position = stair.global_position
 	await process_frame
-	await _key(KEY_E)
+	await _key(KEY_SPACE)
 	snapshot = main.CaptureSnapshot()
 	if not _check(main.CurrentFloor == 2 and snapshot.weapon_rolls.has(weapon_id)
 		and snapshot.characters[0].coins == gold_after_pickup, "Leaving the unfinished floor removed already claimed loot"): return

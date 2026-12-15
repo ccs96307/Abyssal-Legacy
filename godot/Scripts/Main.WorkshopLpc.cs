@@ -106,8 +106,8 @@ public partial class Main
         if (_worldRoot?.GetNodeOrNull<Label>("WorkshopLpcHeading") is { } heading)
             heading.Text = WorkshopLpcTitle();
         if (_worldRoot?.GetNodeOrNull<Label>("WorkshopLpcInstructions") is { } instructions)
-            instructions.Text = Bilingual("E: switch character    ·    LMB: attack or use tool    ·    RMB: shield",
-                "E 切換角色    ·    左鍵攻擊或使用工具    ·    右鍵舉盾");
+            instructions.Text = Bilingual("Space: switch character    ·    LMB: attack or use tool    ·    RMB: shield",
+                "Space 切換角色    ·    左鍵攻擊或使用工具    ·    右鍵舉盾");
     }
 
     private void TravelToWorkshopLpcTrials()

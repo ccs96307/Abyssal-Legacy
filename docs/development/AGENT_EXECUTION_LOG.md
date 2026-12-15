@@ -1789,3 +1789,13 @@ The old build's giant rat stayed still at a 624-unit sightline. The updated rat 
 The layout check covered 40 seeds across Floors 1–5, including room graph signatures, room-to-room traversal and reachability of the descent and Guardian. The chest check drove the player into the collision body, opened the chest by click and E, and verified open-state persistence through a reload and a new generation. The loot checks covered wall-blocked coin pull, a single payout and deliberate gear collection. Inventory checks covered cancel, exact quantity, all, persistence and atomic pickup. The HUD smoke passed on rerun after a transient run-toggle failure in the parallel suite. Final Xvfb captures and logs are under `release/reviews/20261215-dungeon-loot-polish/`.
 
 Blizzard's [equipment comparison description](https://news.blizzard.com/en-us/article/24244465/vanquish-the-lesser-evils-in-season-of-divine-intervention) and [Diablo II Resurrected pickup notes](https://news.blizzard.com/en-gb/article/23695734/technical-alpha-learnings) informed the interaction design. The sounds are original local synthesis.
+
+## 2026-12-15 · Status HUD and interaction controls
+
+| Contributor | Requested model | Work and review |
+| --- | --- | --- |
+| /root/keybindings | GPT-6 Luna | Remapped Godot actions and independent previews, updated bilingual prompts and key-based tests, and added the direct input regression. |
+| /root/hud_review | GPT-6 Luna | Captured and reviewed the normal and compact views on an isolated Xvfb display, identified cropped town and large-value labels, and reproduced the legacy town fixture failure on the prior commit. |
+| /root | Primary session | Built the status frame, glyphs and meter treatments, resolved label fitting, extended the real-key regression to dialogue and gear pickup, and verified the Linux export. |
+
+The physical-key regression exercised the camp guide, dungeon stair and actual dropped equipment with Space. Ctrl rolled without using the stair, and E did not activate the stair. The Creative Town legacy-door fixture now removes the newer day field along with the newer clock field, so it exercises door migration instead of loading a malformed fixture. The final screenshots and test logs are under `release/reviews/20261215-hud-controls/`.

@@ -538,7 +538,6 @@ public partial class Main : Node2D
         if (clicked is null) return false;
         _combat?.SuppressAttackUntilRelease();
         InteractMarker(clicked);
-        if (clicked.Kind == "grave") _audio.Sound("Relic");
         return true;
     }
 
@@ -932,15 +931,9 @@ public partial class Main : Node2D
         if (_potionBelt is not null) _potionBelt.Visible = visible;
         if (!visible && _statusIcons is not null) _statusIcons.Visible = false;
         if (!visible && _inventoryWorldDropTarget is not null) _inventoryWorldDropTarget.Visible = false;
-        if (_root.GetNodeOrNull<Control>("TopHud") is Control topHud)
-        {
-            topHud.Visible = visible;
-            topHud.Position = new Vector2(18, 14);
-            topHud.Size = new Vector2(350, 140);
-            _manaRow.Visible = visible;
-            if (topHud.FindChild("Header", true, false) is Control header) header.Visible = visible;
-            if (topHud.FindChild("Objective", true, false) is Control objective) objective.Visible = visible;
-        }
+        _vitals.Visible = visible;
+        _vitals.Position = VitalsOrigin;
+        CompactVitals(false);
         // The shared status frame owns location, level and controls on every floor.
         _campSign.Hide();
         if (_fpsReadout is not null) _fpsReadout.Visible = visible && !InWorkshop;
@@ -967,31 +960,7 @@ public partial class Main : Node2D
         campLines.AddChild(Txt("Larkspur Camp", 16, new Color("#fff1bc")));
         campLines.AddChild(Txt("East trail · D     World map · M", 10, new Color("#d5e4c9")));
         _root.AddChild(_campSign);
-        var top = Panel("TopHud", new Vector2(18, 14), new Vector2(350, 140), new Color(.025f, .035f, .04f, .30f), Colors.Transparent);
-        var plate = (StyleBoxFlat)top.GetThemeStylebox("panel");
-        plate.BorderColor = new Color("#a88e6260");
-        plate.BorderWidthTop = 1;
-        plate.BorderWidthBottom = 1;
-        top.MouseFilter = Control.MouseFilterEnum.Ignore;
-        _vitals = top;
-        _root.AddChild(top);
-        var rowMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        rowMargin.AddThemeConstantOverride("margin_left", 12); rowMargin.AddThemeConstantOverride("margin_right", 12);
-        rowMargin.AddThemeConstantOverride("margin_top", 6); rowMargin.AddThemeConstantOverride("margin_bottom", 6);
-        top.AddChild(rowMargin);
-        var rows = new VBoxContainer { Name = "Rows", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
-        rowMargin.AddChild(rows);
-        var header = new HBoxContainer { Name = "Header", CustomMinimumSize = new Vector2(324, 22) };
-        _floorLabel = OutlinedHudText("FLOOR 00 · ENTRANCE", 11, new Color("#f0cf83")); _floorLabel.CustomMinimumSize = new Vector2(184, 22);
-        _heroLabel = OutlinedHudText("Wanderer · Lv 1", 10, new Color("#e5e1d3")); _heroLabel.Name = "HeroLevel"; _heroLabel.CustomMinimumSize = new Vector2(140, 22); _heroLabel.AutowrapMode = TextServer.AutowrapMode.Off; _heroLabel.ClipText = true;
-        _heroLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        header.AddChild(_floorLabel); header.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }); header.AddChild(_heroLabel); rows.AddChild(header);
-        _objectiveLabel = OutlinedHudText("Reach the first stair.", 10, new Color("#d0d7cc")); _objectiveLabel.Name = "Objective"; _objectiveLabel.CustomMinimumSize = new Vector2(324, 22); _objectiveLabel.Size = new Vector2(324, 22); rows.AddChild(_objectiveLabel);
-        rows.AddChild(BuildVitalRow("HealthRow", "Hp", "HP", new Color("#edacaa"), new Color("#bf5966"), out _hpBar, out _hpValue));
-        rows.AddChild(BuildVitalRow("StaminaRow", "Stamina", "AP", new Color("#e8d098"), new Color("#bb9359"), out _staminaBar, out _staminaValue));
-        rows.AddChild(BuildManaRow());
-
-        AddExperienceRow(rows);
+        BuildVitals();
 
         _promptPanel = Panel("Prompt", new Vector2(-258, 294), new Vector2(240, 72), new Color(0.06f, 0.08f, 0.09f, 0.94f), new Color("#8b744d"));
         _promptPanel.AnchorLeft = 1; _promptPanel.AnchorRight = 1; _root.AddChild(_promptPanel); _promptPanel.Visible = false;
@@ -1006,37 +975,6 @@ public partial class Main : Node2D
         _toastPanel.AddChild(_toastTimer);
         _toastTimer.Timeout += HideMessage;
 
-    }
-
-    private Control BuildVitalRow(string rowName, string nodePrefix, string abbreviation, Color ink, Color fill,
-        out ProgressBar bar, out Label value)
-    {
-        var row = new HBoxContainer
-        {
-            Name = rowName, CustomMinimumSize = new Vector2(324, 17),
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        row.AddThemeConstantOverride("separation", 7);
-        var title = OutlinedHudText(abbreviation, 10, ink);
-        title.Name = nodePrefix + "Label";
-        title.CustomMinimumSize = new Vector2(74, 17);
-        title.AutowrapMode = TextServer.AutowrapMode.Off;
-        row.AddChild(title);
-        bar = Progress(abbreviation, fill);
-        bar.Name = nodePrefix + "Bar";
-        bar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        bar.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        bar.MouseFilter = Control.MouseFilterEnum.Ignore;
-        bar.AddThemeStyleboxOverride("background", PixelUi.Frame(new Color("#172127"), new Color("#626b66"), 1));
-        bar.AddThemeStyleboxOverride("fill", PixelUi.Frame(fill, fill.Lightened(.23f)));
-        row.AddChild(bar);
-        value = OutlinedHudText("", 10, new Color("#eee7d7"));
-        value.Name = nodePrefix + "Value";
-        value.CustomMinimumSize = new Vector2(64, 17);
-        value.HorizontalAlignment = HorizontalAlignment.Right;
-        value.AutowrapMode = TextServer.AutowrapMode.Off;
-        row.AddChild(value);
-        return row;
     }
 
     private Control BuildTitleScreen()
@@ -1088,7 +1026,7 @@ public partial class Main : Node2D
         lpc.FocusMode = Control.FocusModeEnum.All;
         StyleButton(lpc, new Color("#3e514e"));
         stack.AddChild(lpc);
-        var controls = Txt("WASD  Move     R  Run     LMB  Strike     RMB  Guard     SPACE  Dodge\nE  Interact     Q  Potion     C  Camp     I  Attributes     B  Backpack     TAB  Map", 10, new Color("#afbeb8")); controls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(controls);
+        var controls = Txt("WASD  Move     R  Run     LMB  Strike     RMB  Guard     CTRL  Dodge\nSPACE  Interact     Q  Potion     C  Camp     I  Attributes     B  Backpack     TAB  Map", 10, new Color("#afbeb8")); controls.HorizontalAlignment = HorizontalAlignment.Center; stack.AddChild(controls);
         ConfigureTitleActions();
         return dim;
     }
@@ -1328,7 +1266,7 @@ public partial class Main : Node2D
         if (_floor > 0)
             SpawnMarker($"recall-{_floor}", "recall", "Recall to Camp", "Return to the entrance. Unfinished floors are reshaped when you leave.", _dungeon.GetSpawnPosition() + new Vector2(0, 3 * DungeonWorld.TileSize), PortalIcon);
         SpawnMarker($"stair-{_floor}", _floor == 4 ? "portal" : "exit", _floor == 4 ? "Ancient Waystone" : _floor == 0 ? "Eastern Stair" : "Descending Arch",
-            _visitingCamp ? "Return to the title screen." : "Press E to descend. Unfinished floors regenerate on return.", _dungeon.GetDescentPosition(), _floor == 0 ? "" : PortalIcon);
+            _visitingCamp ? "Return to the title screen." : "Press Space to descend. Unfinished floors regenerate on return.", _dungeon.GetDescentPosition(), _floor == 0 ? "" : PortalIcon);
         InitializeSurface(restoredPosition);
         if (OnSurface)
         {
@@ -2165,6 +2103,7 @@ public partial class Main : Node2D
             return;
         }
         grave.Recovered = true; grave.LootTransferred = true; m.MarkUsed();
+        _audio.Sound("Relic");
         _potionCount += grave.Loot.Count(x => x == "Healing Draught");
         grave.Loot.Clear();
         _chronicle.Add(new ChronicleEntry(_chronicle.Count, "GraveRecovered", $"{_activeCharacter?.Name} found {grave.CharacterName}'s grave and recovered {count} keepsakes."));
@@ -2322,7 +2261,7 @@ public partial class Main : Node2D
             SpawnMarker(b.Id, "camp", b.Name, $"{(b.Established ? "Settled" : "Unfinished")} · {b.Integrity}%", b.Position, "res://Assets/Art/Camp/Hearth.png");
             if (b.Buildings.Contains("Bed")) SpawnMarker($"bed-{b.Id}", "building_bed", "Camp Bed", "Rest here.", b.Position + new Vector2(48, 48), "res://Assets/Art/Camp/Bed.png");
             if (b.Buildings.Contains("Resurrection Altar")) SpawnMarker($"altar-{b.Id}", "building_altar", "Rite Altar", "Use the resurrection rite.", b.Position + new Vector2(-48, 48), "res://Assets/Art/Camp/Altar.png");
-            foreach (var c in _characters.Where(x => x.Alive && b.Residents.Contains(x.Name))) SpawnMarker($"legacy-{c.Id}", "legacy", c.Name, "E: take the lead", b.Position + new Vector2(20, 50), "");
+            foreach (var c in _characters.Where(x => x.Alive && b.Residents.Contains(x.Name))) SpawnMarker($"legacy-{c.Id}", "legacy", c.Name, "Space: take the lead", b.Position + new Vector2(20, 50), "");
         }
     }
     private void SwitchLegacy(WorldMarker marker)
@@ -2395,14 +2334,15 @@ public partial class Main : Node2D
         _refreshPrompt = false;
         if (GodotObject.IsInstanceValid(_nearestMarker)) _nearestMarker!.SetHighlighted(false);
         _nearestMarker = next; next?.SetHighlighted(true);
-        string action = next?.Kind is "gear" or "dropped_item" ? Bilingual("[E / Click] Pick up", "[E／點擊] 拾取")
-            : next?.Kind == "chest" ? Bilingual("[E / Click] Open", "[E／點擊] 開啟")
+        string action = next?.Kind is "gear" or "dropped_item" ? Bilingual("[Space / Click] Pick up", "[Space／點擊] 拾取")
+            : next?.Kind == "chest" ? Bilingual("[Space / Click] Open", "[Space／點擊] 開啟")
             : next is not null && IsTouchLoot(next.Kind) ? Bilingual("Walk over to collect", "靠近拾取")
-            : next?.Kind == "grave" ? T("[LMB] Collect") : T("[E] Interact");
+            : next?.Kind == "grave" ? Bilingual("[Space / Click] Recover", "[Space／點擊] 領回")
+            : T("[Space] Interact");
         _promptLabel.Text = next is null ? "" : next.Kind == "coins"
             ? $"{action}  {T(next.DisplayName)} ×{next.Detail}"
             : OnSurface && next.Kind == "house_door"
-                ? $"[E]  {T(next.DisplayName)}  ·  {T(next.Detail)}"
+                ? $"[Space]  {T(next.DisplayName)}  ·  {T(next.Detail)}"
                 : $"{action}  {T(next.DisplayName)}\n{T(next.Detail)}";
         if (next is not null) _promptLabel.AddThemeColorOverride("font_color", next.NameColor);
         _promptPanel.Visible = next is not null;
@@ -2414,7 +2354,8 @@ public partial class Main : Node2D
     private void UpdateHud()
     {
         if (!_started || _activeCharacter is null) return;
-        _heroLabel.Text = $"{(_traditionalChinese ? "等級" : "Lv")} {_activeCharacter.Level} · {_activeCharacter.Name}";
+        string level = Bilingual($"Lv {_activeCharacter.Level}", $"等級 {_activeCharacter.Level}");
+        _heroLabel.Text = _vitalsCompact ? level : $"{level} · {_activeCharacter.Name}";
         if (OnSurface && _surfaceCell is { } region)
         {
             var settlement = SurfaceRegionPlan.SettlementAt(SurfaceState, region);
@@ -2443,7 +2384,7 @@ public partial class Main : Node2D
                 var district = SettlementStoryProfile.DistrictName(settlement.District, SettlementStoryProfile.ForTown(settlement.Town.Id));
                 place += " · " + Bilingual(district.English, district.Chinese);
             }
-            _floorLabel.Text = Bilingual($"SURFACE · {place}", $"地表 · {place}");
+            _floorLabel.Text = _vitalsCompact ? place : Bilingual($"SURFACE · {place}", $"地表 · {place}");
             _objectiveLabel.Text = $"{SurfaceTimeText()} · " + Bilingual("M  Explored world", "M　探索地圖");
             _campSign.Hide();
         }
@@ -2466,12 +2407,12 @@ public partial class Main : Node2D
         if (_playerHealth is not null)
         {
             _hpBar.MaxValue = _playerHealth.MaxHealth; _hpBar.Value = _playerHealth.CurrentHealth;
-            _hpValue.Text = $"{_playerHealth.CurrentHealth:0} / {_playerHealth.MaxHealth:0}";
+            _hpValue.Text = FormatVitalMeter(_playerHealth.CurrentHealth, _playerHealth.MaxHealth);
         }
         if (_combat is not null)
         {
             _staminaBar.MaxValue = _combat.MaximumStamina; _staminaBar.Value = _combat.Stamina;
-            _staminaValue.Text = $"{_combat.Stamina:0} / {_combat.MaximumStamina:0}";
+            _staminaValue.Text = FormatVitalMeter(_combat.Stamina, _combat.MaximumStamina);
         }
         UpdateManaHud(_activeCharacter);
         RefreshPotionBelt();

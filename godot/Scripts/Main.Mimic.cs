@@ -23,7 +23,7 @@ public partial class Main
 
     private void ShowMimicPrompt()
     {
-        _promptLabel.Text = Bilingual("[E]  Open the chest", "[E]  打開寶箱");
+        _promptLabel.Text = Bilingual("[Space]  Open the chest", "[Space]  打開寶箱");
         _promptLabel.AddThemeColorOverride("font_color", new Color("#f3dda7"));
         _promptPanel.Show();
     }

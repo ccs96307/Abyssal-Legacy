@@ -297,9 +297,9 @@ public partial class Main
         }
         const float reach = 55f;
         var target = _worldRoot.GetChildren().OfType<WorldMarker>()
-            .Where(marker => !marker.IsUsed && !marker.IsQueuedForDeletion() && marker.Kind != "grave"
+            .Where(marker => !marker.IsUsed && !marker.IsQueuedForDeletion()
                 && !IsTouchLoot(marker.Kind) && IsAvailableHouseDoor(marker)
-                && (marker.Kind is not ("gear" or "dropped_item") || LootRouteClear(marker.GlobalPosition, _player.GlobalPosition))
+                && (marker.Kind is not ("gear" or "dropped_item" or "grave") || LootRouteClear(marker.GlobalPosition, _player.GlobalPosition))
                 && marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= reach * reach)
             .MinBy(marker => marker.GlobalPosition.DistanceSquaredTo(_player.GlobalPosition));
         if (NearbyDormantMimic(target?.GlobalPosition)?.TryInteractMimic(_player) != true && target is not null)

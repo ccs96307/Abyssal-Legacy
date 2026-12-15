@@ -7,6 +7,8 @@ namespace AbyssalLegacy;
 
 public partial class Main
 {
+    private static readonly Vector2 VitalsOrigin = new(18, 14);
+    private const float VitalsWidth = 318, CompactVitalsWidth = 250, VitalsHeight = 157;
     private Control _vitals = null!;
     private bool _vitalsRight, _vitalsCompact, _vitalsLower;
     private int _requestedDock;
@@ -39,13 +41,13 @@ public partial class Main
         if (!OnSurface || InWorkshop)
         {
             CompactVitals(false);
-            if (_vitalsRight) _vitals.Position = new Vector2(18,14);
+            if (_vitalsRight) _vitals.Position = VitalsOrigin;
             _requestedDock = 0;
             _vitalsRight = _vitalsLower = false;
             return;
         }
         bool focus = false, atThreshold = false;
-        Rect2 left = new(new Vector2(18,14), new Vector2(250,Mathf.Max(140,_vitals.Size.Y)));
+        Rect2 left = new(VitalsOrigin, new Vector2(CompactVitalsWidth,Mathf.Max(VitalsHeight,_vitals.Size.Y)));
         bool combat = _targetPanel.Visible || _attributeNotice.Visible;
         Rect2 right = new(new Vector2(_root.Size.X - left.Size.X - (combat ? 18 : 124),
             combat ? 84 : 14),left.Size);
@@ -118,15 +120,167 @@ public partial class Main
 
     private void CompactVitals(bool compact)
     {
-        if (compact == _vitalsCompact && (!compact || _vitals.Size.X <= 250)) return;
+        if (compact == _vitalsCompact) return;
         _vitalsCompact = compact;
-        _floorLabel.CustomMinimumSize = new Vector2(compact ? 110 : 184,22);
-        _heroLabel.CustomMinimumSize = new Vector2(compact ? 104 : 140,22);
-        var rows = _objectiveLabel.GetParent();
-        foreach (var child in rows.GetChildren())
-            if (child is Control row && row.CustomMinimumSize.X > 0)
-                row.CustomMinimumSize = new Vector2(compact ? 222 : 324, row.CustomMinimumSize.Y);
-        _vitals.Size = new Vector2(compact ? 250 : 350,140);
+        _floorLabel.CustomMinimumSize = new Vector2(compact ? 132 : 152, 22);
+        _heroLabel.CustomMinimumSize = new Vector2(compact ? 43 : 116, 22);
+        _vitals.Size = new Vector2(compact ? CompactVitalsWidth : VitalsWidth, VitalsHeight);
+    }
+
+    private void BuildVitals()
+    {
+        var top = Panel("TopHud", VitalsOrigin, new Vector2(VitalsWidth, VitalsHeight),
+            new Color(.037f, .044f, .055f, .33f), Colors.Transparent);
+        var plate = (StyleBoxFlat)top.GetThemeStylebox("panel");
+        plate.SetBorderWidthAll(1);
+        plate.SetCornerRadiusAll(5);
+        plate.BorderColor = new Color("#9b7f5985");
+        plate.ShadowColor = new Color("#070a1080");
+        plate.ShadowSize = 4;
+        top.TextureFilter = TextureFilterEnum.Nearest;
+        _vitals = top;
+        _root.AddChild(top);
+
+        var mat = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
+        mat.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#19182056"), new Color("#705a452b")));
+        top.AddChild(mat);
+
+        var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        foreach (var side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 10);
+        margin.AddThemeConstantOverride("margin_top", 7);
+        margin.AddThemeConstantOverride("margin_bottom", 8);
+        top.AddChild(margin);
+        var rows = new VBoxContainer { Name = "Rows", MouseFilter = Control.MouseFilterEnum.Ignore };
+        rows.AddThemeConstantOverride("separation", 2);
+        margin.AddChild(rows);
+
+        var heading = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        heading.AddThemeStyleboxOverride("panel", PixelUi.Frame(new Color("#292127dd"), new Color("#ac885b"), 4));
+        rows.AddChild(heading);
+        var header = new HBoxContainer { Name = "Header", MouseFilter = Control.MouseFilterEnum.Ignore };
+        header.AddThemeConstantOverride("separation", 6);
+        heading.AddChild(header);
+        _floorLabel = VitalText("FLOOR 00 · ENTRANCE", 13, new Color("#ffdc9c"));
+        _floorLabel.CustomMinimumSize = new Vector2(152, 22);
+        _floorLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _heroLabel = VitalText("Wanderer · Lv 1", 10, new Color("#e1c8a5"));
+        _heroLabel.Name = "HeroLevel";
+        _heroLabel.CustomMinimumSize = new Vector2(116, 22);
+        _heroLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        header.AddChild(_floorLabel);
+        header.AddChild(_heroLabel);
+
+        _objectiveLabel = VitalText("Reach the first stair.", 11, new Color("#d8d5c9"));
+        _objectiveLabel.Name = "Objective";
+        _objectiveLabel.CustomMinimumSize = new Vector2(0, 17);
+        rows.AddChild(_objectiveLabel);
+        var divider = new ColorRect { Color = new Color("#a68a5c72"), CustomMinimumSize = new Vector2(0, 1),
+            MouseFilter = Control.MouseFilterEnum.Ignore };
+        rows.AddChild(divider);
+        rows.AddChild(BuildVitalRow("HealthRow", "Hp", "HP", new Color("#f2a9ad"), new Color("#be4e5d"),
+            out _hpBar, out _hpValue));
+        rows.AddChild(BuildVitalRow("StaminaRow", "Stamina", "AP", new Color("#efd097"), new Color("#c09248"),
+            out _staminaBar, out _staminaValue));
+        rows.AddChild(BuildManaRow());
+        AddExperienceRow(rows);
+    }
+
+    private Label VitalText(string text, int size, Color ink)
+    {
+        var label = OutlinedHudText(text, size, ink);
+        label.AddThemeConstantOverride("outline_size", 3);
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        return label;
+    }
+
+    private Control BuildVitalRow(string rowName, string nodePrefix, string abbreviation, Color ink, Color fill,
+        out ProgressBar bar, out Label value)
+    {
+        var row = new HBoxContainer { Name = rowName, CustomMinimumSize = new Vector2(0, 20),
+            MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 6);
+        string[] glyph = abbreviation switch
+        {
+            "HP" => [".##.##.", "#######", "#######", ".#####.", "..###..", "...#...", "......."],
+            "AP" => ["...###.", "..###..", ".###...", "#####..", "..###..", "..##...", ".#....."],
+            "FP" => ["...#...", "...#...", "..###..", ".#####.", ".#####.", "..###..", "......."],
+            _ => ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "......."],
+        };
+        row.AddChild(new TextureRect
+        {
+            Texture = MakePixelGlyph(glyph, ink), CustomMinimumSize = new Vector2(12, 12),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        var title = VitalText(abbreviation, 11, ink);
+        title.Name = nodePrefix + "Label";
+        title.CustomMinimumSize = new Vector2(73, 0);
+        row.AddChild(title);
+
+        bar = Progress(abbreviation, fill);
+        bar.Name = nodePrefix + "Bar";
+        bar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        bar.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        bar.MouseFilter = Control.MouseFilterEnum.Ignore;
+        StyleVitalMeter(bar, fill);
+        row.AddChild(bar);
+        value = VitalText("", 11, ink.Lerp(new Color("#fff7e6"), .59f));
+        value.Name = nodePrefix + "Value";
+        value.CustomMinimumSize = new Vector2(65, 0);
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        row.AddChild(value);
+        return row;
+    }
+
+    private static string FormatVitalMeter(float current, float maximum)
+    {
+        if (current < 9999.5f && maximum < 9999.5f) return $"{current:0} / {maximum:0}";
+        return $"{ShortNumber(current)}/{ShortNumber(maximum)}";
+
+        static string ShortNumber(float value)
+        {
+            (float scale, string suffix) = value switch
+            {
+                >= 999_500_000_000f => (1_000_000_000_000f, "T"),
+                >= 999_500_000f => (1_000_000_000f, "B"),
+                >= 999_500f => (1_000_000f, "M"),
+                >= 1_000f => (1_000f, "K"),
+                _ => (1f, ""),
+            };
+            float scaled = value / scale;
+            return scaled.ToString(scaled >= 100 || scale == 1 ? "0" : "0.#",
+                System.Globalization.CultureInfo.InvariantCulture) + suffix;
+        }
+    }
+
+    private static void StyleVitalMeter(ProgressBar bar, Color fill)
+    {
+        bar.AddThemeStyleboxOverride("background", PixelUi.Frame(new Color("#171820"), new Color("#6b5b51")));
+        // Preserve the individual highlights and lower bevel when the meter changes width.
+        using var image = Image.CreateEmpty(7, 12, false, Image.Format.Rgba8);
+        image.Fill(fill.Darkened(.53f));
+        for (int y = 1; y < 11; y++)
+        {
+            Color tint = y switch
+            {
+                1 => fill.Lightened(.56f),
+                2 => fill.Lightened(.36f),
+                3 or 4 => fill.Lightened(.16f),
+                9 => fill.Darkened(.15f),
+                10 => fill.Darkened(.28f),
+                _ => fill,
+            };
+            image.FillRect(new Rect2I(1, y, 5, 1), tint);
+            image.SetPixel(5, y, tint.Darkened(.12f));
+        }
+        var style = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(image) };
+        style.SetTextureMargin(Side.Left, 2);
+        style.SetTextureMargin(Side.Right, 2);
+        style.SetTextureMargin(Side.Top, 6);
+        style.SetTextureMargin(Side.Bottom, 6);
+        foreach (var side in new[] { Side.Left, Side.Top, Side.Right, Side.Bottom }) style.SetContentMargin(side, 0);
+        bar.AddThemeStyleboxOverride("fill", style);
     }
 
     private ProgressBar _xpBar = null!;
@@ -165,7 +319,7 @@ public partial class Main
         _targetTitle.Name = "TargetName";
         _targetHealth = Progress("HP", new Color("#bd4e54"));
         _targetHealth.Name = "TargetHealth";
-        _targetHealth.CustomMinimumSize = new Vector2(0, 8);
+        StyleVitalMeter(_targetHealth, new Color("#bd4e54"));
         _targetHealth.MouseFilter = Control.MouseFilterEnum.Ignore;
         _targetAffix = OutlinedHudText("", 9, new Color("#ecc283"), true);
         stack.AddChild(_targetTitle);
@@ -314,7 +468,7 @@ public partial class Main
     {
         _xpBar.MaxValue = hero.XpNext;
         _xpBar.Value = hero.Xp;
-        _xpValue.Text = $"{hero.Xp} / {hero.XpNext}";
+        _xpValue.Text = FormatVitalMeter(hero.Xp, hero.XpNext);
         _attributeNotice.Visible = hero.Alive && hero.AttributePoints > 0;
         if (_lastNotifiedPoints != hero.AttributePoints || _attributeNotice.TooltipText.Length == 0)
         {

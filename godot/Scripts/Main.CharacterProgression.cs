@@ -12,7 +12,6 @@ public partial class Main
     private float _emberCooldown;
     private ProgressBar _manaBar = null!;
     private Label _manaValue = null!;
-    private Control _manaRow = null!;
 
     private void AllocateAttribute(string attribute)
     {
@@ -156,16 +155,15 @@ public partial class Main
 
     private Control BuildManaRow()
     {
-        _manaRow = BuildVitalRow("ManaRow", "Mana", "FP", new Color("#b4daf5"), new Color("#538cb9"),
+        return BuildVitalRow("ManaRow", "Mana", "FP", new Color("#b4daf5"), new Color("#538cb9"),
             out _manaBar, out _manaValue);
-        return _manaRow;
     }
 
     private void UpdateManaHud(WorldCharacter hero)
     {
         _manaBar.MaxValue = hero.MaxMana;
         _manaBar.Value = hero.Mana;
-        _manaValue.Text = $"{Mathf.FloorToInt(hero.Mana)} / {hero.MaxMana:0}";
+        _manaValue.Text = FormatVitalMeter(Mathf.Floor(hero.Mana), hero.MaxMana);
     }
 }
 

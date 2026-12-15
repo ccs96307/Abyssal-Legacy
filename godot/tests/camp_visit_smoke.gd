@@ -161,13 +161,13 @@ func _run() -> void:
 	Input.action_press("move_right")
 	for _frame in range(4): await physics_frame
 	var language_after_click := gear.tooltip_text
-	_send_key(KEY_SPACE, true)
+	_send_key(KEY_CTRL, true)
 	for _frame in range(2): await physics_frame
 	var roll_sprite := main.get_node("World/Player/RpgMakerSprite") as AnimatedSprite2D
 	if roll_sprite.animation != &"dodge_right":
-		_fail("Space did not play the bald warrior's roll")
+		_fail("Ctrl did not play the bald warrior's roll")
 		return
-	_send_key(KEY_SPACE, false)
+	_send_key(KEY_CTRL, false)
 	if gear.tooltip_text != language_after_click or gear.has_focus():
 		_fail("Space activated the language toggle after clicking it")
 		return

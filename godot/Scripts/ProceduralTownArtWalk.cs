@@ -193,7 +193,7 @@ public partial class ProceduralTownArtWalk : Control
             ? TextLabel("Reference street · Tab changes building materials", "建築樣本街 · Tab 切換量體與像素", 16)
             : TextLabel("Tab materials · V motion · Z zoom", "Tab 量體與像素 · V 動畫 · Z 遠近", 16);
         labels.AddChild(title);
-        _prompt = TextLabel("WASD / arrows to walk · E inspect a door · Esc return", "WASD／方向鍵移動 · E 查看門牌 · Esc 返回", 12);
+        _prompt = TextLabel("WASD / arrows to walk · Space inspect a door · Esc return", "WASD／方向鍵移動 · Space 查看門牌 · Esc 返回", 12);
         labels.AddChild(_prompt);
         _notice = TextLabel("", "", 12);
         _notice.Visible = false;
@@ -354,7 +354,7 @@ public partial class ProceduralTownArtWalk : Control
             GetViewport().SetInputAsHandled();
             SetMassing(!_massing);
         }
-        else if (code == Key.E && _nearbyDoor is { } building)
+        else if (code == Key.Space && _nearbyDoor is { } building)
         {
             GetViewport().SetInputAsHandled();
             if (_inside) LeaveBuilding(); else EnterBuilding(building);
@@ -427,8 +427,8 @@ public partial class ProceduralTownArtWalk : Control
             _nearbyDoor = _interior is { } room && room.DoorInside.DistanceTo(HeroPlanPosition) < 25f
                 ? _town.Layout.Buildings.FirstOrDefault(item => item.Id == insideId) : null;
             _prompt.Text = _nearbyDoor is not null
-                ? (_chinese ? "WASD／方向鍵移動 · E 離開 · Esc 返回" : "WASD / arrows to walk · E leave · Esc return")
-                : (_chinese ? "WASD／方向鍵移動 · 回到門口按 E · Esc 返回" : "WASD / arrows to walk · return to the door and press E · Esc return");
+                ? (_chinese ? "WASD／方向鍵移動 · Space 離開 · Esc 返回" : "WASD / arrows to walk · Space leave · Esc return")
+                : (_chinese ? "WASD／方向鍵移動 · 回到門口按 Space · Esc 返回" : "WASD / arrows to walk · return to the door and press Space · Esc return");
             return;
         }
         var door = _town.Layout.Buildings
@@ -438,9 +438,9 @@ public partial class ProceduralTownArtWalk : Control
         if (_nearbyDoor is { } site && _aftermath?.Buildings[site.Id] is {Closed:true} closed)
             _prompt.Text = UseName(site.Use, _chinese) + " · " + Closure(closed);
         else if (_nearbyDoor is { } building)
-            _prompt.Text = _chinese ? $"WASD／方向鍵移動 · E {(_inside ? "離開" : "進入")}{UseName(building.Use, true)} · Esc 返回"
-                : $"WASD / arrows to walk · E {(_inside ? "leave" : "enter")} {UseName(building.Use, false)} · Esc return";
-        else _prompt.Text = _chinese ? "WASD／方向鍵移動 · 靠近門口按 E · Esc 返回" : "WASD / arrows to walk · E near a door · Esc return";
+            _prompt.Text = _chinese ? $"WASD／方向鍵移動 · Space {(_inside ? "離開" : "進入")}{UseName(building.Use, true)} · Esc 返回"
+                : $"WASD / arrows to walk · Space {(_inside ? "leave" : "enter")} {UseName(building.Use, false)} · Esc return";
+        else _prompt.Text = _chinese ? "WASD／方向鍵移動 · 靠近門口按 Space · Esc 返回" : "WASD / arrows to walk · Space near a door · Esc return";
     }
 
     private float EntranceDistance(ProceduralTownParcels.Building building)

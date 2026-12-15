@@ -257,7 +257,7 @@ func _run() -> void:
 	await place(town, LAMP)
 	if not await wait_sleep(resident, 1200): return
 	await aim(town, DOOR)
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	var returned := false
 	for frame in range(5300):
 		if resident.visible and resident.position.y >= (DOOR.y + 1) * 32.0:

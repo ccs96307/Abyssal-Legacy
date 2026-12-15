@@ -58,10 +58,10 @@ func run():
 		await press(KEY_W, 10)
 		if hero.position.y >= threshold.y+18 or hero.position.y < threshold.y:
 			return fail("Threshold collision or movement failed")
-		await press(KEY_E)
+		await press(KEY_SPACE)
 		if world.has_node("TownInterior") != (stage == 0):
 			return fail("Incorrect door state for " + state_name)
-		if stage == 0: await press(KEY_E)
+		if stage == 0: await press(KEY_SPACE)
 		await press(KEY_ESCAPE)
 	if images[0] == "" or images[0] != images[3] or images[0] == images[1] or images[1] == images[2]:
 		return fail("Switching states failed to restore the original artwork")

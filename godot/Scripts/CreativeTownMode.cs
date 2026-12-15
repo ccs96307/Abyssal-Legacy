@@ -161,7 +161,7 @@ public partial class CreativeTownMode : Node2D
                 case Key.R: RotateSelection(); break;
                 case Key.X: ToggleRemove(); break;
                 case Key.F: FillRoom(); break;
-                case Key.E: Interact(); break;
+                case Key.Space: Interact(); break;
                 case Key.N:
                     AdvanceTownClock(6d);
                     _saveTimer = .3f;
@@ -489,16 +489,16 @@ public partial class CreativeTownMode : Node2D
     private void UpdateExplorePrompt(Vector2I cell)
     {
         var nearby = InteractionInReach(cell);
-        string message = Text("Explore · WASD walks · E interacts", "探索 · WASD 走路 · E 互動");
+        string message = Text("Explore · WASD walks · Space interacts", "探索 · WASD 走路 · Space 互動");
         if (nearby is { Id: "wood_gate" })
-            message = Text("E · Open or close the nearby door", "E · 開關附近的木門");
+            message = Text("Space · Open or close the nearby door", "Space · 開關附近的木門");
         else if (nearby is { Id: "house_sign" })
-            message = Text("E · Inspect house sign", "E · 查看門牌與住戶");
+            message = Text("Space · Inspect house sign", "Space · 查看門牌與住戶");
         else if (nearby is { } crop)
         {
             var asset = _catalog.Items[crop.Id];
             message = _layout.CropStage(crop.Anchor) == 2
-                ? Text($"E · Harvest {asset.NameEn}", $"E · 採收{asset.NameZh}")
+                ? Text($"Space · Harvest {asset.NameEn}", $"Space · 採收{asset.NameZh}")
                 : Text($"{asset.NameEn} is growing", $"{asset.NameZh}正在生長");
         }
         if (_explorePrompt == message) return;

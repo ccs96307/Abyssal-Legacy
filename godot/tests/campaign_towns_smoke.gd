@@ -126,7 +126,7 @@ func run():
 	await tick(5)
 	if player.position.y<threshold.y: return fail("Walked through closed door")
 	if main.call("FootstepSurface") != "Stone": return fail("Threshold paving sounds wrong")
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	var home=town.find_child("SurfaceHome_"+house_id,true,false)
 	if not home.get_node("HomeGateBlocker/GateBlocker").disabled: return fail("E did not open door at "+str(player.position-threshold))
 	Input.action_press("move_up")

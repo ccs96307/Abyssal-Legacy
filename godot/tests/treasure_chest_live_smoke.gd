@@ -61,7 +61,7 @@ func _run() -> void:
 	main.StartNewWorld("Chest QA")
 	await process_frame
 	if not await _enter_floor_one(main):
-		_fail("Normal E interaction did not reach Floor 1")
+		_fail("Nearest-marker interaction did not reach Floor 1")
 		return
 	if not _check_placement(main, "first visit"): return
 	var chest := _chest(main)
@@ -194,5 +194,5 @@ func _run() -> void:
 	if _count(main.CaptureSnapshot().characters[0].inventory, "Timber") != before_migration_claim + 1:
 		_fail("Migrated chest claim duplicated after restore")
 		return
-	print("PASS: solid chest base, click and E interactions, disk reload, open projection, fresh-generation sealed chest, walkable placement, one claim per visit, and old-save migration")
+	print("PASS: solid chest base, click and nearest-marker interactions, disk reload, open projection, fresh-generation sealed chest, walkable placement, one claim per visit, and old-save migration")
 	quit(0)

@@ -49,7 +49,7 @@ func run():
 			return fail("Stopped "+str(player.position)+" target "+str(route[n]))
 		await tick(5)
 		await capture("step"+str(n))
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	if not await drive(player,door+Vector2.UP*66): return fail("Unable to enter hall")
 	await capture("room")
 	var home = town.find_child("SurfaceHome_"+hall.get_meta("building_id"),true,false)
@@ -132,7 +132,7 @@ func dry_market(main, world, player, target):
 			await capture("walk%d-%d" % [leg,n])
 		if leg == 0:
 			if origin == world.get_meta("surface_cell"):return fail("Did not cross")
-			await key(KEY_E)
+			await key(KEY_SPACE)
 			if not await drive(player, door+Vector2.UP*56):return fail("Door blocked")
 			if hall.get_node("HomeFacade").visible:return fail("Still outside")
 			if main.call("FootstepSurface") != "Stone": return fail("Wrong civic floor sound")

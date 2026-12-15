@@ -197,7 +197,7 @@ func _run() -> void:
 	Input.action_release("move_up")
 	if not check(actor.position.y >= (DOOR.y + 1) * 32.0, "Closed door let the player enter"): return
 	var closed_region := (gate.texture as AtlasTexture).region
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	var open_region := (gate.texture as AtlasTexture).region
 	if not check(open_region != closed_region and open_region.size == Vector2(64, 64),
 		"Door did not open from its second tile"): return
@@ -207,7 +207,7 @@ func _run() -> void:
 	if not check(actor.position.y < (DOOR.y + 1) * 32.0 and actor.position.y >= DOOR.y * 32.0
 		and opaque(front) and opaque(gate), "The second threshold tile switched the room view too soon"): return
 	await capture_room(town, "creative-town-wide-door-crossing")
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	if not check((gate.texture as AtlasTexture).region == open_region,
 		"The wide door closed on a player occupying its second tile"): return
 	Input.action_press("move_up")
@@ -220,10 +220,10 @@ func _run() -> void:
 		and (gate.texture as AtlasTexture).region == open_region,
 		"Entering the room changed the wall art or faded the wrong sprites"): return
 	await capture_room(town, "creative-town-translucent-front-wall")
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	if not check(translucent(gate) and (gate.texture as AtlasTexture).region == closed_region,
 		"Closing a translucent door restored its opacity"): return
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	if not check(translucent(gate) and (gate.texture as AtlasTexture).region == open_region,
 		"Reopening a translucent door restored its opacity"): return
 	if not await press(town, "ReturnToBuild"): return
@@ -292,7 +292,7 @@ func _run() -> void:
 	var side_closed := (side_door.texture as AtlasTexture).region
 	actor.position = Vector2(69.5, 53.5) * 32.0
 	await key(KEY_TAB)
-	await key(KEY_E)
+	await key(KEY_SPACE)
 	if not check((side_door.texture as AtlasTexture).region != side_closed,
 		"Rotated door did not open from its second tile"): return
 	Input.action_press("move_right")
@@ -312,6 +312,7 @@ func _run() -> void:
 	furnished.erase("residences")
 	furnished.erase("budget")
 	furnished.erase("townClockHours")
+	furnished.erase("townDay")
 	# Godot's JSON decoder represents numbers as floats, but the save schema uses integers.
 	for field in ["version", "width", "height"]:
 		furnished[field] = int(furnished[field])

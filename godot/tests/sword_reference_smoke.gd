@@ -64,13 +64,13 @@ func _test_roll(player: Node2D, warrior: Sprite2D, roll: String, cell_size: int)
 		player.position = start
 		Input.action_press(actions[i])
 		var key := InputEventKey.new()
-		key.keycode = KEY_SPACE
+		key.keycode = KEY_CTRL
 		key.pressed = true
 		root.push_input(key, true)
 		var expected_cels := [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11]
 		for tick in range(expected_cels.size()):
 			if warrior.texture.resource_path.get_file() != roll:
-				return "Space did not start %s." % roll
+				return "Ctrl did not start %s." % roll
 			var expected := Vector2i(expected_cels[tick], rows[i])
 			var actual := Vector2i(warrior.region_rect.position / cell_size)
 			if actual != expected:
@@ -87,7 +87,7 @@ func _test_roll(player: Node2D, warrior: Sprite2D, roll: String, cell_size: int)
 	player.position = Vector2(480, 269)
 	Input.action_press("move_up")
 	var boundary_key := InputEventKey.new()
-	boundary_key.keycode = KEY_SPACE
+	boundary_key.keycode = KEY_CTRL
 	boundary_key.pressed = true
 	root.push_input(boundary_key, true)
 	for tick in range(23):

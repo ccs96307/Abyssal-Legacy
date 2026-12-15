@@ -66,7 +66,7 @@ public partial class ProceduralTownArtWalk
                 var rendered = _elevations.First(item => item.Placement.BuildingId == building.Id);
                 float highestOpaqueY = HighestOpaqueWorldY(rendered);
                 // The viewport includes the actual roof crest while retaining the hero and
-                // porch in frame. The same normal zoom and target remain fixed through E.
+                // porch in frame. The same normal zoom and target remain fixed through Space.
                 float roofFramedY = Mathf.Lerp(placement.GroundY, highestOpaqueY, .45f);
                 _studyCameraTarget = new Vector2(groupCenterX, roofFramedY);
                 _cameraCenter = _studyCameraTarget.Value;
@@ -111,9 +111,9 @@ public partial class ProceduralTownArtWalk
                         errors.Add("Workshop courtyard trip did not return the hero to the porch.");
                 }
 
-                await ParseStudyKey(Key.E, true);
+                await ParseStudyKey(Key.Space, true);
                 await StudyFrames(3);
-                await ParseStudyKey(Key.E, false);
+                await ParseStudyKey(Key.Space, false);
                 await StudyFrames(1);
                 bool entered = _inside && _interior is not null && _interiorBuildingId == building.Id;
                 bool walkAfter = _inside && IsWalkable(HeroPlanPosition);
@@ -131,14 +131,14 @@ public partial class ProceduralTownArtWalk
                     walkedAfter = insideTarget.DistanceTo(insideStart) > 8f
                         && await StudyWalkPath(activeRoom, insideStart, insideTarget, 12);
                     if (walkedAfter) await StudyWalkPath(activeRoom, insideTarget, insideStart, 12);
-                    await ParseStudyKey(Key.E, true);
+                    await ParseStudyKey(Key.Space, true);
                     await StudyFrames(3);
-                    await ParseStudyKey(Key.E, false);
+                    await ParseStudyKey(Key.Space, false);
                     await StudyFrames(2);
                 }
                 else
                 {
-                    errors.Add($"E did not enter {building.Id} from the porch.");
+                    errors.Add($"Space did not enter {building.Id} from the porch.");
                 }
 
                 bool exited = !_inside && IsWalkable(HeroPlanPosition)
@@ -150,7 +150,7 @@ public partial class ProceduralTownArtWalk
                 if (!walkedAfter) errors.Add($"Hero could not walk inside {building.Id}.");
                 if (!collisionBlocked) errors.Add($"Interior collision did not block an occupied cell in {building.Id}.");
                 if (!courtyardWalkable || !courtyardReached) errors.Add("Workshop courtyard was not walkable and reachable.");
-                if (!exited) errors.Add($"E did not return from {building.Id} to a walkable porch.");
+                if (!exited) errors.Add($"Space did not return from {building.Id} to a walkable porch.");
                 results.Add(new
                 {
                     model = key, buildingId = building.Id, massing = Path.GetFileName(massingFile),
@@ -159,7 +159,7 @@ public partial class ProceduralTownArtWalk
                     walkBefore, walkedBefore, entered, walkAfter, walkedAfter, collisionBlocked,
                     courtyardWalkable, courtyardReached, exited,
                 });
-                if (_inside) await ParseStudyKey(Key.E, true);
+                if (_inside) await ParseStudyKey(Key.Space, true);
                 await StudyFrames(1);
             }
         }

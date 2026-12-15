@@ -34,12 +34,12 @@ func run():
 		push_error("Blocked approach")
 		quit(1)
 		return
-	await key(KEY_E, 4)
+	await key(KEY_SPACE, 4)
 	if not world.has_node("TownInterior"):
 		push_error("Unable to enter hall")
 		quit(1)
 		return
-	await key(KEY_E, 4)
+	await key(KEY_SPACE, 4)
 	await key(KEY_S, 65)
 	if world.has_node("TownInterior") or hero.position.y < start.y-10:
 		push_error("Unable to return to plaza")

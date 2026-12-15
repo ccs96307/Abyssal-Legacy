@@ -1058,3 +1058,9 @@ Floor 1 now seats its new masonry arches in the wall openings and places sconces
 HP, AP, FP and EXP share the same bar frame and dimensions. Gold amounts appear over three sizes of coin pile. Gold travels to the hero when nearby and unobstructed, and gear waits for a click or E. Ground gear names are larger, use the item rarity color and open the same equipped-item comparison used in the backpack. Moving, setting down and equipping items play material-specific cues. Dropping a stack opens a quantity selector with exact count, all and cancel choices. The dropped count survives a save and reload.
 
 Verified chest collision, click and E interaction, and one reward per visit. Checked 40 seeds across all five floors for connected routes and reproduced both the entry and ground-to-equipped hover comparison in an offscreen game window.
+
+## 2026-12-15 — Status HUD and interaction controls
+
+The status HUD now uses a narrower translucent frame, a separate location and level header, and four aligned meters with distinct pixel glyphs and inset tracks. The compact town view gives more room to the district name, and large values use abbreviated numbers. The combat target bar uses the same meter treatment.
+
+Space handles world interaction, including conversations, doors, stairs, chests, and deliberate loot pickup. Ctrl rolls. Updated campaign, workshop, Creative Town, and preview prompts. Verified keyboard input for the camp guide, dungeon entry, gear pickup, and rolls. Reviewed screenshots of the camp, the dungeon, and the compact town HUD.

@@ -159,7 +159,7 @@ func _run() -> void:
 	await tick(40)
 	await photograph("town-frontage")
 	var enter_building := InputEventKey.new()
-	enter_building.keycode = KEY_E
+	enter_building.keycode = KEY_SPACE
 	enter_building.pressed = true
 	root.push_input(enter_building, true)
 	await tick(5)

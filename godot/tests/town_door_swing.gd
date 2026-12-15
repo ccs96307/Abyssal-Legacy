@@ -38,8 +38,8 @@ func run():
 		if blocker.disabled: return fail("New door open")
 		await capture(kind+"00")
 		var event := InputEventKey.new()
-		event.keycode = KEY_E
-		event.physical_keycode = KEY_E
+		event.keycode = KEY_SPACE
+		event.physical_keycode = KEY_SPACE
 		event.pressed = true
 		Input.parse_input_event(event)
 		var last := 0.0
@@ -48,8 +48,8 @@ func run():
 			await tick(1)
 			if n == 2:
 				var release := InputEventKey.new()
-				release.keycode = KEY_E
-				release.physical_keycode = KEY_E
+				release.keycode = KEY_SPACE
+				release.physical_keycode = KEY_SPACE
 				Input.parse_input_event(release)
 			var value = panel.material.get_shader_parameter("swing")
 			if value != null:
